@@ -6,7 +6,7 @@
   <title>德州扑克锦标赛 · 专业赛事联机版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <!-- Native WebSocket to Render Cloud Server -->
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     html, body {
@@ -201,7 +201,7 @@
   <main id="lobby-view" class="flex-1 flex items-center justify-center p-4">
     <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-7 space-y-5">
       <div class="text-center space-y-1.5">
-        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">专业赛事版 · 房主主机联机 · 最多 8 人</span>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">专业赛事版 · 专属云服务器联机 · 最多 8 人</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克锦标赛大厅</h2>
         <p class="text-xs sm:text-sm text-slate-400">10,000 筹码 · 50/100 盲注 · 每 5 分钟 ×2 倍 · 60秒限时 · 淘汰可观战 · 支持丢道具</p>
       </div>
@@ -209,7 +209,7 @@
       <!-- Mode Selector -->
       <div class="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
         <button id="mode-online" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow">
-          🌐 多人联机 (房主主机)
+          🌐 多人联机 (云服务器)
         </button>
         <button id="mode-ai" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
           人机锦标赛 (1人 + AI)
@@ -234,16 +234,16 @@
               <div class="space-y-2">
                 <div class="flex items-center gap-2">
                   <span class="text-lg">👑</span>
-                  <h3 class="font-bold text-white text-sm">我是房主（作为服务器主机）</h3>
+                  <h3 class="font-bold text-white text-sm">创建房间（成为房主）</h3>
                 </div>
-                <p class="text-[11px] text-slate-400 leading-relaxed">你的浏览器作为权威主机发牌、计时与统计，支持好友断线用原昵称重连回原座位。</p>
+                <p class="text-[11px] text-slate-400 leading-relaxed">牌局全程运行在专属云服务器，房主与好友切去回微信或锁屏均永久保留座位，切回自动秒连。</p>
                 <div>
                   <label class="text-[11px] text-slate-400 block mb-1">房主昵称</label>
                   <input id="host-name-input" type="text" maxlength="10" value="房主" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
                 </div>
               </div>
               <button id="btn-create-room" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow transition">
-                创建联机房间 (成为主机)
+                创建联机房间
               </button>
             </div>
 
@@ -264,7 +264,7 @@
                 </div>
               </div>
               <button id="btn-join-room" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm shadow transition">
-                连接房主并入座
+                加入房间 / 重连
               </button>
             </div>
           </div>
@@ -306,7 +306,7 @@
             </button>
           </div>
           <div id="guest-wait-notice" class="hidden text-center text-xs text-emerald-300 py-2 bg-emerald-950/40 rounded-lg border border-emerald-500/20">
-            已成功连接到房主主机，正在等待房主点击开始锦标赛...
+            已连接至云服务器，等待房主点击开始锦标赛（切出去回微信也会保留座位）
           </div>
         </div>
       </div>
@@ -756,10 +756,21 @@
       { left: 92, top: 47 },
       { left: 84, top: 77 }
     ];
-    const MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-    function roomTopicBase(code) { return `txholdem2026_v3/${code}`; }
-    function genClientId() {
-      return 'pk_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    function getWsUrl() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${location.host}`;
+    }
+    function getStableClientId() {
+      try {
+        let cid = localStorage.getItem('txholdem_client_id');
+        if (!cid) {
+          cid = `pk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+          localStorage.setItem('txholdem_client_id', cid);
+        }
+        return cid;
+      } catch (e) {
+        return `pk_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+      }
     }
     const STORAGE_KEY = 'txholdem_last_session_v2';
 
@@ -936,60 +947,91 @@
 
     // ===================== NETWORK (HOST-AS-SERVER via MQTT over WSS) =====================
     const net = {
-      role: null, // 'host' | 'guest' | null
-      mqtt: null,
+      ws: null,
+      reconnectTimer: null,
+      pingTimer: null,
+      manualClose: false,
+      role: null,
       roomCode: '',
-      myPeerId: '',
+      myPeerId: getStableClientId(),
       myPlayerIdx: 0,
       joinedOnce: false,
-      hostConn: null,
-      guestConns: new Map(),
-      spectatorConns: new Map(),
       myName: '',
       lobbyPlayers: []
     };
 
-    function makeHostToGuestConn(peerId) {
-      return {
-        peer: peerId,
-        open: true,
-        send(payload) {
-          if (net.mqtt && net.mqtt.connected && this.open) {
-            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/c/${peerId}`, JSON.stringify(payload), { qos: 0 });
-          }
-        },
-        close() { this.open = false; }
-      };
+    function wsSend(payload) {
+      if (net.ws && net.ws.readyState === WebSocket.OPEN) {
+        try { net.ws.send(JSON.stringify(payload)); return true; } catch (e) {}
+      }
+      return false;
     }
 
-    function resetNetwork() {
-      if (net.mqtt) {
-        try {
-          if (net.role === 'host' && net.mqtt.connected && net.roomCode) {
-            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/all`, JSON.stringify({ type: 'hostOffline' }), { qos: 0 });
-          } else if (net.role === 'guest' && net.mqtt.connected && net.roomCode) {
-            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/to_host`, JSON.stringify({ fromId: net.myPeerId, type: 'leave' }), { qos: 0 });
-          }
-          net.mqtt.end(true);
-        } catch (e) {}
-        net.mqtt = null;
+    function resetNetwork(sendExplicitLeave = false) {
+      net.manualClose = true;
+      if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
+      if (net.pingTimer) { clearInterval(net.pingTimer); net.pingTimer = null; }
+      if (sendExplicitLeave && net.ws && net.ws.readyState === WebSocket.OPEN && net.roomCode) {
+        wsSend({ type: 'explicitLeave' });
       }
-      if (net.hostConn) { net.hostConn.open = false; net.hostConn = null; }
-      net.guestConns.clear();
-      net.spectatorConns.clear();
+      if (net.ws) {
+        try { net.ws.onclose = null; net.ws.onerror = null; net.ws.onmessage = null; net.ws.close(); } catch (e) {}
+        net.ws = null;
+      }
       net.role = null;
       net.roomCode = '';
-      net.myPeerId = '';
       net.myPlayerIdx = 0;
       net.joinedOnce = false;
       net.lobbyPlayers = [];
     }
 
-    function genRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let code = '';
-      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-      return code;
+    function openCloudSocket(onOpenAction) {
+      if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
+      if (net.pingTimer) { clearInterval(net.pingTimer); net.pingTimer = null; }
+      if (net.ws) {
+        try { net.ws.onclose = null; net.ws.onerror = null; net.ws.onmessage = null; net.ws.close(); } catch (e) {}
+        net.ws = null;
+      }
+      net.manualClose = false;
+      const ws = new WebSocket(getWsUrl());
+      net.ws = ws;
+
+      ws.onopen = () => {
+        if (net.pingTimer) clearInterval(net.pingTimer);
+        net.pingTimer = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) wsSend({ type: 'ping' });
+        }, 20000);
+        if (typeof onOpenAction === 'function') onOpenAction();
+      };
+
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        if (!msg || msg.type === 'pong') return;
+        handleCloudReceive(msg);
+      };
+
+      ws.onclose = () => {
+        if (net.pingTimer) { clearInterval(net.pingTimer); net.pingTimer = null; }
+        if (!net.manualClose && net.roomCode && state.mode === 'online') {
+          if (net.reconnectTimer) clearTimeout(net.reconnectTimer);
+          net.reconnectTimer = setTimeout(() => {
+            if (!net.manualClose && net.roomCode && (!net.ws || net.ws.readyState !== WebSocket.OPEN)) {
+              openCloudSocket(() => {
+                wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId });
+              });
+            }
+          }, 1500);
+        }
+      };
+
+      ws.onerror = () => {
+        if (!net.joinedOnce) {
+          el.btnCreateRoom.disabled = false;
+          el.btnJoinRoom.disabled = false;
+          setOnlineStatus('正在连接云服务器（首次唤醒可能需要稍等几秒），请重试...', 'amber');
+        }
+      };
     }
 
     // ===================== GAME STATE =====================
@@ -1197,23 +1239,15 @@
     function sendChatText(raw) {
       const text = String(raw || '').trim();
       if (!text) return;
-      if (state.mode === 'online' && net.role === 'guest') {
-        const myP = net.myPlayerIdx >= 0 ? state.players[net.myPlayerIdx] : null;
-        const senderName = myP ? myP.name : (net.myName || '我');
-        if (net.hostConn && net.hostConn.open) {
-          appendChatMessage(senderName, text);
-          net.hostConn.send({ type: 'chat', text, senderName });
-        } else {
-          showToast('连接已断开，消息发送失败，请重连房间', 'rose');
+      if (state.mode === 'online') {
+        if (!wsSend({ type: 'chat', text })) {
+          showToast('正在重连服务器，请稍后再发...', 'amber');
         }
         return;
       }
-      const myPlayer = state.players[state.mode === 'online' ? 0 : (state.mode === 'pnp' ? Math.max(0, state.turnIdx) : 0)];
+      const myPlayer = state.players[state.mode === 'pnp' ? Math.max(0, state.turnIdx) : 0];
       const sender = myPlayer ? myPlayer.name : (net.myName || '玩家');
       appendChatMessage(sender, text);
-      if (state.mode === 'online' && net.role === 'host') {
-        hostSendAll({ type: 'chatMsg', sender, text });
-      }
     }
 
     function renderChatMessages() {
@@ -1255,19 +1289,14 @@
     function sendThrowProp(toIdx, propId) {
       el.propModal.classList.add('hidden');
       if (!PROPS_CATALOG[propId] || !state.players[toIdx]) return;
-      if (state.mode === 'online' && net.role === 'guest') {
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'throwProp', toIdx, propId });
-        }
+      if (state.mode === 'online') {
+        wsSend({ type: 'throwProp', toIdx, propId });
         return;
       }
-      const fromIdx = state.mode === 'online' ? 0 : (state.mode === 'ai' ? 0 : Math.max(0, state.turnIdx));
+      const fromIdx = state.mode === 'ai' ? 0 : Math.max(0, state.turnIdx);
       const fromName = state.players[fromIdx]?.name || '观众';
       const toName = state.players[toIdx].name;
       playPropAnimation(fromIdx, fromName, toIdx, toName, propId);
-      if (state.mode === 'online' && net.role === 'host') {
-        hostSendAll({ type: 'throwProp', fromIdx, fromName, toIdx, toName, propId });
-      }
     }
 
     function getVisualSeatPercent(playerIdx) {
@@ -1324,10 +1353,7 @@
       }, 530);
     }
 
-    function hostSendAll(payload) {
-      if (net.role !== 'host' || !net.mqtt || !net.mqtt.connected) return;
-      net.mqtt.publish(`${roomTopicBase(net.roomCode)}/all`, JSON.stringify(payload), { qos: 0 });
-    }
+    function hostSendAll() {}
 
     // ===================== HAND HISTORY & PRO STATS =====================
     function logHandAction(text) {
@@ -1396,416 +1422,67 @@
 
     // ===================== HOST-AS-SERVER WSS RELAY LOGIC =====================
     function createHostRoom() {
-      if (typeof mqtt === 'undefined') {
-        setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
-        return;
-      }
-      resetNetwork();
       const hostName = el.hostNameInput.value.trim() || '房主';
-      const code = genRoomCode();
-      const clientId = genClientId();
-      net.role = 'host';
-      net.roomCode = code;
-      net.myPeerId = clientId;
+      resetNetwork(false);
+      state.mode = 'online';
       net.myName = hostName;
-      net.myPlayerIdx = 0;
-      setOnlineStatus('正在通过加密 WebSocket 通道创建房主主机（全网 5G/WiFi 通用）...', 'amber');
+      net.myPeerId = getStableClientId();
       el.btnCreateRoom.disabled = true;
+      setOnlineStatus('正在连接专属云服务器并创建房间...', 'sky');
 
-      const base = roomTopicBase(code);
-      let openedOnce = false;
-      const client = mqtt.connect(MQTT_BROKER_URL, {
-        clientId,
-        clean: true,
-        keepalive: 25,
-        reconnectPeriod: 1500,
-        connectTimeout: 10000,
-        will: {
-          topic: `${base}/all`,
-          payload: JSON.stringify({ type: 'hostOffline' }),
-          qos: 0,
-          retain: false
-        }
-      });
-      net.mqtt = client;
-
-      client.on('connect', () => {
-        client.subscribe(`${base}/to_host`, { qos: 0 }, (err) => {
-          if (err) {
-            el.btnCreateRoom.disabled = false;
-            setOnlineStatus('订阅房间频道失败，请点击重试。', 'rose');
-            return;
-          }
-          if (!openedOnce) {
-            openedOnce = true;
-            net.lobbyPlayers = [{ peerId: clientId, name: hostName, isHost: true, isAI: false }];
-            el.btnCreateRoom.disabled = false;
-            el.onlineStatusBar.classList.add('hidden');
-            try { history.replaceState(null, '', `?room=${code}`); } catch (e) {}
-            showWaitingRoom();
-            showToast(`房间 ${code} 已创建（全网 WebSocket 通道，5G/WiFi/全设备秒连）！`, 'emerald');
-          } else {
-            showToast('房主主机网络已自动恢复在线', 'emerald');
-          }
-        });
-      });
-
-      client.on('message', (topic, rawBuf) => {
-        if (topic !== `${base}/to_host`) return;
-        let msg;
-        try { msg = JSON.parse(rawBuf.toString()); } catch (e) { return; }
-        const fromId = msg.fromId;
-        if (!fromId || fromId === net.myPeerId) return;
-        if (msg.type === 'leave') {
-          handleGuestDisconnect(fromId);
-          return;
-        }
-        let conn = net.guestConns.get(fromId) || (net.spectatorConns.get(fromId)?.conn) || makeHostToGuestConn(fromId);
-        handleHostReceive(conn, msg);
-      });
-
-      client.on('error', () => {
-        if (!openedOnce) {
-          el.btnCreateRoom.disabled = false;
-          setOnlineStatus('连接联机通道失败，请检查网络后重试。', 'rose');
-        }
+      openCloudSocket(() => {
+        wsSend({ type: 'createRoom', name: hostName, clientId: net.myPeerId });
       });
     }
 
     function joinHostRoom(overrideCode = null, overrideName = null) {
-      if (typeof mqtt === 'undefined') {
-        setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
-        return;
-      }
       const code = (overrideCode || el.joinRoomInput.value).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       const guestName = (overrideName || el.guestNameInput.value).trim() || `玩家${Math.floor(100 + Math.random() * 899)}`;
       if (!code || code.length < 4) {
-        setOnlineStatus('请输入正确的房间号（由房主提供）。', 'rose');
+        setOnlineStatus('请输入正确的房间号（由房主提供）', 'rose');
         return;
       }
-
-      resetNetwork();
-      const clientId = genClientId();
-      net.role = 'guest';
+      resetNetwork(false);
+      state.mode = 'online';
       net.roomCode = code;
-      net.myPeerId = clientId;
       net.myName = guestName;
-      net.joinedOnce = false;
-      setOnlineStatus(`正在通过加密 WebSocket 通道连接房间 ${code}...`, 'amber');
+      net.myPeerId = getStableClientId();
       el.btnJoinRoom.disabled = true;
+      setOnlineStatus(`正在连接专属云服务器并进入房间 ${code}...`, 'sky');
 
-      const base = roomTopicBase(code);
-      const myPrivateTopic = `${base}/c/${clientId}`;
-      const broadcastTopic = `${base}/all`;
-      const hostTopic = `${base}/to_host`;
-
-      const client = mqtt.connect(MQTT_BROKER_URL, {
-        clientId,
-        clean: true,
-        keepalive: 25,
-        reconnectPeriod: 1500,
-        connectTimeout: 10000,
-        will: {
-          topic: hostTopic,
-          payload: JSON.stringify({ fromId: clientId, type: 'leave' }),
-          qos: 0,
-          retain: false
-        }
-      });
-      net.mqtt = client;
-
-      net.hostConn = {
-        open: false,
-        send(payload) {
-          if (net.mqtt && net.mqtt.connected) {
-            net.mqtt.publish(hostTopic, JSON.stringify({ ...payload, fromId: net.myPeerId }), { qos: 0 });
-          }
-        },
-        close() { this.open = false; }
-      };
-
-      let replyTimer = null;
-
-      client.on('connect', () => {
-        net.hostConn.open = true;
-        client.subscribe([myPrivateTopic, broadcastTopic], { qos: 0 }, (err) => {
-          if (err) {
-            el.btnJoinRoom.disabled = false;
-            setOnlineStatus('加入频道失败，请重试。', 'rose');
-            return;
-          }
-          saveSession(code, guestName);
-          net.hostConn.send({ type: 'join', name: guestName });
-
-          if (!net.joinedOnce) {
-            clearTimeout(replyTimer);
-            replyTimer = setTimeout(() => {
-              if (!net.joinedOnce && net.role === 'guest') {
-                el.btnJoinRoom.disabled = false;
-                setOnlineStatus(`未收到房间 ${code} 房主回应：请确认房间号无误且房主浏览器页面处于打开状态。`, 'rose');
-              }
-            }, 10000);
-          }
-        });
-      });
-
-      client.on('message', (topic, rawBuf) => {
-        if (topic !== myPrivateTopic && topic !== broadcastTopic) return;
-        let msg;
-        try { msg = JSON.parse(rawBuf.toString()); } catch (e) { return; }
-        if (msg.excludePeerId && msg.excludePeerId === net.myPeerId) return;
-        if (msg.type === 'lobbyState' || msg.type === 'gameState') {
-          net.joinedOnce = true;
-          clearTimeout(replyTimer);
-        }
-        if (msg.type === 'hostOffline') {
-          showToast('房主主机暂时离线，房主切回页面后将自动恢复', 'rose');
-          return;
-        }
-        handleGuestReceive(msg);
-      });
-
-      client.on('error', () => {
-        if (!net.joinedOnce) {
-          el.btnJoinRoom.disabled = false;
-          setOnlineStatus('连接联机通道失败，请检查网络后重试。', 'rose');
-        }
+      openCloudSocket(() => {
+        wsSend({ type: 'joinRoom', roomCode: code, name: guestName, clientId: net.myPeerId });
       });
     }
 
-    function handleHostReceive(conn, msg) {
-      if (!msg || typeof msg !== 'object') return;
+    function hostBroadcastToast(msg, tone = 'amber') { showToast(msg, tone); }
+    function hostBroadcastSfx(sound) { SoundFX.play(sound); }
+    function broadcastLobbyState() {}
+    function broadcastGameState() {}
+    function broadcastChampion() {}
 
-      if (msg.type === 'join') {
-        const cleanName = String(msg.name || '').trim().slice(0, 10) || `玩家${net.lobbyPlayers.length + 1}`;
-
-        // Reconnect Mid-Game Check: ALWAYS match existing non-AI non-host seat by nickname even if old socket hasn't timed out yet!
-        if (!el.gameView.classList.contains('hidden')) {
-          const seat = state.players.find(p => p.name === cleanName && !p.isAI && !p.isHost);
-          if (seat) {
-            const oldPeerId = seat.peerId;
-            if (oldPeerId && oldPeerId !== conn.peer && net.guestConns.has(oldPeerId)) {
-              const oldConn = net.guestConns.get(oldPeerId);
-              net.guestConns.delete(oldPeerId);
-              try { oldConn.close(); } catch (e) {}
-            }
-            seat.peerId = conn.peer;
-            seat.disconnected = false;
-            net.guestConns.set(conn.peer, conn);
-
-            if (!seat.eliminated) {
-              seat.lastAction = '已重连';
-              if (state.turnIdx === seat.id) {
-                if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
-                state.turnSecondsLeft = Math.max(state.turnSecondsLeft, 30);
-              }
-            }
-            hostBroadcastToast(seat.eliminated ? `👁 ${seat.name} 重连回到牌桌观战！` : `🎉 ${seat.name} 已断线重连回到原座位，可继续操作！`, 'emerald');
-            conn.send({ type: 'syncExtras', chatMessages: state.chatMessages, handHistory: state.handHistory });
-            broadcastGameState();
-            renderAll();
-            return;
-          }
-          // Allow anyone else joining mid-game to enter as a Spectator!
-          net.spectatorConns.set(conn.peer, { conn, name: cleanName });
-          hostBroadcastToast(`👁 ${cleanName} 进入牌桌观战！`, 'sky');
-          conn.send({ type: 'syncExtras', chatMessages: state.chatMessages, handHistory: state.handHistory });
-          broadcastGameState();
-          return;
-        }
-
-        if (net.lobbyPlayers.length >= 8) {
-          conn.send({ type: 'rejected', reason: '房间已满（最多支持 8 人）。' });
-          return;
-        }
-        if (net.lobbyPlayers.some(p => p.name === cleanName)) {
-          conn.send({ type: 'rejected', reason: `昵称「${cleanName}」已被占用，请换一个昵称。` });
-          return;
-        }
-        net.guestConns.set(conn.peer, conn);
-        net.lobbyPlayers.push({ peerId: conn.peer, name: cleanName, isHost: false, isAI: false });
-        renderWaitingRoom();
-        broadcastLobbyState();
-        showToast(`${cleanName} 加入了房间`, 'emerald');
-      } else if (msg.type === 'action') {
-        if (state.mode !== 'online' || net.role !== 'host' || state.handOver) return;
-        const idx = state.players.findIndex(p => p.peerId === conn.peer);
-        if (idx === -1 || idx !== state.turnIdx) return;
-        performAction(idx, msg.actionType, msg.amount);
-      } else if (msg.type === 'chat') {
-        const p = state.players.find(pl => pl.peerId === conn.peer)
-          || net.lobbyPlayers.find(pl => pl.peerId === conn.peer)
-          || net.spectatorConns.get(conn.peer);
-        const sender = p ? p.name : String(msg.senderName || '玩家').slice(0, 12);
-        const cleanText = String(msg.text || '').slice(0, 80);
-        appendChatMessage(sender, cleanText);
-        hostSendAll({ type: 'chatMsg', sender, text: cleanText, excludePeerId: conn.peer });
-      } else if (msg.type === 'throwProp') {
-        if (!PROPS_CATALOG[msg.propId] || !state.players[msg.toIdx]) return;
-        const fromIdx = state.players.findIndex(pl => pl.peerId === conn.peer);
-        const spec = net.spectatorConns.get(conn.peer);
-        const fromName = fromIdx >= 0 ? state.players[fromIdx].name : (spec ? spec.name : '观众');
-        const toName = state.players[msg.toIdx].name;
-        playPropAnimation(fromIdx, fromName, msg.toIdx, toName, msg.propId);
-        hostSendAll({ type: 'throwProp', fromIdx, fromName, toIdx: msg.toIdx, toName, propId: msg.propId });
-      } else if (msg.type === 'runItVote') {
-        const idx = state.players.findIndex(p => p.peerId === conn.peer);
-        if (idx !== -1) submitRunItVote(idx, msg.choice);
-      } else if (msg.type === 'showCards') {
-        const idx = state.players.findIndex(p => p.peerId === conn.peer);
-        if (idx !== -1) applyShowCardsChoice(idx, msg.indices);
-      }
-    }
-
-    function handleGuestDisconnect(peerId) {
-      if (net.role !== 'host') return;
-      net.guestConns.delete(peerId);
-      if (net.spectatorConns.has(peerId)) {
-        net.spectatorConns.delete(peerId);
-        return;
-      }
-
-      if (el.gameView.classList.contains('hidden')) {
-        const idx = net.lobbyPlayers.findIndex(p => p.peerId === peerId);
-        if (idx > 0) {
-          const left = net.lobbyPlayers.splice(idx, 1)[0];
-          renderWaitingRoom();
-          broadcastLobbyState();
-          showToast(`${left.name} 离开了房间`, 'rose');
-        }
-        return;
-      }
-
-      // Mid-game disconnect: preserve seat & chips for reconnection!
-      const pIdx = state.players.findIndex(p => p.peerId === peerId);
-      if (pIdx !== -1 && !state.players[pIdx].eliminated) {
-        const p = state.players[pIdx];
-        p.disconnected = true;
-        p.lastAction = '已断线(保留座位)';
-        hostBroadcastToast(`${p.name} 暂时断线，已保留原座位与筹码（可用原昵称重连）`, 'amber');
-        if (!state.handOver && state.turnIdx === pIdx) {
-          performAction(pIdx, 'fold');
-        } else {
-          broadcastGameState();
-          renderAll();
-        }
-      }
-    }
-
-    function broadcastLobbyState() {
-      if (net.role !== 'host') return;
-      const payload = { type: 'lobbyState', roomCode: net.roomCode, players: net.lobbyPlayers };
-      hostSendAll(payload);
-    }
-
-    function hostBroadcastToast(msg, tone = 'amber') {
-      showToast(msg, tone);
-      if (net.role === 'host') hostSendAll({ type: 'toast', msg, tone });
-    }
-
-    function hostBroadcastSfx(sound) {
-      SoundFX.play(sound);
-      if (net.role === 'host') hostSendAll({ type: 'sfx', sound });
-    }
-
-    function broadcastGameState() {
-      if (state.mode !== 'online' || net.role !== 'host') return;
-      const showAll = state.phase === 'showdown' && state.players.filter(p => !p.eliminated && !p.folded).length > 1;
-      const runoutReveal = state.runItPrompt.active || state.community2.length > 0;
-
-      const recipients = [];
-      for (const [peerId, conn] of net.guestConns.entries()) {
-        if (conn.open) recipients.push({ conn, myIdx: state.players.findIndex(p => p.peerId === peerId) });
-      }
-      for (const sObj of net.spectatorConns.values()) {
-        if (sObj.conn.open) recipients.push({ conn: sObj.conn, myIdx: -1 });
-      }
-
-      for (const { conn, myIdx } of recipients) {
-        const sanitizedPlayers = state.players.map((p, idx) => {
-          const rev = p.revealedCardIndices || [];
-          const cards = p.cards.map((c, ci) => {
-            if (idx === myIdx) return c;
-            if ((showAll || runoutReveal) && !p.folded && !p.eliminated) return c;
-            if (rev.includes(ci)) return c;
-            return null;
-          });
-          return {
-            id: p.id,
-            name: p.name,
-            isHost: p.isHost,
-            isAI: p.isAI,
-            chips: p.chips,
-            bet: p.bet,
-            totalContributed: p.totalContributed,
-            folded: p.folded,
-            allIn: p.allIn,
-            eliminated: p.eliminated,
-            disconnected: p.disconnected,
-            lastAction: p.lastAction,
-            revealedCardIndices: rev,
-            stats: p.stats,
-            cards
-          };
-        });
-
-        conn.send({
-          type: 'gameState',
-          myIdx,
-          roomCode: net.roomCode,
-          phase: state.phase,
-          handNumber: state.handNumber,
-          dealerIdx: state.dealerIdx,
-          sbIdx: state.sbIdx,
-          bbIdx: state.bbIdx,
-          turnIdx: state.turnIdx,
-          turnSecondsLeft: state.turnSecondsLeft,
-          currentBet: state.currentBet,
-          minRaise: state.minRaise,
-          blindLevel: state.blindLevel,
-          sb: state.sb,
-          bb: state.bb,
-          blindSecondsLeft: state.blindSecondsLeft,
-          community: state.community,
-          community2: state.community2,
-          handOver: state.handOver,
-          tournamentOver: state.tournamentOver,
-          winnerIds: state.winnerIds,
-          winningCardIds: [...state.winningCardIds],
-          tableMessage: state.tableMessage,
-          runItPrompt: state.runItPrompt,
-          showCardOffer: state.showCardOffer,
-          handHistory: state.handHistory,
-          players: sanitizedPlayers
-        });
-      }
-    }
-
-    function broadcastChampion(champion, standings) {
-      if (state.mode !== 'online' || net.role !== 'host') return;
-      const payload = {
-        type: 'champion',
-        champion: champion ? { name: champion.name, chips: champion.chips } : null,
-        handNumber: state.handNumber,
-        sb: state.sb,
-        bb: state.bb,
-        standings: standings.map(p => ({ name: p.name, chips: p.chips }))
-      };
-      for (const conn of net.guestConns.values()) if (conn.open) conn.send(payload);
-    }
-
-    function handleGuestReceive(msg) {
+    function handleCloudReceive(msg) {
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'rejected') {
+        el.btnCreateRoom.disabled = false;
         el.btnJoinRoom.disabled = false;
         setOnlineStatus(msg.reason || '无法加入该房间', 'rose');
-        resetNetwork();
+        resetNetwork(false);
       } else if (msg.type === 'lobbyState') {
+        net.joinedOnce = true;
+        el.btnCreateRoom.disabled = false;
         el.btnJoinRoom.disabled = false;
         el.onlineStatusBar.classList.add('hidden');
         net.roomCode = msg.roomCode;
-        net.lobbyPlayers = msg.players;
+        net.role = msg.role || net.role || 'guest';
+        net.lobbyPlayers = msg.players || [];
+        saveSession(net.roomCode, net.myName);
+        if (!el.gameView.classList.contains('hidden')) {
+          el.gameView.classList.add('hidden');
+          el.championModal.classList.add('hidden');
+          el.lobbyView.classList.remove('hidden');
+        }
         showWaitingRoom();
       } else if (msg.type === 'toast') {
         showToast(msg.msg, msg.tone);
@@ -1832,7 +1509,14 @@
         updateHeaderStats();
         updateTurnTimerUI();
       } else if (msg.type === 'gameState') {
+        net.joinedOnce = true;
+        el.btnCreateRoom.disabled = false;
+        el.btnJoinRoom.disabled = false;
+        net.roomCode = msg.roomCode || net.roomCode;
+        net.role = msg.role || net.role || 'guest';
         net.myPlayerIdx = msg.myIdx;
+        saveSession(net.roomCode, net.myName);
+
         state.phase = msg.phase;
         state.handNumber = msg.handNumber;
         state.dealerIdx = msg.dealerIdx;
@@ -1861,7 +1545,11 @@
         if (!el.lobbyView.classList.contains('hidden')) {
           enterGameViewUI(true, `房号 ${net.roomCode}`);
         }
-        el.btnNextHand.classList.add('hidden');
+        if (net.role === 'host' && state.handOver && !state.tournamentOver) {
+          el.btnNextHand.classList.remove('hidden');
+        } else {
+          el.btnNextHand.classList.add('hidden');
+        }
         renderAll();
       } else if (msg.type === 'champion') {
         showChampionModal(msg.champion, msg.standings, msg.handNumber, msg.sb, msg.bb);
@@ -1874,8 +1562,8 @@
       el.onlineWaitingBox.classList.remove('hidden');
       el.waitRoomCode.textContent = net.roomCode;
       el.waitRoleLabel.textContent = net.role === 'host'
-        ? '👑 你是主机（发完链接请切回本页保持前台，否则苹果手机会冻结后台连接）'
-        : '🎮 已连接至房主主机';
+        ? '👑 你是房主（云端托管运行，你和好友切去回微信都保留座位）'
+        : '🎮 已连接至云服务器（切去回微信也会保留座位）';
       el.hostWaitControls.classList.toggle('hidden', net.role !== 'host');
       el.guestWaitNotice.classList.toggle('hidden', net.role !== 'guest');
       renderWaitingRoom();
@@ -1889,11 +1577,12 @@
         const card = document.createElement('div');
         if (p) {
           card.className = 'px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-between gap-1 text-xs';
-          const badge = p.isHost ? '👑' : p.isAI ? '🤖' : '🟢';
+          const badge = p.isHost ? '👑' : p.isAI ? '🤖' : (p.disconnected ? '🌙' : '🟢');
+          const awayTag = p.disconnected ? '<span class="text-[10px] text-amber-400 ml-1">(暂离)</span>' : '';
           const removeBtn = (net.role === 'host' && !p.isHost)
             ? `<button data-rm="${i}" class="rm-player-btn text-slate-500 hover:text-rose-400 font-bold ml-1" title="移除">✕</button>`
             : '';
-          card.innerHTML = `<span class="truncate font-semibold text-white">${badge} ${escapeHtml(p.name)}</span>${removeBtn}`;
+          card.innerHTML = `<span class="truncate font-semibold text-white">${badge} ${escapeHtml(p.name)}${awayTag}</span>${removeBtn}`;
         } else {
           card.className = 'px-2.5 py-2 rounded-lg bg-slate-950/50 border border-dashed border-slate-800 text-[11px] text-slate-600 text-center';
           card.textContent = `空位 ${i + 1}`;
@@ -1913,15 +1602,7 @@
             const idx = Number(btn.dataset.rm);
             const target = net.lobbyPlayers[idx];
             if (!target || target.isHost) return;
-            if (target.peerId && net.guestConns.has(target.peerId)) {
-              const c = net.guestConns.get(target.peerId);
-              c.send({ type: 'rejected', reason: '房主已将你移出房间。' });
-              c.close();
-              net.guestConns.delete(target.peerId);
-            }
-            net.lobbyPlayers.splice(idx, 1);
-            renderWaitingRoom();
-            broadcastLobbyState();
+            wsSend({ type: 'removeLobbyPlayer', targetPeerId: target.peerId });
           });
         });
       }
@@ -2333,11 +2014,9 @@
     }
 
     function submitPlayerAction(type, targetTotalBet = 0) {
-      if (state.mode === 'online' && net.role === 'guest') {
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'action', actionType: type, amount: targetTotalBet });
-        } else {
-          showToast('与房主连接已断开，请退出大厅点「一键重连」回到原座位', 'rose');
+      if (state.mode === 'online') {
+        if (!wsSend({ type: 'action', actionType: type, amount: targetTotalBet })) {
+          showToast('正在重连服务器，请稍后再点击操作...', 'amber');
         }
         return;
       }
@@ -2461,10 +2140,8 @@
 
     // Feature 3: Run It Once / Twice Voting & Execution
     function submitRunItVote(playerIdx, choice) {
-      if (state.mode === 'online' && net.role === 'guest') {
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'runItVote', choice });
-        }
+      if (state.mode === 'online') {
+        wsSend({ type: 'runItVote', choice });
         return;
       }
       if (!state.runItPrompt.active) return;
@@ -2527,10 +2204,8 @@
     }
 
     function applyShowCardsChoice(playerIdx, indices) {
-      if (state.mode === 'online' && net.role === 'guest') {
-        if (net.hostConn && net.hostConn.open) {
-          net.hostConn.send({ type: 'showCards', indices });
-        }
+      if (state.mode === 'online') {
+        wsSend({ type: 'showCards', indices });
         return;
       }
       if (!state.showCardOffer.active || state.showCardOffer.winnerId !== playerIdx) return;
@@ -3034,7 +2709,8 @@
       showToast(isHttp ? '已复制房间邀请链接！发给好友即可直接加入' : `已复制房间号 ${net.roomCode}`, 'emerald');
     });
     el.btnLeaveRoom.addEventListener('click', () => {
-      resetNetwork();
+      resetNetwork(true);
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       el.onlineWaitingBox.classList.add('hidden');
       el.onlineSetupBox.classList.remove('hidden');
       el.onlineStatusBar.classList.add('hidden');
@@ -3042,16 +2718,11 @@
     });
     el.btnAddBot.addEventListener('click', () => {
       if (net.role !== 'host' || net.lobbyPlayers.length >= 8) return;
-      const botNames = ['高进', '陈刀仔', '龙五', '海棠', '阿星', '大傻', '赌圣'];
-      const used = new Set(net.lobbyPlayers.map(p => p.name));
-      const pick = botNames.find(n => !used.has(n)) || `AI-${net.lobbyPlayers.length}`;
-      net.lobbyPlayers.push({ peerId: null, name: pick, isHost: false, isAI: true });
-      renderWaitingRoom();
-      broadcastLobbyState();
+      wsSend({ type: 'addBot' });
     });
     el.btnHostStart.addEventListener('click', () => {
       if (net.role !== 'host' || net.lobbyPlayers.length < 2) return;
-      startTournament(true);
+      wsSend({ type: 'startGame' });
     });
 
     el.btnStartGame.addEventListener('click', () => startTournament(false));
@@ -3169,7 +2840,10 @@
     });
     document.getElementById('btn-close-stats').addEventListener('click', () => el.statsModal.classList.add('hidden'));
 
-    el.btnNextHand.addEventListener('click', startNewHand);
+    el.btnNextHand.addEventListener('click', () => {
+      if (state.mode === 'online') wsSend({ type: 'nextHand' });
+      else startNewHand();
+    });
 
     el.btnRevealHand.addEventListener('click', () => {
       state.privacyLocked = false;
@@ -3189,8 +2863,8 @@
     });
 
     el.btnBackLobby.addEventListener('click', () => {
-      el.exitModalDesc.textContent = (state.mode === 'online' && net.role === 'host')
-        ? '你是房主主机，退出将解散当前联机牌桌并断开所有好友连接。'
+      el.exitModalDesc.textContent = state.mode === 'online'
+        ? '牌局仍在云服务器继续运行，你的座位和筹码会被保留，随时可凭原昵称和房间号回来继续打。'
         : '当前牌局进度和筹码将被清空并返回大厅。';
       el.exitModal.classList.remove('hidden');
     });
@@ -3228,10 +2902,14 @@
       checkReconnectBanner();
     }
 
-    // Auto-resume MQTT WebSocket when returning from WeChat on iOS/Android
+    // Auto-resume Cloud WebSocket when returning from WeChat on iOS/Android
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && net.mqtt && !net.mqtt.connected) {
-        try { net.mqtt.reconnect(); } catch (e) {}
+      if (!document.hidden && state.mode === 'online' && net.roomCode && !net.manualClose) {
+        if (!net.ws || net.ws.readyState !== WebSocket.OPEN) {
+          openCloudSocket(() => {
+            wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId });
+          });
+        }
       }
     });
 
