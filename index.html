@@ -557,23 +557,31 @@
       </div>
     </div>
 
-    <!-- Triton AI GTO/EV Coach Banner -->
+    <!-- Triton AI GTO/EV Coach & God-View Pro Commentary Banner -->
     <div id="triton-coach-bar" class="hidden w-full bg-gradient-to-r from-slate-900/95 via-amber-950/45 to-slate-900/95 border border-amber-400/50 rounded-xl px-3 py-2.5 shadow-lg space-y-1.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0">🧠 AI 最优建议</span>
+          <span id="coach-mode-tag" class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0">🧠 AI 最优建议</span>
           <span id="coach-action-badge" class="text-xs sm:text-sm font-extrabold text-amber-300 truncate">分析牌面中...</span>
           <span id="coach-pos-pill" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300">BTN</span>
         </div>
         <button id="btn-apply-coach" class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] shadow transition shrink-0">⚡ 采纳建议</button>
       </div>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-mono text-slate-300">
+      <div id="coach-metrics-row" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-mono text-slate-300">
         <span>胜率: <strong id="coach-equity" class="text-emerald-400">--%</strong></span>
         <span>底池赔率: <strong id="coach-pot-odds" class="text-sky-300">--%</strong></span>
         <span>SPR: <strong id="coach-spr" class="text-purple-300">--</strong></span>
         <span>估算 EV: <strong id="coach-ev" class="text-amber-300">--</strong></span>
       </div>
       <div id="coach-reason" class="text-[11px] sm:text-xs text-slate-200 leading-snug">等待轮到你行动，实时计算 GTO 与对手剥削策略...</div>
+      <!-- Detailed 4-Part Pro Action Breakdown (Shown in God-View after folding or when observing AI moves) -->
+      <div id="pro-commentary-box" class="hidden rounded-lg bg-slate-950/85 border border-sky-500/35 px-2.5 py-2 space-y-1 text-[11px] sm:text-xs leading-snug">
+        <div id="pro-comm-headline" class="font-extrabold text-sky-300"></div>
+        <div class="text-slate-200"><span class="text-amber-300 font-bold">🎯 操作：</span><span id="pro-comm-move"></span></div>
+        <div class="text-slate-200"><span class="text-sky-300 font-bold">🧠 目的：</span><span id="pro-comm-purpose"></span></div>
+        <div class="text-slate-200"><span class="text-emerald-300 font-bold">💰 收益：</span><span id="pro-comm-reward"></span></div>
+        <div class="text-slate-200"><span class="text-rose-300 font-bold">⚠️ 风险：</span><span id="pro-comm-risk"></span></div>
+      </div>
     </div>
 
     <!-- Spectator Mode Banner -->
@@ -1296,7 +1304,8 @@
       preflopRaiseCount: 0,
       streetBetCount: 0,
       humanTelemetry: { facedBet: 0, foldedToBet: 0, raises: 0, calls: 0 },
-      currentCoachAdvice: null
+      currentCoachAdvice: null,
+      lastProAnalysis: null
     };
 
     // ===================== DOM REFERENCES =====================
@@ -1337,6 +1346,14 @@
       coachSpr: document.getElementById('coach-spr'),
       coachEv: document.getElementById('coach-ev'),
       coachReason: document.getElementById('coach-reason'),
+      coachModeTag: document.getElementById('coach-mode-tag'),
+      coachMetricsRow: document.getElementById('coach-metrics-row'),
+      proCommentaryBox: document.getElementById('pro-commentary-box'),
+      proCommHeadline: document.getElementById('pro-comm-headline'),
+      proCommMove: document.getElementById('pro-comm-move'),
+      proCommPurpose: document.getElementById('pro-comm-purpose'),
+      proCommReward: document.getElementById('pro-comm-reward'),
+      proCommRisk: document.getElementById('pro-comm-risk'),
       reconnectBanner: document.getElementById('reconnect-banner'),
       reconnectText: document.getElementById('reconnect-text'),
       btnQuickReconnect: document.getElementById('btn-quick-reconnect'),
@@ -2334,6 +2351,7 @@
       state.preflopRaiseCount = 0;
       state.streetBetCount = 0;
       state.currentCoachAdvice = null;
+      state.lastProAnalysis = null;
       state.handOver = false;
       state.winnerIds = [];
       state.winningCardIds = new Set();
@@ -2519,6 +2537,13 @@
         hostBroadcastSfx('chip');
       }
 
+      if (state.mode === 'triton' && p.isAI) {
+        recordProActionAnalysis(idx, type, toCall);
+        if (type === 'raise' || type === 'allin' || type === 'call') {
+          showToast(`⚡ ${p.name}（${getSeatPositionLabel(idx)}）：${p.lastAction}`, type === 'allin' ? 'rose' : (type === 'raise' ? 'amber' : 'sky'));
+        }
+      }
+
       state.privacyLocked = false;
       state.privacyTargetIdx = -1;
 
@@ -2578,7 +2603,7 @@
         state.tableMessage = `${PHASE_NAMES[state.phase]} · 玩家全下，自动发公共牌...`;
         broadcastGameState();
         renderAll();
-        state.aiTimerId = setTimeout(() => dealNextStreetOnce(), 950);
+        state.aiTimerId = setTimeout(() => dealNextStreetOnce(), state.mode === 'triton' ? 1600 : 950);
         return;
       }
 
@@ -2819,7 +2844,9 @@
 
       if (p.isAI) {
         renderAll();
-        state.aiTimerId = setTimeout(() => runAIDecision(p.id), 620);
+        const tritonGodView = state.mode === 'triton' && state.players[0] && (state.players[0].folded || state.players[0].eliminated);
+        const aiDelay = state.mode === 'triton' ? (tritonGodView ? 2600 : 2000) : 620;
+        state.aiTimerId = setTimeout(() => runAIDecision(p.id), aiDelay);
       } else if (state.mode === 'pnp') {
         state.privacyLocked = true;
         state.privacyTargetIdx = p.id;
@@ -3195,6 +3222,163 @@
         sprText: spr.toFixed(1),
         evText: `${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)}`,
         reason
+      };
+    }
+
+    function recordProActionAnalysis(idx, type, toCallBefore) {
+      const p = state.players[idx];
+      if (!p) return;
+      const pos = getSeatPositionLabel(idx);
+      const pot = Math.max(state.bb, totalPot());
+      const pf = evaluatePreflopProfile(p.cards);
+      const info = analyzeBoardAndHand(p.cards, state.community);
+      const isPFA = state.preflopAggressorIdx === idx;
+      const holeText = p.cards.length === 2 ? p.cards.map(fmtCardText).join(' ') : '';
+      const phaseLbl = PHASE_NAMES[state.phase] || state.phase;
+      const actionText = p.lastAction || type;
+
+      let move = '', purpose = '', reward = '', risk = '';
+      let purposeHidden = '';
+
+      if (state.phase === 'preflop') {
+        if (type === 'fold') {
+          move = '翻前果断弃牌 (Fold)';
+          purpose = `持 ${holeText} 在 ${pos} 位不满足 GTO 盈利门槛，直接退出避免翻后陷入被压制底池。`;
+          purposeHidden = `${pos} 位弃掉范围外的边缘起手牌，保持翻前纪律。`;
+          reward = '零筹码损耗，避免在不利位置用弱牌持续失血（保住正 EV）。';
+          risk = '极低，仅在盲注位放弃少量实现权益的机会。';
+        } else if (type === 'check') {
+          move = '大盲位过牌看翻牌 (Check)';
+          purpose = `持 ${holeText} 无人加注，免费实现底池权益看三张公共牌。`;
+          purposeHidden = '免费看翻牌，保留筹码与位置灵活性。';
+          reward = '零成本看到翻牌，有机会低成本击中隐藏两对/顺子。';
+          risk = '多人底池暗藏强牌，翻后无主动权需谨慎控池。';
+        } else if (type === 'call') {
+          move = pos === 'BB' ? '大盲宽范围防守跟注 (BB Defend)' : '翻前平跟埋伏 (Flat Call)';
+          purpose = `持 ${holeText} 具备良好翻后可玩性且底池赔率合适，用平跟保留对手范围里的弱牌。`;
+          purposeHidden = `${pos} 位利用赔率或位置优势平跟进池，翻后博弈。`;
+          reward = '以较低成本进入翻牌圈，击中强牌或听牌时拥有高隐含赔率。';
+          risk = '容易被后位职业牌手翻前挤压 (Squeeze)，且未掌握翻前主动权。';
+        } else if (type === 'allin') {
+          move = state.preflopRaiseCount <= 1 ? '短筹纳什开推全下 (Open Shove)' : '翻前再推全下 (3-Bet/4-Bet Jam)';
+          purpose = `持 ${holeText} 直接推出全部筹码，把最大弃牌率与手牌胜率一次性变现。`;
+          purposeHidden = `利用筹码深度与 ICM 压力直接全下，逼迫中等牌力弃牌。`;
+          reward = '直接收割死钱（盲注+前位加注）或在被跟注时打光强牌权益。';
+          risk = '一旦撞上对手埋伏的 AA/KK/QQ 将面临立刻淘汰出局的风险。';
+        } else {
+          if (state.preflopRaiseCount <= 1) {
+            move = '翻前标准 GTO 开池加注 (RFI)';
+            purpose = `持 ${holeText} 在 ${pos} 位主动开池抢盲并建立翻后范围优势（绝不平跟 Open-Limp）。`;
+            purposeHidden = `${pos} 位标准开池争夺盲注与翻后持续下注主动权。`;
+            reward = '直接偷盲或隔离单挑，翻后在干燥高牌面掌握绝对主动权。';
+            risk = '可能遭遇后位（如 Danny Tang/谈轩）的 3-Bet 反加施压。';
+          } else if (state.preflopRaiseCount === 2) {
+            const isBluff3 = pf.isBlocker3Bet && !pf.isPremium;
+            move = isBluff3 ? '翻前阻断牌轻 3-Bet 诈唬' : '翻前强牌 3-Bet 价值隔离';
+            purpose = isBluff3
+              ? `持 ${holeText} 阻断对手 AA/KK 组合，主动 3-Bet 抢夺底池并平衡强牌范围。`
+              : `持 ${holeText} 处于顶级强牌范围，3-Bet 做大底池并惩罚宽范围开池。`;
+            purposeHidden = `对前位开池施加 3-Bet 压力，压缩对手继续范围并抢占主动权。`;
+            reward = '大幅提升翻前直接赢池概率，或带着巨大范围优势进入低 SPR 翻牌圈。';
+            risk = '若遭遇对手 4-Bet 全下，轻 3-Bet 诈唬将被迫弃牌损失筹码。';
+          } else {
+            move = '翻前 4-Bet 强力反击';
+            purpose = `持 ${holeText} 在 3-Bet 底池继续施压，直接面向套池或迫使对手轻 3-Bet 弃牌。`;
+            purposeHidden = '极化 4-Bet 反击，表明极强牌力或顶级阻断牌。';
+            reward = '直接拿下高额 3-Bet 死钱，或用顶级牌打满全栈价值。';
+            risk = '底池迅速膨胀，翻后几乎没有退路，失误成本极高。';
+          }
+        }
+      } else {
+        // Postflop analysis
+        if (type === 'fold') {
+          move = `${phaseLbl} 负 EV 弃牌止损`;
+          purpose = `【${info.boardTag}】持 ${holeText} 胜率低于底池赔率，拒绝支付对手价值下注。`;
+          purposeHidden = `在【${info.boardTag}】面对下注，判断自身范围落后，果断止损。`;
+          reward = '保住剩余筹码，避免在多条街被对手价值榨干。';
+          risk = '若对手正在用纯空气或听牌诈唬（如 Peter/毒王），会被偷走底池。';
+        } else if (type === 'check') {
+          const isTrap = info.cat >= 3;
+          move = isTrap ? '强牌慢打设套 (Slowplay Trap)' : `${phaseLbl} 过牌控池 (Pot Control)`;
+          purpose = isTrap
+            ? `【${info.boardTag}】手握超强成牌（${holeText}），故意示弱过牌诱导对手主动诈唬。`
+            : `【${info.boardTag}】持 ${holeText} 属中等摊牌价值或弱听牌，过牌控制底池规模。`;
+          purposeHidden = `在【${info.boardTag}】选择过牌，既可能是控池也可能是慢打设套。`;
+          reward = isTrap ? '诱使松凶对手自动送出多条街诈唬筹码。' : '免费看下一张公共牌，避免被过牌加注打跑权益。';
+          risk = isTrap ? '给对手免费看牌的机会，可能让弱听牌反超成坚果。' : '放弃当前主动权，可能面临后位对手转牌重注偷鸡。';
+        } else if (type === 'call') {
+          const isDraw = info.flushDraw || info.oesd || info.comboDraw;
+          move = state.phase === 'river' ? '河牌抓诈跟注 (Hero Call)' : (isDraw ? '听牌隐含赔率跟注 (Draw Call)' : '中等成牌跟注控池 (Bluff Catch)');
+          purpose = isDraw
+            ? `【${info.boardTag}】持 ${holeText} 拥有 ${info.outs} 张听牌出路，赔率与隐含赔率均支持跟注买牌。`
+            : `【${info.boardTag}】持 ${holeText} 具备足够摊牌胜率，用来抓对手的持续下注与诈唬范围。`;
+          purposeHidden = `认为当前底池赔率合适，选择跟注保留对手诈唬空间。`;
+          reward = isDraw ? '低成本买中顺子/同花后可赢下大底池。' : '惩罚对手高频 C-Bet 或诈唬，稳定实现权益。';
+          risk = isDraw ? '若转河牌没中听牌将损失跟注筹码。' : '若对手持有更强价值牌且下条街继续开火，将陷入两难。';
+        } else {
+          // Bet / Raise / All-In postflop
+          const isRaise = toCallBefore > 0;
+          const isBluff = info.cat === 0 && !info.comboDraw && !info.flushDraw && !info.oesd;
+          const isSemiBluff = info.comboDraw || info.flushDraw || info.oesd;
+          if (isRaise) {
+            move = isSemiBluff ? '强听牌反加/过牌加注半诈唬' : (isBluff ? '阻断牌极化反加诈唬' : '强牌价值加注/过牌加注 (Value Raise)');
+            purpose = isSemiBluff
+              ? `【${info.boardTag}】持 ${holeText}（${info.outs} outs 强听牌），主动反加兼具弃牌率与听牌爆发力。`
+              : (isBluff
+                ? `【${info.boardTag}】持 ${holeText} 无摊牌价值但手握阻断牌，反加制造极大压力逼迫对手弃掉顶对。`
+                : `【${info.boardTag}】持 ${holeText} 牌力极强，直接加注做大底池并向听牌收取高额费用。`);
+            purposeHidden = `在【${info.boardTag}】强硬反加，代表两极化的极强成牌或超级组合听牌。`;
+            reward = '瞬间夺回主动权，要么直接拿下底池，要么最大化强牌/买中坚果的底池收益。';
+            risk = '一旦对手持有更强坚果反推全下，半诈唬或纯诈唬将付出惨重代价。';
+          } else {
+            const pctEst = Math.round((p.bet / Math.max(1, pot - p.bet)) * 100);
+            if (state.phase === 'flop' && isPFA && pctEst <= 42) {
+              move = `干燥面高频轻 C-Bet (约 ${Math.min(40, Math.max(25, pctEst))}% 池)`;
+              purpose = `【${info.boardTag}】持 ${holeText} 作为翻前加注者拥有范围优势，小注就能逼弃对手大量空气牌。`;
+              purposeHidden = `利用翻前加注者在【${info.boardTag}】的范围优势，用低成本小注收割空气范围。`;
+              reward = '用极低风险持续收割死钱，同时保护自身中等成牌范围。';
+              risk = '小额 C-Bet 容易被对手宽范围浮跟 (Float) 或用听牌/暗三条过牌加注。';
+            } else if (state.phase === 'river' && pctEst >= 95) {
+              move = isBluff ? '河牌极化超池诈唬 (Overbet Bluff)' : '河牌坚果超池榨取价值 (Overbet Value)';
+              purpose = isBluff
+                ? `【${info.boardTag}】持 ${holeText}（${info.nutFlushBlocker ? '手握坚果同花阻断牌' : '无摊牌价值'}），超池施压让对手中等对子极难跟注。`
+                : `【${info.boardTag}】持 ${holeText} 占据坚果优势，直接超池把最大价值榨干。`;
+              purposeHidden = `河牌超池重炮属于典型两极化打法：非坚果即纯诈唬，专门折磨对手抓诈牌。`;
+              reward = isBluff ? '逼迫对手弃掉大量比自己强的顶对/中对，逆转赢下大底池。' : '从对手顶对/两对身上榨取出远超常规尺度的巨额筹码。';
+              risk = isBluff ? '一旦被对手（如鱼总/Ivey）识破抓诈，会直接损失整个超池筹码。' : '尺度过大可能吓跑边缘抓诈牌，错失少量薄价值。';
+            } else if (state.phase === 'river' && pctEst <= 40) {
+              move = '河牌薄价值 / 阻断下注 (Block Bet)';
+              purpose = `【${info.boardTag}】持 ${holeText} 属中等偏强成牌，小注主动定价格，吸引更弱对子跟注。`;
+              purposeHidden = '河牌小额阻断下注，意在拿薄价值并防止对手大额偷鸡。';
+              reward = '稳定获取更弱成牌的跟注价值，同时用小成本买断河牌主动权。';
+              risk = '容易遭到松凶对手（如毒王/谈轩）的河牌加注诈唬反击。';
+            } else {
+              move = isSemiBluff ? `${phaseLbl} 听牌重注半诈唬` : (isBluff ? `${phaseLbl} 持续开火诈唬 (Barrel)` : `${phaseLbl} 价值下注与保护`);
+              purpose = isSemiBluff
+                ? `【${info.boardTag}】持 ${holeText}（${info.outs} outs），主动重注既能直接打跑弱牌，被跟注也能继续买牌。`
+                : (isBluff
+                  ? `【${info.boardTag}】持 ${holeText} 持续讲强牌故事，利用惊悚牌面迫使对手放弃中等对子。`
+                  : `【${info.boardTag}】持 ${holeText} 牌力领先，主动下注拿价值并拒绝给听牌免费看牌。`);
+              purposeHidden = `在【${info.boardTag}】持续施压，索取价值或迫使边缘牌弃牌。`;
+              reward = '拒绝让对手免费实现权益，持续扩大领先时的期望收益。';
+              risk = '若遭遇对手慢打埋伏的暗三条/两对反加，底池风险会迅速放大。';
+            }
+          }
+        }
+      }
+
+      state.lastProAnalysis = {
+        actorIdx: idx,
+        actorName: p.name,
+        pos,
+        phaseLbl,
+        actionText,
+        holeText,
+        move,
+        purpose,
+        purposeHidden,
+        reward,
+        risk
       };
     }
 
@@ -3579,8 +3763,10 @@
         const isMe = state.mode === 'online' ? (i === net.myPlayerIdx) : (isSoloAi && i === 0);
         const rev = p.revealedCardIndices || [];
 
+        const tritonGodView = state.mode === 'triton' && state.players[0] && (state.players[0].folded || state.players[0].eliminated);
         const showAllCards = (state.phase === 'showdown' && !p.folded && state.players.filter(x => !x.eliminated && !x.folded).length > 1)
           || (runoutReveal && !p.folded && !p.eliminated)
+          || (tritonGodView && !p.eliminated)
           || (state.mode === 'online' && isMe)
           || (isSoloAi && !p.isAI)
           || (state.mode === 'pnp' && isTurn && !state.privacyLocked);
@@ -3653,35 +3839,77 @@
         ? state.players[net.myPlayerIdx]
         : ((state.mode === 'ai' || state.mode === 'triton') ? state.players[0] : (isMyTurn ? p : null));
 
-      // Triton Poker AI Real-Time Coach Bar
-      if (state.mode === 'triton' && state.players[0] && !state.players[0].eliminated) {
+      // Triton Poker AI Real-Time Coach & God-View Pro Commentary Bar
+      if (state.mode === 'triton' && state.players[0]) {
+        const isGodView = state.players[0].folded || state.players[0].eliminated || state.phase === 'showdown';
+        const lastPro = state.lastProAnalysis;
         el.tritonCoachBar.classList.remove('hidden');
+
         if (isMyTurn && p && p.id === 0) {
           const advice = computeTritonCoachAdvice(p);
           state.currentCoachAdvice = advice;
+          el.coachModeTag.textContent = '🧠 AI 最优建议';
+          el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
           el.coachActionBadge.textContent = advice.shortLabel;
           el.coachPosPill.textContent = advice.pos;
+          el.coachMetricsRow.classList.remove('hidden');
           el.coachEquity.textContent = `${advice.eqPct}%`;
           el.coachPotOdds.textContent = `${advice.oddsPct}%`;
           el.coachSpr.textContent = advice.sprText;
           el.coachEv.textContent = advice.evText;
           el.coachReason.textContent = advice.reason;
+          el.coachReason.classList.remove('hidden');
           el.btnApplyCoach.classList.remove('hidden');
+
+          if (lastPro) {
+            el.proCommentaryBox.classList.remove('hidden');
+            el.proCommHeadline.textContent = `⚡ 上一手动态：${lastPro.actorName}（${lastPro.pos}）选择了【${lastPro.actionText}】`;
+            el.proCommMove.textContent = lastPro.move;
+            el.proCommPurpose.textContent = lastPro.purposeHidden;
+            el.proCommReward.textContent = lastPro.reward;
+            el.proCommRisk.textContent = lastPro.risk;
+          } else {
+            el.proCommentaryBox.classList.add('hidden');
+          }
         } else {
           state.currentCoachAdvice = null;
           el.btnApplyCoach.classList.add('hidden');
-          el.coachPosPill.textContent = getSeatPositionLabel(0);
-          if (state.handOver) {
-            el.coachActionBadge.textContent = '本手牌已结束，准备下一手分析';
-            el.coachReason.textContent = '点击「下一手」继续与传奇扑克职业牌手切磋，可在右上角「📊 数据」查看各职业选手的 VPIP/PFR。';
-          } else if (state.players[0].folded) {
-            el.coachActionBadge.textContent = '已弃牌观战本手';
-            el.coachReason.textContent = '观察桌上传奇职业牌手的下注尺度与风格习惯，下一手将为你继续提供实时 EV 提示。';
+          el.coachMetricsRow.classList.add('hidden');
+
+          if (isGodView && !state.handOver) {
+            el.coachModeTag.textContent = '📺 上帝视角解说（已透视底牌）';
+            el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-sky-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
+            el.coachPosPill.textContent = p ? getSeatPositionLabel(p.id) : 'LIVE';
+            el.coachActionBadge.textContent = p ? `正在思考：${p.name}（2.6秒节奏便于细看）` : '牌局进行中...';
+            el.coachReason.classList.add('hidden');
+          } else if (state.handOver) {
+            el.coachModeTag.textContent = '🏁 本手复盘';
+            el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-emerald-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
+            el.coachPosPill.textContent = 'END';
+            el.coachActionBadge.textContent = '本手牌已结束，准备下一手';
+            el.coachReason.textContent = '点击「下一手」继续挑战传奇扑克职业桌，右上角「📊 数据」可查看每位职业牌手统计。';
+            el.coachReason.classList.remove('hidden');
           } else {
-            el.coachActionBadge.textContent = p ? `正在观察 ${p.name} 行动...` : '等待下一轮决策...';
+            el.coachModeTag.textContent = '👀 职业牌手动态';
+            el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-purple-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
+            el.coachPosPill.textContent = p ? getSeatPositionLabel(p.id) : getSeatPositionLabel(0);
+            el.coachActionBadge.textContent = p ? `轮到 ${p.name} 思考中...` : '等待下一轮决策...';
             el.coachReason.textContent = p && p.proProfile
-              ? `对手档案（${p.name}）：${p.proProfile.tag}（${p.proProfile.statsLabel}）`
-              : '轮到你行动时，将立即给出 GTO/EV 最优建议与一键采纳。';
+              ? `当前行动者：${p.name} · ${p.proProfile.tag}（${p.proProfile.statsLabel}）`
+              : '轮到你行动时将立即给出 GTO/EV 最优建议。';
+            el.coachReason.classList.remove('hidden');
+          }
+
+          if (lastPro) {
+            el.proCommentaryBox.classList.remove('hidden');
+            const cardBadge = isGodView && lastPro.holeText ? ` 持【${lastPro.holeText}】` : '';
+            el.proCommHeadline.textContent = `⚡ ${lastPro.actorName}（${lastPro.pos}）${cardBadge} →【${lastPro.actionText}】`;
+            el.proCommMove.textContent = lastPro.move;
+            el.proCommPurpose.textContent = isGodView ? lastPro.purpose : lastPro.purposeHidden;
+            el.proCommReward.textContent = lastPro.reward;
+            el.proCommRisk.textContent = lastPro.risk;
+          } else {
+            el.proCommentaryBox.classList.add('hidden');
           }
         }
       } else {
