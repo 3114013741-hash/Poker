@@ -1292,6 +1292,10 @@
       currentHandLog: null,
       handHistory: [],
       lastAggressorIdx: -1,
+      preflopAggressorIdx: -1,
+      preflopRaiseCount: 0,
+      streetBetCount: 0,
+      humanTelemetry: { facedBet: 0, foldedToBet: 0, raises: 0, calls: 0 },
       currentCoachAdvice: null
     };
 
@@ -1930,60 +1934,60 @@
 
     const TRITON_PROS = [
       {
-        name: 'Peter 王小平',
-        tag: '超级松凶 · 极高施压',
-        statsLabel: 'VPIP 48% · PFR 32%',
-        vpip: 0.48, pfr: 0.32, agg: 0.84, bluff: 0.34, trap: 0.14, callDown: 0.68,
-        exploitTip: 'Peter 极松凶、多街持续诈唬频率很高，拿着中强抓诈牌（顶对/强中对）应适当放宽跟注范围，别轻易被他一枪打跑。',
-        lines: ['这手牌我必须要打大底池！', '给我看看你的勇气。', '再加一枪，压力给到你！']
-      },
-      {
-        name: '谈轩 Tan Xuan',
-        tag: '深筹凶狠 · 极化河牌',
-        statsLabel: 'VPIP 34% · PFR 26%',
-        vpip: 0.34, pfr: 0.26, agg: 0.78, bluff: 0.26, trap: 0.22, callDown: 0.56,
-        exploitTip: '谈轩擅长翻前 3-Bet 施压和河牌极化重注，面对他的大额加注要重点看阻断牌，有强听牌或暗三条可果断反击。',
-        lines: ['这个位置我可不会白白过牌。', '深筹码就是要打得有侵略性。', '河牌这一枪，你接得住吗？']
-      },
-      {
         name: 'Phil Ivey',
-        tag: '传奇全能 · 读牌陷阱',
-        statsLabel: 'VPIP 29% · PFR 23%',
-        vpip: 0.29, pfr: 0.23, agg: 0.72, bluff: 0.22, trap: 0.34, callDown: 0.60,
-        exploitTip: 'Phil Ivey 非常擅长慢打强牌与精准剥削，遇到他翻牌过牌加注或转牌突然发力时，务必警惕暗三条与两对陷阱。',
-        lines: ['你的下注尺度暴露了一点信息。', '有意思的牌面，我跟。', '这手牌没那么简单。']
+        tag: '11条WSOP金手链 · 传奇全能读牌',
+        statsLabel: 'VPIP 28% · 3B 11%',
+        vpip: 0.28, pfr: 0.23, threeBet: 0.11, cbetFreq: 0.72, checkRaise: 0.24, barrelFreq: 0.62, overbetFreq: 0.22, bluff: 0.23, trap: 0.34, callDown: 0.62, exploitSkill: 0.95,
+        exploitTip: '11 条金手链传奇 Phil Ivey 极擅长翻牌/转牌过牌加注设套与精准抓漏洞；若你频繁弃牌他会持续施压，面对他突然反加务必警惕暗三条与两对。',
+        lines: ['你的下注尺度暴露了范围上限。', '这牌面我要过牌加注给你点压力。', '让我看看你有没有坚果阻断牌。']
       },
       {
         name: 'Jason Koon',
-        tag: '顶级 GTO · 均衡压制',
-        statsLabel: 'VPIP 24% · PFR 20%',
-        vpip: 0.24, pfr: 0.20, agg: 0.68, bluff: 0.16, trap: 0.18, callDown: 0.54,
-        exploitTip: 'Jason Koon 范围极其扎实、价值与诈唬高度平衡，切忌无脑硬碰硬，严格按底池赔率与位置优势打标准 GTO。',
-        lines: ['这个尺度在 GTO 里很标准。', '范围优势在我这边。', '打得不错，但我要加注。']
+        tag: 'WSOP金手链 · 传奇扑克冠军纪录王',
+        statsLabel: 'VPIP 24% · GTO均衡',
+        vpip: 0.24, pfr: 0.20, threeBet: 0.10, cbetFreq: 0.78, checkRaise: 0.19, barrelFreq: 0.58, overbetFreq: 0.26, bluff: 0.18, trap: 0.18, callDown: 0.56, exploitSkill: 0.92,
+        exploitTip: 'Jason Koon 是教科书级 GTO 豪客大师：干燥高牌面高频 33% 轻 C-Bet、湿润牌面两极化重注/超池，切忌用边缘牌无脑硬刚他的大额下注。',
+        lines: ['干燥面范围优势在我，标准 1/3 池。', '这里我有坚果优势，直接超池。', 'A5s 阻断牌 4-Bet，很标准的线。']
       },
       {
         name: 'Mikita 鱼总',
-        tag: 'Solver 大师 · 冷静抓诈',
-        statsLabel: 'VPIP 22% · PFR 19%',
-        vpip: 0.22, pfr: 0.19, agg: 0.65, bluff: 0.14, trap: 0.25, callDown: 0.62,
-        exploitTip: '鱼总翻前最紧最稳、河牌抓诈极其敏锐，别轻易对他纯空气多街偷鸡；但他主动大额加注时通常代表极强价值牌。',
-        lines: ['从 EV 角度看，这里必须跟注。', '你的诈唬组合太多了。', '冷静打好每一条街。']
+        tag: 'WSOP金手链 · Solver 河牌大师',
+        statsLabel: 'VPIP 22% · 冷静抓诈',
+        vpip: 0.22, pfr: 0.19, threeBet: 0.10, cbetFreq: 0.74, checkRaise: 0.26, barrelFreq: 0.54, overbetFreq: 0.20, bluff: 0.15, trap: 0.26, callDown: 0.66, exploitSkill: 0.94,
+        exploitTip: '鱼总翻前最扎实、大盲防守与河牌阻断牌抓诈极强，不要对他纯空气三枪硬偷；但他河牌突然大额下注或加注时几乎全是极强价值牌。',
+        lines: ['我有坚果同花阻断牌，这个抓诈 +EV。', '河牌小额阻断下注，防你超池。', '大盲防守范围很宽，别想轻松偷走。']
       },
       {
         name: 'Danny Tang 陈东',
-        tag: '锦标赛 ICM · 挤压专家',
-        statsLabel: 'VPIP 27% · PFR 22%',
-        vpip: 0.27, pfr: 0.22, agg: 0.74, bluff: 0.20, trap: 0.16, callDown: 0.52,
-        exploitTip: 'Danny Tang 擅长利用锦标赛涨盲压力做翻前 Squeeze 挤压与中短筹全下，拿强牌时可以设套诱导他全下。',
-        lines: ['盲注要涨了，这池我收下了。', '翻前挤压一下。', '好牌就得打满价值！']
+        tag: 'WSOP金手链 · ICM挤压与短筹专家',
+        statsLabel: 'VPIP 27% · Squeeze凶',
+        vpip: 0.27, pfr: 0.22, threeBet: 0.12, cbetFreq: 0.76, checkRaise: 0.20, barrelFreq: 0.60, overbetFreq: 0.18, bluff: 0.21, trap: 0.16, callDown: 0.54, exploitSkill: 0.88,
+        exploitTip: 'WSOP 金手链得主 Danny Tang 极其擅长翻前 Squeeze 挤压与 15-22BB 再推全下（Reshove），手里有强牌可顺势设套收割他的施压范围。',
+        lines: ['前面有人平跟？我直接 Squeeze 挤压！', '20BB 再推全下，看看你敢不敢接。', '锦标赛 ICM 压力给到你。']
+      },
+      {
+        name: '谈轩 Tan Xuan',
+        tag: '传奇豪客常客 · 深筹极化压迫',
+        statsLabel: 'VPIP 33% · 河牌重炮',
+        vpip: 0.33, pfr: 0.26, threeBet: 0.13, cbetFreq: 0.70, checkRaise: 0.22, barrelFreq: 0.68, overbetFreq: 0.34, bluff: 0.27, trap: 0.22, callDown: 0.58, exploitSkill: 0.86,
+        exploitTip: '谈轩深筹码极为凶狠，擅长翻前轻 3-Bet、转牌惊悚牌二枪施压与河牌超池极化重注，拿着强抓诈牌或听牌可果断反击。',
+        lines: ['转牌掉张高牌，我必须再开一枪！', '深筹码就是要把底池做大。', '河牌超池重炮，你的中等对子很难受吧？']
+      },
+      {
+        name: 'Peter 王小平',
+        tag: '传奇直播超级松凶 · 多街高压',
+        statsLabel: 'VPIP 46% · 极高诈唬',
+        vpip: 0.46, pfr: 0.31, threeBet: 0.15, cbetFreq: 0.74, checkRaise: 0.25, barrelFreq: 0.74, overbetFreq: 0.32, bluff: 0.36, trap: 0.14, callDown: 0.70, exploitSkill: 0.80,
+        exploitTip: 'Peter 极松凶、入池率极高且极其喜欢后位浮跟（Float）转牌反偷与三枪诈唬，拿顶对或强中对切忌被一两枪吓跑，抓死他的宽范围！',
+        lines: ['这手牌我必须要打大底池！', '你翻牌过牌示弱了，转牌归我了！', '再加一枪，压力直接拉满！']
       },
       {
         name: 'Tom Dwan 毒王',
-        tag: '直觉狂人 · 超池偷鸡',
-        statsLabel: 'VPIP 41% · PFR 30%',
-        vpip: 0.41, pfr: 0.30, agg: 0.86, bluff: 0.36, trap: 0.28, callDown: 0.58,
-        exploitTip: '毒王 Tom Dwan 经常用超池下注和听牌反加制造巨大心理压力，手里有顶对好踢脚以上时切忌轻易弃牌。',
-        lines: ['来点刺激的，超池走起！', '我直觉你没中这张牌。', '这手牌我可不想轻易放弃。']
+        tag: '高额直播传奇 · 超池三枪偷鸡',
+        statsLabel: 'VPIP 39% · 疯狂极化',
+        vpip: 0.39, pfr: 0.29, threeBet: 0.14, cbetFreq: 0.72, checkRaise: 0.28, barrelFreq: 0.76, overbetFreq: 0.40, bluff: 0.38, trap: 0.28, callDown: 0.60, exploitSkill: 0.88,
+        exploitTip: '毒王 Tom Dwan 擅长用强听牌与阻断牌打出令人窒息的过牌加注与河牌超池全下，别轻易弃掉顶对好踢脚以上的牌。',
+        lines: ['超池走起！看看你的读牌功力。', '听牌也要当坚果来打！', '河牌全下，你敢接这把毒药吗？']
       }
     ];
     const DEFAULT_PNP_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4', '玩家 5', '玩家 6', '玩家 7', '玩家 8'];
@@ -2136,6 +2140,7 @@
         }));
         net.myPlayerIdx = 0;
       } else if (state.mode === 'triton') {
+        state.humanTelemetry = { facedBet: 0, foldedToBet: 0, raises: 0, calls: 0 };
         const myName = (el.tritonNameInput.value || '').trim() || '你 (挑战者)';
         const seatSpecs = [{ name: myName, isAI: false, proProfile: null }, ...TRITON_PROS.map(pro => ({ name: pro.name, isAI: true, proProfile: pro }))];
         state.players = seatSpecs.map((spec, idx) => ({
@@ -2325,6 +2330,9 @@
 
       state.handNumber++;
       state.lastAggressorIdx = -1;
+      state.preflopAggressorIdx = -1;
+      state.preflopRaiseCount = 0;
+      state.streetBetCount = 0;
       state.currentCoachAdvice = null;
       state.handOver = false;
       state.winnerIds = [];
@@ -2458,6 +2466,13 @@
       const p = state.players[idx];
       const toCall = Math.max(0, state.currentBet - p.bet);
 
+      if (state.mode === 'triton' && idx === 0 && toCall > 0) {
+        state.humanTelemetry.facedBet++;
+        if (type === 'fold') state.humanTelemetry.foldedToBet++;
+        else if (type === 'call') state.humanTelemetry.calls++;
+        else if (type === 'raise' || type === 'allin') state.humanTelemetry.raises++;
+      }
+
       if (type === 'fold') {
         p.folded = true; p.acted = true; p.lastAction = '弃牌';
         logHandAction(`${p.name} 弃牌`);
@@ -2490,6 +2505,11 @@
           if (raiseDelta >= state.minRaise) state.minRaise = raiseDelta;
           state.currentBet = p.bet;
           state.lastAggressorIdx = idx;
+          state.streetBetCount++;
+          if (state.phase === 'preflop') {
+            state.preflopAggressorIdx = idx;
+            state.preflopRaiseCount++;
+          }
           for (const other of state.players) {
             if (other.id !== idx && !other.eliminated && !other.folded && !other.allIn) other.acted = false;
           }
@@ -2526,6 +2546,7 @@
       }
       state.currentBet = 0;
       state.minRaise = state.bb;
+      state.streetBetCount = 0;
 
       // Feature 3: Check if All-In runout before River -> offer Run It Once vs Run It Twice!
       const active = state.players.filter(p => !p.eliminated && !p.folded);
@@ -2831,20 +2852,175 @@
       return 'MP';
     }
 
-    function estimateRealEquity(p) {
-      const hs = computeHandStrength(p.cards, state.community);
-      const base = hs ? hs.pct / 100 : 0.42;
-      const activeOpp = Math.max(1, state.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id).length);
-      const multiwayFactor = Math.pow(0.93, Math.min(4, activeOpp - 1));
-      let eq = base * multiwayFactor;
-      if (state.community.length >= 3 && state.community.length <= 4 && p.cards.length === 2) {
-        const all = [...p.cards, ...state.community];
-        const suitCounts = {};
-        all.forEach(c => { suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1; });
-        const hasFlushDraw = Object.values(suitCounts).some(v => v === 4);
-        if (hasFlushDraw && eq < 0.62) eq = Math.min(0.68, eq + (state.community.length === 3 ? 0.16 : 0.09));
+    // ===================== PRO TOURNAMENT GTO / SOLVER / EXPLOIT ENGINE =====================
+    function evaluatePreflopProfile(cards) {
+      if (!cards || cards.length !== 2) return { score: 0.35, isPair: false, suited: false, isBlocker3Bet: false, isPremium: false, hi: 7, lo: 2 };
+      const hi = Math.max(cards[0].rank, cards[1].rank);
+      const lo = Math.min(cards[0].rank, cards[1].rank);
+      const suited = cards[0].suit === cards[1].suit;
+      const isPair = hi === lo;
+      const gap = hi - lo;
+
+      let score = 0.20;
+      if (isPair) {
+        score = 0.48 + (hi - 2) * 0.043;
+      } else {
+        const hiVal = (hi - 2) / 12;
+        const loVal = (lo - 2) / 12;
+        score = 0.18 + hiVal * 0.44 + loVal * 0.22;
+        if (suited) score += 0.085;
+        if (gap === 1 && hi >= 6) score += 0.055;
+        else if (gap === 2 && suited && hi >= 7) score += 0.035;
+        else if (gap >= 5 && hi < 14) score -= 0.07;
+        if (hi === 14 && lo >= 13) score = suited ? 0.96 : 0.92;
+        else if (hi === 14 && lo === 12) score = suited ? 0.90 : 0.84;
+        else if (hi === 14 && lo === 11) score = suited ? 0.84 : 0.76;
+        else if (hi === 14 && lo === 10) score = suited ? 0.79 : 0.70;
+        else if (hi === 13 && lo === 12) score = suited ? 0.83 : 0.74;
+        else if (hi === 14 && suited && lo <= 5) score = Math.max(score, 0.71);
       }
-      return Math.max(0.08, Math.min(0.96, eq));
+      score = Math.max(0.08, Math.min(0.99, score));
+      const isPremium = (isPair && hi >= 11) || (hi === 14 && lo >= 12);
+      const isBlocker3Bet = (hi === 14 && suited && lo >= 2 && lo <= 5) || (hi === 13 && suited && lo >= 10 && lo <= 11);
+      return { score, isPair, suited, hi, lo, isPremium, isBlocker3Bet };
+    }
+
+    function analyzeBoardAndHand(holeCards, community) {
+      const validHole = (holeCards || []).filter(Boolean);
+      const comm = (community || []).filter(Boolean);
+      if (validHole.length !== 2 || comm.length < 3) {
+        return {
+          texture: 'preflop', isWet: false, isDry: false, isMonotone: false, isPaired: false, highBoard: false,
+          cat: 0, overpair: false, tptk: false, topPair: false, secondPair: false,
+          flushDraw: false, nutFlushDraw: false, oesd: false, gutshot: false, comboDraw: false,
+          nutFlushBlocker: false, outs: 0, boardTag: '翻牌前'
+        };
+      }
+
+      const commSuits = {};
+      const commRanks = {};
+      for (const c of comm) {
+        commSuits[c.suit] = (commSuits[c.suit] || 0) + 1;
+        commRanks[c.rank] = (commRanks[c.rank] || 0) + 1;
+      }
+      const maxSuitEntry = Object.entries(commSuits).sort((a, b) => b[1] - a[1])[0];
+      const maxCommSuit = maxSuitEntry ? maxSuitEntry[0] : '';
+      const maxCommSuitCnt = maxSuitEntry ? maxSuitEntry[1] : 0;
+      const isMonotone = maxCommSuitCnt >= 3;
+      const isTwoTone = maxCommSuitCnt === 2;
+      const isPaired = Object.values(commRanks).some(v => v >= 2);
+
+      const uCommRanks = [...new Set(comm.map(c => c.rank))].sort((a, b) => b - a);
+      const boardHigh = uCommRanks[0] || 2;
+      const boardSecond = uCommRanks[1] || 2;
+      const highBoard = boardHigh >= 12;
+
+      let closePairs = 0;
+      for (let i = 0; i < uCommRanks.length - 1; i++) {
+        if (uCommRanks[i] - uCommRanks[i + 1] <= 2) closePairs++;
+      }
+      const isWet = !isMonotone && ((isTwoTone && closePairs >= 1) || closePairs >= 2);
+      const isDry = !isMonotone && !isWet && (maxCommSuitCnt <= 2 && closePairs === 0);
+
+      const ev = evaluateBestHand([...validHole, ...comm]);
+      const cat = ev ? ev.cat : 0;
+
+      const h0 = validHole[0].rank, h1 = validHole[1].rank;
+      const pocketPair = h0 === h1;
+      const overpair = cat === 1 && pocketPair && h0 > boardHigh;
+      const topPair = cat === 1 && !pocketPair && (h0 === boardHigh || h1 === boardHigh);
+      const kicker = h0 === boardHigh ? h1 : h0;
+      const tptk = topPair && kicker >= 11;
+      const secondPair = cat === 1 && ((pocketPair && h0 < boardHigh && h0 > boardSecond) || (!pocketPair && (h0 === boardSecond || h1 === boardSecond)));
+
+      let flushDraw = false, nutFlushDraw = false, oesd = false, gutshot = false, outs = 0;
+      if (comm.length < 5 && cat < 4) {
+        const all = [...validHole, ...comm];
+        const sCnt = {};
+        for (const c of all) sCnt[c.suit] = (sCnt[c.suit] || 0) + 1;
+        for (const [s, cnt] of Object.entries(sCnt)) {
+          if (cnt === 4 && validHole.some(c => c.suit === s)) {
+            flushDraw = true;
+            outs += 9;
+            if (validHole.some(c => c.suit === s && c.rank === 14)) nutFlushDraw = true;
+          }
+        }
+        const rSet = new Set(all.map(c => c.rank));
+        if (rSet.has(14)) rSet.add(1);
+        let maxRun = 0, fourInFive = false;
+        for (let start = 1; start <= 10; start++) {
+          let have = 0;
+          for (let r = start; r < start + 5; r++) if (rSet.has(r)) have++;
+          if (have === 4) {
+            fourInFive = true;
+            const missingEnds = !rSet.has(start) || !rSet.has(start + 4);
+            if (missingEnds && start > 1 && start < 10) maxRun = Math.max(maxRun, 8);
+            else maxRun = Math.max(maxRun, 4);
+          }
+        }
+        if (fourInFive) {
+          if (maxRun >= 8) { oesd = true; outs += 8; }
+          else { gutshot = true; outs += 4; }
+        }
+      }
+      const comboDraw = (flushDraw && (oesd || gutshot)) || (flushDraw && (topPair || secondPair));
+      const nutFlushBlocker = isMonotone && cat < 5 && validHole.some(c => c.suit === maxCommSuit && c.rank === 14);
+      const boardTag = isMonotone ? '单色湿润面' : isPaired ? (highBoard ? '高对子干燥面' : '公对干燥面') : isWet ? '湿润听牌面' : (highBoard ? '干燥高牌面' : '中低干燥面');
+      return {
+        texture: boardTag, isWet, isDry, isMonotone, isPaired, highBoard,
+        cat, overpair, tptk, topPair, secondPair,
+        flushDraw, nutFlushDraw, oesd, gutshot, comboDraw,
+        nutFlushBlocker, outs, boardTag
+      };
+    }
+
+    function estimateRealEquity(p) {
+      const validHole = (p.cards || []).filter(Boolean);
+      if (validHole.length !== 2) return 0.42;
+      const comm = (state.community || []).filter(Boolean);
+      const activeOpp = Math.max(1, state.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id).length);
+
+      if (comm.length === 0) {
+        const pf = evaluatePreflopProfile(validHole);
+        const multiAdj = Math.pow(0.89, Math.min(4, activeOpp - 1));
+        return Math.max(0.14, Math.min(0.86, (0.24 + pf.score * 0.62) * multiAdj));
+      }
+
+      const used = new Set([...validHole, ...comm].map(c => c.id));
+      const rem = [];
+      for (const s of SUITS) {
+        for (const r of RANKS) {
+          const id = `${r}${s}`;
+          if (!used.has(id)) rem.push({ suit: s, rank: r, id });
+        }
+      }
+
+      const trials = comm.length === 5 ? 90 : 120;
+      const oppCount = Math.min(3, activeOpp);
+      const needBoard = 5 - comm.length;
+      let wins = 0;
+
+      for (let t = 0; t < trials; t++) {
+        const pickCount = needBoard + oppCount * 2;
+        for (let k = 0; k < pickCount; k++) {
+          const j = k + Math.floor(Math.random() * (rem.length - k));
+          const tmp = rem[k]; rem[k] = rem[j]; rem[j] = tmp;
+        }
+        const board = needBoard === 0 ? comm : [...comm, ...rem.slice(0, needBoard)];
+        const heroEval = evaluateBestHand([...validHole, ...board]);
+        let heroBest = true, tied = false;
+        let ptr = needBoard;
+        for (let o = 0; o < oppCount; o++) {
+          const oppEval = evaluateBestHand([rem[ptr], rem[ptr + 1], ...board]);
+          ptr += 2;
+          const cmp = compareEvals(heroEval, oppEval);
+          if (cmp < 0) { heroBest = false; break; }
+          if (cmp === 0) tied = true;
+        }
+        if (heroBest) wins += tied ? 0.5 : 1;
+      }
+
+      return Math.max(0.05, Math.min(0.98, wins / trials));
     }
 
     function computeTritonCoachAdvice(p) {
@@ -2856,68 +3032,149 @@
       const stackBBs = p.chips / Math.max(1, state.bb);
       const pos = getSeatPositionLabel(p.id);
       const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
+      const isPFA = state.preflopAggressorIdx === p.id;
       const maxTotal = p.bet + p.chips;
       const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
 
+      const pf = evaluatePreflopProfile(p.cards);
+      const info = analyzeBoardAndHand(p.cards, state.community);
+
       const aggressor = (state.lastAggressorIdx >= 0 && state.lastAggressorIdx !== p.id) ? state.players[state.lastAggressorIdx] : null;
       const aggPro = aggressor && aggressor.proProfile ? aggressor.proProfile : null;
-      const bluffAdj = aggPro ? (aggPro.bluff - 0.20) * 0.28 : 0;
-      const effEq = Math.max(0.06, Math.min(0.97, eq + bluffAdj));
-
+      const bluffAdj = aggPro ? (aggPro.bluff - 0.20) * 0.25 : 0;
+      const effEq = Math.max(0.05, Math.min(0.98, eq + bluffAdj));
       const evCall = toCall > 0 ? Math.round(effEq * (pot + toCall) - (1 - effEq) * toCall) : Math.round(effEq * pot);
+
       let action = 'check';
       let targetAmount = 0;
       let shortLabel = '过牌 (Check)';
       let reason = '';
 
-      if (stackBBs <= 10) {
-        if (effEq >= 0.54 || (inPos && effEq >= 0.46 && toCall <= state.bb)) {
-          action = 'allin';
-          targetAmount = maxTotal;
-          shortLabel = `全下 All-In (${fmtAmount(maxTotal)})`;
-          reason = `短筹码（${stackBBs.toFixed(1)} BB）进入推/弃（Push/Fold）区间，${pos} 位胜率 ${Math.round(effEq * 100)}% 具备正 EV 全下价值。`;
-        } else if (toCall === 0) {
-          action = 'check';
-          shortLabel = '过牌 (Check)';
-          reason = `短筹码保命优先，无需投入额外筹码，免费看下一张公共牌。`;
+      if (state.phase === 'preflop') {
+        const rfiMap = { UTG: 0.72, MP: 0.67, HJ: 0.61, CO: 0.54, BTN: 0.44, SB: 0.46, BB: 0.55 };
+        const openFloor = rfiMap[pos] || 0.62;
+
+        if (stackBBs <= 14) {
+          const shoveFloor = inPos || pos === 'SB' ? 0.50 : 0.64;
+          if (pf.score >= shoveFloor && (state.preflopRaiseCount === 0 || pf.score >= 0.72)) {
+            action = 'allin';
+            targetAmount = maxTotal;
+            shortLabel = `全下 All-In (${fmtAmount(maxTotal)})`;
+            reason = `短筹码（${stackBBs.toFixed(1)} BB）进入 MTT 纳什推/弃区间，${pos} 位手牌强度达标，直接全下最大化弃牌率与正 EV。`;
+          } else if (toCall === 0) {
+            action = 'check';
+            shortLabel = '过牌 (Check)';
+            reason = `大盲位免费看翻牌，保留 ${stackBBs.toFixed(1)} BB 等待更好全下点。`;
+          } else {
+            action = 'fold';
+            shortLabel = '弃牌 (Fold)';
+            reason = `短筹码（${stackBBs.toFixed(1)} BB）切忌平跟漏筹码，面对加注弃掉边缘牌，保存筹码寻找 +EV 全下机会。`;
+          }
+        } else if (state.preflopRaiseCount === 0) {
+          if (pf.score >= openFloor && p.chips > state.bb * 2) {
+            const openAmt = Math.round((state.bb * (inPos ? 2.2 : 2.3)) / 5) * 5;
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, openAmt));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = `GTO 标准开池 ${fmtAmount(targetAmount)}`;
+            reason = `${pos} 位处于标准 MTT 开池范围（不平跟 Open-Limp），用 2.2 BB 争夺盲注与翻后位置主动权。`;
+          } else if (toCall === 0) {
+            action = 'check';
+            shortLabel = '过牌 (Check)';
+            reason = `大盲位免费看翻牌。`;
+          } else {
+            action = 'fold';
+            shortLabel = '弃牌 (Fold)';
+            reason = `${pos} 位该起手牌不在 GTO 开池范围内，果断弃牌避免翻后被压制。`;
+          }
+        } else if (state.preflopRaiseCount === 1) {
+          if ((pf.isPremium || (pf.isBlocker3Bet && inPos && stackBBs >= 28)) && p.chips > toCall + state.minRaise) {
+            const mult = inPos ? 3.0 : 4.0;
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.currentBet * mult) / 5) * 5));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = action === 'allin' ? `3-Bet 全下 (${fmtAmount(maxTotal)})` : `3-Bet 加注到 ${fmtAmount(targetAmount)}`;
+            reason = pf.isPremium
+              ? `顶级强牌直接 ${inPos ? '3x' : '4x'} 3-Bet 隔离并做大底池，拒绝让后位便宜进池。`
+              : `持阻断牌（${pos} 位）做 GTO 轻 3-Bet 诈唬：既阻断对手 AA/KK 组合，被跟注翻后也有极佳同花/顺子可玩性。`;
+          } else if (pos === 'BB' && toCall <= state.bb * 2.6 && pf.score >= 0.42) {
+            action = 'call';
+            shortLabel = `大盲防守跟注 ${fmtAmount(toCall)}`;
+            reason = `大盲位已投入 1 BB 且关闭翻前行动，底池赔率仅 ${Math.round(potOdds * 100)}%，GTO 推荐宽范围防守跟注。`;
+          } else if (inPos && pf.score >= 0.62 && toCall <= state.bb * 3.5) {
+            action = 'call';
+            shortLabel = `后位平跟 ${fmtAmount(toCall)}`;
+            reason = `${pos} 位拥有位置优势且牌力可玩性强，平跟看翻牌实现权益。`;
+          } else {
+            action = 'fold';
+            shortLabel = '弃牌 (Fold)';
+            reason = `面对前位开池，当前手牌处于被压制区间且无位置/阻断优势，直接弃牌止损。`;
+          }
         } else {
-          action = 'fold';
-          shortLabel = '弃牌 (Fold)';
-          reason = `仅剩 ${stackBBs.toFixed(1)} BB，当前手牌胜率不足以支撑短筹跟注，保留筹码等待更好的全下点。`;
-        }
-      } else if (toCall === 0) {
-        if (effEq >= 0.66 && p.chips > state.bb) {
-          const mult = state.phase === 'preflop' ? 2.5 : (effEq > 0.80 ? 0.66 : 0.45);
-          const rawBet = state.phase === 'preflop' ? Math.round(state.bb * mult) : Math.round(pot * mult);
-          targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(rawBet / 5) * 5));
-          action = targetAmount >= maxTotal ? 'allin' : 'raise';
-          shortLabel = action === 'allin' ? `全下 (${fmtAmount(maxTotal)})` : `价值下注 ${fmtAmount(targetAmount)}`;
-          reason = `${pos} 位拥有显著范围与牌力优势（胜率 ${Math.round(effEq * 100)}%），主动下注获取价值并保护底池。`;
-        } else if (inPos && effEq >= 0.48 && state.phase === 'preflop' && p.chips > state.bb * 2.5) {
-          targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.bb * 2.2) / 5) * 5));
-          action = 'raise';
-          shortLabel = `位置开池加注 ${fmtAmount(targetAmount)}`;
-          reason = `${pos} 位处于后位优势区间，标准 2.2 BB 开池夺取盲注与主动权。`;
-        } else {
-          action = 'check';
-          shortLabel = '过牌控池 (Check)';
-          reason = `中等或边缘牌力（胜率 ${Math.round(effEq * 100)}%），优先过牌控制底池规模，避免被职业对手过牌加注剥削。`;
+          if (pf.score >= 0.90 && p.chips > toCall + state.minRaise) {
+            targetAmount = stackBBs <= 35 ? maxTotal : Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.currentBet * 2.4) / 5) * 5));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = action === 'allin' ? `4-Bet 全下 (${fmtAmount(maxTotal)})` : `4-Bet 到 ${fmtAmount(targetAmount)}`;
+            reason = `面对 3-Bet 持超强牌（QQ+/AK），果断 4-Bet 打满价值或直接全下施压。`;
+          } else if (effEq >= potOdds + 0.04 && pf.score >= 0.72) {
+            action = 'call';
+            shortLabel = `跟注 3-Bet (${fmtAmount(toCall)})`;
+            reason = `手牌处于 3-Bet 底池继续区间，估算胜率 ${Math.round(effEq * 100)}% 足以盈利跟注看翻牌。`;
+          } else {
+            action = 'fold';
+            shortLabel = '弃牌 (Fold)';
+            reason = `面对高额 3-Bet/4-Bet，边缘牌容易在低 SPR 底池被压制，果断弃牌。`;
+          }
         }
       } else {
-        if (effEq >= 0.74 && p.chips > toCall + state.minRaise) {
-          const raiseRaw = state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.65) / 5) * 5);
-          targetAmount = Math.min(maxTotal, raiseRaw);
-          action = targetAmount >= maxTotal ? 'allin' : 'raise';
-          shortLabel = action === 'allin' ? `反加全下 (${fmtAmount(maxTotal)})` : `价值加注到 ${fmtAmount(targetAmount)}`;
-          reason = `强牌领先范围（胜率 ${Math.round(effEq * 100)}%），直接加注打满价值并向听牌收取高额费用。`;
-        } else if (effEq >= potOdds + 0.04 || (toCall <= state.bb && effEq >= 0.34)) {
-          action = 'call';
-          shortLabel = toCall >= p.chips ? `全下跟注 (${fmtAmount(p.chips)})` : `跟注 ${fmtAmount(toCall)}`;
-          reason = `估算胜率 ${Math.round(effEq * 100)}% 高于底池赔率 ${Math.round(potOdds * 100)}%（+${fmtAmount(Math.max(0, evCall))} EV），跟注实现权益最优。`;
+        if (toCall === 0) {
+          if (info.cat >= 2 || info.overpair || info.tptk) {
+            const pct = info.isDry && state.phase === 'flop' ? 0.33 : (info.isWet ? 0.70 : (state.phase === 'river' && info.cat >= 3 ? 0.90 : 0.55));
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * pct) / 5) * 5));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = action === 'allin' ? `价值全下 (${fmtAmount(maxTotal)})` : `价值下注 ${fmtAmount(targetAmount)} (${Math.round(pct * 100)}%池)`;
+            reason = `牌面为【${info.boardTag}】，持强价值牌（胜率 ${Math.round(effEq * 100)}%），${info.isWet ? '湿润面需重注保护并向听牌收费' : '标准尺度打满价值'}。`;
+          } else if (isPFA && state.phase === 'flop' && info.isDry && info.highBoard && p.chips > state.bb) {
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.30) / 5) * 5));
+            action = 'raise';
+            shortLabel = `高频轻 C-Bet ${fmtAmount(targetAmount)} (30%池)`;
+            reason = `【${info.boardTag}】你作为翻前加注者拥有绝对范围优势，GTO 推荐用 25-33% 小注高频持续下注，直接收割对手空气范围。`;
+          } else if (info.comboDraw && state.phase !== 'river' && p.chips > state.bb) {
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.66) / 5) * 5));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = `强听牌半诈唬 ${fmtAmount(targetAmount)}`;
+            reason = `手握 ${info.outs} 张出牌的超级组合听牌，主动下重注兼具弃牌率与买中坚果的超高隐含赔率。`;
+          } else if (state.phase === 'river' && info.nutFlushBlocker && effEq < 0.30 && spr >= 0.7 && p.chips > state.bb * 2) {
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 1.1) / 5) * 5));
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = `阻断牌超池诈唬 ${fmtAmount(targetAmount)}`;
+            reason = `河牌无摊牌价值但手握【坚果同花 A 阻断牌】，极化超池施压让对手中等成牌极难跟注。`;
+          } else if (state.phase === 'river' && info.topPair && effEq >= 0.56 && p.chips > state.bb) {
+            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.30) / 5) * 5));
+            action = 'raise';
+            shortLabel = `河牌薄价值/阻断注 ${fmtAmount(targetAmount)}`;
+            reason = `河牌持中等强顶对，30% 小额阻断下注（Block Bet）既能拿到更弱对子的薄价值，又防止对手大额诈唬。`;
+          } else {
+            action = 'check';
+            shortLabel = '过牌控池 (Check)';
+            reason = `【${info.boardTag}】当前牌力（胜率 ${Math.round(effEq * 100)}%）适合过牌控池或抓诈，避免把底池做大后陷入被动。`;
+          }
         } else {
-          action = 'fold';
-          shortLabel = '弃牌止损 (Fold)';
-          reason = `胜率 ${Math.round(effEq * 100)}% 低于所需底池赔率 ${Math.round(potOdds * 100)}%，继续跟注为负 EV，果断弃牌。`;
+          if ((info.cat >= 3 || (info.cat >= 2 && info.isWet) || (info.comboDraw && state.phase === 'flop')) && p.chips > toCall + state.minRaise && state.streetBetCount <= 1) {
+            const raiseAmt = state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.75) / 5) * 5);
+            targetAmount = Math.min(maxTotal, raiseAmt);
+            action = targetAmount >= maxTotal ? 'allin' : 'raise';
+            shortLabel = action === 'allin' ? `反加全下 (${fmtAmount(maxTotal)})` : `加注/过牌加注到 ${fmtAmount(targetAmount)}`;
+            reason = info.comboDraw
+              ? `手握超高权益听牌（${info.outs} outs），直接反加夺取主动权并最大化组合收益。`
+              : `牌力极强（胜率 ${Math.round(effEq * 100)}%），在【${info.boardTag}】直接加注做大底池、拒绝给对手便宜看牌。`;
+          } else if (effEq >= potOdds + 0.03 || (info.flushDraw && potOdds <= 0.34) || (info.oesd && potOdds <= 0.30)) {
+            action = 'call';
+            shortLabel = toCall >= p.chips ? `全下跟注 (${fmtAmount(p.chips)})` : `跟注 ${fmtAmount(toCall)}`;
+            reason = `蒙特卡洛估算胜率 ${Math.round(effEq * 100)}% 高于底池赔率 ${Math.round(potOdds * 100)}%（估算 ${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)} EV），盈利跟注。`;
+          } else {
+            action = 'fold';
+            shortLabel = '弃牌止损 (Fold)';
+            reason = `胜率 ${Math.round(effEq * 100)}% 低于底池赔率 ${Math.round(potOdds * 100)}%，继续跟注长期为负 EV，果断弃牌。`;
+          }
         }
       }
 
@@ -2942,7 +3199,7 @@
       if (state.handOver || state.turnIdx !== idx) return;
       const p = state.players[idx];
       const toCall = Math.max(0, state.currentBet - p.bet);
-      const pot = totalPot();
+      const pot = Math.max(state.bb, totalPot());
       const pro = p.proProfile || null;
 
       const eq = estimateRealEquity(p);
@@ -2950,69 +3207,206 @@
       const potOdds = toCall / Math.max(1, pot + toCall);
       const pos = getSeatPositionLabel(idx);
       const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
+      const maxTotal = p.bet + p.chips;
+      const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
 
       if (pro) {
-        const noise = (Math.random() - 0.5) * 0.14;
-        const perceived = eq + noise + (inPos ? 0.04 : 0);
-        const maybeTalk = (chance = 0.15) => {
+        const pf = evaluatePreflopProfile(p.cards);
+        const info = analyzeBoardAndHand(p.cards, state.community);
+        const isPFA = state.preflopAggressorIdx === idx;
+        const aliveCnt = state.players.filter(x => !x.eliminated).length;
+        const icmTighten = aliveCnt <= 4 ? 0.03 : 0;
+
+        const ht = state.humanTelemetry || { facedBet: 0, foldedToBet: 0, raises: 0, calls: 0 };
+        const humanFoldRate = ht.facedBet >= 4 ? (ht.foldedToBet / ht.facedBet) : 0.45;
+        const humanCallRate = ht.facedBet >= 4 ? (ht.calls / ht.facedBet) : 0.40;
+        const humanInPot = state.players[0] && !state.players[0].eliminated && !state.players[0].folded;
+        const dynBluffMod = humanInPot ? (humanFoldRate > 0.58 ? 0.14 * pro.exploitSkill : (humanCallRate > 0.62 ? -0.14 * pro.exploitSkill : 0)) : 0;
+        const dynValueThin = humanInPot && humanCallRate > 0.62 ? -0.05 : 0;
+
+        const maybeTalk = (chance = 0.14) => {
           if (pro.lines && pro.lines.length && Math.random() < chance) {
             const line = pro.lines[Math.floor(Math.random() * pro.lines.length)];
             showSeatChatBubble(idx, line, false);
           }
         };
 
-        if (stackBBs <= 8) {
-          const pushThreshold = 0.56 - (pro.agg - 0.65) * 0.25;
-          if (perceived > pushThreshold) {
-            maybeTalk(0.22);
-            performAction(idx, 'allin');
-          } else if (toCall === 0) {
-            performAction(idx, 'check');
+        const safeBet = (raw) => Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(raw / 5) * 5));
+
+        if (state.phase === 'preflop') {
+          if (stackBBs <= 14) {
+            const shoveFloor = (inPos || pos === 'SB' ? 0.49 : 0.63) - (pro.vpip - 0.27) * 0.30 + icmTighten;
+            if (state.preflopRaiseCount === 0) {
+              if (pf.score >= shoveFloor) { maybeTalk(0.18); performAction(idx, 'allin'); }
+              else if (toCall === 0) performAction(idx, 'check');
+              else performAction(idx, 'fold');
+            } else {
+              const callShoveFloor = 0.72 - (pro.callDown - 0.58) * 0.25 + icmTighten;
+              if (pf.score >= callShoveFloor) performAction(idx, 'allin');
+              else performAction(idx, 'fold');
+            }
+            return;
+          }
+
+          if (state.preflopRaiseCount === 0) {
+            const rfiBase = { UTG: 0.73, MP: 0.68, HJ: 0.62, CO: 0.54, BTN: 0.44, SB: 0.46, BB: 0.56 }[pos] || 0.62;
+            const openFloor = rfiBase - (pro.vpip - 0.27) * 0.48 + icmTighten - dynBluffMod * 0.25;
+            if (pf.score >= openFloor && p.chips > state.bb * 2) {
+              const openMult = pro.name.includes('Peter') ? 2.5 : (inPos ? 2.2 : 2.3);
+              const amt = safeBet(state.bb * openMult);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+            } else if (toCall === 0) performAction(idx, 'check');
+            else performAction(idx, 'fold');
+            return;
+          }
+
+          if (state.preflopRaiseCount === 1) {
+            const callersSoFar = state.players.filter(x => !x.eliminated && !x.folded && x.bet === state.currentBet && x.id !== state.preflopAggressorIdx && x.id !== idx).length;
+            const isSqueezeSpot = callersSoFar >= 1;
+
+            if (stackBBs <= 22 && (pf.score >= 0.76 || (pf.isBlocker3Bet && Math.random() < pro.threeBet * 2.5))) {
+              maybeTalk(0.18);
+              performAction(idx, 'allin');
+              return;
+            }
+
+            const val3B = pf.score >= (0.83 - (pro.threeBet - 0.10) * 0.9);
+            const bluff3B = (pf.isBlocker3Bet || (isSqueezeSpot && pf.suited && pf.score >= 0.56)) && Math.random() < (pro.threeBet * 2.4 + dynBluffMod);
+            if ((val3B || bluff3B) && p.chips > toCall + state.minRaise) {
+              const mult = (inPos ? 3.0 : 4.0) + (isSqueezeSpot ? 0.8 : 0);
+              const amt = safeBet(state.currentBet * mult);
+              if (isSqueezeSpot || bluff3B) maybeTalk(0.16);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+
+            if (pos === 'BB' && toCall <= state.bb * 2.8) {
+              const bbFloor = 0.40 - (pro.callDown - 0.55) * 0.25;
+              if (pf.score >= bbFloor) { performAction(idx, 'call'); return; }
+            }
+
+            const flatFloor = (inPos ? 0.59 : 0.68) - (pro.vpip - 0.27) * 0.42;
+            if (pf.score >= flatFloor && toCall <= state.bb * 4) performAction(idx, 'call');
+            else performAction(idx, 'fold');
+            return;
+          }
+
+          if (pf.score >= 0.91 || (pf.isBlocker3Bet && state.preflopRaiseCount === 2 && Math.random() < pro.threeBet * 1.4)) {
+            const amt = stackBBs <= 36 ? maxTotal : safeBet(state.currentBet * 2.4);
+            maybeTalk(0.20);
+            performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+          } else if (pf.score >= (0.74 - (pro.callDown - 0.58) * 0.22) && potOdds <= 0.36) {
+            performAction(idx, 'call');
           } else {
             performAction(idx, 'fold');
           }
           return;
         }
 
+        const spr = p.chips / Math.max(1, pot);
+
         if (toCall === 0) {
-          if (eq > 0.84 && state.phase !== 'river' && Math.random() < pro.trap) {
+          if (info.cat >= 3 && info.isDry && state.phase !== 'river' && Math.random() < pro.trap) {
             performAction(idx, 'check');
             return;
           }
-          const openThresh = state.phase === 'preflop' ? (0.72 - pro.pfr * 0.65) : (0.68 - pro.agg * 0.15);
-          const isBluff = state.phase !== 'preflop' && Math.random() < pro.bluff * (inPos ? 0.85 : 0.5);
-          if ((perceived > openThresh || isBluff) && p.chips > state.bb) {
-            const sizingMult = pro.name.includes('Tom Dwan') && Math.random() < 0.35
-              ? 1.15
-              : (state.phase === 'preflop' ? 2.4 : (0.48 + pro.agg * 0.32));
-            const rawBet = state.phase === 'preflop' ? Math.round(state.bb * sizingMult) : Math.round(pot * sizingMult);
-            const betSize = Math.min(p.bet + p.chips, Math.max(state.currentBet + state.minRaise, Math.round(rawBet / 5) * 5));
-            if (isBluff || eq > 0.78) maybeTalk(0.16);
-            performAction(idx, betSize >= p.bet + p.chips ? 'allin' : 'raise', betSize);
+
+          if (state.phase === 'flop' && isPFA && p.chips > state.bb) {
+            const cbetProb = (info.isDry && info.highBoard ? pro.cbetFreq + 0.14 : (info.isWet ? pro.cbetFreq - 0.14 : pro.cbetFreq)) + dynBluffMod;
+            if (eq >= 0.58 + dynValueThin || info.comboDraw || Math.random() < cbetProb) {
+              const pct = (info.isDry || info.isPaired || info.isMonotone || state.preflopRaiseCount >= 2) ? 0.32 : (0.66 + (pro.overbetFreq * 0.4));
+              const amt = safeBet(pot * pct);
+              if (pct >= 0.75) maybeTalk(0.14);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+            performAction(idx, 'check');
+            return;
+          }
+
+          if (state.phase === 'turn' && p.chips > state.bb) {
+            const strongVal = info.cat >= 2 || info.overpair || info.tptk || eq >= 0.66 + dynValueThin;
+            const semiBluff = (info.comboDraw || info.flushDraw || info.oesd) && Math.random() < (pro.barrelFreq + dynBluffMod);
+            const delayedStab = !isPFA && inPos && Math.random() < (pro.bluff + dynBluffMod);
+            if (strongVal || semiBluff || delayedStab) {
+              const useOverbet = (info.cat >= 3 || info.comboDraw || (delayedStab && info.nutFlushBlocker)) && spr >= 1.2 && Math.random() < pro.overbetFreq;
+              const pct = useOverbet ? 1.15 : (strongVal ? 0.68 : 0.62);
+              const amt = safeBet(pot * pct);
+              if (useOverbet || semiBluff) maybeTalk(0.15);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+            performAction(idx, 'check');
+            return;
+          }
+
+          if (state.phase === 'river' && p.chips > state.bb) {
+            if (info.cat >= 2 || eq >= 0.74 + dynValueThin) {
+              const useOverbet = (info.cat >= 3 || eq >= 0.85) && spr >= 1.0 && Math.random() < (pro.overbetFreq + 0.15);
+              const pct = useOverbet ? 1.20 : 0.72;
+              const amt = safeBet(pot * pct);
+              if (useOverbet) maybeTalk(0.18);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+            if ((info.topPair || info.overpair || eq >= 0.57 + dynValueThin) && Math.random() < 0.72) {
+              const amt = safeBet(pot * 0.30);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+            const bluffChance = (info.nutFlushBlocker ? pro.bluff + 0.28 : (eq < 0.24 ? pro.bluff * 0.85 : 0)) + dynBluffMod;
+            if (eq < 0.30 && Math.random() < bluffChance) {
+              const pct = Math.random() < pro.overbetFreq ? 1.22 : 0.78;
+              const amt = safeBet(pot * pct);
+              maybeTalk(0.22);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+            performAction(idx, 'check');
+            return;
+          }
+
+          if (eq >= 0.70 || (info.comboDraw && Math.random() < 0.45)) {
+            const amt = safeBet(pot * 0.55);
+            performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
           } else {
             performAction(idx, 'check');
           }
-        } else {
-          const threeBetThresh = 0.82 - (pro.agg - 0.65) * 0.28;
-          const bluffRaise = Math.random() < pro.bluff * 0.32 && p.chips > toCall + state.minRaise * 2;
-          if ((perceived > threeBetThresh || bluffRaise) && p.chips > toCall + state.minRaise) {
-            const mult = pro.name.includes('Peter') || pro.name.includes('Tom Dwan') ? 0.85 : 0.6;
-            const raiseTo = Math.min(p.bet + p.chips, state.currentBet + Math.max(state.minRaise, Math.round((pot * mult) / 5) * 5));
-            maybeTalk(0.18);
-            performAction(idx, raiseTo >= p.bet + p.chips ? 'allin' : 'raise', raiseTo);
-          } else {
-            const callMargin = 0.12 - (pro.callDown - 0.55) * 0.35 - (state.phase === 'preflop' ? (pro.vpip - 0.25) * 0.32 : 0);
-            if (perceived >= potOdds + callMargin || (toCall <= state.bb && perceived > 0.30)) {
-              performAction(idx, 'call');
-            } else {
-              performAction(idx, 'fold');
-            }
+          return;
+        }
+
+        const canRaise = p.chips > toCall + state.minRaise;
+        if (canRaise && state.streetBetCount <= 1) {
+          const valRaise = info.cat >= 3 || (info.cat >= 2 && (info.isWet || state.phase === 'river')) || eq >= 0.82;
+          const semiBluffRaise = state.phase !== 'river' && (info.comboDraw || info.nutFlushDraw || (info.oesd && Math.random() < 0.5)) && Math.random() < (pro.checkRaise + dynBluffMod);
+          const riverBlockerRaise = state.phase === 'river' && info.nutFlushBlocker && eq < 0.28 && Math.random() < (pro.bluff * 0.65 + dynBluffMod);
+
+          if (valRaise || semiBluffRaise || riverBlockerRaise) {
+            const raiseAmt = safeBet(state.currentBet + Math.max(state.minRaise, pot * (state.phase === 'river' ? 0.95 : 0.75)));
+            maybeTalk(0.20);
+            performAction(idx, raiseAmt >= maxTotal ? 'allin' : 'raise', raiseAmt);
+            return;
           }
         }
+
+        if (state.streetBetCount >= 2) {
+          if (eq >= 0.78 && canRaise) performAction(idx, 'allin');
+          else if (eq >= potOdds + 0.06 || (info.comboDraw && state.phase !== 'river' && potOdds <= 0.38)) performAction(idx, 'call');
+          else performAction(idx, 'fold');
+          return;
+        }
+
+        const impliedBonus = state.phase !== 'river' ? (info.flushDraw ? 0.11 : (info.oesd ? 0.09 : (info.gutshot && inPos ? 0.04 : 0))) : 0;
+        const floatBonus = state.phase === 'flop' && inPos && potOdds <= 0.28 && Math.random() < pro.bluff * 0.7 ? 0.14 : 0;
+        const blockerHeroBonus = state.phase === 'river' && info.nutFlushBlocker && info.cat >= 1 ? 0.08 : 0;
+        const callThreshold = potOdds + 0.05 - (pro.callDown - 0.58) * 0.22 - impliedBonus - floatBonus - blockerHeroBonus;
+
+        if (eq >= callThreshold || (toCall <= state.bb && eq >= 0.28)) performAction(idx, 'call');
+        else performAction(idx, 'fold');
         return;
       }
 
-      const roll = eq + (Math.random() - 0.5) * 0.18;
+      const roll = eq + (Math.random() - 0.5) * 0.16;
       if (stackBBs <= 6) {
         if (roll > 0.56 || toCall === 0) performAction(idx, roll > 0.62 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
         else performAction(idx, 'fold');
@@ -3020,12 +3414,12 @@
       }
       if (toCall === 0) {
         if (roll > 0.72 && p.chips > state.bb) {
-          const betSize = Math.min(p.bet + p.chips, Math.max(state.bb, Math.round((pot * 0.55) / 5) * 5));
+          const betSize = Math.min(maxTotal, Math.max(state.bb, Math.round((pot * 0.55) / 5) * 5));
           performAction(idx, 'raise', betSize);
         } else performAction(idx, 'check');
       } else {
         if (roll > 0.82 && p.chips > toCall + state.minRaise && Math.random() < 0.65) {
-          const raiseTo = Math.min(p.bet + p.chips, state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.5) / 5) * 5));
+          const raiseTo = Math.min(maxTotal, state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.5) / 5) * 5));
           performAction(idx, 'raise', raiseTo);
         } else if (roll >= potOdds + 0.14 || (toCall <= state.bb && roll > 0.35)) performAction(idx, 'call');
         else performAction(idx, 'fold');
