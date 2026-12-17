@@ -27,22 +27,30 @@
     }
     .felt-table {
       background:
-        radial-gradient(ellipse 68% 58% at 50% 48%, rgba(28, 128, 88, 0.92) 0%, rgba(13, 79, 54, 0.97) 58%, rgba(6, 42, 28, 1) 100%);
+        radial-gradient(ellipse 68% 58% at 50% 48%, #6d96ab 0%, #4b748a 56%, #2f5164 100%);
       box-shadow:
-        inset 0 0 55px rgba(0, 0, 0, 0.6),
-        inset 0 2px 18px rgba(255, 255, 255, 0.08),
-        0 0 0 11px #24140d,
-        0 0 0 14px #4b2d1a,
-        0 0 0 16px rgba(212, 175, 55, 0.48),
-        0 26px 65px rgba(0, 0, 0, 0.8);
+        inset 0 0 48px rgba(10, 22, 34, 0.52),
+        inset 0 2px 16px rgba(255, 255, 255, 0.16),
+        0 0 0 12px #3c4550,
+        0 0 0 15px #1f252d,
+        0 0 0 17px rgba(148, 163, 184, 0.36),
+        0 26px 65px rgba(0, 0, 0, 0.82);
       position: relative;
     }
     .felt-inner-ring {
       position: absolute;
-      inset: 12px 16px;
-      border: 1.5px solid rgba(212, 175, 55, 0.32);
+      inset: 12px 18px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
       border-radius: inherit;
-      box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.14);
+      box-shadow: inset 0 0 0 3px rgba(15, 23, 42, 0.12);
+      pointer-events: none;
+    }
+    @keyframes floatGoldUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      100% { opacity: 0; transform: translate(-50%, -36px) scale(1.18); }
+    }
+    .gold-float-pop {
+      animation: floatGoldUp 0.85s ease-out forwards;
       pointer-events: none;
     }
     @keyframes dealerPitch {
@@ -321,24 +329,49 @@
   <main id="lobby-view" class="flex-1 flex items-center justify-center p-4">
     <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-7 space-y-5">
       <div class="text-center space-y-1.5">
-        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">专业赛事版 · 专属云服务器联机 · 最多 8 人</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克锦标赛大厅</h2>
-        <p class="text-xs sm:text-sm text-slate-400">10,000 筹码 · 50/100 盲注 · 每 5 分钟 ×2 倍 · 60秒限时 · 淘汰可观战 · 支持丢道具</p>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">锦标赛 + 正常德州现金桌 · 专属云服务器联机 · 最多 8 人</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克俱乐部大厅</h2>
+        <p class="text-xs sm:text-sm text-slate-400">支持锦标赛 & 1/2 · 5/10 · 25/50 正常德州 · 三档人机难度 · 抽茄子永久赚金币</p>
       </div>
 
-      <!-- Mode Selector -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
+      <!-- Permanent Gold Wallet + Lobby Whip Eggplant (+100 Gold per whip) -->
+      <div class="relative rounded-2xl bg-gradient-to-r from-purple-950/80 via-slate-950/90 to-amber-950/60 border border-purple-500/40 p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-lg">
+        <div class="min-w-0 space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-bold text-purple-300 uppercase tracking-wider">永久金币钱包（可带入正常德州）</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span class="text-xl sm:text-2xl font-black text-amber-400 font-mono" id="lobby-gold-display">500</span>
+            <span class="text-xs text-amber-200/80 font-semibold">金币</span>
+          </div>
+          <div id="lobby-eggplant-speech" class="text-[11px] text-purple-200/90 truncate">点右边茄子抽一鞭子，每次永久获得 +100 金币！</div>
+        </div>
+        <button id="btn-lobby-whip-eggplant" type="button"
+          class="relative shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-900/80 hover:bg-purple-800/90 border border-purple-400/50 shadow-md transition active:scale-95 cursor-pointer">
+          <svg id="lobby-eggplant-svg" viewBox="0 0 120 120" class="w-10 h-10 drop-shadow" aria-hidden="true">
+            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
+            <path d="M31 76 C33 67 43 61 54 55" fill="none" stroke="#9B89C2" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
+            <path d="M90 22 L95 16 L99 19 L94 25 Z" fill="#C6E673"/>
+          </svg>
+          <div class="text-left leading-tight">
+            <div class="text-xs font-extrabold text-amber-300">抽茄子</div>
+            <div class="text-[10px] font-bold text-emerald-300">+100 金币</div>
+          </div>
+          <div id="lobby-gold-pop-anchor" class="absolute -top-2 left-1/2 pointer-events-none"></div>
+        </button>
+      </div>
+
+      <!-- Mode Selector (3 Modes: Online / Triton Training / AI) -->
+      <div class="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
         <button id="mode-online" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow">
-          🌐 多人联机
+          🌐 多人开房
         </button>
         <button id="mode-triton" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-300 hover:text-white">
-          🏆 AI职业训练
+          🏆 传奇AI训练
         </button>
         <button id="mode-ai" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-          🤖 普通人机
-        </button>
-        <button id="mode-pnp" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-          👥 好友同屏
+          🤖 单机人机
         </button>
       </div>
 
@@ -363,6 +396,32 @@
                 <div>
                   <label class="text-[11px] text-slate-400 block mb-1">房主昵称</label>
                   <input id="host-name-input" type="text" maxlength="10" value="房主" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-1">牌局模式</label>
+                    <select id="online-format-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-amber-200 font-semibold focus:outline-none focus:border-emerald-400">
+                      <option value="tournament">🏆 锦标赛</option>
+                      <option value="cash">💰 正常德州</option>
+                      <option value="superpower">⚡ 超能力德州</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-1">AI补位难度</label>
+                    <select id="online-diff-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-emerald-200 font-semibold focus:outline-none focus:border-emerald-400">
+                      <option value="novice">🌱 新手</option>
+                      <option value="ev_gto">📘 EV·GTO入门</option>
+                      <option value="bracelet" selected>🏆 金手链得主</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="online-cash-blinds-wrap" class="hidden">
+                  <label class="text-[10px] text-slate-400 block mb-1">现金桌/超能力大小盲（带入个人永久金币）</label>
+                  <select id="online-blinds-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-500/40 text-[11px] text-amber-300 font-bold focus:outline-none">
+                    <option value="1_2">1 / 2 盲注（低额桌）</option>
+                    <option value="5_10">5 / 10 盲注（中额桌）</option>
+                    <option value="25_50">25 / 50 盲注（高额桌）</option>
+                  </select>
                 </div>
               </div>
               <button id="btn-create-room" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow transition">
@@ -412,6 +471,11 @@
             </div>
           </div>
 
+          <div id="wait-settings-summary" class="flex flex-wrap items-center gap-2 text-[11px] bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2 text-slate-300">
+            <span id="wait-format-badge" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">🏆 锦标赛</span>
+            <span id="wait-diff-badge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">AI: 金手链得主</span>
+          </div>
+
           <div class="space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="text-slate-400 font-semibold">已入座玩家（最多 8 人）</span>
@@ -457,7 +521,55 @@
       </div>
 
       <!-- LOCAL / AI PANEL -->
-      <div id="panel-local" class="hidden space-y-4">
+      <div id="panel-local" class="hidden space-y-3.5">
+        <!-- Format Selector: Tournament vs Cash vs Superpower -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="local-fmt-tournament" type="button" class="py-2 px-2 rounded-xl border text-left transition bg-amber-500/20 border-amber-400 text-amber-200">
+            <div class="text-xs font-extrabold">🏆 锦标赛</div>
+            <div class="text-[10px] opacity-80 mt-0.5">5分钟涨盲</div>
+          </button>
+          <button id="local-fmt-cash" type="button" class="py-2 px-2 rounded-xl border text-left transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-emerald-500/50">
+            <div class="text-xs font-extrabold">💰 正常德州</div>
+            <div class="text-[10px] opacity-80 mt-0.5">固定盲注</div>
+          </button>
+          <button id="local-fmt-superpower" type="button" class="py-2 px-2 rounded-xl border text-left transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-purple-500/50">
+            <div class="text-xs font-extrabold">⚡ 超能力德州</div>
+            <div class="text-[10px] opacity-80 mt-0.5">每手5大技能</div>
+          </button>
+        </div>
+
+        <!-- Cash Game Blinds (1/2, 5/10, 25/50) -->
+        <div id="local-cash-blinds-box" class="hidden bg-slate-950/75 border border-emerald-500/35 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-emerald-300">选择正常德州大小盲</span>
+            <span class="text-[11px] text-amber-300">带入你的永久金币</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-cash-blind="1_2" class="local-blind-btn py-2 rounded-lg text-xs font-extrabold border transition bg-emerald-600 border-emerald-400 text-white">1 / 2</button>
+            <button type="button" data-cash-blind="5_10" class="local-blind-btn py-2 rounded-lg text-xs font-extrabold border transition bg-slate-900 border-slate-700 text-slate-300">5 / 10</button>
+            <button type="button" data-cash-blind="25_50" class="local-blind-btn py-2 rounded-lg text-xs font-extrabold border transition bg-slate-900 border-slate-700 text-slate-300">25 / 50</button>
+          </div>
+        </div>
+
+        <!-- 3 AI Difficulties -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">人机对手难度</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-ai-diff="novice" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-slate-950/70 border-slate-700 text-slate-300">
+              <div class="text-xs font-extrabold">🌱 新手</div>
+              <div class="text-[10px] opacity-75">松弱跟注站</div>
+            </button>
+            <button type="button" data-ai-diff="ev_gto" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-slate-950/70 border-slate-700 text-slate-300">
+              <div class="text-xs font-extrabold">📘 EV·GTO入门</div>
+              <div class="text-[10px] opacity-75">懂赔率与范围</div>
+            </button>
+            <button type="button" data-ai-diff="bracelet" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-amber-500/20 border-amber-400 text-amber-200">
+              <div class="text-xs font-extrabold">🏆 金手链得主</div>
+              <div class="text-[10px] opacity-75">职业读尺度GTO</div>
+            </button>
+          </div>
+        </div>
+
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">参赛人数 (2 - 8 人)</label>
@@ -502,35 +614,62 @@
   <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-2.5">
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
-      <!-- Standard Casino Oval Texas Hold'em Table -->
-      <div id="poker-table" class="felt-table w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-9 sm:pt-11">
+      <!-- Pokerist-Style Steel-Blue Oval Texas Hold'em Table -->
+      <div id="poker-table" class="felt-table w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-7 sm:pt-9">
         <div class="felt-inner-ring"></div>
-        <!-- Subtle Casino Felt Watermark -->
-        <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none">
-          <span class="text-xl sm:text-3xl font-black tracking-[0.35em] text-amber-200 uppercase">TEXAS HOLD'EM</span>
+        <!-- Subtle Pokerist Felt Watermark -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-[0.14] select-none">
+          <span class="text-xl sm:text-3xl font-black italic tracking-[0.2em] text-white uppercase">TEXAS HOLD'EM</span>
+          <span class="text-[10px] sm:text-xs font-bold tracking-[0.3em] text-slate-100 mt-0.5">CLUB TABLE</span>
         </div>
 
-        <!-- Eggplant Casino Dealer at Top-Center of Oval Table -->
-        <button id="dealer-eggplant-box" type="button" title="荷官茄子（点击也可抽一鞭子！）"
-          class="absolute top-1.5 sm:top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-purple-950/80 border border-amber-400/45 shadow-lg cursor-pointer transition active:scale-95">
-          <!-- Mini Card Shoe / Deck -->
-          <div class="relative w-4 h-5 sm:w-5 sm:h-6 rounded-[3px] bg-gradient-to-br from-blue-700 to-indigo-950 border border-slate-200/90 shadow-sm shrink-0 flex items-center justify-center">
-            <span class="text-[8px] text-amber-300 font-black">♠</span>
-          </div>
-          <!-- Eggplant Dealer SVG (with Bow-Tie!) -->
-          <svg id="dealer-eggplant-svg" viewBox="0 0 120 120" class="w-8 h-8 sm:w-10 sm:h-10 drop-shadow shrink-0" aria-hidden="true">
-            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
-            <path d="M31 76 C33 67 43 61 54 55" fill="none" stroke="#9B89C2" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
-            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
-            <path d="M90 22 L95 16 L99 19 L94 25 Z" fill="#C6E673"/>
-            <!-- Casino Dealer Bow-Tie -->
-            <polygon points="48,74 62,81 48,88" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
-            <polygon points="76,74 62,81 76,88" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
-            <circle cx="62" cy="81" r="4" fill="#fbbf24"/>
+        <!-- Seated Full-Character Eggplant Casino Dealer behind Top-Center Rail -->
+        <button id="dealer-eggplant-box" type="button" title="茄子荷官（点击也可抽一鞭子！）"
+          class="absolute -top-[60px] sm:-top-[74px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center cursor-pointer group focus:outline-none">
+          <svg id="dealer-eggplant-svg" viewBox="0 0 180 128" class="w-[124px] h-[88px] sm:w-[152px] sm:h-[108px] drop-shadow-[0_8px_14px_rgba(0,0,0,0.65)] transition group-hover:scale-[1.03] group-active:scale-95" aria-hidden="true">
+            <!-- Chair backrest behind dealer -->
+            <rect x="52" y="18" width="76" height="62" rx="14" fill="#1e242c" stroke="#475569" stroke-width="2"/>
+            <!-- Crisp White Collared Shirt & Sleeves leaning onto table -->
+            <path d="M46 106 L54 68 C58 58 68 55 90 55 C112 55 122 58 126 68 L134 106 L116 112 L110 84 L106 108 L74 108 L70 84 L64 112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+            <!-- Dark Tailored Casino Vest -->
+            <path d="M68 62 L90 78 L112 62 L114 106 L66 106 Z" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
+            <!-- White Collar Lapels -->
+            <polygon points="75,58 90,71 81,73" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+            <polygon points="105,58 90,71 99,73" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+            <!-- Black & Gold Casino Bow-Tie -->
+            <polygon points="79,66 90,71 79,76" fill="#0f172a" stroke="#fbbf24" stroke-width="1.4"/>
+            <polygon points="101,66 90,71 101,76" fill="#0f172a" stroke="#fbbf24" stroke-width="1.4"/>
+            <circle cx="90" cy="71" r="3" fill="#fbbf24"/>
+            <!-- Gold Vest Buttons -->
+            <circle cx="90" cy="86" r="2" fill="#fbbf24"/>
+            <circle cx="90" cy="96" r="2" fill="#fbbf24"/>
+            <!-- Eggplant Head (Iconic Purple #806CA8 + Lime Calyx Cap #C6E673) -->
+            <path d="M72 22 C74 12 106 12 108 22 C112 36 111 54 104 62 C98 68 82 68 76 62 C69 54 68 36 72 22 Z" fill="#806CA8" stroke="#5b4982" stroke-width="1.8"/>
+            <!-- Eggplant Glossy Highlight -->
+            <path d="M77 32 C76 41 78 49 82 54" fill="none" stroke="#a794cf" stroke-width="3.2" stroke-linecap="round" opacity="0.65"/>
+            <!-- Lime-Green Eggplant Calyx Hat + Stem -->
+            <path d="M71 24 C74 12 84 8 90 9 C96 8 106 12 109 24 L102 20 L96 25 L90 19 L84 25 L78 20 Z" fill="#C6E673" stroke="#8fb339" stroke-width="1.2"/>
+            <path d="M88 10 L91 2 L96 4 L93 11 Z" fill="#C6E673"/>
+            <!-- Expressive Dealer Eyes & Confident Smirk -->
+            <ellipse cx="83" cy="40" rx="3.4" ry="3.8" fill="#ffffff"/>
+            <ellipse cx="97" cy="40" rx="3.4" ry="3.8" fill="#ffffff"/>
+            <circle cx="83.6" cy="40.5" r="1.9" fill="#0f172a"/>
+            <circle cx="97.6" cy="40.5" r="1.9" fill="#0f172a"/>
+            <path d="M78 34 Q83 32 87 34" fill="none" stroke="#2e1a47" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M93 34 Q97 31.5 102 34" fill="none" stroke="#2e1a47" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M84 51 Q90 55.5 97 50.5" fill="none" stroke="#2e1a47" stroke-width="2" stroke-linecap="round"/>
+            <!-- Gloved Hands Resting on Top Table Rail -->
+            <ellipse cx="73" cy="111" rx="11" ry="6.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+            <ellipse cx="107" cy="111" rx="11" ry="6.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+            <!-- Mini Card Shoe & Dealer Chip on Rail -->
+            <rect x="33" y="102" width="16" height="20" rx="2.5" fill="#1e3a8a" stroke="#e2e8f0" stroke-width="1.4" transform="rotate(-10 41 112)"/>
+            <circle cx="90" cy="115" r="7" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.5"/>
+            <circle cx="90" cy="115" r="3.5" fill="#38bdf8"/>
           </svg>
-          <div class="flex flex-col items-start leading-tight pr-1">
-            <span class="text-[9px] sm:text-[10px] font-extrabold text-amber-300">茄子荷官</span>
-            <span id="dealer-status-text" class="text-[8px] sm:text-[9px] text-emerald-300 font-semibold">待发牌</span>
+          <div class="-mt-1.5 flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/85 border border-slate-600/80 shadow text-[9px] sm:text-[10px]">
+            <span class="font-extrabold text-purple-300">茄子荷官</span>
+            <span class="text-slate-600">·</span>
+            <span id="dealer-status-text" class="text-emerald-300 font-semibold">待发牌</span>
           </div>
         </button>
 
@@ -924,6 +1063,146 @@
   </div>
 
   <!-- CONFIRM EXIT MODAL -->
+  <!-- WALLET TRANSFER MODAL (Click Own Avatar) -->
+  <div id="wallet-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-amber-300">💰 钱包与桌上金币管理</h3>
+        <button id="btn-close-wallet" class="text-slate-400 hover:text-white text-lg leading-none px-1">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-center">
+        <div class="bg-slate-950 border border-purple-500/30 rounded-xl p-2.5">
+          <div class="text-[10px] text-purple-300">永久钱包余额</div>
+          <div id="wallet-modal-gold" class="text-lg font-black font-mono text-amber-400 mt-0.5">0</div>
+        </div>
+        <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-2.5">
+          <div class="text-[10px] text-emerald-300">当前桌上筹码</div>
+          <div id="wallet-modal-table" class="text-lg font-black font-mono text-emerald-400 mt-0.5">0</div>
+        </div>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs text-slate-300 font-semibold block">操作金额</label>
+        <input id="wallet-amount-input" type="number" min="1" step="10" value="100"
+          class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono font-bold text-white focus:outline-none focus:border-amber-400" />
+        <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+          <button type="button" data-wamt="100" class="wallet-quick-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold">100</button>
+          <button type="button" data-wamt="500" class="wallet-quick-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold">500</button>
+          <button type="button" data-wamt="1000" class="wallet-quick-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 font-bold">1000</button>
+          <button type="button" id="btn-wallet-all" class="py-1.5 rounded-lg bg-purple-900/70 hover:bg-purple-800 text-purple-200 font-bold">全额</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-wallet-deposit" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow transition">
+          ⬇️ 带入牌桌
+        </button>
+        <button id="btn-wallet-withdraw" type="button" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm shadow transition">
+          ⬆️ 存回钱包
+        </button>
+      </div>
+      <p class="text-[10px] text-slate-400 text-center">提示：存回钱包的金币永久安全保存；即使中途补码，连续两把 All-In 依然会计入公投！</p>
+    </div>
+  </div>
+
+  <!-- SUPERPOWER SKILL PICKER MODAL -->
+  <div id="skill-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-md max-h-[88vh] overflow-y-auto bg-slate-900 border border-purple-500/50 rounded-2xl p-4 sm:p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h3 class="text-base font-extrabold text-purple-300">⚡ 超能力德州 · 选择本手技能</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">每手牌仅限发动 1 次技能，发动后按钮变灰，下回合恢复</p>
+        </div>
+        <button id="btn-close-skill" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+
+      <!-- Skill 1: 搓牌 -->
+      <div class="rounded-xl bg-slate-950/90 border border-amber-500/35 p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-amber-300">1. 🃏 搓牌（改花色或改点数）</span>
+          <span id="skill-rub-preview" class="text-[11px] font-mono text-slate-300"></span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <span class="text-slate-400 shrink-0">选牌:</span>
+          <button type="button" data-rub-card="0" class="rub-card-btn flex-1 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold">第 1 张</button>
+          <button type="button" data-rub-card="1" class="rub-card-btn flex-1 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">第 2 张</button>
+        </div>
+        <div class="grid grid-cols-6 gap-1 text-xs">
+          <button type="button" data-rub-suit="♠" class="btn-exec-rub-suit py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">改♠</button>
+          <button type="button" data-rub-suit="♥" class="btn-exec-rub-suit py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-400 font-bold">改♥</button>
+          <button type="button" data-rub-suit="♦" class="btn-exec-rub-suit py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-400 font-bold">改♦</button>
+          <button type="button" data-rub-suit="♣" class="btn-exec-rub-suit py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold">改♣</button>
+          <button type="button" data-rub-dir="up" class="btn-exec-rub-rank py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold">大+1</button>
+          <button type="button" data-rub-dir="down" class="btn-exec-rub-rank py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-bold">小-1</button>
+        </div>
+      </div>
+
+      <!-- Skill 2: 杀意感知 -->
+      <div class="rounded-xl bg-slate-950/90 border border-rose-500/35 p-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-rose-300">2. 👁️ 杀意感知</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">探测自己是否是全场未弃牌玩家中的最大 Nuts（不看对手底牌）</div>
+        </div>
+        <button id="btn-skill-killing" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow">发动</button>
+      </div>
+
+      <!-- Skill 3: 透视眼 -->
+      <div class="rounded-xl bg-slate-950/90 border border-sky-500/35 p-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-sky-300">3. 🔭 透视眼</div>
+          <div id="skill-clair-desc" class="text-[10px] text-slate-400 mt-0.5">发转牌之前可用，随机偷看 2 张转牌候选牌（含真实转牌）</div>
+        </div>
+        <button id="btn-skill-clairvoyance" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow">发动</button>
+      </div>
+
+      <!-- Skill 4: 顺手牵羊 -->
+      <div class="rounded-xl bg-slate-950/90 border border-purple-500/35 p-3 space-y-2">
+        <div class="text-xs font-extrabold text-purple-300">4. 🤏 顺手牵羊（与指定对手互换 1 张手牌）</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <select id="skill-swap-mycard" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-200 font-bold">
+            <option value="0">换出我的第 1 张</option>
+            <option value="1">换出我的第 2 张</option>
+          </select>
+          <select id="skill-swap-target" class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-purple-200 font-bold"></select>
+        </div>
+        <button id="btn-skill-swap" type="button" class="w-full py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs shadow">确认顺手牵羊</button>
+      </div>
+
+      <!-- Skill 5: 投降输一半 -->
+      <div class="rounded-xl bg-slate-950/90 border border-emerald-500/35 p-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-extrabold text-emerald-300">5. 🏳️ 投降输一半</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">自动向全桌发送一句求饶的话并弃牌，退回本手已下注额的一半</div>
+        </div>
+        <button id="btn-skill-surrender" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow">投降</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKILL PRIVATE RESULT MODAL -->
+  <div id="skill-result-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-purple-400/60 rounded-2xl p-5 text-center space-y-3 shadow-2xl">
+      <h3 id="skill-result-title" class="text-lg font-extrabold text-amber-300">⚡ 技能生效</h3>
+      <p id="skill-result-text" class="text-sm text-slate-100 leading-relaxed font-medium"></p>
+      <button id="btn-close-skill-result" type="button" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-sm">知道了</button>
+    </div>
+  </div>
+
+  <!-- CONTINUOUS ALL-IN CONFISCATE VOTE MODAL -->
+  <div id="confiscate-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-rose-500/60 rounded-2xl p-5 text-center space-y-3.5 shadow-2xl">
+      <div class="text-3xl">⚖️</div>
+      <h3 class="text-lg font-extrabold text-rose-400">全桌公投：没收连续 All-In 筹码</h3>
+      <p id="confiscate-desc" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+      <div class="flex items-center justify-center gap-3 text-xs">
+        <span id="confiscate-progress" class="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-700 text-amber-300 font-bold"></span>
+        <span class="px-2.5 py-1 rounded-full bg-rose-950 border border-rose-500/40 text-rose-300 font-mono font-bold">⏱ <span id="confiscate-timer">15</span>s</span>
+      </div>
+      <div id="confiscate-buttons" class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-vote-confiscate-yes" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow">🔨 同意没收</button>
+        <button id="btn-vote-confiscate-no" type="button" class="py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-bold text-sm">🕊️ 放他一马</button>
+      </div>
+    </div>
+  </div>
+
   <div id="exit-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-5 text-center space-y-4 shadow-2xl">
       <h3 class="text-base font-bold text-white">确认退出当前牌局？</h3>
@@ -1020,14 +1299,14 @@
       showdown: '摊牌 (Showdown)'
     };
     const SEAT_POSITIONS = [
-      { left: 50, top: 89 },
-      { left: 16, top: 77 },
-      { left: 8,  top: 47 },
-      { left: 22, top: 15 },
-      { left: 50, top: 9  },
-      { left: 78, top: 15 },
-      { left: 92, top: 47 },
-      { left: 84, top: 77 }
+      { left: 50, top: 90 }, // 0: Bottom Center (You)
+      { left: 18, top: 81 }, // 1: Bottom-Left
+      { left: 7,  top: 53 }, // 2: Mid-Left
+      { left: 16, top: 23 }, // 3: Upper-Left
+      { left: 32, top: 10 }, // 4: Top-Left (flanking Dealer)
+      { left: 68, top: 10 }, // 5: Top-Right (flanking Dealer)
+      { left: 88, top: 34 }, // 6: Upper-Right
+      { left: 84, top: 75 }  // 7: Bottom-Right
     ];
     function getWsUrl() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -1046,6 +1325,57 @@
       }
     }
     const STORAGE_KEY = 'txholdem_last_session_v2';
+    const GOLD_STORAGE_KEY = 'txholdem_permanent_gold';
+    const CASH_BLIND_PRESETS = { '1_2': { sb: 1, bb: 2, label: '1/2' }, '5_10': { sb: 5, bb: 10, label: '5/10' }, '25_50': { sb: 25, bb: 50, label: '25/50' } };
+    const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 EV·GTO入门', bracelet: '🏆 金手链得主' };
+    const SURRENDER_BEG_LINES = [
+      '大佬饶命！我投降输一半行不行，留点买菜钱😭',
+      '大哥别打了别打了，我认怂，拿走一半放我一条生路🙏',
+      '哥哥我错了我再也不偷鸡了，投降输一半求放过🥺',
+      '牌太烂了打不过各位大神，先溜一半筹码保命🏃',
+      '各位老板高抬贵手，我交一半保护费这就撤退🙇'
+    ];
+
+    function getPermanentGold() {
+      try {
+        const raw = localStorage.getItem(GOLD_STORAGE_KEY);
+        if (raw === null) {
+          localStorage.setItem(GOLD_STORAGE_KEY, '500');
+          return 500;
+        }
+        const n = Math.floor(Number(raw));
+        return Number.isFinite(n) && n >= 0 ? n : 500;
+      } catch (e) {
+        return 500;
+      }
+    }
+    function setPermanentGold(val) {
+      const clean = Math.max(0, Math.floor(Number(val) || 0));
+      try { localStorage.setItem(GOLD_STORAGE_KEY, String(clean)); } catch (e) {}
+      updateLobbyGoldUI(clean);
+      return clean;
+    }
+    function addPermanentGold(delta) {
+      return setPermanentGold(getPermanentGold() + delta);
+    }
+    function updateLobbyGoldUI(goldVal = null) {
+      const elGold = document.getElementById('lobby-gold-display');
+      if (elGold) elGold.textContent = fmtNum(goldVal !== null ? goldVal : getPermanentGold());
+    }
+    function isCashLikeFormat() { return state.gameFormat === 'cash' || state.gameFormat === 'superpower'; }
+    function syncCashGoldFromTable() {
+      // Wallet and table stack are strictly separated; chips return to wallet on withdraw or returnToLobby.
+      updateLobbyGoldUI();
+    }
+    function returnTableChipsToWallet() {
+      if (!isCashLikeFormat()) return;
+      const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+      const me = state.players[myIdx];
+      if (me && !me.isAI && me.chips > 0) {
+        addPermanentGold(me.chips);
+        me.chips = 0;
+      }
+    }
 
     function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
     function fmtAmount(chips) {
@@ -1291,7 +1621,7 @@
           net.reconnectTimer = setTimeout(() => {
             if (!net.manualClose && net.roomCode && (!net.ws || net.ws.readyState !== WebSocket.OPEN)) {
               openCloudSocket(() => {
-                wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId });
+                wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
               });
             }
           }, 1500);
@@ -1316,7 +1646,11 @@
     const TURN_TIME_LIMIT = 60; // 60 seconds per action
 
     const state = {
-      mode: 'online', // 'online' | 'ai' | 'pnp'
+      mode: 'online', // 'online' | 'triton' | 'ai'
+      gameFormat: 'tournament', // 'tournament' | 'cash' | 'superpower'
+      confiscateVote: { active: false, targetIdx: -1, targetName: '', streak: 0, voters: [], votes: {}, secondsLeft: 15 },
+      cashBlinds: '1_2', // '1_2' | '5_10' | '25_50'
+      aiDifficulty: 'bracelet', // 'novice' | 'ev_gto' | 'bracelet'
       displayInBB: false,
       playerCount: 8,
       players: [],
@@ -1386,7 +1720,16 @@
       modeOnline: document.getElementById('mode-online'),
       modeTriton: document.getElementById('mode-triton'),
       modeAi: document.getElementById('mode-ai'),
-      modePnp: document.getElementById('mode-pnp'),
+      onlineFormatSelect: document.getElementById('online-format-select'),
+      onlineDiffSelect: document.getElementById('online-diff-select'),
+      onlineBlindsSelect: document.getElementById('online-blinds-select'),
+      onlineCashBlindsWrap: document.getElementById('online-cash-blinds-wrap'),
+      waitFormatBadge: document.getElementById('wait-format-badge'),
+      waitDiffBadge: document.getElementById('wait-diff-badge'),
+      localFmtTournament: document.getElementById('local-fmt-tournament'),
+      localFmtCash: document.getElementById('local-fmt-cash'),
+      localFmtSuperpower: document.getElementById('local-fmt-superpower'),
+      localCashBlindsBox: document.getElementById('local-cash-blinds-box'),
       panelOnline: document.getElementById('panel-online'),
       panelTriton: document.getElementById('panel-triton'),
       panelLocal: document.getElementById('panel-local'),
@@ -1630,7 +1973,7 @@
         }
         return;
       }
-      const myPlayer = state.players[state.mode === 'pnp' ? Math.max(0, state.turnIdx) : 0];
+      const myPlayer = state.players[0];
       const sender = myPlayer ? myPlayer.name : (net.myName || '玩家');
       appendChatMessage(sender, text);
     }
@@ -1896,7 +2239,13 @@
       setOnlineStatus('正在连接专属云服务器并创建房间...', 'sky');
 
       openCloudSocket(() => {
-        wsSend({ type: 'createRoom', name: hostName, clientId: net.myPeerId });
+        const fmt = el.onlineFormatSelect ? el.onlineFormatSelect.value : 'tournament';
+        const blinds = el.onlineBlindsSelect ? el.onlineBlindsSelect.value : '1_2';
+        const diff = el.onlineDiffSelect ? el.onlineDiffSelect.value : 'bracelet';
+        state.gameFormat = fmt;
+        state.cashBlinds = blinds;
+        state.aiDifficulty = diff;
+        wsSend({ type: 'createRoom', name: hostName, clientId: net.myPeerId, gameFormat: fmt, cashBlinds: blinds, aiDifficulty: diff, buyInGold: getPermanentGold() });
       });
     }
 
@@ -1916,7 +2265,7 @@
       setOnlineStatus(`正在连接专属云服务器并进入房间 ${code}...`, 'sky');
 
       openCloudSocket(() => {
-        wsSend({ type: 'joinRoom', roomCode: code, name: guestName, clientId: net.myPeerId });
+        wsSend({ type: 'joinRoom', roomCode: code, name: guestName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
       });
     }
 
@@ -1942,6 +2291,16 @@
         net.roomCode = msg.roomCode;
         net.role = msg.role || net.role || 'guest';
         net.lobbyPlayers = msg.players || [];
+        if (msg.gameFormat) state.gameFormat = msg.gameFormat;
+        if (msg.cashBlinds) state.cashBlinds = msg.cashBlinds;
+        if (msg.aiDifficulty) state.aiDifficulty = msg.aiDifficulty;
+        if (el.waitFormatBadge) {
+          const bLbl = (CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2']).label;
+          el.waitFormatBadge.textContent = state.gameFormat === 'superpower' ? `⚡ 超能力德州 (${bLbl})` : (state.gameFormat === 'cash' ? `💰 正常德州 (${bLbl})` : '🏆 锦标赛 (50/100起)');
+        }
+        if (el.waitDiffBadge) {
+          el.waitDiffBadge.textContent = `AI: ${AI_DIFF_LABELS[state.aiDifficulty] || '金手链得主'}`;
+        }
         saveSession(net.roomCode, net.myName);
         if (!el.gameView.classList.contains('hidden')) {
           el.gameView.classList.add('hidden');
@@ -1951,6 +2310,15 @@
         showWaitingRoom();
       } else if (msg.type === 'toast') {
         showToast(msg.msg, msg.tone);
+      } else if (msg.type === 'skillResult') {
+        openSkillResultModal(msg.title, msg.text);
+      } else if (msg.type === 'walletTransferAck') {
+        if (msg.direction === 'deposit') {
+          addPermanentGold(-msg.amount);
+        } else if (msg.direction === 'withdraw') {
+          addPermanentGold(msg.amount);
+        }
+        refreshWalletModalNumbers();
       } else if (msg.type === 'sfx') {
         SoundFX.play(msg.sound);
       } else if (msg.type === 'chatMsg') {
@@ -1982,6 +2350,9 @@
         net.myPlayerIdx = msg.myIdx;
         saveSession(net.roomCode, net.myName);
 
+        if (msg.gameFormat) state.gameFormat = msg.gameFormat;
+        if (msg.cashBlinds) state.cashBlinds = msg.cashBlinds;
+        if (msg.aiDifficulty) state.aiDifficulty = msg.aiDifficulty;
         state.phase = msg.phase;
         state.handNumber = msg.handNumber;
         state.dealerIdx = msg.dealerIdx;
@@ -2004,10 +2375,21 @@
         state.tableMessage = msg.tableMessage;
         state.runItPrompt = msg.runItPrompt || { active: false, voters: [], votes: {}, secondsLeft: 15 };
         state.showCardOffer = msg.showCardOffer || { active: false, winnerId: -1, decided: false };
+        state.confiscateVote = msg.confiscateVote || { active: false, targetIdx: -1, targetName: '', streak: 0, voters: [], votes: {}, secondsLeft: 15 };
         state.handHistory = msg.handHistory || state.handHistory;
         state.players = msg.players;
+        if (isCashLikeFormat() && state.handOver) {
+          syncCashGoldFromTable();
+        }
 
         if (!el.lobbyView.classList.contains('hidden')) {
+          if (isCashLikeFormat()) {
+            const meOnline = state.players[net.myPlayerIdx];
+            if (meOnline && meOnline.chips > 0 && !net._buyInDeducted) {
+              net._buyInDeducted = true;
+              addPermanentGold(-Math.min(getPermanentGold(), meOnline.chips));
+            }
+          }
           enterGameViewUI(true, `房号 ${net.roomCode}`);
         }
         if (net.role === 'host' && state.handOver && !state.tournamentOver) {
@@ -2154,7 +2536,6 @@
       el.modeOnline.className = state.mode === 'online' ? activeCls : idleCls;
       el.modeTriton.className = state.mode === 'triton' ? tritonActiveCls : tritonIdleCls;
       el.modeAi.className = state.mode === 'ai' ? activeCls : idleCls;
-      el.modePnp.className = state.mode === 'pnp' ? activeCls : idleCls;
 
       el.panelOnline.classList.toggle('hidden', state.mode !== 'online');
       el.panelTriton.classList.toggle('hidden', state.mode !== 'triton');
@@ -2310,38 +2691,61 @@
           _pfrDone: false
         }));
       } else {
+        const isCash = isCashLikeFormat();
+        const preset = CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2'];
+        const myGold = getPermanentGold();
+        if (isCash && myGold < preset.bb * 10) {
+          showToast(`金币不足！当前 ${fmtNum(myGold)} 金币，${preset.label} 桌至少需要 ${fmtNum(preset.bb * 10)} 金币，快去大厅抽茄子赚金币吧！`, 'rose');
+          return;
+        }
+        const initialBuyIn = isCash ? Math.min(myGold, preset.bb * 100) : INITIAL_CHIPS;
+        if (isCash && initialBuyIn > 0) {
+          addPermanentGold(-initialBuyIn);
+        }
         const inputs = [...el.playerInputs.querySelectorAll('input')];
-        state.players = inputs.map((inp, idx) => ({
-          id: idx,
-          peerId: null,
-          isHost: idx === 0,
-          name: inp.value.trim() || `玩家 ${idx + 1}`,
-          isAI: state.mode === 'ai' && idx > 0,
-          proProfile: null,
-          chips: INITIAL_CHIPS,
-          cards: [],
-          bet: 0,
-          totalContributed: 0,
-          folded: false,
-          allIn: false,
-          eliminated: false,
-          disconnected: false,
-          acted: false,
-          lastAction: '',
-          revealedCardIndices: [],
-          stats: createEmptyStats(),
-          _vpipDone: false,
-          _pfrDone: false
-        }));
+        state.players = inputs.map((inp, idx) => {
+          const isAI = idx > 0;
+          const assignedPro = (isAI && state.aiDifficulty === 'bracelet')
+            ? TRITON_PROS[(idx - 1) % TRITON_PROS.length]
+            : null;
+          return {
+            id: idx,
+            peerId: null,
+            isHost: idx === 0,
+            name: inp.value.trim() || `玩家 ${idx + 1}`,
+            isAI,
+            proProfile: assignedPro,
+            chips: isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS,
+            cards: [],
+            bet: 0,
+            totalContributed: 0,
+            folded: false,
+            allIn: false,
+            eliminated: false,
+            disconnected: false,
+            acted: false,
+            lastAction: '',
+            revealedCardIndices: [],
+            skillUsedThisHand: false,
+            consecutiveAllInHands: 0,
+            _didAllInThisHand: false,
+            stats: createEmptyStats(),
+            _vpipDone: false,
+            _pfrDone: false
+          };
+        });
       }
 
+      const isCashStart = state.mode === 'ai' && isCashLikeFormat();
+      const cashPresetStart = CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2'];
+      if (state.mode === 'triton') state.gameFormat = 'tournament';
       state.eliminationOrder = [];
       state.handNumber = 0;
       state.dealerIdx = -1;
       state.blindLevel = 1;
-      state.sb = INITIAL_SB;
-      state.bb = INITIAL_BB;
-      state.blindSecondsLeft = BLIND_INTERVAL_SEC;
+      state.sb = isCashStart ? cashPresetStart.sb : INITIAL_SB;
+      state.bb = isCashStart ? cashPresetStart.bb : INITIAL_BB;
+      state.blindSecondsLeft = isCashStart ? 0 : BLIND_INTERVAL_SEC;
       state.tournamentOver = false;
       state.handOver = false;
       state.runItPrompt = { active: false, voters: [], votes: {}, secondsLeft: 15 };
@@ -2378,15 +2782,26 @@
       state.blindTimerId = setInterval(() => {
         if (state.tournamentOver) return;
 
-        // 1. Blind Timer
-        state.blindSecondsLeft--;
-        if (state.blindSecondsLeft <= 0) {
-          state.blindLevel++;
-          state.sb *= BLIND_MULTIPLIER;
-          state.bb *= BLIND_MULTIPLIER;
-          state.blindSecondsLeft = BLIND_INTERVAL_SEC;
-          hostBroadcastSfx('blindUp');
-          hostBroadcastToast(`盲注翻 2 倍！Level ${state.blindLevel}：${fmtNum(state.sb)} / ${fmtNum(state.bb)}（下一手生效）`, 'amber');
+        // 1. Blind Timer (Tournament only; Cash Game uses fixed blinds)
+        if (state.gameFormat === 'tournament') {
+          state.blindSecondsLeft--;
+          if (state.blindSecondsLeft <= 0) {
+            state.blindLevel++;
+            state.sb *= BLIND_MULTIPLIER;
+            state.bb *= BLIND_MULTIPLIER;
+            state.blindSecondsLeft = BLIND_INTERVAL_SEC;
+            hostBroadcastSfx('blindUp');
+            hostBroadcastToast(`盲注翻 2 倍！Level ${state.blindLevel}：${fmtNum(state.sb)} / ${fmtNum(state.bb)}（下一手生效）`, 'amber');
+          }
+        }
+
+        // 1b. Confiscate Vote Countdown (local)
+        if (state.mode !== 'online' && state.confiscateVote && state.confiscateVote.active) {
+          state.confiscateVote.secondsLeft--;
+          renderConfiscateModal();
+          if (state.confiscateVote.secondsLeft <= 0) {
+            finalizeLocalConfiscateVote();
+          }
         }
 
         // 2. Run It Twice Vote Countdown
@@ -2459,12 +2874,25 @@
       if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
       if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
 
+      if (isCashLikeFormat()) {
+        syncCashGoldFromTable();
+      }
       for (const p of state.players) {
-        if (!p.eliminated && p.chips <= 0) {
+        if (isCashLikeFormat() && p.isAI && p.chips <= 0) {
+          p.chips = state.bb * 100;
+          p.eliminated = false;
+          p.lastAction = '自动补码';
+        } else if (!p.eliminated && p.chips <= 0) {
           p.eliminated = true;
-          p.lastAction = '已淘汰';
+          p.lastAction = isCashLikeFormat() ? '金币耗尽' : '已淘汰';
           state.eliminationOrder.push(p);
         }
+      }
+      if (isCashLikeFormat() && state.players[0] && state.players[0].chips <= 0) {
+        showToast('你的桌上筹码已耗尽！点击自己头像从钱包带入金币，或返回大厅抽茄子赚金币！', 'rose');
+        el.btnNextHand.classList.add('hidden');
+        renderAll();
+        return;
       }
 
       const alive = alivePlayers();
@@ -2503,6 +2931,8 @@
         p.allIn = false;
         p.acted = false;
         p.revealedCardIndices = [];
+        p.skillUsedThisHand = false;
+        p._didAllInThisHand = false;
         p._vpipDone = false;
         p._pfrDone = false;
         p.lastAction = p.eliminated ? '已淘汰' : (p.disconnected ? '断线中' : '');
@@ -2544,7 +2974,7 @@
       p.chips -= actual;
       p.bet += actual;
       p.totalContributed += actual;
-      if (p.chips === 0) p.allIn = true;
+      if (p.chips === 0) { p.allIn = true; p._didAllInThisHand = true; }
       if (label) p.lastAction = p.allIn ? `${label} (全下)` : `${label} ${fmtNum(actual)}`;
       return actual;
     }
@@ -2923,12 +3353,31 @@
       for (const p of state.players) {
         if (!p.eliminated && p.chips <= 0) bustedNames.push(p.name);
       }
-      if (bustedNames.length > 0) {
+      let confiscateTarget = null;
+      for (const p of state.players) {
+        if (p._didAllInThisHand) {
+          p.consecutiveAllInHands = (p.consecutiveAllInHands || 0) + 1;
+          if (p.consecutiveAllInHands >= 2 && p.chips > 0 && !confiscateTarget) {
+            confiscateTarget = p;
+          }
+        } else if (!p.eliminated) {
+          p.consecutiveAllInHands = 0;
+        }
+      }
+
+      if (isCashLikeFormat()) {
+        syncCashGoldFromTable();
+      } else if (bustedNames.length > 0) {
         hostBroadcastToast(`${bustedNames.join('、')} 筹码归零，惨遭淘汰！`, 'rose');
       }
 
+      if (confiscateTarget) {
+        startLocalConfiscateVote(confiscateTarget);
+        return;
+      }
+
       const survivors = state.players.filter(p => !p.eliminated && p.chips > 0);
-      if (survivors.length <= 1) {
+      if (!isCashLikeFormat() && survivors.length <= 1) {
         for (const p of state.players) {
           if (!p.eliminated && p.chips <= 0) {
             p.eliminated = true;
@@ -3013,12 +3462,7 @@
           renderAll();
           state.aiTimerId = setTimeout(() => runAIDecision(p.id), 620);
         }
-      } else if (state.mode === 'pnp') {
-        state.privacyLocked = true;
-        state.privacyTargetIdx = p.id;
-        el.privacyPlayerName.textContent = `轮到 ${p.name} 行动`;
-        el.privacyModal.classList.remove('hidden');
-        renderAll();
+
       } else {
         renderAll();
       }
@@ -3807,7 +4251,8 @@
           }
         };
 
-        const safeBet = (raw) => Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(raw / 5) * 5));
+        const _betStep = state.bb >= 10 ? 5 : 1;
+        const safeBet = (raw) => Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(raw / _betStep) * _betStep));
 
         if (state.phase === 'preflop') {
           if (stackBBs <= 14) {
@@ -4012,23 +4457,54 @@
         return;
       }
 
-      const roll = eq + (Math.random() - 0.5) * 0.16;
-      if (stackBBs <= 6) {
-        if (roll > 0.56 || toCall === 0) performAction(idx, roll > 0.62 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
+      const diff = state.aiDifficulty || 'ev_gto';
+      const stepUnit = state.bb >= 10 ? 5 : 1;
+      const roundBet = (raw) => Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(raw / stepUnit) * stepUnit));
+
+      // 新手难度 (novice): 松弱跟注站，很少加注/诈唬，常无视赔率跟注
+      if (diff === 'novice') {
+        const roll = eq + (Math.random() - 0.5) * 0.28;
+        if (toCall === 0) {
+          if (roll > 0.80 && p.chips > state.bb && Math.random() < 0.55) {
+            performAction(idx, 'raise', roundBet(pot * 0.45));
+          } else {
+            performAction(idx, 'check');
+          }
+        } else {
+          if (roll > 0.90 && p.chips > toCall + state.minRaise && Math.random() < 0.38) {
+            performAction(idx, 'raise', roundBet(state.currentBet + Math.max(state.minRaise, pot * 0.4)));
+          } else if (roll > 0.31 || toCall <= state.bb * 2) {
+            performAction(idx, 'call');
+          } else {
+            performAction(idx, 'fold');
+          }
+        }
+        return;
+      }
+
+      // EV/GTO 入门者 (ev_gto): 标准底池赔率计算 + 稳健价值下注 + 合理持续下注
+      const roll = eq + (Math.random() - 0.5) * 0.10;
+      if (stackBBs <= 8) {
+        if (roll > 0.58 || toCall === 0) performAction(idx, roll > 0.64 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
         else performAction(idx, 'fold');
         return;
       }
       if (toCall === 0) {
-        if (roll > 0.72 && p.chips > state.bb) {
-          const betSize = Math.min(maxTotal, Math.max(state.bb, Math.round((pot * 0.55) / 5) * 5));
-          performAction(idx, 'raise', betSize);
-        } else performAction(idx, 'check');
+        if (roll > 0.66 && p.chips > state.bb) {
+          performAction(idx, 'raise', roundBet(pot * 0.58));
+        } else if (state.phase !== 'preflop' && roll < 0.35 && Math.random() < 0.14 && p.chips > state.bb) {
+          performAction(idx, 'raise', roundBet(pot * 0.50));
+        } else {
+          performAction(idx, 'check');
+        }
       } else {
-        if (roll > 0.82 && p.chips > toCall + state.minRaise && Math.random() < 0.65) {
-          const raiseTo = Math.min(maxTotal, state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.5) / 5) * 5));
-          performAction(idx, 'raise', raiseTo);
-        } else if (roll >= potOdds + 0.14 || (toCall <= state.bb && roll > 0.35)) performAction(idx, 'call');
-        else performAction(idx, 'fold');
+        if (roll > 0.80 && p.chips > toCall + state.minRaise && Math.random() < 0.72) {
+          performAction(idx, 'raise', roundBet(state.currentBet + Math.max(state.minRaise, pot * 0.60)));
+        } else if (roll >= potOdds + 0.08 || (toCall <= state.bb && roll > 0.38)) {
+          performAction(idx, 'call');
+        } else {
+          performAction(idx, 'fold');
+        }
       }
     }
 
@@ -4049,6 +4525,17 @@
     }
 
     function updateHeaderStats() {
+      if (isCashLikeFormat()) {
+        el.hdrLevel.textContent = state.gameFormat === 'superpower' ? '⚡超能力' : '现金桌';
+        el.hdrBlinds.textContent = `${fmtNum(state.sb)}/${fmtNum(state.bb)}`;
+        el.hdrTimer.textContent = '固定盲注';
+        el.hdrAlive.textContent = `${alivePlayers().length}/${state.players.length}`;
+        el.nextBlindPreview.textContent = state.gameFormat === 'superpower' ? '超能力德州 · 点自己头像管理金币 / 头像旁放技能' : '正常德州 · 点自己头像存取永久金币';
+        el.blindPill.className = state.gameFormat === 'superpower'
+          ? 'flex items-center gap-1 px-2 py-1 rounded-full bg-purple-950/90 border border-purple-400/60 text-purple-200 font-semibold text-[11px] sm:text-xs'
+          : 'flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 font-semibold text-[11px] sm:text-xs';
+        return;
+      }
       const m = Math.floor(state.blindSecondsLeft / 60);
       const s = state.blindSecondsLeft % 60;
       el.hdrLevel.textContent = `Lv.${state.blindLevel}`;
@@ -4107,6 +4594,7 @@
       updateHeaderStats();
       updateTurnTimerUI();
       renderRunItModal();
+      renderConfiscateModal();
 
       el.phaseBadge.textContent = PHASE_NAMES[state.phase] || '';
       el.handNumBadge.textContent = `第 ${state.handNumber} 手`;
@@ -4175,17 +4663,19 @@
           || (runoutReveal && !p.folded && !p.eliminated)
           || (tritonGodView && !p.eliminated)
           || (state.mode === 'online' && isMe)
-          || (isSoloAi && !p.isAI)
-          || (state.mode === 'pnp' && isTurn && !state.privacyLocked);
+          || (isSoloAi && !p.isAI);
 
         const seatDiv = document.createElement('div');
         seatDiv.dataset.seatIdx = String(i);
-        seatDiv.className = `seat-box pointer-events-auto flex flex-col items-center gap-1 ${isMe ? '' : 'cursor-pointer'} ${p.eliminated ? 'opacity-45 grayscale' : p.folded ? 'opacity-55' : ''}`;
+        seatDiv.className = `seat-box pointer-events-auto flex flex-col items-center gap-1 cursor-pointer ${p.eliminated ? 'opacity-45 grayscale' : p.folded ? 'opacity-55' : ''}`;
         seatDiv.style.left = `${pos.left}%`;
         seatDiv.style.top = `${pos.top}%`;
         if (!isMe) {
           seatDiv.title = `点击向 ${p.name} 丢道具`;
           seatDiv.addEventListener('click', () => openPropPicker(i));
+        } else {
+          seatDiv.title = '点击管理永久钱包与桌上金币带入/存入';
+          seatDiv.addEventListener('click', () => openWalletModal());
         }
 
         const badges = [];
@@ -4205,20 +4695,38 @@
         const st = p.stats || { hands: 0, vpip: 0, wins: 0 };
         const vpipStr = st.hands > 0 ? `VPIP ${Math.round((st.vpip / st.hands) * 100)}%` : '';
 
+        const showSkillBtn = isMe && state.gameFormat === 'superpower';
+        const skillDisabled = !showSkillBtn || !!p.skillUsedThisHand || p.folded || p.eliminated || state.handOver;
+        const skillBtnHtml = showSkillBtn
+          ? `<button type="button" class="seat-skill-btn absolute -right-[56px] sm:-right-[64px] top-1/2 -translate-y-1/2 px-2 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-extrabold shadow-lg transition whitespace-nowrap ${skillDisabled ? 'bg-slate-800/95 border-slate-700 text-slate-500 cursor-not-allowed opacity-75' : 'bg-gradient-to-br from-purple-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 border-amber-300 text-white animate-pulse cursor-pointer'}" ${skillDisabled ? 'disabled' : ''}>${p.skillUsedThisHand ? '已用技能' : '⚡技能'}</button>`
+          : '';
+        const walletHint = isMe ? '<span class="text-[9px] text-amber-300/90" title="点击头像存取金币">💰</span>' : '';
+
         seatDiv.innerHTML = `
           ${cardsBlock}
-          <div class="w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1 text-center shadow-lg">
+          <div class="relative w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1 text-center shadow-lg">
             <div class="flex items-center justify-center gap-1">
               <span class="text-[11px] sm:text-xs font-bold ${isMe ? 'text-emerald-300' : 'text-white'} truncate">${crown}${escapeHtml(p.name)}</span>
+              ${walletHint}
               ${badges.join('')}
             </div>
             <div class="text-[11px] sm:text-xs font-mono font-bold text-amber-400">${fmtAmount(p.chips)}</div>
             ${p.lastAction
               ? `<div class="text-[10px] font-semibold ${p.disconnected ? 'text-amber-300' : p.allIn ? 'text-purple-300' : p.folded ? 'text-rose-400' : 'text-emerald-300'} truncate">${escapeHtml(p.lastAction)}</div>`
               : (vpipStr ? `<div class="text-[9px] text-slate-500 font-mono">${vpipStr}</div>` : '')}
+            ${skillBtnHtml}
           </div>
           ${betBadge}
         `;
+        if (showSkillBtn) {
+          const sBtn = seatDiv.querySelector('.seat-skill-btn');
+          if (sBtn) {
+            sBtn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              if (!skillDisabled) openSkillModal();
+            });
+          }
+        }
         el.seatsLayer.appendChild(seatDiv);
       }
 
@@ -4367,7 +4875,7 @@
       if (canRaise) {
         el.raiseSlider.min = minRaiseTotal;
         el.raiseSlider.max = maxTotal;
-        el.raiseSlider.step = Math.max(5, Math.min(state.sb, 50));
+        el.raiseSlider.step = state.bb < 10 ? 1 : Math.max(5, Math.min(state.sb, 50));
         const curVal = Math.min(maxTotal, Math.max(minRaiseTotal, Number(el.raiseSlider.value) || minRaiseTotal));
         el.raiseSlider.value = curVal;
         updateRaiseDisplay(curVal, toCall);
@@ -4387,7 +4895,6 @@
     el.modeOnline.addEventListener('click', () => { state.mode = 'online'; renderLobbyControls(); });
     el.modeTriton.addEventListener('click', () => { state.mode = 'triton'; renderLobbyControls(); });
     el.modeAi.addEventListener('click', () => { state.mode = 'ai'; renderLobbyControls(); });
-    el.modePnp.addEventListener('click', () => { state.mode = 'pnp'; renderLobbyControls(); });
     el.btnStartTriton.addEventListener('click', () => { state.mode = 'triton'; startTournament(false); });
     el.btnApplyCoach.addEventListener('click', () => {
       if (state.mode !== 'triton' || state.turnIdx !== 0 || !state.currentCoachAdvice) return;
@@ -4430,7 +4937,7 @@
     });
     el.btnHostStart.addEventListener('click', () => {
       if (net.role !== 'host' || net.lobbyPlayers.length < 2) return;
-      wsSend({ type: 'startGame' });
+      wsSend({ type: 'startGame', gameFormat: state.gameFormat, cashBlinds: state.cashBlinds, aiDifficulty: state.aiDifficulty });
     });
 
     el.btnStartGame.addEventListener('click', () => startTournament(false));
@@ -4587,6 +5094,8 @@
     });
 
     function returnToLobby() {
+      returnTableChipsToWallet();
+      net._buyInDeducted = false;
       clearAllTimers();
       resetNetwork();
       el.gameView.classList.add('hidden');
@@ -4617,7 +5126,7 @@
       if (!document.hidden && state.mode === 'online' && net.roomCode && !net.manualClose) {
         if (!net.ws || net.ws.readyState !== WebSocket.OPEN) {
           openCloudSocket(() => {
-            wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId });
+            wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
           });
         }
       }
@@ -4656,6 +5165,440 @@
       let speechTimer = null;
       let fxTimer = null;
       let resetComboTimer = null;
+
+      // === Lobby Permanent Gold Whip-Eggplant (+100 Gold / click) ===
+      updateLobbyGoldUI();
+      const lobbyWhipBtn = document.getElementById('btn-lobby-whip-eggplant');
+      if (lobbyWhipBtn) {
+        lobbyWhipBtn.addEventListener('click', () => {
+          SoundFX.whip();
+          const newGold = addPermanentGold(100);
+          const svg = document.getElementById('lobby-eggplant-svg');
+          if (svg) {
+            svg.classList.remove('eggplant-whipped');
+            void svg.offsetWidth;
+            svg.classList.add('eggplant-whipped');
+          }
+          const speech = document.getElementById('lobby-eggplant-speech');
+          if (speech) {
+            const line = EGGPLANT_BEG_LINES[Math.floor(Math.random() * EGGPLANT_BEG_LINES.length)];
+            speech.textContent = `🍆：“${line}” (+100 金币，当前 ${fmtNum(newGold)})`;
+          }
+          const anchor = document.getElementById('lobby-gold-pop-anchor');
+          if (anchor) {
+            const pop = document.createElement('span');
+            pop.className = 'gold-float-pop absolute left-0 top-0 text-sm font-black text-amber-300 whitespace-nowrap drop-shadow';
+            pop.textContent = '+100 💰';
+            anchor.appendChild(pop);
+            setTimeout(() => pop.remove(), 900);
+          }
+        });
+      }
+
+      // === Online Format Selector visibility (cash & superpower both use blinds) ===
+      if (el.onlineFormatSelect && el.onlineCashBlindsWrap) {
+        const syncOnlineBlindsVis = () => {
+          const v = el.onlineFormatSelect.value;
+          el.onlineCashBlindsWrap.classList.toggle('hidden', v !== 'cash' && v !== 'superpower');
+        };
+        el.onlineFormatSelect.addEventListener('change', syncOnlineBlindsVis);
+        syncOnlineBlindsVis();
+      }
+
+      // === Local AI Format (Tournament / Cash / Superpower), Blinds & Difficulty ===
+      function refreshLocalConfigUI() {
+        const fmt = state.gameFormat;
+        const isCashLike = fmt === 'cash' || fmt === 'superpower';
+        if (el.localFmtTournament) {
+          el.localFmtTournament.className = fmt === 'tournament'
+            ? 'py-2 px-2 rounded-xl border text-left transition bg-amber-500/20 border-amber-400 text-amber-200'
+            : 'py-2 px-2 rounded-xl border text-left transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-amber-500/50';
+        }
+        if (el.localFmtCash) {
+          el.localFmtCash.className = fmt === 'cash'
+            ? 'py-2 px-2 rounded-xl border text-left transition bg-emerald-500/20 border-emerald-400 text-emerald-200'
+            : 'py-2 px-2 rounded-xl border text-left transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-emerald-500/50';
+        }
+        if (el.localFmtSuperpower) {
+          el.localFmtSuperpower.className = fmt === 'superpower'
+            ? 'py-2 px-2 rounded-xl border text-left transition bg-purple-500/25 border-purple-400 text-purple-200'
+            : 'py-2 px-2 rounded-xl border text-left transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-purple-500/50';
+        }
+        if (el.localCashBlindsBox) {
+          el.localCashBlindsBox.classList.toggle('hidden', !isCashLike);
+        }
+        document.querySelectorAll('.local-blind-btn').forEach(btn => {
+          const active = btn.dataset.cashBlind === state.cashBlinds;
+          btn.className = active
+            ? 'local-blind-btn py-2 rounded-lg text-xs font-extrabold border transition bg-emerald-600 border-emerald-400 text-white shadow'
+            : 'local-blind-btn py-2 rounded-lg text-xs font-extrabold border transition bg-slate-900 border-slate-700 text-slate-300 hover:border-emerald-500/50';
+        });
+        document.querySelectorAll('.local-diff-btn').forEach(btn => {
+          const active = btn.dataset.aiDiff === state.aiDifficulty;
+          btn.className = active
+            ? 'local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-amber-500/20 border-amber-400 text-amber-200 shadow'
+            : 'local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-slate-950/70 border-slate-700 text-slate-300 hover:border-amber-500/40';
+        });
+        if (el.btnStartGame) {
+          const bLbl = (CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2']).label;
+          if (fmt === 'superpower') el.btnStartGame.textContent = `⚡ 开始超能力德州 (${bLbl} · ${AI_DIFF_LABELS[state.aiDifficulty]})`;
+          else if (fmt === 'cash') el.btnStartGame.textContent = `💰 开始正常德州 (${bLbl} · ${AI_DIFF_LABELS[state.aiDifficulty]})`;
+          else el.btnStartGame.textContent = `🏆 开始单机锦标赛 (${AI_DIFF_LABELS[state.aiDifficulty]})`;
+        }
+      }
+      if (el.localFmtTournament) el.localFmtTournament.addEventListener('click', () => { state.gameFormat = 'tournament'; refreshLocalConfigUI(); });
+      if (el.localFmtCash) el.localFmtCash.addEventListener('click', () => { state.gameFormat = 'cash'; refreshLocalConfigUI(); });
+      if (el.localFmtSuperpower) el.localFmtSuperpower.addEventListener('click', () => { state.gameFormat = 'superpower'; refreshLocalConfigUI(); });
+
+      // === WALLET TRANSFER MODAL LOGIC ===
+      function getMyPlayerObj() {
+        const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+        return state.players[myIdx] || null;
+      }
+      function refreshWalletModalNumbers() {
+        const me = getMyPlayerObj();
+        const gEl = document.getElementById('wallet-modal-gold');
+        const tEl = document.getElementById('wallet-modal-table');
+        if (gEl) gEl.textContent = fmtNum(getPermanentGold());
+        if (tEl) tEl.textContent = me ? fmtNum(me.chips) : '0';
+      }
+      window.openWalletModal = function() {
+        refreshWalletModalNumbers();
+        document.getElementById('wallet-modal').classList.remove('hidden');
+      };
+      document.getElementById('btn-close-wallet').addEventListener('click', () => {
+        document.getElementById('wallet-modal').classList.add('hidden');
+      });
+      document.querySelectorAll('.wallet-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('wallet-amount-input').value = btn.dataset.wamt;
+        });
+      });
+      document.getElementById('btn-wallet-all').addEventListener('click', () => {
+        const me = getMyPlayerObj();
+        const maxVal = Math.max(getPermanentGold(), me ? me.chips : 0);
+        document.getElementById('wallet-amount-input').value = maxVal;
+      });
+      document.getElementById('btn-wallet-deposit').addEventListener('click', () => {
+        const amt = Math.floor(Number(document.getElementById('wallet-amount-input').value) || 0);
+        const curGold = getPermanentGold();
+        if (amt <= 0) { showToast('请输入大于 0 的金币数', 'rose'); return; }
+        if (amt > curGold) { showToast(`永久钱包余额不足（当前 ${fmtNum(curGold)} 金币）`, 'rose'); return; }
+        if (state.mode === 'online') {
+          wsSend({ type: 'walletTransfer', direction: 'deposit', amount: amt });
+        } else {
+          const me = getMyPlayerObj();
+          if (!me) return;
+          addPermanentGold(-amt);
+          me.chips += amt;
+          if (me.eliminated && me.chips > 0) { me.eliminated = false; me.lastAction = '钱包补码'; }
+          showToast(`💰 已从钱包带入 ${fmtNum(amt)} 金币上桌！`, 'emerald');
+          refreshWalletModalNumbers();
+          renderAll();
+        }
+        document.getElementById('wallet-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-wallet-withdraw').addEventListener('click', () => {
+        const amt = Math.floor(Number(document.getElementById('wallet-amount-input').value) || 0);
+        const me = getMyPlayerObj();
+        if (!me || amt <= 0) { showToast('请输入大于 0 的金币数', 'rose'); return; }
+        if (amt > me.chips) { showToast(`桌上筹码不足（当前 ${fmtNum(me.chips)}）`, 'rose'); return; }
+        if (state.mode === 'online') {
+          wsSend({ type: 'walletTransfer', direction: 'withdraw', amount: amt });
+        } else {
+          me.chips -= amt;
+          addPermanentGold(amt);
+          showToast(`🏦 已将桌上 ${fmtNum(amt)} 金币存回永久钱包！`, 'sky');
+          refreshWalletModalNumbers();
+          renderAll();
+        }
+        document.getElementById('wallet-modal').classList.add('hidden');
+      });
+
+      // === SUPERPOWER 5 SKILLS MODAL & ENGINE ===
+      let selectedRubCardIdx = 0;
+      window.openSkillResultModal = function(title, text) {
+        document.getElementById('skill-result-title').textContent = title || '⚡ 技能生效';
+        document.getElementById('skill-result-text').textContent = text || '';
+        document.getElementById('skill-result-modal').classList.remove('hidden');
+      };
+      document.getElementById('btn-close-skill-result').addEventListener('click', () => {
+        document.getElementById('skill-result-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-close-skill').addEventListener('click', () => {
+        document.getElementById('skill-modal').classList.add('hidden');
+      });
+
+      function updateRubCardPreview() {
+        const me = getMyPlayerObj();
+        const pv = document.getElementById('skill-rub-preview');
+        if (me && me.cards && me.cards.length === 2 && pv) {
+          pv.textContent = `当前手牌: ${fmtCardText(me.cards[0])} / ${fmtCardText(me.cards[1])}`;
+        }
+        document.querySelectorAll('.rub-card-btn').forEach(btn => {
+          const active = Number(btn.dataset.rubCard) === selectedRubCardIdx;
+          btn.className = active
+            ? 'rub-card-btn flex-1 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold'
+            : 'rub-card-btn flex-1 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold';
+        });
+      }
+      document.querySelectorAll('.rub-card-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedRubCardIdx = Number(btn.dataset.rubCard) || 0;
+          updateRubCardPreview();
+        });
+      });
+
+      window.openSkillModal = function() {
+        const me = getMyPlayerObj();
+        if (!me || me.skillUsedThisHand || me.folded || me.eliminated || state.handOver) return;
+        selectedRubCardIdx = 0;
+        updateRubCardPreview();
+
+        const clairBtn = document.getElementById('btn-skill-clairvoyance');
+        const clairDesc = document.getElementById('skill-clair-desc');
+        const canClair = state.community.length < 4;
+        clairBtn.disabled = !canClair;
+        clairDesc.textContent = canClair
+          ? '发转牌之前可用，随机偷看 2 张转牌候选牌（含真实转牌）'
+          : '转牌已发出，本手无法再发动透视眼';
+
+        const swapSel = document.getElementById('skill-swap-target');
+        const targets = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && !pl.folded);
+        swapSel.innerHTML = targets.length
+          ? targets.map(t => `<option value="${t.id}">偷换 ${escapeHtml(t.name)}</option>`).join('')
+          : '<option value="">无可用对手</option>';
+        document.getElementById('btn-skill-swap').disabled = targets.length === 0;
+
+        document.getElementById('skill-modal').classList.remove('hidden');
+      };
+
+      function triggerSuperpowerSkill(payload) {
+        document.getElementById('skill-modal').classList.add('hidden');
+        if (state.mode === 'online') {
+          wsSend({ type: 'useSkill', ...payload });
+          return;
+        }
+        const me = state.players[0];
+        if (!me || me.skillUsedThisHand || me.folded || me.eliminated || state.handOver) return;
+        const skillId = payload.skillId;
+
+        if (skillId === 'rub_card') {
+          const ci = payload.cardIndex === 1 ? 1 : 0;
+          const card = me.cards[ci];
+          if (!card) return;
+          const oldTxt = fmtCardText(card);
+          if (payload.rubMode === 'suit') card.suit = payload.targetSuit;
+          else if (payload.rubMode === 'rank') card.rank = payload.rankDir === 'up' ? Math.min(14, card.rank + 1) : Math.max(2, card.rank - 1);
+          card.id = `${card.rank}${card.suit}_rub_${Date.now()}`;
+          me.skillUsedThisHand = true;
+          openSkillResultModal('🃏 搓牌成功！', `你把第 ${ci + 1} 张手牌从 ${oldTxt} 搓成了 ${fmtCardText(card)}！`);
+          showToast('⚡ 你发动了超能力【搓牌】！', 'amber');
+          renderAll();
+          return;
+        }
+
+        if (skillId === 'killing_intent') {
+          const activeList = state.players.filter(pl => !pl.eliminated && !pl.folded);
+          let myScore = 0, maxScore = 0;
+          for (const pl of activeList) {
+            let sc = 0;
+            if (state.community.length >= 3) {
+              sc = evaluateBestHand([...pl.cards, ...state.community]).score;
+            } else {
+              const hs = computeHandStrength(pl.cards, state.community);
+              sc = hs ? hs.pct * 1000 + Math.max(pl.cards[0].rank, pl.cards[1].rank) * 15 + Math.min(pl.cards[0].rank, pl.cards[1].rank) : 0;
+            }
+            if (pl.id === me.id) myScore = sc;
+            if (sc > maxScore) maxScore = sc;
+          }
+          me.skillUsedThisHand = true;
+          openSkillResultModal(
+            '👁️ 杀意感知结果',
+            myScore >= maxScore ? '🔥 你目前正是全场最大（Nuts）！无人牌力超过你！' : '⚠️ 感受到强烈杀意！场上未弃牌玩家中有人牌力比你更大！'
+          );
+          renderAll();
+          return;
+        }
+
+        if (skillId === 'clairvoyance') {
+          if (state.community.length >= 4) { showToast('转牌已发出，透视眼仅限发转牌前使用！', 'rose'); return; }
+          const peekCards = [];
+          if (state.deck.length > 0) {
+            const turnIdx = state.community.length === 0 ? Math.min(3, state.deck.length - 1) : 0;
+            peekCards.push(state.deck[turnIdx]);
+            const pool = state.deck.filter((_, i) => i !== turnIdx);
+            if (pool.length > 0) peekCards.push(pool[Math.floor(Math.random() * pool.length)]);
+          }
+          if (peekCards.length === 2 && Math.random() < 0.5) peekCards.reverse();
+          me.skillUsedThisHand = true;
+          openSkillResultModal('🔭 透视眼发动！', `你提前偷看到了两张转牌候选牌：${peekCards.map(fmtCardText).join(' 、 ')}（其中必有一张是即将发出的转牌！）`);
+          renderAll();
+          return;
+        }
+
+        if (skillId === 'steal_swap') {
+          const target = state.players[Number(payload.targetIdx)];
+          const myCi = payload.myCardIndex === 1 ? 1 : 0;
+          if (!target || target.id === me.id || target.eliminated || target.folded || target.cards.length < 2) return;
+          const tCi = Math.floor(Math.random() * 2);
+          const myOld = me.cards[myCi], theirOld = target.cards[tCi];
+          me.cards[myCi] = theirOld;
+          target.cards[tCi] = myOld;
+          me.skillUsedThisHand = true;
+          openSkillResultModal('🤏 顺手牵羊成功！', `你用 ${fmtCardText(myOld)} 换走了 ${target.name} 的 ${fmtCardText(theirOld)}！`);
+          showToast(`🤏 你对 ${target.name} 发动了【顺手牵羊】互换了一张手牌！`, 'amber');
+          renderAll();
+          return;
+        }
+
+        if (skillId === 'surrender_half') {
+          const begLine = SURRENDER_BEG_LINES[Math.floor(Math.random() * SURRENDER_BEG_LINES.length)];
+          const refund = Math.floor((me.totalContributed || 0) / 2);
+          if (refund > 0) {
+            me.chips += refund;
+            me.totalContributed -= refund;
+            me.bet = Math.max(0, me.bet - refund);
+          }
+          me.folded = true;
+          me.acted = true;
+          me.skillUsedThisHand = true;
+          me.lastAction = `投降输一半(+${fmtNum(refund)})`;
+          appendChatMessage(me.name, begLine);
+          showToast(`🏳️ 你发动【投降输一半】，退回 ${fmtNum(refund)} 筹码！`, 'amber');
+
+          const remaining = state.players.filter(pl => !pl.eliminated && !pl.folded);
+          if (remaining.length === 1) {
+            awardSingleWinner(remaining[0]);
+            return;
+          }
+          if (state.turnIdx === me.id) {
+            if (isBettingRoundComplete()) advancePhase();
+            else {
+              state.turnIdx = nextActorIdx(me.id);
+              state.turnSecondsLeft = TURN_TIME_LIMIT;
+              renderAll();
+              advanceTurnFlow();
+            }
+          } else {
+            renderAll();
+          }
+        }
+      }
+
+      document.querySelectorAll('.btn-exec-rub-suit').forEach(btn => {
+        btn.addEventListener('click', () => triggerSuperpowerSkill({ skillId: 'rub_card', cardIndex: selectedRubCardIdx, rubMode: 'suit', targetSuit: btn.dataset.rubSuit }));
+      });
+      document.querySelectorAll('.btn-exec-rub-rank').forEach(btn => {
+        btn.addEventListener('click', () => triggerSuperpowerSkill({ skillId: 'rub_card', cardIndex: selectedRubCardIdx, rubMode: 'rank', rankDir: btn.dataset.rubDir }));
+      });
+      document.getElementById('btn-skill-killing').addEventListener('click', () => triggerSuperpowerSkill({ skillId: 'killing_intent' }));
+      document.getElementById('btn-skill-clairvoyance').addEventListener('click', () => triggerSuperpowerSkill({ skillId: 'clairvoyance' }));
+      document.getElementById('btn-skill-swap').addEventListener('click', () => {
+        const targetIdx = Number(document.getElementById('skill-swap-target').value);
+        const myCardIndex = Number(document.getElementById('skill-swap-mycard').value) || 0;
+        triggerSuperpowerSkill({ skillId: 'steal_swap', targetIdx, myCardIndex });
+      });
+      document.getElementById('btn-skill-surrender').addEventListener('click', () => triggerSuperpowerSkill({ skillId: 'surrender_half' }));
+
+      // === CONTINUOUS ALL-IN CONFISCATE VOTE UI & LOCAL ENGINE ===
+      window.renderConfiscateModal = function() {
+        const cv = state.confiscateVote;
+        const modal = document.getElementById('confiscate-modal');
+        if (!cv || !cv.active) {
+          modal.classList.add('hidden');
+          return;
+        }
+        const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+        const isVoter = cv.voters.includes(myIdx);
+        const myVote = cv.votes[myIdx];
+        const votedCnt = Object.keys(cv.votes).length;
+        const yesCnt = Object.values(cv.votes).filter(v => v === 'yes').length;
+
+        document.getElementById('confiscate-desc').textContent =
+          `⚠️ ${cv.targetName} 已连续 ${cv.streak} 把 All-In！全桌投票同意率 ≥ 50% 即可直接没收其桌上全部筹码！`;
+        document.getElementById('confiscate-progress').textContent =
+          `已投 ${votedCnt}/${cv.voters.length}（同意 ${yesCnt} 票）` + (myVote ? ` · 你选了${myVote === 'yes' ? '没收' : '放过'}` : '');
+        document.getElementById('confiscate-timer').textContent = Math.max(0, cv.secondsLeft);
+        document.getElementById('confiscate-buttons').classList.toggle('hidden', !isVoter || Boolean(myVote));
+        modal.classList.remove('hidden');
+      };
+
+      window.startLocalConfiscateVote = function(target) {
+        const voters = state.players.filter(p => p.id !== target.id && (!p.eliminated || p.chips > 0)).map(p => p.id);
+        if (!voters.length) { el.btnNextHand.classList.remove('hidden'); renderAll(); return; }
+        state.confiscateVote = {
+          active: true,
+          targetIdx: target.id,
+          targetName: target.name,
+          streak: target.consecutiveAllInHands,
+          voters,
+          votes: {},
+          secondsLeft: 15
+        };
+        showToast(`⚖️ ${target.name} 连续 ${target.consecutiveAllInHands} 把 All-In，触发全桌没收公投！`, 'rose');
+        renderAll();
+        for (const vid of voters) {
+          const vp = state.players[vid];
+          if (vp && vp.isAI) {
+            setTimeout(() => {
+              if (state.confiscateVote.active && !state.confiscateVote.votes[vid]) {
+                recordLocalConfiscateVote(vid, Math.random() < 0.65 ? 'yes' : 'no');
+              }
+            }, 900 + Math.floor(Math.random() * 1200));
+          }
+        }
+      };
+
+      window.recordLocalConfiscateVote = function(voterIdx, choice) {
+        if (!state.confiscateVote.active) return;
+        if (!state.confiscateVote.voters.includes(voterIdx) || state.confiscateVote.votes[voterIdx]) return;
+        state.confiscateVote.votes[voterIdx] = choice;
+        renderConfiscateModal();
+        if (Object.keys(state.confiscateVote.votes).length >= state.confiscateVote.voters.length) {
+          finalizeLocalConfiscateVote();
+        }
+      };
+
+      window.finalizeLocalConfiscateVote = function() {
+        if (!state.confiscateVote.active) return;
+        const cv = state.confiscateVote;
+        const target = state.players[cv.targetIdx];
+        const total = Math.max(1, cv.voters.length);
+        const yes = Object.values(cv.votes).filter(v => v === 'yes').length;
+        const passed = yes * 2 >= total;
+        state.confiscateVote = { active: false, targetIdx: -1, targetName: '', streak: 0, voters: [], votes: {}, secondsLeft: 15 };
+        if (target) {
+          if (passed) {
+            const seized = target.chips;
+            target.chips = 0;
+            target.consecutiveAllInHands = 0;
+            target.lastAction = '公投没收筹码';
+            syncCashGoldFromTable();
+            showToast(`🔨 公投通过（${yes}/${total} 票同意）！${target.name} 的 ${fmtNum(seized)} 桌上筹码已被没收！`, 'rose');
+          } else {
+            showToast(`🕊️ 公投未通过（${yes}/${total} 票同意），${target.name} 逃过一劫！`, 'sky');
+          }
+        }
+        el.btnNextHand.classList.remove('hidden');
+        renderAll();
+      };
+
+      document.getElementById('btn-vote-confiscate-yes').addEventListener('click', () => {
+        if (state.mode === 'online') wsSend({ type: 'castConfiscateVote', choice: 'yes' });
+        else recordLocalConfiscateVote(0, 'yes');
+      });
+      document.getElementById('btn-vote-confiscate-no').addEventListener('click', () => {
+        if (state.mode === 'online') wsSend({ type: 'castConfiscateVote', choice: 'no' });
+        else recordLocalConfiscateVote(0, 'no');
+      });
+      document.querySelectorAll('.local-blind-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.cashBlinds = btn.dataset.cashBlind; refreshLocalConfigUI(); });
+      });
+      document.querySelectorAll('.local-diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.aiDifficulty = btn.dataset.aiDiff; refreshLocalConfigUI(); });
+      });
+      refreshLocalConfigUI();
 
       const dealerBtn = document.getElementById('dealer-eggplant-box');
       if (dealerBtn) {
