@@ -26,21 +26,46 @@
       touch-action: manipulation;
     }
     .felt-table {
-      background: radial-gradient(ellipse at center, #146346 0%, #0d4732 58%, #072c1e 100%);
+      background:
+        radial-gradient(ellipse 68% 58% at 50% 48%, rgba(28, 128, 88, 0.92) 0%, rgba(13, 79, 54, 0.97) 58%, rgba(6, 42, 28, 1) 100%);
       box-shadow:
-        inset 0 0 60px rgba(0, 0, 0, 0.55),
-        0 0 0 10px #3a2314,
-        0 0 0 13px #5c3a21,
-        0 0 0 15px rgba(212, 175, 55, 0.35),
-        0 24px 60px rgba(0, 0, 0, 0.75);
+        inset 0 0 55px rgba(0, 0, 0, 0.6),
+        inset 0 2px 18px rgba(255, 255, 255, 0.08),
+        0 0 0 11px #24140d,
+        0 0 0 14px #4b2d1a,
+        0 0 0 16px rgba(212, 175, 55, 0.48),
+        0 26px 65px rgba(0, 0, 0, 0.8);
       position: relative;
     }
     .felt-inner-ring {
       position: absolute;
-      inset: 14px;
-      border: 1.5px solid rgba(212, 175, 55, 0.28);
+      inset: 12px 16px;
+      border: 1.5px solid rgba(212, 175, 55, 0.32);
       border-radius: inherit;
+      box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.14);
       pointer-events: none;
+    }
+    @keyframes dealerPitch {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+      40% { transform: translateY(2px) rotate(-8deg) scale(1.06); }
+      75% { transform: translateY(-1px) rotate(6deg) scale(1.03); }
+    }
+    .dealer-pitching {
+      animation: dealerPitch 0.26s ease-in-out;
+    }
+    .flying-deal-card {
+      position: absolute;
+      width: 24px;
+      height: 34px;
+      border-radius: 4px;
+      background: repeating-linear-gradient(135deg, #1e3a8a, #1e3a8a 4px, #1d4ed8 4px, #1d4ed8 8px);
+      border: 1.5px solid #e2e8f0;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      transition: left 0.28s cubic-bezier(0.22, 0.8, 0.25, 1), top 0.28s cubic-bezier(0.22, 0.8, 0.25, 1), transform 0.28s ease, opacity 0.28s ease;
+    }
+    @media (min-width: 640px) {
+      .flying-deal-card { width: 32px; height: 44px; border-radius: 5px; }
     }
     .playing-card {
       width: 42px;
@@ -477,12 +502,40 @@
   <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-2.5">
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
-      <!-- Oval Felt Table -->
-      <div id="poker-table" class="felt-table w-[92%] sm:w-[82%] h-[310px] sm:h-[380px] rounded-[155px] sm:rounded-[190px] flex flex-col items-center justify-center px-4">
+      <!-- Standard Casino Oval Texas Hold'em Table -->
+      <div id="poker-table" class="felt-table w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-9 sm:pt-11">
         <div class="felt-inner-ring"></div>
+        <!-- Subtle Casino Felt Watermark -->
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06] select-none">
+          <span class="text-xl sm:text-3xl font-black tracking-[0.35em] text-amber-200 uppercase">TEXAS HOLD'EM</span>
+        </div>
+
+        <!-- Eggplant Casino Dealer at Top-Center of Oval Table -->
+        <button id="dealer-eggplant-box" type="button" title="荷官茄子（点击也可抽一鞭子！）"
+          class="absolute top-1.5 sm:top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-purple-950/80 border border-amber-400/45 shadow-lg cursor-pointer transition active:scale-95">
+          <!-- Mini Card Shoe / Deck -->
+          <div class="relative w-4 h-5 sm:w-5 sm:h-6 rounded-[3px] bg-gradient-to-br from-blue-700 to-indigo-950 border border-slate-200/90 shadow-sm shrink-0 flex items-center justify-center">
+            <span class="text-[8px] text-amber-300 font-black">♠</span>
+          </div>
+          <!-- Eggplant Dealer SVG (with Bow-Tie!) -->
+          <svg id="dealer-eggplant-svg" viewBox="0 0 120 120" class="w-8 h-8 sm:w-10 sm:h-10 drop-shadow shrink-0" aria-hidden="true">
+            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
+            <path d="M31 76 C33 67 43 61 54 55" fill="none" stroke="#9B89C2" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
+            <path d="M90 22 L95 16 L99 19 L94 25 Z" fill="#C6E673"/>
+            <!-- Casino Dealer Bow-Tie -->
+            <polygon points="48,74 62,81 48,88" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+            <polygon points="76,74 62,81 76,88" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+            <circle cx="62" cy="81" r="4" fill="#fbbf24"/>
+          </svg>
+          <div class="flex flex-col items-start leading-tight pr-1">
+            <span class="text-[9px] sm:text-[10px] font-extrabold text-amber-300">茄子荷官</span>
+            <span id="dealer-status-text" class="text-[8px] sm:text-[9px] text-emerald-300 font-semibold">待发牌</span>
+          </div>
+        </button>
 
         <!-- Pot & Phase Info -->
-        <div class="z-10 flex flex-col items-center gap-1 mb-1.5">
+        <div class="z-10 flex flex-col items-center gap-0.5 mb-1">
           <div class="flex items-center gap-2">
             <span id="phase-badge" class="px-2.5 py-0.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-semibold text-emerald-200 tracking-wide">翻牌前</span>
             <span id="hand-num-badge" class="px-2 py-0.5 rounded-full bg-black/30 text-[11px] text-slate-300">第 1 手</span>
@@ -513,6 +566,8 @@
 
       <!-- 8 Seats Container -->
       <div id="seats-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- Animated Card Dealing Flight Layer -->
+      <div id="deal-fx-layer" class="absolute inset-0 pointer-events-none z-36 overflow-hidden"></div>
       <!-- Seat Chat Bubbles Layer -->
       <div id="chat-bubbles-layer" class="absolute inset-0 pointer-events-none z-35 overflow-visible"></div>
       <!-- Props Flight & Impact Layer -->
@@ -1284,6 +1339,7 @@
       blindSecondsLeft: BLIND_INTERVAL_SEC,
       blindTimerId: null,
       aiTimerId: null,
+      aiThinkTimerId: null,
       autoNextHandId: null,
       handOver: false,
       tournamentOver: false,
@@ -1305,7 +1361,8 @@
       streetBetCount: 0,
       humanTelemetry: { facedBet: 0, foldedToBet: 0, raises: 0, calls: 0 },
       currentCoachAdvice: null,
-      lastProAnalysis: null
+      lastProAnalysis: null,
+      handActionTrace: []
     };
 
     // ===================== DOM REFERENCES =====================
@@ -1382,6 +1439,10 @@
       btnStartGame: document.getElementById('btn-start-game'),
       seatsLayer: document.getElementById('seats-layer'),
       propsFxLayer: document.getElementById('props-fx-layer'),
+      dealFxLayer: document.getElementById('deal-fx-layer'),
+      dealerEggplantBox: document.getElementById('dealer-eggplant-box'),
+      dealerEggplantSvg: document.getElementById('dealer-eggplant-svg'),
+      dealerStatusText: document.getElementById('dealer-status-text'),
       spectatorBar: document.getElementById('spectator-bar'),
       propModal: document.getElementById('prop-modal'),
       propTargetTitle: document.getElementById('prop-target-title'),
@@ -1471,7 +1532,7 @@
     // ===================== CHAT SYSTEM =====================
     const seatBubbleTimers = {};
 
-    function showSeatChatBubble(playerIdx, text, isSelfHint = false) {
+    function showSeatChatBubble(playerIdx, text, isSelfHint = false, isThinking = false) {
       if (!el.chatBubblesLayer || playerIdx < 0 || !state.players[playerIdx]) return;
       const cleanText = String(text || '').trim().slice(0, 60);
       if (!cleanText) return;
@@ -1517,7 +1578,9 @@
 
       const colorCls = isMe
         ? 'bg-emerald-500/95 text-slate-950 border border-emerald-200/80'
-        : 'bg-white/95 text-slate-900 border border-slate-300/90';
+        : (isThinking
+          ? 'bg-amber-50/95 text-slate-900 border-2 border-amber-400/90'
+          : 'bg-white/95 text-slate-900 border border-slate-300/90');
 
       bubble.className = `seat-chat-bubble ${tailCls} ${colorCls}`;
       bubble.style.left = `${leftPct}%`;
@@ -1629,6 +1692,70 @@
       const anchorIdx = state.mode === 'online' ? Math.max(0, net.myPlayerIdx) : 0;
       const relIdx = (playerIdx - anchorIdx + n) % n;
       return SEAT_POSITIONS[seatMap[relIdx]] || { left: 50, top: 50 };
+    }
+
+    function triggerDealerPitch(statusLabel = '发牌中...') {
+      if (el.dealerStatusText) el.dealerStatusText.textContent = statusLabel;
+      if (el.dealerEggplantSvg) {
+        el.dealerEggplantSvg.classList.remove('dealer-pitching');
+        void el.dealerEggplantSvg.offsetWidth;
+        el.dealerEggplantSvg.classList.add('dealer-pitching');
+      }
+    }
+
+    function launchFlyingCard(endLeft, endTop, delayMs, rotateDeg = 180) {
+      if (!el.dealFxLayer) return;
+      setTimeout(() => {
+        if (!el.dealFxLayer) return;
+        triggerDealerPitch('发牌中...');
+        SoundFX.deal();
+        const card = document.createElement('div');
+        card.className = 'flying-deal-card';
+        card.style.left = '50%';
+        card.style.top = '23%';
+        card.style.transform = 'translate(-50%, -50%) scale(0.68) rotate(0deg)';
+        card.style.opacity = '0.96';
+        el.dealFxLayer.appendChild(card);
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            card.style.left = `${endLeft}%`;
+            card.style.top = `${endTop}%`;
+            card.style.transform = `translate(-50%, -50%) scale(1) rotate(${rotateDeg}deg)`;
+            card.style.opacity = '0.18';
+          });
+        });
+        setTimeout(() => card.remove(), 310);
+      }, delayMs);
+    }
+
+    function playDealHoleCardsAnimation() {
+      const alive = state.players.filter(p => !p.eliminated);
+      if (!alive.length || !el.dealFxLayer) return;
+      let delay = 0;
+      for (let round = 0; round < 2; round++) {
+        for (const p of alive) {
+          const pos = getVisualSeatPercent(p.id);
+          const rot = (pos.left < 50 ? -1 : 1) * (150 + round * 35);
+          launchFlyingCard(pos.left, pos.top, delay, rot);
+          delay += 55;
+        }
+      }
+      setTimeout(() => {
+        if (el.dealerStatusText) el.dealerStatusText.textContent = '发牌完成';
+      }, delay + 320);
+    }
+
+    function playDealCommunityAnimation(count = 3, startSlot = 0) {
+      if (!el.dealFxLayer) return;
+      const slotLefts = [34, 42, 50, 58, 66];
+      for (let i = 0; i < count; i++) {
+        const targetLeft = slotLefts[Math.min(4, startSlot + i)] || 50;
+        launchFlyingCard(targetLeft, 54, i * 115, 0);
+      }
+      setTimeout(() => {
+        if (el.dealerStatusText) el.dealerStatusText.textContent = PHASE_NAMES[state.phase]?.split(' ')[0] || '进行中';
+      }, count * 115 + 340);
     }
 
     function playPropAnimation(fromIdx, fromName, toIdx, toName, propId) {
@@ -2241,6 +2368,7 @@
     function clearAllTimers() {
       if (state.blindTimerId) { clearInterval(state.blindTimerId); state.blindTimerId = null; }
       if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
+      if (state.aiThinkTimerId) { clearTimeout(state.aiThinkTimerId); state.aiThinkTimerId = null; }
       if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
     }
 
@@ -2352,6 +2480,7 @@
       state.streetBetCount = 0;
       state.currentCoachAdvice = null;
       state.lastProAnalysis = null;
+      state.handActionTrace = [];
       state.handOver = false;
       state.winnerIds = [];
       state.winningCardIds = new Set();
@@ -2390,6 +2519,7 @@
       }
 
       for (let r = 0; r < 2; r++) for (const p of alive) p.cards.push(state.deck.pop());
+      playDealHoleCardsAnimation();
       hostBroadcastSfx('deal');
 
       postChips(state.sbIdx, state.sb, '小盲');
@@ -2483,6 +2613,8 @@
       if (state.handOver || idx !== state.turnIdx) return;
       const p = state.players[idx];
       const toCall = Math.max(0, state.currentBet - p.bet);
+      const potBeforeAction = Math.max(state.bb, totalPot());
+      const hadCheckedThisStreet = state.handActionTrace.some(a => a.phase === state.phase && a.idx === idx && a.type === 'check');
 
       if (state.mode === 'triton' && idx === 0 && toCall > 0) {
         state.humanTelemetry.facedBet++;
@@ -2536,6 +2668,22 @@
         logHandAction(`${p.name} ${p.lastAction}`);
         hostBroadcastSfx('chip');
       }
+
+      const addedChips = (type === 'raise' || type === 'allin') ? p.bet : (type === 'call' ? toCall : 0);
+      const betRatio = (type === 'raise' || type === 'allin') ? (addedChips / Math.max(1, potBeforeAction)) : 0;
+      const isCheckRaise = (type === 'raise' || type === 'allin') && toCall > 0 && hadCheckedThisStreet;
+      state.handActionTrace.push({
+        idx,
+        name: p.name,
+        phase: state.phase,
+        type,
+        bet: p.bet,
+        toCall,
+        potBefore: potBeforeAction,
+        betRatio,
+        isCheckRaise,
+        pos: getSeatPositionLabel(idx)
+      });
 
       if (state.mode === 'triton' && p.isAI) {
         recordProActionAnalysis(idx, type, toCall);
@@ -2592,9 +2740,9 @@
     }
 
     function dealNextStreetOnce() {
-      if (state.phase === 'preflop') { state.phase = 'flop'; state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop()); hostBroadcastSfx('deal'); }
-      else if (state.phase === 'flop') { state.phase = 'turn'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); }
-      else if (state.phase === 'turn') { state.phase = 'river'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); }
+      if (state.phase === 'preflop') { state.phase = 'flop'; state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop()); hostBroadcastSfx('deal'); playDealCommunityAnimation(3, 0); }
+      else if (state.phase === 'flop') { state.phase = 'turn'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); playDealCommunityAnimation(1, 3); }
+      else if (state.phase === 'turn') { state.phase = 'river'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); playDealCommunityAnimation(1, 4); }
       else if (state.phase === 'river') { resolveShowdown(false); return; }
 
       const canAct = state.players.filter(p => !p.eliminated && !p.folded && !p.allIn);
@@ -2843,10 +2991,28 @@
       }
 
       if (p.isAI) {
-        renderAll();
-        const tritonGodView = state.mode === 'triton' && state.players[0] && (state.players[0].folded || state.players[0].eliminated);
-        const aiDelay = state.mode === 'triton' ? (tritonGodView ? 2600 : 2000) : 620;
-        state.aiTimerId = setTimeout(() => runAIDecision(p.id), aiDelay);
+        if (state.mode === 'triton' && p.proProfile) {
+          p.lastAction = '思考中...';
+          renderAll();
+          const tritonGodView = state.players[0] && (state.players[0].folded || state.players[0].eliminated);
+          const toCallNow = Math.max(0, state.currentBet - p.bet);
+          const isPostflopOrAction = state.phase !== 'preflop' || toCallNow > state.bb || state.preflopRaiseCount >= 1;
+          // Stage 1: Show pro's live-stream thinking-out-loud bubble after 550ms
+          if (state.aiThinkTimerId) clearTimeout(state.aiThinkTimerId);
+          state.aiThinkTimerId = setTimeout(() => {
+            if (state.handOver || state.turnIdx !== p.id) return;
+            const thought = buildProThinkingLine(p.id);
+            if (thought) showSeatChatBubble(p.id, `💭 ${thought}`, false, true);
+          }, 520);
+          // Stage 2: Execute decision after realistic 3.2s-3.8s thinking pause (slightly quicker 2.4s on quiet preflop folds)
+          const thinkMs = tritonGodView
+            ? (isPostflopOrAction ? 3800 : 2800)
+            : (isPostflopOrAction ? 3300 : 2400);
+          state.aiTimerId = setTimeout(() => runAIDecision(p.id), thinkMs);
+        } else {
+          renderAll();
+          state.aiTimerId = setTimeout(() => runAIDecision(p.id), 620);
+        }
       } else if (state.mode === 'pnp') {
         state.privacyLocked = true;
         state.privacyTargetIdx = p.id;
@@ -3053,6 +3219,75 @@
       return Math.max(0.05, Math.min(0.98, rawEq * extraOppAdj));
     }
 
+    // Level-3/4 Opponent Range, Bet-Sizing & Action-Line Reader
+    function readOpponentLine(heroIdx) {
+      const trace = state.handActionTrace || [];
+      const curStreet = trace.filter(a => a.phase === state.phase && a.idx !== heroIdx);
+      const lastAggAct = [...curStreet].reverse().find(a => a.type === 'raise' || a.type === 'allin') || null;
+      const aggIdx = lastAggAct ? lastAggAct.idx : (state.lastAggressorIdx !== heroIdx ? state.lastAggressorIdx : -1);
+      const aggPlayer = aggIdx >= 0 ? state.players[aggIdx] : null;
+      const aggPro = aggPlayer && aggPlayer.proProfile ? aggPlayer.proProfile : null;
+
+      const betRatio = lastAggAct ? lastAggAct.betRatio : 0;
+      const ratioPct = Math.round(betRatio * 100);
+      const isTinyBet = lastAggAct !== null && betRatio > 0 && betRatio <= 0.36;
+      const isMidBet = lastAggAct !== null && betRatio > 0.36 && betRatio <= 0.85;
+      const isOverbet = lastAggAct !== null && betRatio >= 0.98;
+      const facingCheckRaise = lastAggAct !== null && lastAggAct.isCheckRaise;
+      const facingAllIn = lastAggAct !== null && lastAggAct.type === 'allin';
+
+      let aggBarrels = 0;
+      if (aggIdx >= 0) {
+        for (const ph of ['flop', 'turn', 'river']) {
+          if (trace.some(a => a.phase === ph && a.idx === aggIdx && (a.type === 'raise' || a.type === 'allin'))) aggBarrels++;
+        }
+      }
+      const facingTripleBarrel = state.phase === 'river' && aggBarrels >= 3;
+      const facingDoubleBarrel = state.phase === 'turn' && aggBarrels >= 2;
+
+      const pfaIdx = state.preflopAggressorIdx;
+      const pfaCheckedFlop = pfaIdx >= 0 && pfaIdx !== heroIdx
+        && state.phase !== 'preflop'
+        && trace.some(a => a.phase === 'flop' && a.idx === pfaIdx && a.type === 'check')
+        && !trace.some(a => a.phase === 'flop' && a.idx === pfaIdx && (a.type === 'raise' || a.type === 'allin'));
+
+      let rangePenalty = 0;
+      let readSummary = '';
+      const aggLabel = aggPlayer ? aggPlayer.name.split(' ')[0] : '对手';
+
+      if (facingCheckRaise) {
+        rangePenalty += 0.14;
+        readSummary = `${aggLabel} 打出过牌加注（Check-Raise），范围极强且两极化（暗三条/两对或超强听牌）`;
+      } else if (facingTripleBarrel) {
+        rangePenalty += 0.12;
+        readSummary = `${aggLabel} 从翻牌到河牌连开三枪（${ratioPct}% 池），范围高度极化（坚果或纯诈唬）`;
+      } else if (isOverbet) {
+        rangePenalty += 0.11;
+        readSummary = `${aggLabel} 下出超池重注（${ratioPct}% 池），典型坚果/空气极化尺度`;
+      } else if (facingDoubleBarrel) {
+        rangePenalty += 0.07;
+        readSummary = `${aggLabel} 转牌持续二枪施压（${ratioPct}% 池），代表强成牌或高权益听牌`;
+      } else if (isTinyBet) {
+        rangePenalty -= 0.05;
+        readSummary = `${aggLabel} 仅下 ${ratioPct}% 小注（轻 C-Bet 或阻断注），范围较宽且可能受限`;
+      } else if (pfaCheckedFlop && !lastAggAct) {
+        rangePenalty -= 0.06;
+        readSummary = `翻前加注者在翻牌圈选择过牌，范围已封顶（Capped），极少含超对/暗三条`;
+      }
+
+      if (aggPro) {
+        if (aggPro.bluff <= 0.17 && (isOverbet || facingCheckRaise || facingTripleBarrel)) rangePenalty += 0.06;
+        if (aggPro.bluff >= 0.30) rangePenalty -= 0.07;
+      }
+
+      return {
+        aggIdx, aggPlayer, aggPro, aggLabel, lastAggAct,
+        betRatio, ratioPct, isTinyBet, isMidBet, isOverbet,
+        facingCheckRaise, facingAllIn, aggBarrels, facingDoubleBarrel, facingTripleBarrel,
+        pfaCheckedFlop, rangePenalty, readSummary
+      };
+    }
+
     function computeTritonCoachAdvice(p) {
       const toCall = Math.max(0, state.currentBet - p.bet);
       const pot = Math.max(state.bb, totalPot());
@@ -3071,8 +3306,9 @@
 
       const aggressor = (state.lastAggressorIdx >= 0 && state.lastAggressorIdx !== p.id) ? state.players[state.lastAggressorIdx] : null;
       const aggPro = aggressor && aggressor.proProfile ? aggressor.proProfile : null;
+      const oppRead = readOpponentLine(p.id);
       const bluffAdj = aggPro ? (aggPro.bluff - 0.20) * 0.25 : 0;
-      const effEq = Math.max(0.05, Math.min(0.98, eq + bluffAdj));
+      const effEq = Math.max(0.05, Math.min(0.98, eq + bluffAdj - oppRead.rangePenalty * 0.7));
       const evCall = toCall > 0 ? Math.round(effEq * (pot + toCall) - (1 - effEq) * toCall) : Math.round(effEq * pot);
 
       let action = 'check';
@@ -3208,6 +3444,9 @@
         }
       }
 
+      if (oppRead.readSummary) {
+        reason = `🔍 读牌读尺度：${oppRead.readSummary}。` + reason;
+      }
       if (aggPro) {
         reason += ` 🎯 针对 ${aggPro.name}：${aggPro.exploitTip}`;
       }
@@ -3223,6 +3462,144 @@
         evText: `${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)}`,
         reason
       };
+    }
+
+    function buildProThinkingLine(idx) {
+      const p = state.players[idx];
+      if (!p || !p.proProfile) return '';
+      const pro = p.proProfile;
+      const toCall = Math.max(0, state.currentBet - p.bet);
+      const pot = Math.max(state.bb, totalPot());
+      const pos = getSeatPositionLabel(idx);
+      const pf = evaluatePreflopProfile(p.cards);
+      const info = analyzeBoardAndHand(p.cards, state.community);
+      const stackBBs = p.chips / Math.max(1, state.bb);
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+      // Preflop live-stream table thoughts
+      if (state.phase === 'preflop') {
+        if (stackBBs <= 14) {
+          return pf.score >= 0.52
+            ? pick(['筹码不多了，这手牌直接推全下收盲注吧？', '短筹进入推弃区了，要不要直接全下施压？', '十来个大盲，这牌直接推了吧！'])
+            : pick(['筹码紧，这手牌先忍一手等更好的点…', '短筹不能乱送，这把弃了。']);
+        }
+        if (state.preflopRaiseCount === 0) {
+          if (pf.score >= 0.65) {
+            return pick([`${pos} 位这手牌挺扎实，标准开池抢个主动权…`, '好牌不平跟，加注把底池做起来！', '先开一枪试试这桌的防守频率。']);
+          }
+          if (pf.score >= 0.45 && (pos === 'BTN' || pos === 'CO' || pos === 'SB')) {
+            return pick(['后位优势明显，偷一把盲注看看？', '前面都弃了，这位置必须开池施压！', '试探一下大盲位的防守决心…']);
+          }
+          return pick(['位置一般牌也普通，稳一手弃了。', '这手牌进池容易被压制，过。', '先观察一圈，不凑这把热闹。']);
+        }
+        if (state.preflopRaiseCount === 1) {
+          if (pf.isPremium) {
+            return pick(['正好撞我枪口上了，3-Bet 打多重能让你跟呢？', '顶级牌力，得给前面开池的上点强度！', '3-Bet 隔离一下，看看你敢不敢 4-Bet？']);
+          }
+          if (pf.isBlocker3Bet) {
+            return pick(['手握阻断牌，要不要轻 3-Bet 偷一下？', '你后位开池这么宽，我 3-Bet 教训一下？', '前面死钱这么多，Squeeze 挤压一波！']);
+          }
+          if (pos === 'BB' && toCall <= state.bb * 2.8 && pf.score >= 0.42) {
+            return pick(['大盲赔率这么香，防守跟注看翻牌吧！', '便宜看翻牌，大盲位绝不轻易交盲注。']);
+          }
+          return pf.score >= 0.58
+            ? pick(['位置还不错，平跟进池翻后博弈一下。', '先跟一手，看看翻牌面怎么演变。'])
+            : pick(['面对加注这手牌太边缘了，果断弃。', '不硬碰硬，留着筹码等好牌。']);
+        }
+        // Facing 3-Bet+
+        return pf.score >= 0.85
+          ? pick(['你敢 3-Bet 我？要不要直接 4-Bet 推回去！', '正好想打大底池，想想 4-Bet 多少合适…'])
+          : pick(['这个 3-Bet 尺度挺凶的，你在吓唬我还是真有货？', '3-Bet 底池太贵了，算了撤退吧…']);
+      }
+
+      // Postflop live-stream table thoughts (explicitly reading opponent's bet sizing & action line!)
+      const oppRead = readOpponentLine(idx);
+      const aggName = oppRead.aggLabel || '你';
+
+      if (toCall === 0) {
+        if (oppRead.pfaCheckedFlop && (state.phase === 'turn' || state.phase === 'river')) {
+          return pick([
+            '翻前加注者翻牌居然过牌了，范围封顶了！我要不要直接重注抢池？',
+            '你翻牌过牌示弱，手里大概率没超对和暗三条，我来给你上点压力！',
+            '对手范围受限（Capped），这街主动出击收割死钱很香…'
+          ]);
+        }
+        if (info.cat >= 3) {
+          return state.phase === 'river'
+            ? pick(['这把领先太多了，想想拿你多少价值合适…', '河牌打超池你会不会抓我鸡？还是打个甜头价？', '我有坚果优势，这枪必须打满价值！'])
+            : pick(['这牌面我中得太狠了，慢打设个套还是直接打价值？', '想想怎么把底池做大，又不把你吓跑…', '先控一枪诱敌深入，还是直接收费呢？']);
+        }
+        if (info.cat >= 2 || info.overpair || info.tptk) {
+          return state.phase === 'river'
+            ? pick(['河牌拿多少价值合适呢？打轻点你应该会跟…', '给个 1/3 阻断注，既拿薄价值又防你偷鸡。', '牌力领先，打一枪舒服的价值注！'])
+            : pick([`【${info.boardTag}】牌面，不能让你免费看牌，打个价值注…`, '想想打半池还是 2/3 池，正好向听牌收费。']);
+        }
+        if (info.comboDraw || info.flushDraw || info.oesd) {
+          return pick(['这么多听牌出路，主动开一枪半诈唬怎么样？', '听牌当成牌打！直接施压给你点难受…', '买牌也要有侵略性，说不定直接把你打跑了。']);
+        }
+        if (state.phase === 'river' && info.nutFlushBlocker) {
+          return pick(['我手里这张坚果同花阻断牌太关键了，要不要演一把大的？', '没摊牌价值了…超池诈唬一枪你敢接吗？']);
+        }
+        if (state.phase === 'flop' && state.preflopAggressorIdx === idx && info.isDry) {
+          return pick(['干燥面范围优势在我这边，轻打 1/3 池试试水…', '这翻牌面我高频轻 C-Bet 就够你难受了。']);
+        }
+        return pick(['这牌面有点微妙，先过牌控一下底池吧…', '没什么必要硬打，过牌看看你怎么表演。', '先过牌保护一下我的过牌范围。']);
+      }
+
+      // Facing a bet or raise postflop! Explicitly reference opponent's sizing & line!
+      if (oppRead.facingCheckRaise) {
+        return info.cat >= 2 || info.comboDraw
+          ? pick([`${aggName} 居然敢过牌加注我？正好撞我强牌上了！`, '过牌加注代表很强或听牌，但我这牌可不怕你！'])
+          : pick([`${aggName} 过牌加注！这代表暗三条、两对或强听牌，我得重新算范围了…`, '被过牌加注了，单对在这里很危险，要不要忍痛弃掉？']);
+      }
+      if (oppRead.isOverbet) {
+        return info.cat >= 2 || info.nutFlushBlocker
+          ? pick([`${aggName} 直接打 ${oppRead.ratioPct}% 超池？！极化得这么厉害，你在吓唬我吗？`, `超池 ${oppRead.ratioPct}% 池不是坚果就是纯偷鸡，我要不要抓你这一手鸡？`])
+          : pick([`${aggName} 超池 ${oppRead.ratioPct}% 重炮压过来，没阻断牌实在不敢硬抓…`, '这超池尺度太窒息了，除非我有坚果否则很难跟。']);
+      }
+      if (oppRead.isTinyBet && state.phase !== 'preflop') {
+        return pick([
+          `${aggName} 只打了 ${oppRead.ratioPct}% 小注，明显想便宜控池或试探，要不要直接加注惩罚他？`,
+          `这么小的尺度（${oppRead.ratioPct}% 池）赔率太好了，绝不能轻易弃牌！`,
+          `小额阻断注？范围很宽，我加注一枪看看你接不接得住…`
+        ]);
+      }
+      if (oppRead.facingTripleBarrel) {
+        return pick([
+          `${aggName} 连开三枪了（${oppRead.ratioPct}% 池），故事讲得这么满，你在演坚果还是真中了？`,
+          '三枪持续施压范围缩得很窄，让我算算底池赔率再决定抓不抓鸡…'
+        ]);
+      }
+
+      if (state.phase === 'river') {
+        if (info.cat >= 3) {
+          return pick([`${aggName} 还敢主动打我？想想加注到多少能套住你…`, '哈哈正中下怀，河牌直接反加收割价值！']);
+        }
+        if (info.cat >= 1) {
+          return pick([
+            `${aggName}，你在吓唬我吗？要不要抓你这一手鸡？`,
+            '这个河牌尺度太极化了…不是坚果就是纯空气，抓不抓？',
+            '让我算算底池赔率，你河牌真的有那么强吗？',
+            `对着 ${aggName} 弃掉这手牌太可惜了，要不要英雄跟注？`,
+            '你在演坚果吧？我再读一秒你的范围…'
+          ]);
+        }
+        return info.nutFlushBlocker
+          ? pick(['没中牌但有坚果阻断牌，要不要河牌反加演死你？', '有点想偷鸡，但风险不小，算了还是稳点…'])
+          : pick(['纯空气抓不了鸡，这池让给你了…', '你在吓唬我也没办法，我这牌实在接不动。']);
+      }
+
+      // Flop / Turn facing bet
+      if (info.cat >= 3 || (info.cat >= 2 && info.isWet)) {
+        return pick(['牌面这么湿润，直接过牌加注打光价值！', '正好撞上我的强牌，反加一枪把底池做起来！']);
+      }
+      if (info.comboDraw || info.flushDraw || info.oesd) {
+        return pick(['这个赔率买牌很划算，先跟注还是直接反加？', '听牌出路很多，要不要反加把主动权抢回来？']);
+      }
+      if (info.cat >= 1) {
+        return pick([`${aggName} 这一枪是在持续诈唬吗？先跟一条街看看…`, '底池赔率还不错，不能一枪就被你吓跑！', '先浮跟一条街，看看转牌掉什么牌。']);
+      }
+      return pick([`${aggName} 打得挺凶啊，算了赔率不够，这把弃了…`, '范围没击中这牌面，不硬头皮跟了。']);
     }
 
     function recordProActionAnalysis(idx, type, toCallBefore) {
@@ -3503,8 +3880,19 @@
         }
 
         const spr = p.chips / Math.max(1, pot);
+        const oppRead = readOpponentLine(idx);
 
         if (toCall === 0) {
+          if (oppRead.pfaCheckedFlop && (state.phase === 'turn' || state.phase === 'river') && p.chips > state.bb) {
+            const stabChance = pro.barrelFreq * 0.72 + dynBluffMod + (info.cat >= 1 ? 0.25 : 0);
+            if (Math.random() < stabChance) {
+              const pct = info.cat >= 2 || Math.random() < pro.overbetFreq ? 0.85 : 0.62;
+              const amt = safeBet(pot * pct);
+              maybeTalk(0.18);
+              performAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+              return;
+            }
+          }
           if (info.cat >= 3 && info.isDry && state.phase !== 'river' && Math.random() < pro.trap) {
             performAction(idx, 'check');
             return;
@@ -3595,12 +3983,31 @@
           return;
         }
 
+        if (oppRead.isTinyBet && canRaise && state.streetBetCount <= 1) {
+          const punishRaise = (info.cat >= 2 || info.overpair || info.tptk)
+            || ((info.flushDraw || info.oesd || info.nutFlushBlocker) && Math.random() < (pro.checkRaise + 0.18 + dynBluffMod));
+          if (punishRaise) {
+            const raiseAmt = safeBet(state.currentBet + Math.max(state.minRaise, pot * 0.72));
+            maybeTalk(0.20);
+            performAction(idx, raiseAmt >= maxTotal ? 'allin' : 'raise', raiseAmt);
+            return;
+          }
+        }
+
         const impliedBonus = state.phase !== 'river' ? (info.flushDraw ? 0.11 : (info.oesd ? 0.09 : (info.gutshot && inPos ? 0.04 : 0))) : 0;
-        const floatBonus = state.phase === 'flop' && inPos && potOdds <= 0.28 && Math.random() < pro.bluff * 0.7 ? 0.14 : 0;
-        const blockerHeroBonus = state.phase === 'river' && info.nutFlushBlocker && info.cat >= 1 ? 0.08 : 0;
+        const floatBonus = state.phase === 'flop' && inPos && potOdds <= 0.28 && !oppRead.facingCheckRaise && Math.random() < pro.bluff * 0.7 ? 0.14 : 0;
+        const blockerHeroBonus = state.phase === 'river' && info.nutFlushBlocker && info.cat >= 1 ? 0.11 : 0;
+        const rangeAdjustedEq = Math.max(0.03, Math.min(0.98, eq - oppRead.rangePenalty));
         const callThreshold = potOdds + 0.05 - (pro.callDown - 0.58) * 0.22 - impliedBonus - floatBonus - blockerHeroBonus;
 
-        if (eq >= callThreshold || (toCall <= state.bb && eq >= 0.28)) performAction(idx, 'call');
+        if ((oppRead.facingCheckRaise || oppRead.isOverbet || oppRead.facingTripleBarrel) && info.cat <= 1 && !info.overpair && !info.tptk && !info.comboDraw && !info.nutFlushBlocker) {
+          if (rangeAdjustedEq < potOdds + 0.12) {
+            performAction(idx, 'fold');
+            return;
+          }
+        }
+
+        if (rangeAdjustedEq >= callThreshold || (toCall <= state.bb && !oppRead.facingCheckRaise && rangeAdjustedEq >= 0.28)) performAction(idx, 'call');
         else performAction(idx, 'fold');
         return;
       }
@@ -4250,6 +4657,19 @@
       let fxTimer = null;
       let resetComboTimer = null;
 
+      const dealerBtn = document.getElementById('dealer-eggplant-box');
+      if (dealerBtn) {
+        dealerBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          btn.click();
+          const dSvg = document.getElementById('dealer-eggplant-svg');
+          if (dSvg) {
+            dSvg.classList.remove('eggplant-whipped');
+            void dSvg.offsetWidth;
+            dSvg.classList.add('eggplant-whipped');
+          }
+        });
+      }
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         SoundFX.whip();
