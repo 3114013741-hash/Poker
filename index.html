@@ -148,6 +148,101 @@
     .prop-burst {
       animation: propBurst 0.75s ease-out forwards;
     }
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: var(--b-trans) scale(0.72); }
+      18% { opacity: 1; transform: var(--b-trans) scale(1.04); }
+      28% { opacity: 1; transform: var(--b-trans) scale(1); }
+      84% { opacity: 1; transform: var(--b-trans) scale(1); }
+      100% { opacity: 0; transform: var(--b-trans) translateY(-6px) scale(0.95); }
+    }
+    .seat-chat-bubble {
+      position: absolute;
+      max-width: clamp(118px, 34vw, 215px);
+      padding: 5px 9px;
+      border-radius: 12px;
+      font-size: 11px;
+      line-height: 1.3;
+      font-weight: 600;
+      word-break: break-word;
+      pointer-events: none;
+      z-index: 38;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      animation: bubblePop 4.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @media (min-width: 640px) {
+      .seat-chat-bubble { font-size: 12px; padding: 6px 11px; }
+    }
+    .seat-chat-bubble::after {
+      content: '';
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: inherit;
+      transform: rotate(45deg);
+    }
+    .seat-chat-bubble.tail-bottom::after {
+      bottom: -4px; left: 50%; margin-left: -4px;
+      border-right: 1px solid rgba(148,163,184,0.4);
+      border-bottom: 1px solid rgba(148,163,184,0.4);
+    }
+    .seat-chat-bubble.tail-top::after {
+      top: -4px; left: 50%; margin-left: -4px;
+      border-left: 1px solid rgba(148,163,184,0.4);
+      border-top: 1px solid rgba(148,163,184,0.4);
+    }
+    .seat-chat-bubble.tail-left::after {
+      left: -4px; top: 50%; margin-top: -4px;
+      border-left: 1px solid rgba(148,163,184,0.4);
+      border-bottom: 1px solid rgba(148,163,184,0.4);
+    }
+    .seat-chat-bubble.tail-right::after {
+      right: -4px; top: 50%; margin-top: -4px;
+      border-right: 1px solid rgba(148,163,184,0.4);
+      border-top: 1px solid rgba(148,163,184,0.4);
+    }
+    @keyframes eggplantSwing {
+      0%   { opacity: 0; transform: translate(-50%, -100%) scale(0.6) rotate(-18deg); }
+      14%  { opacity: 1; transform: translate(-50%, -68%) scale(1.05) rotate(14deg); }
+      32%  { opacity: 1; transform: translate(-50%, -68%) scale(1) rotate(-12deg); }
+      52%  { opacity: 1; transform: translate(-50%, -68%) scale(1) rotate(9deg); }
+      72%  { opacity: 1; transform: translate(-50%, -68%) scale(1) rotate(-6deg); }
+      88%  { opacity: 1; transform: translate(-50%, -68%) scale(1) rotate(3deg); }
+      100% { opacity: 0; transform: translate(-50%, -76%) scale(0.85) rotate(0deg); }
+    }
+    .eggplant-hang-fx {
+      transform-origin: 50% 0%;
+      animation: eggplantSwing 1.95s ease-in-out forwards;
+    }
+    @keyframes eggplantWhipped {
+      0%   { transform: scale(1) rotate(0deg); filter: brightness(1); }
+      18%  { transform: scale(1.22, 0.72) rotate(-18deg); filter: brightness(1.35) saturate(1.6) hue-rotate(-14deg); }
+      38%  { transform: scale(0.84, 1.18) rotate(14deg); filter: brightness(1.15) saturate(1.3); }
+      58%  { transform: scale(1.1, 0.9) rotate(-9deg); }
+      78%  { transform: scale(0.95, 1.05) rotate(5deg); }
+      100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+    }
+    .eggplant-whipped {
+      animation: eggplantWhipped 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes whipSlashAnim {
+      0%   { opacity: 0; stroke-dashoffset: 120; transform: scale(0.85); }
+      25%  { opacity: 1; stroke-dashoffset: 0; transform: scale(1.06); }
+      100% { opacity: 0; stroke-dashoffset: -40; transform: scale(1.12); }
+    }
+    .whip-slash-path {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: whipSlashAnim 0.34s ease-out forwards;
+    }
+    @keyframes eggplantBubbleIn {
+      0%   { opacity: 0; transform: translateY(6px) scale(0.82); }
+      20%  { opacity: 1; transform: translateY(0) scale(1.03); }
+      32%  { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .eggplant-bubble-pop {
+      animation: eggplantBubbleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -207,15 +302,18 @@
       </div>
 
       <!-- Mode Selector -->
-      <div class="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
         <button id="mode-online" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow">
-          🌐 多人联机 (云服务器)
+          🌐 多人联机
+        </button>
+        <button id="mode-triton" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-300 hover:text-white">
+          🏆 AI职业训练
         </button>
         <button id="mode-ai" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-          人机锦标赛 (1人 + AI)
+          🤖 普通人机
         </button>
         <button id="mode-pnp" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-          好友同屏模式 (轮流看牌)
+          👥 好友同屏
         </button>
       </div>
 
@@ -311,6 +409,28 @@
         </div>
       </div>
 
+      <!-- TRITON POKER AI TRAINING PANEL -->
+      <div id="panel-triton" class="hidden space-y-3.5">
+        <div class="rounded-xl bg-gradient-to-br from-amber-950/60 via-slate-950/90 to-slate-900 border border-amber-500/40 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">TRITON POKER · 传奇扑克职业桌模拟</div>
+              <h3 class="text-sm sm:text-base font-extrabold text-white mt-0.5">挑战 7 位直播间顶级职业牌手 · 每步 AI 最优 EV 教练</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold">GTO + 剥削实战</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="triton-name-input" class="text-xs text-slate-300 shrink-0 font-semibold">你的参赛昵称:</label>
+            <input id="triton-name-input" type="text" maxlength="10" value="你 (挑战者)"
+              class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div id="triton-roster-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]"></div>
+        </div>
+        <button id="btn-start-triton" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-900/40 transition transform active:scale-[0.99]">
+          🏆 坐上传奇扑克训练桌（开启实时 AI 最优提示）
+        </button>
+      </div>
+
       <!-- LOCAL / AI PANEL -->
       <div id="panel-local" class="hidden space-y-4">
         <div class="space-y-2">
@@ -393,8 +513,67 @@
 
       <!-- 8 Seats Container -->
       <div id="seats-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- Seat Chat Bubbles Layer -->
+      <div id="chat-bubbles-layer" class="absolute inset-0 pointer-events-none z-35 overflow-visible"></div>
       <!-- Props Flight & Impact Layer -->
       <div id="props-fx-layer" class="absolute inset-0 pointer-events-none z-40 overflow-hidden"></div>
+
+      <!-- Interactive Whip-Me Eggplant Mascot (Beside Table) -->
+      <div id="table-eggplant-wrap" class="absolute bottom-1 right-1 sm:bottom-2 sm:right-3 z-30 flex flex-col items-end select-none">
+        <!-- Cheeky Begging Speech Bubble -->
+        <div id="eggplant-speech" class="hidden absolute bottom-[calc(100%+8px)] right-0 w-max max-w-[185px] sm:max-w-[235px] px-2.5 py-1.5 rounded-xl bg-white/95 text-slate-900 border border-purple-300 text-[11px] sm:text-xs font-bold leading-snug shadow-xl pointer-events-none">
+          <span id="eggplant-speech-text"></span>
+          <span class="absolute -bottom-1.5 right-5 w-3 h-3 bg-white border-r border-b border-purple-300 rotate-45"></span>
+        </div>
+
+        <button id="btn-whip-eggplant" type="button" title="点我抽茄子解压！"
+          class="group relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-slate-950/75 hover:bg-purple-950/70 border border-purple-500/40 hover:border-purple-400/80 shadow-lg backdrop-blur-sm flex items-center justify-center cursor-pointer transition active:scale-95">
+          <!-- Flat Vector Eggplant matching user reference -->
+          <svg id="eggplant-svg" viewBox="0 0 120 120" class="w-11 h-11 sm:w-13 sm:h-13 drop-shadow-md transition-transform group-hover:scale-105" aria-hidden="true">
+            <!-- Soft Purple Eggplant Body -->
+            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
+            <!-- Subtle highlight -->
+            <path d="M31 76 C33 67 43 61 54 55" fill="none" stroke="#9B89C2" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+            <!-- Lime-green Calyx & Stem -->
+            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
+            <path d="M90 22 L95 16 L99 19 L94 25 Z" fill="#C6E673"/>
+          </svg>
+
+          <!-- Whip Slash Overlay -->
+          <svg id="eggplant-whip-fx" viewBox="0 0 120 120" class="hidden absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+            <path class="whip-slash-path" d="M108 14 Q62 48 14 102" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+            <path class="whip-slash-path" d="M104 18 Q60 52 18 98" fill="none" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+
+          <!-- Impact Spark -->
+          <span id="eggplant-impact-fx" class="hidden absolute -top-2 -left-2 text-lg pointer-events-none">💥</span>
+
+          <!-- Combo Badge -->
+          <span id="eggplant-whip-count" class="hidden absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-mono font-black text-[9px] shadow">×1</span>
+
+          <!-- Hint label -->
+          <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-purple-900/90 border border-purple-400/50 text-[9px] text-purple-100 font-bold whitespace-nowrap shadow">抽茄子</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Triton AI GTO/EV Coach Banner -->
+    <div id="triton-coach-bar" class="hidden w-full bg-gradient-to-r from-slate-900/95 via-amber-950/45 to-slate-900/95 border border-amber-400/50 rounded-xl px-3 py-2.5 shadow-lg space-y-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0">🧠 AI 最优建议</span>
+          <span id="coach-action-badge" class="text-xs sm:text-sm font-extrabold text-amber-300 truncate">分析牌面中...</span>
+          <span id="coach-pos-pill" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300">BTN</span>
+        </div>
+        <button id="btn-apply-coach" class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] shadow transition shrink-0">⚡ 采纳建议</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-mono text-slate-300">
+        <span>胜率: <strong id="coach-equity" class="text-emerald-400">--%</strong></span>
+        <span>底池赔率: <strong id="coach-pot-odds" class="text-sky-300">--%</strong></span>
+        <span>SPR: <strong id="coach-spr" class="text-purple-300">--</strong></span>
+        <span>估算 EV: <strong id="coach-ev" class="text-amber-300">--</strong></span>
+      </div>
+      <div id="coach-reason" class="text-[11px] sm:text-xs text-slate-200 leading-snug">等待轮到你行动，实时计算 GTO 与对手剥削策略...</div>
     </div>
 
     <!-- Spectator Mode Banner -->
@@ -534,6 +713,10 @@
         <button data-prop="rocket" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-sky-950/70 border border-slate-800 hover:border-sky-500/50 transition">
           <span class="text-2xl">🚀</span>
           <span class="text-xs font-semibold text-slate-200">刷火箭</span>
+        </button>
+        <button data-prop="eggplant" class="prop-item-btn col-span-3 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-purple-950/40 hover:bg-purple-900/70 border border-purple-500/40 hover:border-purple-400 transition">
+          <span class="text-2xl">🪢🍆</span>
+          <span class="text-xs font-bold text-purple-200">上吊的茄子（经典整活）</span>
         </button>
       </div>
       <p class="text-[11px] text-slate-500 text-center">提示：牌桌上直接点击任意对手头像即可快速丢道具</p>
@@ -729,6 +912,33 @@
         splat() { tone(180, 0.09, 'sawtooth', 0.09); tone(110, 0.14, 'triangle', 0.08, 0.04); },
         cheer() { tone(587, 0.1, 'sine', 0.08); tone(880, 0.15, 'sine', 0.08, 0.08); },
         boom() { tone(95, 0.28, 'sawtooth', 0.12); tone(60, 0.32, 'triangle', 0.1, 0.05); },
+        whip() {
+          if (muted) return;
+          try {
+            const c = getCtx();
+            // Short white-noise crack
+            const len = Math.floor(c.sampleRate * 0.09);
+            const buf = c.createBuffer(1, len, c.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+            }
+            const src = c.createBufferSource();
+            src.buffer = buf;
+            const bp = c.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(2200, c.currentTime);
+            bp.frequency.exponentialRampToValueAtTime(550, c.currentTime + 0.08);
+            const gain = c.createGain();
+            gain.gain.setValueAtTime(0.28, c.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.09);
+            src.connect(bp); bp.connect(gain); gain.connect(c.destination);
+            src.start();
+            // Snap pitch sweep
+            tone(1100, 0.045, 'sawtooth', 0.07, 0);
+            tone(320, 0.06, 'triangle', 0.06, 0.03);
+          } catch (e) {}
+        },
         blindUp() { tone(523, 0.14, 'triangle', 0.1); tone(659, 0.14, 'triangle', 0.1, 0.12); tone(784, 0.25, 'triangle', 0.12, 0.24); },
         win() { tone(523, 0.12, 'sine', 0.1); tone(659, 0.12, 'sine', 0.1, 0.1); tone(784, 0.12, 'sine', 0.1, 0.2); tone(1046, 0.3, 'sine', 0.12, 0.3); }
       };
@@ -1080,7 +1290,9 @@
       chatMessages: [],
       unreadChat: false,
       currentHandLog: null,
-      handHistory: []
+      handHistory: [],
+      lastAggressorIdx: -1,
+      currentCoachAdvice: null
     };
 
     // ===================== DOM REFERENCES =====================
@@ -1102,10 +1314,25 @@
       hdrAlive: document.getElementById('hdr-alive'),
       blindPill: document.getElementById('blind-pill'),
       modeOnline: document.getElementById('mode-online'),
+      modeTriton: document.getElementById('mode-triton'),
       modeAi: document.getElementById('mode-ai'),
       modePnp: document.getElementById('mode-pnp'),
       panelOnline: document.getElementById('panel-online'),
+      panelTriton: document.getElementById('panel-triton'),
       panelLocal: document.getElementById('panel-local'),
+      tritonNameInput: document.getElementById('triton-name-input'),
+      tritonRosterGrid: document.getElementById('triton-roster-grid'),
+      btnStartTriton: document.getElementById('btn-start-triton'),
+      chatBubblesLayer: document.getElementById('chat-bubbles-layer'),
+      tritonCoachBar: document.getElementById('triton-coach-bar'),
+      coachActionBadge: document.getElementById('coach-action-badge'),
+      coachPosPill: document.getElementById('coach-pos-pill'),
+      btnApplyCoach: document.getElementById('btn-apply-coach'),
+      coachEquity: document.getElementById('coach-equity'),
+      coachPotOdds: document.getElementById('coach-pot-odds'),
+      coachSpr: document.getElementById('coach-spr'),
+      coachEv: document.getElementById('coach-ev'),
+      coachReason: document.getElementById('coach-reason'),
       reconnectBanner: document.getElementById('reconnect-banner'),
       reconnectText: document.getElementById('reconnect-text'),
       btnQuickReconnect: document.getElementById('btn-quick-reconnect'),
@@ -1221,6 +1448,70 @@
     }
 
     // ===================== CHAT SYSTEM =====================
+    const seatBubbleTimers = {};
+
+    function showSeatChatBubble(playerIdx, text, isSelfHint = false) {
+      if (!el.chatBubblesLayer || playerIdx < 0 || !state.players[playerIdx]) return;
+      const cleanText = String(text || '').trim().slice(0, 60);
+      if (!cleanText) return;
+
+      const existing = el.chatBubblesLayer.querySelector(`[data-bubble-idx="${playerIdx}"]`);
+      if (existing) existing.remove();
+      if (seatBubbleTimers[playerIdx]) clearTimeout(seatBubbleTimers[playerIdx]);
+
+      const pos = getVisualSeatPercent(playerIdx);
+      const isMe = isSelfHint || (state.mode === 'online' ? playerIdx === net.myPlayerIdx : ((state.mode === 'ai' || state.mode === 'triton') && playerIdx === 0));
+
+      const bubble = document.createElement('div');
+      bubble.dataset.bubbleIdx = String(playerIdx);
+
+      let leftPct = pos.left;
+      let topPct = pos.top;
+      let trans = 'translate(-50%, -100%)';
+      let tailCls = 'tail-bottom';
+
+      if (pos.left <= 20) {
+        leftPct = Math.min(26, pos.left + 8);
+        topPct = Math.max(12, pos.top - 4);
+        trans = 'translate(0%, -55%)';
+        tailCls = 'tail-left';
+      } else if (pos.left >= 80) {
+        leftPct = Math.max(74, pos.left - 8);
+        topPct = Math.max(12, pos.top - 4);
+        trans = 'translate(-100%, -55%)';
+        tailCls = 'tail-right';
+      } else if (pos.top <= 18) {
+        topPct = pos.top + 11;
+        trans = 'translate(-50%, 0%)';
+        tailCls = 'tail-top';
+      } else if (pos.top >= 82) {
+        topPct = pos.top - 12;
+        trans = 'translate(-50%, -100%)';
+        tailCls = 'tail-bottom';
+      } else {
+        topPct = pos.top - 11;
+        trans = 'translate(-50%, -100%)';
+        tailCls = 'tail-bottom';
+      }
+
+      const colorCls = isMe
+        ? 'bg-emerald-500/95 text-slate-950 border border-emerald-200/80'
+        : 'bg-white/95 text-slate-900 border border-slate-300/90';
+
+      bubble.className = `seat-chat-bubble ${tailCls} ${colorCls}`;
+      bubble.style.left = `${leftPct}%`;
+      bubble.style.top = `${topPct}%`;
+      bubble.style.setProperty('--b-trans', trans);
+      bubble.style.transform = trans;
+      bubble.textContent = cleanText;
+
+      el.chatBubblesLayer.appendChild(bubble);
+      seatBubbleTimers[playerIdx] = setTimeout(() => {
+        bubble.remove();
+        delete seatBubbleTimers[playerIdx];
+      }, 4600);
+    }
+
     function appendChatMessage(sender, text) {
       const now = new Date();
       const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -1229,10 +1520,20 @@
       if (state.chatMessages.length > 60) state.chatMessages.shift();
       renderChatMessages();
       SoundFX.chat();
+
+      // Show floating speech bubble next to the speaker's seat (phone / iPad / PC)
+      let speakerIdx = state.players.findIndex(p => p.name === sender);
+      if (speakerIdx === -1 && state.mode === 'online' && sender === net.myName) {
+        speakerIdx = net.myPlayerIdx;
+      }
+      if (speakerIdx >= 0) {
+        showSeatChatBubble(speakerIdx, msg.text);
+      }
+
       if (el.chatModal.classList.contains('hidden')) {
         state.unreadChat = true;
         el.chatUnreadDot.classList.remove('hidden');
-        showToast(`💬 ${msg.sender}: ${msg.text}`, 'sky');
+        if (speakerIdx === -1) showToast(`💬 ${msg.sender}: ${msg.text}`, 'sky');
       }
     }
 
@@ -1269,12 +1570,13 @@
 
     // ===================== INTERACTIVE PROPS SYSTEM =====================
     const PROPS_CATALOG = {
-      tomato: { emoji: '🍅', burst: '💦', verb: '砸了番茄', sfx: 'splat' },
-      egg:    { emoji: '🥚', burst: '🍳', verb: '扔了鸡蛋', sfx: 'splat' },
-      rose:   { emoji: '🌹', burst: '✨', verb: '送了玫瑰', sfx: 'cheer' },
-      beer:   { emoji: '🍺', burst: '🍻', verb: '碰了杯',   sfx: 'cheer' },
-      bomb:   { emoji: '💣', burst: '💥', verb: '丢了炸弹', sfx: 'boom' },
-      rocket: { emoji: '🚀', burst: '🔥', verb: '刷了火箭', sfx: 'boom' }
+      tomato:   { emoji: '🍅', burst: '💦', verb: '砸了番茄', sfx: 'splat' },
+      egg:      { emoji: '🥚', burst: '🍳', verb: '扔了鸡蛋', sfx: 'splat' },
+      rose:     { emoji: '🌹', burst: '✨', verb: '送了玫瑰', sfx: 'cheer' },
+      beer:     { emoji: '🍺', burst: '🍻', verb: '碰了杯',   sfx: 'cheer' },
+      bomb:     { emoji: '💣', burst: '💥', verb: '丢了炸弹', sfx: 'boom' },
+      rocket:   { emoji: '🚀', burst: '🔥', verb: '刷了火箭', sfx: 'boom' },
+      eggplant: { emoji: '🍆', burst: '😵‍💫', verb: '挂上了上吊茄子', sfx: 'splat' }
     };
     let pendingPropTargetIdx = -1;
 
@@ -1293,7 +1595,7 @@
         wsSend({ type: 'throwProp', toIdx, propId });
         return;
       }
-      const fromIdx = state.mode === 'ai' ? 0 : Math.max(0, state.turnIdx);
+      const fromIdx = (state.mode === 'ai' || state.mode === 'triton') ? 0 : Math.max(0, state.turnIdx);
       const fromName = state.players[fromIdx]?.name || '观众';
       const toName = state.players[toIdx].name;
       playPropAnimation(fromIdx, fromName, toIdx, toName, propId);
@@ -1335,13 +1637,28 @@
         fly.remove();
         SoundFX.play(prop.sfx);
 
-        const burst = document.createElement('div');
-        burst.textContent = prop.burst;
-        burst.className = 'absolute text-4xl sm:text-5xl pointer-events-none prop-burst';
-        burst.style.left = `${endPos.left}%`;
-        burst.style.top = `${endPos.top}%`;
-        el.propsFxLayer.appendChild(burst);
-        setTimeout(() => burst.remove(), 800);
+        if (propId === 'eggplant') {
+          const hang = document.createElement('div');
+          hang.className = 'absolute pointer-events-none select-none flex flex-col items-center eggplant-hang-fx';
+          hang.style.left = `${endPos.left}%`;
+          hang.style.top = `${endPos.top}%`;
+          hang.innerHTML = `
+            <div class="w-0.5 h-7 bg-amber-300/90 shadow"></div>
+            <div class="text-sm -mt-1.5 leading-none">🪢</div>
+            <div class="text-4xl sm:text-5xl -mt-2 drop-shadow-lg leading-none">🍆</div>
+            <div class="text-base -mt-1">😵‍💫</div>
+          `;
+          el.propsFxLayer.appendChild(hang);
+          setTimeout(() => hang.remove(), 2000);
+        } else {
+          const burst = document.createElement('div');
+          burst.textContent = prop.burst;
+          burst.className = 'absolute text-4xl sm:text-5xl pointer-events-none prop-burst';
+          burst.style.left = `${endPos.left}%`;
+          burst.style.top = `${endPos.top}%`;
+          el.propsFxLayer.appendChild(burst);
+          setTimeout(() => burst.remove(), 800);
+        }
 
         const targetSeat = el.seatsLayer.querySelector(`[data-seat-idx="${toIdx}"]`);
         if (targetSeat) {
@@ -1610,6 +1927,65 @@
 
     // ===================== LOBBY UI =====================
     const DEFAULT_AI_NAMES = ['你 (玩家)', '高进', '周星驰', '陈刀仔', '阿星', '龙五', '大傻', '海棠'];
+
+    const TRITON_PROS = [
+      {
+        name: 'Peter 王小平',
+        tag: '超级松凶 · 极高施压',
+        statsLabel: 'VPIP 48% · PFR 32%',
+        vpip: 0.48, pfr: 0.32, agg: 0.84, bluff: 0.34, trap: 0.14, callDown: 0.68,
+        exploitTip: 'Peter 极松凶、多街持续诈唬频率很高，拿着中强抓诈牌（顶对/强中对）应适当放宽跟注范围，别轻易被他一枪打跑。',
+        lines: ['这手牌我必须要打大底池！', '给我看看你的勇气。', '再加一枪，压力给到你！']
+      },
+      {
+        name: '谈轩 Tan Xuan',
+        tag: '深筹凶狠 · 极化河牌',
+        statsLabel: 'VPIP 34% · PFR 26%',
+        vpip: 0.34, pfr: 0.26, agg: 0.78, bluff: 0.26, trap: 0.22, callDown: 0.56,
+        exploitTip: '谈轩擅长翻前 3-Bet 施压和河牌极化重注，面对他的大额加注要重点看阻断牌，有强听牌或暗三条可果断反击。',
+        lines: ['这个位置我可不会白白过牌。', '深筹码就是要打得有侵略性。', '河牌这一枪，你接得住吗？']
+      },
+      {
+        name: 'Phil Ivey',
+        tag: '传奇全能 · 读牌陷阱',
+        statsLabel: 'VPIP 29% · PFR 23%',
+        vpip: 0.29, pfr: 0.23, agg: 0.72, bluff: 0.22, trap: 0.34, callDown: 0.60,
+        exploitTip: 'Phil Ivey 非常擅长慢打强牌与精准剥削，遇到他翻牌过牌加注或转牌突然发力时，务必警惕暗三条与两对陷阱。',
+        lines: ['你的下注尺度暴露了一点信息。', '有意思的牌面，我跟。', '这手牌没那么简单。']
+      },
+      {
+        name: 'Jason Koon',
+        tag: '顶级 GTO · 均衡压制',
+        statsLabel: 'VPIP 24% · PFR 20%',
+        vpip: 0.24, pfr: 0.20, agg: 0.68, bluff: 0.16, trap: 0.18, callDown: 0.54,
+        exploitTip: 'Jason Koon 范围极其扎实、价值与诈唬高度平衡，切忌无脑硬碰硬，严格按底池赔率与位置优势打标准 GTO。',
+        lines: ['这个尺度在 GTO 里很标准。', '范围优势在我这边。', '打得不错，但我要加注。']
+      },
+      {
+        name: 'Mikita 鱼总',
+        tag: 'Solver 大师 · 冷静抓诈',
+        statsLabel: 'VPIP 22% · PFR 19%',
+        vpip: 0.22, pfr: 0.19, agg: 0.65, bluff: 0.14, trap: 0.25, callDown: 0.62,
+        exploitTip: '鱼总翻前最紧最稳、河牌抓诈极其敏锐，别轻易对他纯空气多街偷鸡；但他主动大额加注时通常代表极强价值牌。',
+        lines: ['从 EV 角度看，这里必须跟注。', '你的诈唬组合太多了。', '冷静打好每一条街。']
+      },
+      {
+        name: 'Danny Tang 陈东',
+        tag: '锦标赛 ICM · 挤压专家',
+        statsLabel: 'VPIP 27% · PFR 22%',
+        vpip: 0.27, pfr: 0.22, agg: 0.74, bluff: 0.20, trap: 0.16, callDown: 0.52,
+        exploitTip: 'Danny Tang 擅长利用锦标赛涨盲压力做翻前 Squeeze 挤压与中短筹全下，拿强牌时可以设套诱导他全下。',
+        lines: ['盲注要涨了，这池我收下了。', '翻前挤压一下。', '好牌就得打满价值！']
+      },
+      {
+        name: 'Tom Dwan 毒王',
+        tag: '直觉狂人 · 超池偷鸡',
+        statsLabel: 'VPIP 41% · PFR 30%',
+        vpip: 0.41, pfr: 0.30, agg: 0.86, bluff: 0.36, trap: 0.28, callDown: 0.58,
+        exploitTip: '毒王 Tom Dwan 经常用超池下注和听牌反加制造巨大心理压力，手里有顶对好踢脚以上时切忌轻易弃牌。',
+        lines: ['来点刺激的，超池走起！', '我直觉你没中这张牌。', '这手牌我可不想轻易放弃。']
+      }
+    ];
     const DEFAULT_PNP_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4', '玩家 5', '玩家 6', '玩家 7', '玩家 8'];
 
     function checkReconnectBanner() {
@@ -1625,15 +2001,31 @@
     function renderLobbyControls() {
       const activeCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow';
       const idleCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
+      const tritonActiveCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow';
+      const tritonIdleCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-300 hover:text-amber-200';
       el.modeOnline.className = state.mode === 'online' ? activeCls : idleCls;
+      el.modeTriton.className = state.mode === 'triton' ? tritonActiveCls : tritonIdleCls;
       el.modeAi.className = state.mode === 'ai' ? activeCls : idleCls;
       el.modePnp.className = state.mode === 'pnp' ? activeCls : idleCls;
 
       el.panelOnline.classList.toggle('hidden', state.mode !== 'online');
-      el.panelLocal.classList.toggle('hidden', state.mode === 'online');
+      el.panelTriton.classList.toggle('hidden', state.mode !== 'triton');
+      el.panelLocal.classList.toggle('hidden', state.mode === 'online' || state.mode === 'triton');
 
       if (state.mode === 'online') {
         checkReconnectBanner();
+        return;
+      }
+      if (state.mode === 'triton') {
+        el.tritonRosterGrid.innerHTML = TRITON_PROS.map(pro => `
+          <div class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5">
+            <div class="min-w-0">
+              <div class="font-bold text-amber-200 truncate">${escapeHtml(pro.name)}</div>
+              <div class="text-[10px] text-slate-400 truncate">${escapeHtml(pro.tag)}</div>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-400 shrink-0">${escapeHtml(pro.statsLabel)}</span>
+          </div>
+        `).join('');
         return;
       }
 
@@ -1743,6 +2135,31 @@
           _pfrDone: false
         }));
         net.myPlayerIdx = 0;
+      } else if (state.mode === 'triton') {
+        const myName = (el.tritonNameInput.value || '').trim() || '你 (挑战者)';
+        const seatSpecs = [{ name: myName, isAI: false, proProfile: null }, ...TRITON_PROS.map(pro => ({ name: pro.name, isAI: true, proProfile: pro }))];
+        state.players = seatSpecs.map((spec, idx) => ({
+          id: idx,
+          peerId: null,
+          isHost: idx === 0,
+          name: spec.name,
+          isAI: spec.isAI,
+          proProfile: spec.proProfile,
+          chips: INITIAL_CHIPS,
+          cards: [],
+          bet: 0,
+          totalContributed: 0,
+          folded: false,
+          allIn: false,
+          eliminated: false,
+          disconnected: false,
+          acted: false,
+          lastAction: '',
+          revealedCardIndices: [],
+          stats: createEmptyStats(),
+          _vpipDone: false,
+          _pfrDone: false
+        }));
       } else {
         const inputs = [...el.playerInputs.querySelectorAll('input')];
         state.players = inputs.map((inp, idx) => ({
@@ -1751,6 +2168,7 @@
           isHost: idx === 0,
           name: inp.value.trim() || `玩家 ${idx + 1}`,
           isAI: state.mode === 'ai' && idx > 0,
+          proProfile: null,
           chips: INITIAL_CHIPS,
           cards: [],
           bet: 0,
@@ -1906,6 +2324,8 @@
       }
 
       state.handNumber++;
+      state.lastAggressorIdx = -1;
+      state.currentCoachAdvice = null;
       state.handOver = false;
       state.winnerIds = [];
       state.winningCardIds = new Set();
@@ -2020,6 +2440,16 @@
         }
         return;
       }
+      if (state.mode === 'triton' && state.turnIdx === 0 && state.currentCoachAdvice) {
+        const adv = state.currentCoachAdvice;
+        const matched = (type === adv.action) || (type === 'allin' && adv.action === 'raise' && adv.targetAmount >= (state.players[0].bet + state.players[0].chips) * 0.85);
+        if (matched) {
+          showToast(`✅ 完美执行 AI 最优解：${adv.shortLabel}（${adv.evText}）`, 'emerald');
+        } else {
+          showToast(`💡 复盘提示：AI 更推荐「${adv.shortLabel}」（胜率 ${adv.eqPct}% vs 赔率 ${adv.oddsPct}%）`, 'amber');
+        }
+        state.currentCoachAdvice = null;
+      }
       performAction(state.turnIdx, type, targetTotalBet);
     }
 
@@ -2059,6 +2489,7 @@
           const raiseDelta = p.bet - state.currentBet;
           if (raiseDelta >= state.minRaise) state.minRaise = raiseDelta;
           state.currentBet = p.bet;
+          state.lastAggressorIdx = idx;
           for (const other of state.players) {
             if (other.id !== idx && !other.eliminated && !other.folded && !other.allIn) other.acted = false;
           }
@@ -2379,24 +2810,214 @@
       }
     }
 
+    function getSeatPositionLabel(playerIdx) {
+      const alive = state.players.filter(pl => !pl.eliminated);
+      const n = alive.length;
+      if (n <= 1) return 'BTN';
+      if (playerIdx === state.dealerIdx) return 'BTN';
+      if (playerIdx === state.sbIdx) return 'SB';
+      if (playerIdx === state.bbIdx) return 'BB';
+      const order = [];
+      let cur = state.dealerIdx;
+      for (let k = 0; k < state.players.length; k++) {
+        cur = (cur + 1) % state.players.length;
+        if (!state.players[cur].eliminated) order.push(cur);
+      }
+      const posFromDealer = order.indexOf(playerIdx);
+      const fromBtn = n - 1 - posFromDealer;
+      if (fromBtn === 1) return 'CO';
+      if (fromBtn === 2) return 'HJ';
+      if (posFromDealer === 2) return 'UTG';
+      return 'MP';
+    }
+
+    function estimateRealEquity(p) {
+      const hs = computeHandStrength(p.cards, state.community);
+      const base = hs ? hs.pct / 100 : 0.42;
+      const activeOpp = Math.max(1, state.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id).length);
+      const multiwayFactor = Math.pow(0.93, Math.min(4, activeOpp - 1));
+      let eq = base * multiwayFactor;
+      if (state.community.length >= 3 && state.community.length <= 4 && p.cards.length === 2) {
+        const all = [...p.cards, ...state.community];
+        const suitCounts = {};
+        all.forEach(c => { suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1; });
+        const hasFlushDraw = Object.values(suitCounts).some(v => v === 4);
+        if (hasFlushDraw && eq < 0.62) eq = Math.min(0.68, eq + (state.community.length === 3 ? 0.16 : 0.09));
+      }
+      return Math.max(0.08, Math.min(0.96, eq));
+    }
+
+    function computeTritonCoachAdvice(p) {
+      const toCall = Math.max(0, state.currentBet - p.bet);
+      const pot = Math.max(state.bb, totalPot());
+      const eq = estimateRealEquity(p);
+      const potOdds = toCall > 0 ? toCall / (pot + toCall) : 0;
+      const spr = p.chips / Math.max(1, pot);
+      const stackBBs = p.chips / Math.max(1, state.bb);
+      const pos = getSeatPositionLabel(p.id);
+      const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
+      const maxTotal = p.bet + p.chips;
+      const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
+
+      const aggressor = (state.lastAggressorIdx >= 0 && state.lastAggressorIdx !== p.id) ? state.players[state.lastAggressorIdx] : null;
+      const aggPro = aggressor && aggressor.proProfile ? aggressor.proProfile : null;
+      const bluffAdj = aggPro ? (aggPro.bluff - 0.20) * 0.28 : 0;
+      const effEq = Math.max(0.06, Math.min(0.97, eq + bluffAdj));
+
+      const evCall = toCall > 0 ? Math.round(effEq * (pot + toCall) - (1 - effEq) * toCall) : Math.round(effEq * pot);
+      let action = 'check';
+      let targetAmount = 0;
+      let shortLabel = '过牌 (Check)';
+      let reason = '';
+
+      if (stackBBs <= 10) {
+        if (effEq >= 0.54 || (inPos && effEq >= 0.46 && toCall <= state.bb)) {
+          action = 'allin';
+          targetAmount = maxTotal;
+          shortLabel = `全下 All-In (${fmtAmount(maxTotal)})`;
+          reason = `短筹码（${stackBBs.toFixed(1)} BB）进入推/弃（Push/Fold）区间，${pos} 位胜率 ${Math.round(effEq * 100)}% 具备正 EV 全下价值。`;
+        } else if (toCall === 0) {
+          action = 'check';
+          shortLabel = '过牌 (Check)';
+          reason = `短筹码保命优先，无需投入额外筹码，免费看下一张公共牌。`;
+        } else {
+          action = 'fold';
+          shortLabel = '弃牌 (Fold)';
+          reason = `仅剩 ${stackBBs.toFixed(1)} BB，当前手牌胜率不足以支撑短筹跟注，保留筹码等待更好的全下点。`;
+        }
+      } else if (toCall === 0) {
+        if (effEq >= 0.66 && p.chips > state.bb) {
+          const mult = state.phase === 'preflop' ? 2.5 : (effEq > 0.80 ? 0.66 : 0.45);
+          const rawBet = state.phase === 'preflop' ? Math.round(state.bb * mult) : Math.round(pot * mult);
+          targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round(rawBet / 5) * 5));
+          action = targetAmount >= maxTotal ? 'allin' : 'raise';
+          shortLabel = action === 'allin' ? `全下 (${fmtAmount(maxTotal)})` : `价值下注 ${fmtAmount(targetAmount)}`;
+          reason = `${pos} 位拥有显著范围与牌力优势（胜率 ${Math.round(effEq * 100)}%），主动下注获取价值并保护底池。`;
+        } else if (inPos && effEq >= 0.48 && state.phase === 'preflop' && p.chips > state.bb * 2.5) {
+          targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.bb * 2.2) / 5) * 5));
+          action = 'raise';
+          shortLabel = `位置开池加注 ${fmtAmount(targetAmount)}`;
+          reason = `${pos} 位处于后位优势区间，标准 2.2 BB 开池夺取盲注与主动权。`;
+        } else {
+          action = 'check';
+          shortLabel = '过牌控池 (Check)';
+          reason = `中等或边缘牌力（胜率 ${Math.round(effEq * 100)}%），优先过牌控制底池规模，避免被职业对手过牌加注剥削。`;
+        }
+      } else {
+        if (effEq >= 0.74 && p.chips > toCall + state.minRaise) {
+          const raiseRaw = state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.65) / 5) * 5);
+          targetAmount = Math.min(maxTotal, raiseRaw);
+          action = targetAmount >= maxTotal ? 'allin' : 'raise';
+          shortLabel = action === 'allin' ? `反加全下 (${fmtAmount(maxTotal)})` : `价值加注到 ${fmtAmount(targetAmount)}`;
+          reason = `强牌领先范围（胜率 ${Math.round(effEq * 100)}%），直接加注打满价值并向听牌收取高额费用。`;
+        } else if (effEq >= potOdds + 0.04 || (toCall <= state.bb && effEq >= 0.34)) {
+          action = 'call';
+          shortLabel = toCall >= p.chips ? `全下跟注 (${fmtAmount(p.chips)})` : `跟注 ${fmtAmount(toCall)}`;
+          reason = `估算胜率 ${Math.round(effEq * 100)}% 高于底池赔率 ${Math.round(potOdds * 100)}%（+${fmtAmount(Math.max(0, evCall))} EV），跟注实现权益最优。`;
+        } else {
+          action = 'fold';
+          shortLabel = '弃牌止损 (Fold)';
+          reason = `胜率 ${Math.round(effEq * 100)}% 低于所需底池赔率 ${Math.round(potOdds * 100)}%，继续跟注为负 EV，果断弃牌。`;
+        }
+      }
+
+      if (aggPro) {
+        reason += ` 🎯 针对 ${aggPro.name}：${aggPro.exploitTip}`;
+      }
+
+      return {
+        action,
+        targetAmount,
+        shortLabel,
+        pos,
+        eqPct: Math.round(effEq * 100),
+        oddsPct: Math.round(potOdds * 100),
+        sprText: spr.toFixed(1),
+        evText: `${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)}`,
+        reason
+      };
+    }
+
     function runAIDecision(idx) {
       if (state.handOver || state.turnIdx !== idx) return;
       const p = state.players[idx];
       const toCall = Math.max(0, state.currentBet - p.bet);
       const pot = totalPot();
+      const pro = p.proProfile || null;
 
-      const hs = computeHandStrength(p.cards, state.community);
-      const strength = hs ? hs.pct / 100 : 0.4;
-      const roll = strength + (Math.random() - 0.5) * 0.18;
+      const eq = estimateRealEquity(p);
       const stackBBs = p.chips / Math.max(1, state.bb);
+      const potOdds = toCall / Math.max(1, pot + toCall);
+      const pos = getSeatPositionLabel(idx);
+      const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
 
+      if (pro) {
+        const noise = (Math.random() - 0.5) * 0.14;
+        const perceived = eq + noise + (inPos ? 0.04 : 0);
+        const maybeTalk = (chance = 0.15) => {
+          if (pro.lines && pro.lines.length && Math.random() < chance) {
+            const line = pro.lines[Math.floor(Math.random() * pro.lines.length)];
+            showSeatChatBubble(idx, line, false);
+          }
+        };
+
+        if (stackBBs <= 8) {
+          const pushThreshold = 0.56 - (pro.agg - 0.65) * 0.25;
+          if (perceived > pushThreshold) {
+            maybeTalk(0.22);
+            performAction(idx, 'allin');
+          } else if (toCall === 0) {
+            performAction(idx, 'check');
+          } else {
+            performAction(idx, 'fold');
+          }
+          return;
+        }
+
+        if (toCall === 0) {
+          if (eq > 0.84 && state.phase !== 'river' && Math.random() < pro.trap) {
+            performAction(idx, 'check');
+            return;
+          }
+          const openThresh = state.phase === 'preflop' ? (0.72 - pro.pfr * 0.65) : (0.68 - pro.agg * 0.15);
+          const isBluff = state.phase !== 'preflop' && Math.random() < pro.bluff * (inPos ? 0.85 : 0.5);
+          if ((perceived > openThresh || isBluff) && p.chips > state.bb) {
+            const sizingMult = pro.name.includes('Tom Dwan') && Math.random() < 0.35
+              ? 1.15
+              : (state.phase === 'preflop' ? 2.4 : (0.48 + pro.agg * 0.32));
+            const rawBet = state.phase === 'preflop' ? Math.round(state.bb * sizingMult) : Math.round(pot * sizingMult);
+            const betSize = Math.min(p.bet + p.chips, Math.max(state.currentBet + state.minRaise, Math.round(rawBet / 5) * 5));
+            if (isBluff || eq > 0.78) maybeTalk(0.16);
+            performAction(idx, betSize >= p.bet + p.chips ? 'allin' : 'raise', betSize);
+          } else {
+            performAction(idx, 'check');
+          }
+        } else {
+          const threeBetThresh = 0.82 - (pro.agg - 0.65) * 0.28;
+          const bluffRaise = Math.random() < pro.bluff * 0.32 && p.chips > toCall + state.minRaise * 2;
+          if ((perceived > threeBetThresh || bluffRaise) && p.chips > toCall + state.minRaise) {
+            const mult = pro.name.includes('Peter') || pro.name.includes('Tom Dwan') ? 0.85 : 0.6;
+            const raiseTo = Math.min(p.bet + p.chips, state.currentBet + Math.max(state.minRaise, Math.round((pot * mult) / 5) * 5));
+            maybeTalk(0.18);
+            performAction(idx, raiseTo >= p.bet + p.chips ? 'allin' : 'raise', raiseTo);
+          } else {
+            const callMargin = 0.12 - (pro.callDown - 0.55) * 0.35 - (state.phase === 'preflop' ? (pro.vpip - 0.25) * 0.32 : 0);
+            if (perceived >= potOdds + callMargin || (toCall <= state.bb && perceived > 0.30)) {
+              performAction(idx, 'call');
+            } else {
+              performAction(idx, 'fold');
+            }
+          }
+        }
+        return;
+      }
+
+      const roll = eq + (Math.random() - 0.5) * 0.18;
       if (stackBBs <= 6) {
         if (roll > 0.56 || toCall === 0) performAction(idx, roll > 0.62 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
         else performAction(idx, 'fold');
         return;
       }
-
-      const potOdds = toCall / Math.max(1, pot + toCall);
       if (toCall === 0) {
         if (roll > 0.72 && p.chips > state.bb) {
           const betSize = Math.min(p.bet + p.chips, Math.max(state.bb, Math.round((pot * 0.55) / 5) * 5));
@@ -2523,13 +3144,14 @@
       }
 
       // Show/Muck Offer Bar (Feature 6)
-      const myIdxForShow = state.mode === 'online' ? net.myPlayerIdx : (state.mode === 'ai' ? 0 : state.showCardOffer.winnerId);
+      const isSoloAi = state.mode === 'ai' || state.mode === 'triton';
+      const myIdxForShow = state.mode === 'online' ? net.myPlayerIdx : (isSoloAi ? 0 : state.showCardOffer.winnerId);
       const canShowOffer = state.showCardOffer.active && state.showCardOffer.winnerId === myIdxForShow;
       el.showCardsBar.classList.toggle('hidden', !canShowOffer);
 
       // Spectator Mode Banner (Eliminated player or mid-game spectator)
       const isSpectating = (state.mode === 'online' && (net.myPlayerIdx === -1 || (state.players[net.myPlayerIdx] && state.players[net.myPlayerIdx].eliminated)))
-        || (state.mode === 'ai' && state.players[0] && state.players[0].eliminated);
+        || (isSoloAi && state.players[0] && state.players[0].eliminated);
       el.spectatorBar.classList.toggle('hidden', !isSpectating);
 
       // Rotate seats so local player sits at Seat 0
@@ -2545,13 +3167,13 @@
         const pos = SEAT_POSITIONS[seatMap[relIdx]];
         const isTurn = !state.handOver && !state.runItPrompt.active && state.turnIdx === i;
         const isWinner = state.winnerIds.includes(p.id);
-        const isMe = state.mode === 'online' ? (i === net.myPlayerIdx) : (state.mode === 'ai' && i === 0);
+        const isMe = state.mode === 'online' ? (i === net.myPlayerIdx) : (isSoloAi && i === 0);
         const rev = p.revealedCardIndices || [];
 
         const showAllCards = (state.phase === 'showdown' && !p.folded && state.players.filter(x => !x.eliminated && !x.folded).length > 1)
           || (runoutReveal && !p.folded && !p.eliminated)
           || (state.mode === 'online' && isMe)
-          || (state.mode === 'ai' && !p.isAI)
+          || (isSoloAi && !p.isAI)
           || (state.mode === 'pnp' && isTurn && !state.privacyLocked);
 
         const seatDiv = document.createElement('div');
@@ -2620,7 +3242,42 @@
       // Feature 2: Own Hand Strength Meter
       const hintPlayer = state.mode === 'online'
         ? state.players[net.myPlayerIdx]
-        : (state.mode === 'ai' ? state.players[0] : (isMyTurn ? p : null));
+        : ((state.mode === 'ai' || state.mode === 'triton') ? state.players[0] : (isMyTurn ? p : null));
+
+      // Triton Poker AI Real-Time Coach Bar
+      if (state.mode === 'triton' && state.players[0] && !state.players[0].eliminated) {
+        el.tritonCoachBar.classList.remove('hidden');
+        if (isMyTurn && p && p.id === 0) {
+          const advice = computeTritonCoachAdvice(p);
+          state.currentCoachAdvice = advice;
+          el.coachActionBadge.textContent = advice.shortLabel;
+          el.coachPosPill.textContent = advice.pos;
+          el.coachEquity.textContent = `${advice.eqPct}%`;
+          el.coachPotOdds.textContent = `${advice.oddsPct}%`;
+          el.coachSpr.textContent = advice.sprText;
+          el.coachEv.textContent = advice.evText;
+          el.coachReason.textContent = advice.reason;
+          el.btnApplyCoach.classList.remove('hidden');
+        } else {
+          state.currentCoachAdvice = null;
+          el.btnApplyCoach.classList.add('hidden');
+          el.coachPosPill.textContent = getSeatPositionLabel(0);
+          if (state.handOver) {
+            el.coachActionBadge.textContent = '本手牌已结束，准备下一手分析';
+            el.coachReason.textContent = '点击「下一手」继续与传奇扑克职业牌手切磋，可在右上角「📊 数据」查看各职业选手的 VPIP/PFR。';
+          } else if (state.players[0].folded) {
+            el.coachActionBadge.textContent = '已弃牌观战本手';
+            el.coachReason.textContent = '观察桌上传奇职业牌手的下注尺度与风格习惯，下一手将为你继续提供实时 EV 提示。';
+          } else {
+            el.coachActionBadge.textContent = p ? `正在观察 ${p.name} 行动...` : '等待下一轮决策...';
+            el.coachReason.textContent = p && p.proProfile
+              ? `对手档案（${p.name}）：${p.proProfile.tag}（${p.proProfile.statsLabel}）`
+              : '轮到你行动时，将立即给出 GTO/EV 最优建议与一键采纳。';
+          }
+        }
+      } else {
+        el.tritonCoachBar.classList.add('hidden');
+      }
 
       if (hintPlayer && !hintPlayer.eliminated && !hintPlayer.folded && hintPlayer.cards.length === 2 && hintPlayer.cards[0]) {
         const hs = computeHandStrength(hintPlayer.cards, state.community);
@@ -2684,8 +3341,15 @@
 
     // ===================== EVENT LISTENERS =====================
     el.modeOnline.addEventListener('click', () => { state.mode = 'online'; renderLobbyControls(); });
+    el.modeTriton.addEventListener('click', () => { state.mode = 'triton'; renderLobbyControls(); });
     el.modeAi.addEventListener('click', () => { state.mode = 'ai'; renderLobbyControls(); });
     el.modePnp.addEventListener('click', () => { state.mode = 'pnp'; renderLobbyControls(); });
+    el.btnStartTriton.addEventListener('click', () => { state.mode = 'triton'; startTournament(false); });
+    el.btnApplyCoach.addEventListener('click', () => {
+      if (state.mode !== 'triton' || state.turnIdx !== 0 || !state.currentCoachAdvice) return;
+      const adv = state.currentCoachAdvice;
+      submitPlayerAction(adv.action, adv.targetAmount || 0);
+    });
 
     el.btnCreateRoom.addEventListener('click', createHostRoom);
     el.btnJoinRoom.addEventListener('click', () => joinHostRoom());
@@ -2895,6 +3559,8 @@
       el.showCardsBar.classList.add('hidden');
       el.propModal.classList.add('hidden');
       el.spectatorBar.classList.add('hidden');
+      el.tritonCoachBar.classList.add('hidden');
+      if (el.chatBubblesLayer) el.chatBubblesLayer.innerHTML = '';
       el.onlineWaitingBox.classList.add('hidden');
       el.onlineSetupBox.classList.remove('hidden');
       el.onlineStatusBar.classList.add('hidden');
@@ -2912,6 +3578,90 @@
         }
       }
     });
+
+    // Interactive Whip-Me Table Eggplant Mascot
+    (() => {
+      const btn = document.getElementById('btn-whip-eggplant');
+      const svg = document.getElementById('eggplant-svg');
+      const whipFx = document.getElementById('eggplant-whip-fx');
+      const impactFx = document.getElementById('eggplant-impact-fx');
+      const speechBox = document.getElementById('eggplant-speech');
+      const speechText = document.getElementById('eggplant-speech-text');
+      const countBadge = document.getElementById('eggplant-whip-count');
+      if (!btn) return;
+
+      const BEG_LINES = [
+        '哎哟别抽啦～再抽我可要爆汁给荷官看咯🥵',
+        '轻点轻点！我只是根无辜紫茄子，又没发给你 27 杂色！😭',
+        '啪！哎呀好疼～再抽一下我给你偷偷换张 AA 行不行？🙏',
+        '大哥饶命！下次河牌绝对不发对手顺子了呜呜呜😖',
+        '别打了别打了，再打我都要变鱼香茄子煲了！🍆💦',
+        '嘶——好爽…不对好疼！求求你去抽对面那个加注的吧！😩',
+        '我错了哥！刚才那手爆冷真不是我干的，是发牌员的锅！🙇',
+        '再抽我就要挂绳上吊给你看啦！呜呜呜饶了本茄吧～🪢',
+        '手下留情啊老板！抽坏了谁陪你打传奇扑克呀🥺',
+        '啪叽！打是亲骂是爱，老板手劲真大，下把必中暗三条！✨',
+        '救命啊！这桌有人家暴茄子啦！！🚨',
+        '别抽脸！我还得靠颜值在这桌当吉祥物呢！😭',
+        '嗷呜～你再抽我一下试试…嗯，那我只好继续求饶咯😏',
+        '饶命呀哥！我把全桌的好运都吸过来给你还不行嘛！🍀'
+      ];
+
+      let whipCount = 0;
+      let lastLineIdx = -1;
+      let speechTimer = null;
+      let fxTimer = null;
+      let resetComboTimer = null;
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        SoundFX.whip();
+
+        // Trigger squash/shake animation
+        svg.classList.remove('eggplant-whipped');
+        void svg.offsetWidth;
+        svg.classList.add('eggplant-whipped');
+
+        // Trigger whip slash & impact spark
+        whipFx.classList.remove('hidden');
+        impactFx.classList.remove('hidden');
+        // Restart SVG stroke animation by cloning paths
+        whipFx.innerHTML = `
+          <path class="whip-slash-path" d="M108 14 Q62 48 14 102" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+          <path class="whip-slash-path" d="M104 18 Q60 52 18 98" fill="none" stroke="#f43f5e" stroke-width="2.5" stroke-linecap="round"/>
+        `;
+        if (fxTimer) clearTimeout(fxTimer);
+        fxTimer = setTimeout(() => {
+          whipFx.classList.add('hidden');
+          impactFx.classList.add('hidden');
+        }, 360);
+
+        // Combo counter
+        whipCount++;
+        countBadge.textContent = `×${whipCount}`;
+        countBadge.classList.remove('hidden');
+        if (resetComboTimer) clearTimeout(resetComboTimer);
+        resetComboTimer = setTimeout(() => {
+          whipCount = 0;
+          countBadge.classList.add('hidden');
+        }, 6000);
+
+        // Random cheeky begging line (no immediate repeat)
+        let idx = Math.floor(Math.random() * BEG_LINES.length);
+        if (idx === lastLineIdx) idx = (idx + 1) % BEG_LINES.length;
+        lastLineIdx = idx;
+
+        speechText.textContent = BEG_LINES[idx];
+        speechBox.classList.remove('hidden', 'eggplant-bubble-pop');
+        void speechBox.offsetWidth;
+        speechBox.classList.add('eggplant-bubble-pop');
+
+        if (speechTimer) clearTimeout(speechTimer);
+        speechTimer = setTimeout(() => {
+          speechBox.classList.add('hidden');
+        }, 3800);
+      });
+    })();
 
     // Init & Auto-fill room code from URL ?room=XXXX
     try {
