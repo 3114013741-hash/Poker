@@ -2995,8 +2995,8 @@
         }
       }
 
-      const trials = comm.length === 5 ? 90 : 120;
-      const oppCount = Math.min(3, activeOpp);
+      const trials = comm.length === 5 ? 40 : 48;
+      const oppCount = Math.min(2, activeOpp);
       const needBoard = 5 - comm.length;
       let wins = 0;
 
@@ -3008,19 +3008,22 @@
         }
         const board = needBoard === 0 ? comm : [...comm, ...rem.slice(0, needBoard)];
         const heroEval = evaluateBestHand([...validHole, ...board]);
+        const heroScore = heroEval ? heroEval.score : 0;
         let heroBest = true, tied = false;
         let ptr = needBoard;
         for (let o = 0; o < oppCount; o++) {
           const oppEval = evaluateBestHand([rem[ptr], rem[ptr + 1], ...board]);
           ptr += 2;
-          const cmp = compareEvals(heroEval, oppEval);
-          if (cmp < 0) { heroBest = false; break; }
-          if (cmp === 0) tied = true;
+          const oppScore = oppEval ? oppEval.score : 0;
+          if (heroScore < oppScore) { heroBest = false; break; }
+          if (heroScore === oppScore) tied = true;
         }
         if (heroBest) wins += tied ? 0.5 : 1;
       }
 
-      return Math.max(0.05, Math.min(0.98, wins / trials));
+      const rawEq = wins / trials;
+      const extraOppAdj = activeOpp > 2 ? Math.pow(0.92, Math.min(4, activeOpp - 2)) : 1;
+      return Math.max(0.05, Math.min(0.98, rawEq * extraOppAdj));
     }
 
     function computeTritonCoachAdvice(p) {
@@ -3196,6 +3199,18 @@
     }
 
     function runAIDecision(idx) {
+      if (state.handOver || state.turnIdx !== idx) return;
+      try {
+        _runAIDecisionCore(idx);
+      } catch (err) {
+        console.error('AI decision fallback:', err);
+        const p = state.players[idx];
+        const toCall = p ? Math.max(0, state.currentBet - p.bet) : 0;
+        performAction(idx, toCall === 0 ? 'check' : 'call');
+      }
+    }
+
+    function _runAIDecisionCore(idx) {
       if (state.handOver || state.turnIdx !== idx) return;
       const p = state.players[idx];
       const toCall = Math.max(0, state.currentBet - p.bet);
