@@ -749,6 +749,22 @@
       { left: 84, top: 77 }
     ];
     const PEER_PREFIX = 'txholdem-tourney-';
+    const PEER_OPTIONS = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.qq.com:3478' },
+          { urls: 'stun:stun.miwifi.com:3478' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        ],
+        iceCandidatePoolSize: 4
+      }
+    };
     const STORAGE_KEY = 'txholdem_last_session_v2';
 
     function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
@@ -1370,8 +1386,14 @@
       el.btnCreateRoom.disabled = true;
 
       try {
-        const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+        const peer = new Peer(PEER_PREFIX + code, PEER_OPTIONS);
         net.peer = peer;
+
+        peer.on('disconnected', () => {
+          if (net.peer === peer && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+          }
+        });
 
         peer.on('open', (id) => {
           net.myPeerId = id;
@@ -1419,20 +1441,21 @@
       el.btnJoinRoom.disabled = true;
 
       try {
-        const peer = new Peer({ debug: 0 });
+        const peer = new Peer(PEER_OPTIONS);
         net.peer = peer;
 
         peer.on('open', (id) => {
           net.myPeerId = id;
+          setOnlineStatus(`正在穿透 5G/WiFi 网络连接房主 (${code})...`, 'amber');
           const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
           net.hostConn = conn;
 
           const connectTimeout = setTimeout(() => {
             if (!conn.open) {
               el.btnJoinRoom.disabled = false;
-              setOnlineStatus(`连接房间 ${code} 超时，请确认房主未关闭页面且房间号正确。`, 'rose');
+              setOnlineStatus(`连接房间 ${code} 超时：请确认房主已切回浏览器前台页面（不要停留在微信里），再重新点连接。`, 'rose');
             }
-          }, 9000);
+          }, 20000);
 
           conn.on('open', () => {
             clearTimeout(connectTimeout);
@@ -1763,7 +1786,7 @@
       el.onlineWaitingBox.classList.remove('hidden');
       el.waitRoomCode.textContent = net.roomCode;
       el.waitRoleLabel.textContent = net.role === 'host'
-        ? '👑 你是当前房间主机（保持页面开启以维持牌桌）'
+        ? '👑 你是主机（发完链接请切回本页保持前台，否则苹果手机会冻结后台连接）'
         : '🎮 已连接至房主主机';
       el.hostWaitControls.classList.toggle('hidden', net.role !== 'host');
       el.guestWaitNotice.classList.toggle('hidden', net.role !== 'guest');
@@ -3114,6 +3137,13 @@
       el.lobbyView.classList.remove('hidden');
       checkReconnectBanner();
     }
+
+    // Auto-resume PeerJS signaling when returning from WeChat on iOS/Android
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && net.peer && net.peer.disconnected && !net.peer.destroyed) {
+        try { net.peer.reconnect(); } catch (e) {}
+      }
+    });
 
     // Init & Auto-fill room code from URL ?room=XXXX
     try {
