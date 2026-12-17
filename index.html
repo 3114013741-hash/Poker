@@ -6,7 +6,7 @@
   <title>德州扑克锦标赛 · 专业赛事联机版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     html, body {
@@ -756,23 +756,11 @@
       { left: 92, top: 47 },
       { left: 84, top: 77 }
     ];
-    const PEER_PREFIX = 'txholdem-tourney-';
-    const PEER_OPTIONS = {
-      debug: 0,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.qq.com:3478' },
-          { urls: 'stun:stun.miwifi.com:3478' },
-          { urls: 'stun:stun.cloudflare.com:3478' },
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
-          { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-        ],
-        iceCandidatePoolSize: 4
-      }
-    };
+    const MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+    function roomTopicBase(code) { return `txholdem2026_v3/${code}`; }
+    function genClientId() {
+      return 'pk_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    }
     const STORAGE_KEY = 'txholdem_last_session_v2';
 
     function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
@@ -946,13 +934,14 @@
       return { label: '偏弱', color: 'bg-rose-400', text: 'text-rose-300' };
     }
 
-    // ===================== NETWORK (P2P HOST-AS-SERVER via PeerJS) =====================
+    // ===================== NETWORK (HOST-AS-SERVER via MQTT over WSS) =====================
     const net = {
       role: null, // 'host' | 'guest' | null
-      peer: null,
+      mqtt: null,
       roomCode: '',
       myPeerId: '',
       myPlayerIdx: 0,
+      joinedOnce: false,
       hostConn: null,
       guestConns: new Map(),
       spectatorConns: new Map(),
@@ -960,17 +949,39 @@
       lobbyPlayers: []
     };
 
+    function makeHostToGuestConn(peerId) {
+      return {
+        peer: peerId,
+        open: true,
+        send(payload) {
+          if (net.mqtt && net.mqtt.connected && this.open) {
+            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/c/${peerId}`, JSON.stringify(payload), { qos: 0 });
+          }
+        },
+        close() { this.open = false; }
+      };
+    }
+
     function resetNetwork() {
-      if (net.hostConn) { try { net.hostConn.close(); } catch (e) {} net.hostConn = null; }
-      for (const c of net.guestConns.values()) { try { c.close(); } catch (e) {} }
+      if (net.mqtt) {
+        try {
+          if (net.role === 'host' && net.mqtt.connected && net.roomCode) {
+            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/all`, JSON.stringify({ type: 'hostOffline' }), { qos: 0 });
+          } else if (net.role === 'guest' && net.mqtt.connected && net.roomCode) {
+            net.mqtt.publish(`${roomTopicBase(net.roomCode)}/to_host`, JSON.stringify({ fromId: net.myPeerId, type: 'leave' }), { qos: 0 });
+          }
+          net.mqtt.end(true);
+        } catch (e) {}
+        net.mqtt = null;
+      }
+      if (net.hostConn) { net.hostConn.open = false; net.hostConn = null; }
       net.guestConns.clear();
-      for (const sObj of net.spectatorConns.values()) { try { sObj.conn.close(); } catch (e) {} }
       net.spectatorConns.clear();
-      if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
       net.role = null;
       net.roomCode = '';
       net.myPeerId = '';
       net.myPlayerIdx = 0;
+      net.joinedOnce = false;
       net.lobbyPlayers = [];
     }
 
@@ -1314,9 +1325,8 @@
     }
 
     function hostSendAll(payload) {
-      if (net.role !== 'host') return;
-      for (const c of net.guestConns.values()) if (c.open) c.send(payload);
-      for (const sObj of net.spectatorConns.values()) if (sObj.conn.open) sObj.conn.send(payload);
+      if (net.role !== 'host' || !net.mqtt || !net.mqtt.connected) return;
+      net.mqtt.publish(`${roomTopicBase(net.roomCode)}/all`, JSON.stringify(payload), { qos: 0 });
     }
 
     // ===================== HAND HISTORY & PRO STATS =====================
@@ -1384,59 +1394,86 @@
       }).join('');
     }
 
-    // ===================== HOST-AS-SERVER P2P LOGIC =====================
+    // ===================== HOST-AS-SERVER WSS RELAY LOGIC =====================
     function createHostRoom() {
-      if (typeof Peer === 'undefined') {
+      if (typeof mqtt === 'undefined') {
         setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
         return;
       }
       resetNetwork();
       const hostName = el.hostNameInput.value.trim() || '房主';
       const code = genRoomCode();
+      const clientId = genClientId();
       net.role = 'host';
       net.roomCode = code;
-      setOnlineStatus('正在初始化房主主机并连接信令服务器...', 'amber');
+      net.myPeerId = clientId;
+      net.myName = hostName;
+      net.myPlayerIdx = 0;
+      setOnlineStatus('正在通过加密 WebSocket 通道创建房主主机（全网 5G/WiFi 通用）...', 'amber');
       el.btnCreateRoom.disabled = true;
 
-      try {
-        const peer = new Peer(PEER_PREFIX + code, PEER_OPTIONS);
-        net.peer = peer;
+      const base = roomTopicBase(code);
+      let openedOnce = false;
+      const client = mqtt.connect(MQTT_BROKER_URL, {
+        clientId,
+        clean: true,
+        keepalive: 25,
+        reconnectPeriod: 1500,
+        connectTimeout: 10000,
+        will: {
+          topic: `${base}/all`,
+          payload: JSON.stringify({ type: 'hostOffline' }),
+          qos: 0,
+          retain: false
+        }
+      });
+      net.mqtt = client;
 
-        peer.on('disconnected', () => {
-          if (net.peer === peer && !peer.destroyed) {
-            try { peer.reconnect(); } catch (e) {}
+      client.on('connect', () => {
+        client.subscribe(`${base}/to_host`, { qos: 0 }, (err) => {
+          if (err) {
+            el.btnCreateRoom.disabled = false;
+            setOnlineStatus('订阅房间频道失败，请点击重试。', 'rose');
+            return;
+          }
+          if (!openedOnce) {
+            openedOnce = true;
+            net.lobbyPlayers = [{ peerId: clientId, name: hostName, isHost: true, isAI: false }];
+            el.btnCreateRoom.disabled = false;
+            el.onlineStatusBar.classList.add('hidden');
+            try { history.replaceState(null, '', `?room=${code}`); } catch (e) {}
+            showWaitingRoom();
+            showToast(`房间 ${code} 已创建（全网 WebSocket 通道，5G/WiFi/全设备秒连）！`, 'emerald');
+          } else {
+            showToast('房主主机网络已自动恢复在线', 'emerald');
           }
         });
+      });
 
-        peer.on('open', (id) => {
-          net.myPeerId = id;
-          net.myPlayerIdx = 0;
-          net.lobbyPlayers = [{ peerId: id, name: hostName, isHost: true, isAI: false }];
+      client.on('message', (topic, rawBuf) => {
+        if (topic !== `${base}/to_host`) return;
+        let msg;
+        try { msg = JSON.parse(rawBuf.toString()); } catch (e) { return; }
+        const fromId = msg.fromId;
+        if (!fromId || fromId === net.myPeerId) return;
+        if (msg.type === 'leave') {
+          handleGuestDisconnect(fromId);
+          return;
+        }
+        let conn = net.guestConns.get(fromId) || (net.spectatorConns.get(fromId)?.conn) || makeHostToGuestConn(fromId);
+        handleHostReceive(conn, msg);
+      });
+
+      client.on('error', () => {
+        if (!openedOnce) {
           el.btnCreateRoom.disabled = false;
-          el.onlineStatusBar.classList.add('hidden');
-          try { history.replaceState(null, '', `?room=${code}`); } catch (e) {}
-          showWaitingRoom();
-          showToast(`房间 ${code} 已创建，你的浏览器已作为主机在线！`, 'emerald');
-        });
-
-        peer.on('connection', (conn) => {
-          conn.on('data', (msg) => handleHostReceive(conn, msg));
-          conn.on('close', () => handleGuestDisconnect(conn.peer));
-          conn.on('error', () => handleGuestDisconnect(conn.peer));
-        });
-
-        peer.on('error', (err) => {
-          el.btnCreateRoom.disabled = false;
-          setOnlineStatus(`主机连接失败（${err.type || '网络受限'}）。请确认网络允许 WebRTC 联机，或点击重试。`, 'rose');
-        });
-      } catch (e) {
-        el.btnCreateRoom.disabled = false;
-        setOnlineStatus('创建主机失败，当前浏览器环境可能限制了 P2P 连接。', 'rose');
-      }
+          setOnlineStatus('连接联机通道失败，请检查网络后重试。', 'rose');
+        }
+      });
     }
 
     function joinHostRoom(overrideCode = null, overrideName = null) {
-      if (typeof Peer === 'undefined') {
+      if (typeof mqtt === 'undefined') {
         setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
         return;
       }
@@ -1448,67 +1485,92 @@
       }
 
       resetNetwork();
+      const clientId = genClientId();
       net.role = 'guest';
       net.roomCode = code;
-      setOnlineStatus(`正在连接房主主机 (${code})...`, 'amber');
+      net.myPeerId = clientId;
+      net.myName = guestName;
+      net.joinedOnce = false;
+      setOnlineStatus(`正在通过加密 WebSocket 通道连接房间 ${code}...`, 'amber');
       el.btnJoinRoom.disabled = true;
 
-      try {
-        const peer = new Peer(PEER_OPTIONS);
-        net.peer = peer;
+      const base = roomTopicBase(code);
+      const myPrivateTopic = `${base}/c/${clientId}`;
+      const broadcastTopic = `${base}/all`;
+      const hostTopic = `${base}/to_host`;
 
-        peer.on('open', (id) => {
-          net.myPeerId = id;
-          setOnlineStatus(`正在穿透 5G/WiFi 网络连接房主 (${code})...`, 'amber');
-          const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-          net.hostConn = conn;
+      const client = mqtt.connect(MQTT_BROKER_URL, {
+        clientId,
+        clean: true,
+        keepalive: 25,
+        reconnectPeriod: 1500,
+        connectTimeout: 10000,
+        will: {
+          topic: hostTopic,
+          payload: JSON.stringify({ fromId: clientId, type: 'leave' }),
+          qos: 0,
+          retain: false
+        }
+      });
+      net.mqtt = client;
 
-          const connectTimeout = setTimeout(() => {
-            if (!conn.open) {
-              el.btnJoinRoom.disabled = false;
-              setOnlineStatus(`连接房间 ${code} 超时：请确认房主已切回浏览器前台页面（不要停留在微信里），再重新点连接。`, 'rose');
-            }
-          }, 20000);
+      net.hostConn = {
+        open: false,
+        send(payload) {
+          if (net.mqtt && net.mqtt.connected) {
+            net.mqtt.publish(hostTopic, JSON.stringify({ ...payload, fromId: net.myPeerId }), { qos: 0 });
+          }
+        },
+        close() { this.open = false; }
+      };
 
-          conn.on('open', () => {
-            clearTimeout(connectTimeout);
-            net.myName = guestName;
-            saveSession(code, guestName);
-            conn.send({ type: 'join', name: guestName });
-          });
+      let replyTimer = null;
 
-          conn.on('data', (msg) => handleGuestReceive(msg));
-
-          conn.on('close', () => {
+      client.on('connect', () => {
+        net.hostConn.open = true;
+        client.subscribe([myPrivateTopic, broadcastTopic], { qos: 0 }, (err) => {
+          if (err) {
             el.btnJoinRoom.disabled = false;
-            showToast('与房主主机的连接已断开，可在大厅用原昵称重连', 'rose');
-            if (!el.gameView.classList.contains('hidden')) {
-              returnToLobby();
-              setOnlineStatus('连接已断开。若房主仍在线，可点上方「一键重连」回到原座位！', 'amber');
-              checkReconnectBanner();
-            } else {
-              el.onlineWaitingBox.classList.add('hidden');
-              el.onlineSetupBox.classList.remove('hidden');
-              setOnlineStatus('房主已解散房间或连接断开。', 'rose');
-            }
-          });
+            setOnlineStatus('加入频道失败，请重试。', 'rose');
+            return;
+          }
+          saveSession(code, guestName);
+          net.hostConn.send({ type: 'join', name: guestName });
 
-          conn.on('error', () => {
-            clearTimeout(connectTimeout);
-            el.btnJoinRoom.disabled = false;
-            setOnlineStatus('连接房主失败，请核对房间号或网络状态。', 'rose');
-          });
+          if (!net.joinedOnce) {
+            clearTimeout(replyTimer);
+            replyTimer = setTimeout(() => {
+              if (!net.joinedOnce && net.role === 'guest') {
+                el.btnJoinRoom.disabled = false;
+                setOnlineStatus(`未收到房间 ${code} 房主回应：请确认房间号无误且房主浏览器页面处于打开状态。`, 'rose');
+              }
+            }, 10000);
+          }
         });
+      });
 
-        peer.on('error', (err) => {
+      client.on('message', (topic, rawBuf) => {
+        if (topic !== myPrivateTopic && topic !== broadcastTopic) return;
+        let msg;
+        try { msg = JSON.parse(rawBuf.toString()); } catch (e) { return; }
+        if (msg.excludePeerId && msg.excludePeerId === net.myPeerId) return;
+        if (msg.type === 'lobbyState' || msg.type === 'gameState') {
+          net.joinedOnce = true;
+          clearTimeout(replyTimer);
+        }
+        if (msg.type === 'hostOffline') {
+          showToast('房主主机暂时离线，房主切回页面后将自动恢复', 'rose');
+          return;
+        }
+        handleGuestReceive(msg);
+      });
+
+      client.on('error', () => {
+        if (!net.joinedOnce) {
           el.btnJoinRoom.disabled = false;
-          const hint = err.type === 'peer-unavailable' ? `未找到房间 ${code}，请确认房主在线` : `连接异常 (${err.type || 'network'})`;
-          setOnlineStatus(hint, 'rose');
-        });
-      } catch (e) {
-        el.btnJoinRoom.disabled = false;
-        setOnlineStatus('无法建立联机连接，请检查浏览器权限。', 'rose');
-      }
+          setOnlineStatus('连接联机通道失败，请检查网络后重试。', 'rose');
+        }
+      });
     }
 
     function handleHostReceive(conn, msg) {
@@ -1577,12 +1639,7 @@
         const sender = p ? p.name : String(msg.senderName || '玩家').slice(0, 12);
         const cleanText = String(msg.text || '').slice(0, 80);
         appendChatMessage(sender, cleanText);
-        for (const [pid, c] of net.guestConns.entries()) {
-          if (pid !== conn.peer && c.open) c.send({ type: 'chatMsg', sender, text: cleanText });
-        }
-        for (const [pid, sObj] of net.spectatorConns.entries()) {
-          if (pid !== conn.peer && sObj.conn.open) sObj.conn.send({ type: 'chatMsg', sender, text: cleanText });
-        }
+        hostSendAll({ type: 'chatMsg', sender, text: cleanText, excludePeerId: conn.peer });
       } else if (msg.type === 'throwProp') {
         if (!PROPS_CATALOG[msg.propId] || !state.players[msg.toIdx]) return;
         const fromIdx = state.players.findIndex(pl => pl.peerId === conn.peer);
@@ -3171,10 +3228,10 @@
       checkReconnectBanner();
     }
 
-    // Auto-resume PeerJS signaling when returning from WeChat on iOS/Android
+    // Auto-resume MQTT WebSocket when returning from WeChat on iOS/Android
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && net.peer && net.peer.disconnected && !net.peer.destroyed) {
-        try { net.peer.reconnect(); } catch (e) {}
+      if (!document.hidden && net.mqtt && !net.mqtt.connected) {
+        try { net.mqtt.reconnect(); } catch (e) {}
       }
     });
 
