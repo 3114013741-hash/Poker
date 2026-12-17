@@ -12,6 +12,7 @@ const INDEX_PATH = path.join(__dirname, 'index.html');
 const STARTING_CHIPS = 10000;
 const INITIAL_SB = 50;
 const CASH_BLIND_PRESETS = { '1_2': { sb: 1, bb: 2 }, '5_10': { sb: 5, bb: 10 }, '25_50': { sb: 25, bb: 50 } };
+const SUPERPOWER_SKILL_IDS = ['rub_card', 'killing_intent', 'clairvoyance', 'steal_swap', 'surrender_half', 'ai_assistant', 'eggplant_possess'];
 const SURRENDER_BEG_LINES = [
   '大佬饶命！我投降输一半行不行，留点买菜钱😭',
   '大哥别打了别打了，我认怂，拿走一半放我一条生路🙏',
@@ -172,6 +173,7 @@ class PokerRoom {
     this.gameFormat = 'tournament'; // 'tournament' | 'cash'
     this.cashBlinds = '1_2'; // '1_2' | '5_10' | '25_50'
     this.aiDifficulty = 'bracelet'; // 'novice' | 'ev_gto' | 'bracelet'
+    this.dealerAvatar = 'eggplant'; // 'eggplant' | 'ovo'
     this.blindLevel = 1;
     this.sb = INITIAL_SB;
     this.bb = INITIAL_BB;
@@ -242,6 +244,7 @@ class PokerRoom {
         gameFormat: this.gameFormat,
         cashBlinds: this.cashBlinds,
         aiDifficulty: this.aiDifficulty,
+        dealerAvatar: this.dealerAvatar,
         players
       });
     }
@@ -279,6 +282,9 @@ class PokerRoom {
           lastAction: p.lastAction,
           revealedCardIndices: rev,
           skillUsedThisHand: !!p.skillUsedThisHand,
+          assignedSkillId: idx === myIdx ? (p.assignedSkillId || null) : null,
+          aiAssistantActive: !!p.aiAssistantActive,
+          eggplantHalfStake: !!p.eggplantHalfStake,
           consecutiveAllInHands: p.consecutiveAllInHands || 0,
           stats: p.stats,
           cards
@@ -293,6 +299,7 @@ class PokerRoom {
         gameFormat: this.gameFormat,
         cashBlinds: this.cashBlinds,
         aiDifficulty: this.aiDifficulty,
+        dealerAvatar: this.dealerAvatar,
         phase: this.phase,
         handNumber: this.handNumber,
         dealerIdx: this.dealerIdx,
@@ -511,6 +518,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
+      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.broadcastLobbyState();
       return;
     }
@@ -529,6 +537,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
+      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.startTournament();
       return;
     }
@@ -660,6 +669,10 @@ class PokerRoom {
       lastAction: '',
       revealedCardIndices: [],
       skillUsedThisHand: false,
+      assignedSkillId: null,
+      aiAssistantActive: false,
+      eggplantHalfStake: false,
+      _handStartChips: 0,
       consecutiveAllInHands: 0,
       _didAllInThisHand: false,
       stats: createEmptyStats()
@@ -811,6 +824,14 @@ class PokerRoom {
       p.acted = false;
       p.revealedCardIndices = [];
       p.skillUsedThisHand = false;
+      p.aiAssistantActive = false;
+      p.eggplantHalfStake = false;
+      p._aiKnowsNuts = null;
+      p._aiClairvoyanceBoost = 0;
+      p._handStartChips = p.chips;
+      p.assignedSkillId = (this.gameFormat === 'superpower' && !p.eliminated)
+        ? SUPERPOWER_SKILL_IDS[Math.floor(Math.random() * SUPERPOWER_SKILL_IDS.length)]
+        : null;
       p._didAllInThisHand = false;
       p._vpipDone = false;
       p._pfrDone = false;
@@ -901,6 +922,10 @@ class PokerRoom {
     const toCall = Math.max(0, this.currentBet - p.bet);
 
     if (type === 'fold') {
+      if (this.gameFormat === 'superpower' && p.isAI && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
+        this.executeAISurrenderHalf(idx);
+        return;
+      }
       p.folded = true; p.acted = true; p.lastAction = '弃牌';
       this.logHandAction(`${p.name} 弃牌`);
       this.broadcastSfx('fold');
@@ -1047,7 +1072,23 @@ class PokerRoom {
     this.phase = 'showdown';
     this.turnIdx = -1;
     this.winnerIds = [winner.id];
-    const msg = `${winner.name} 赢得底池 ${fmtNum(pot)}（其他玩家均弃牌）`;
+    let msg = `${winner.name} 赢得底池 ${fmtNum(pot)}（其他玩家均弃牌）`;
+    if (winner.eggplantHalfStake) {
+      const recipients = this.players.filter(pl => pl.id !== winner.id && !pl.eliminated);
+      let givenTotal = 0;
+      for (const r of recipients) {
+        const gift = Math.min(winner.chips, this.bb);
+        if (gift > 0) {
+          winner.chips -= gift;
+          r.chips += gift;
+          givenTotal += gift;
+        }
+      }
+      if (givenTotal > 0) {
+        msg += ` ｜ 🍆茄子附体无人敢接，向全场每人派发 1BB (${fmtNum(this.bb)})！`;
+        this.broadcastToast(`🍆 ${winner.name} 茄子附体无人跟注，已给场上每人派发 1BB (${fmtNum(this.bb)}) 筹码！`, 'amber');
+      }
+    }
     this.tableMessage = msg;
     this.finalizeHandLog(msg);
 
@@ -1132,6 +1173,50 @@ class PokerRoom {
     for (const wid of winnersSet) {
       this.players[wid].stats.wins++;
       this.players[wid].stats.sdWins++;
+    }
+
+    // 🍆 茄子附体：摊牌输赢只算一半
+    for (const ep of this.players) {
+      if (!ep.eggplantHalfStake) continue;
+      const startC = typeof ep._handStartChips === 'number' ? ep._handStartChips : ep.chips;
+      const net = ep.chips - startC;
+      if (net > 0) {
+        const giveBack = Math.floor(net / 2);
+        if (giveBack > 0) {
+          const losers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) < 0);
+          const totalLoss = losers.reduce((s, pl) => s + ((pl._handStartChips ?? pl.chips) - pl.chips), 0);
+          if (totalLoss > 0) {
+            let rem = giveBack;
+            ep.chips -= giveBack;
+            losers.forEach((l, li) => {
+              const share = li === losers.length - 1 ? rem : Math.floor((giveBack * ((l._handStartChips ?? l.chips) - l.chips)) / totalLoss);
+              l.chips += share;
+              rem -= share;
+            });
+            winMsgs.push(`🍆${ep.name}茄子附体盈利减半(退回${fmtNum(giveBack)})`);
+            this.broadcastToast(`🍆 ${ep.name} 茄子附体生效：赢牌只算一半，已退回对手 ${fmtNum(giveBack)} 筹码！`, 'amber');
+          }
+        }
+      } else if (net < 0) {
+        const refund = Math.floor((-net) / 2);
+        if (refund > 0) {
+          const gainers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) > 0);
+          const totalGain = gainers.reduce((s, pl) => s + (pl.chips - (pl._handStartChips ?? pl.chips)), 0);
+          if (totalGain > 0) {
+            const actualRefund = Math.min(refund, totalGain);
+            let rem = actualRefund;
+            gainers.forEach((g, gi) => {
+              const gNet = g.chips - (g._handStartChips ?? g.chips);
+              const take = gi === gainers.length - 1 ? Math.min(g.chips, rem) : Math.min(g.chips, Math.floor((actualRefund * gNet) / totalGain));
+              g.chips -= take;
+              ep.chips += take;
+              rem -= take;
+            });
+            winMsgs.push(`🍆${ep.name}茄子附体仅输一半(返还${fmtNum(actualRefund)})`);
+            this.broadcastToast(`🍆 ${ep.name} 茄子附体生效：输牌只算一半，已返还 ${fmtNum(actualRefund)} 筹码！`, 'amber');
+          }
+        }
+      }
     }
 
     this.winnerIds = [...winnersSet];
@@ -1290,10 +1375,18 @@ class PokerRoom {
     }
 
     const skillId = msg.skillId;
+    if (p.assignedSkillId && skillId !== p.assignedSkillId) {
+      this.sendTo(ws, { type: 'toast', msg: '本手牌只能发动轮盘抽中的专属技能！', tone: 'rose' });
+      return;
+    }
     const SUITS_LIST = ['♠', '♥', '♦', '♣'];
     const RANK_LBL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
 
     if (skillId === 'rub_card') {
+      if (this.phase === 'river' || this.community.length >= 5) {
+        this.sendTo(ws, { type: 'toast', msg: '搓牌仅可在转牌加注结束前的回合里使用（河牌圈不可搓牌）！', tone: 'rose' });
+        return;
+      }
       const ci = msg.cardIndex === 1 ? 1 : 0;
       const card = p.cards[ci];
       if (!card) return;
@@ -1343,24 +1436,74 @@ class PokerRoom {
 
     if (skillId === 'clairvoyance') {
       if (this.community.length >= 4) {
-        this.sendTo(ws, { type: 'toast', msg: '转牌已发出，透视眼仅限发转牌之前使用！', tone: 'rose' });
+        this.sendTo(ws, { type: 'toast', msg: '转牌已发出，透视眼仅限转牌前使用！', tone: 'rose' });
         return;
       }
-      const peekCards = [];
-      if (this.deck.length > 0) {
-        const turnIdx = this.community.length === 0 ? Math.min(3, this.deck.length - 1) : 0;
-        peekCards.push(this.deck[turnIdx]);
-        const pool = this.deck.filter((_, i) => i !== turnIdx);
-        if (pool.length > 0) {
-          peekCards.push(pool[Math.floor(Math.random() * pool.length)]);
-        }
-      }
-      if (peekCards.length === 2 && Math.random() < 0.5) peekCards.reverse();
+      // 从牌堆取真实转牌 + 真实河牌作为3张候选里准确的2张，另配1张干扰牌
+      const turnIdx = this.community.length === 0 ? Math.min(3, this.deck.length - 1) : 0;
+      const riverIdx = this.community.length === 0 ? Math.min(4, this.deck.length - 1) : Math.min(1, this.deck.length - 1);
+      const accurate = [];
+      if (this.deck[turnIdx]) accurate.push(this.deck[turnIdx]);
+      if (riverIdx !== turnIdx && this.deck[riverIdx]) accurate.push(this.deck[riverIdx]);
+      const decoyPool = this.deck.filter((_, i) => i !== turnIdx && i !== riverIdx);
+      const decoy = decoyPool.length > 0 ? decoyPool[Math.floor(Math.random() * decoyPool.length)] : null;
+      const allThree = [...accurate.map(c => `${RANK_LBL[c.rank]}${c.suit}`), ...(decoy ? [`${RANK_LBL[decoy.rank]}${decoy.suit}`] : [])];
+      const accurateTxt = accurate.map(c => `${RANK_LBL[c.rank]}${c.suit}`).join(' 、 ');
       p.skillUsedThisHand = true;
-      const cardsTxt = peekCards.map(c => `${RANK_LBL[c.rank]}${c.suit}`).join(' 、 ');
-      this.sendTo(ws, { type: 'skillResult', skillId, title: '🔭 透视眼发动！', text: `你提前偷看到了两张转牌候选牌：${cardsTxt}（其中必有一张是即将发出的转牌！）` });
-      this.broadcastToast(`🔭 ${p.name} 发动了【透视眼】窥探转牌！`, 'sky');
+      this.sendTo(ws, {
+        type: 'skillResult',
+        skillId,
+        title: '🔭 透视眼发动！',
+        text: `三张未来牌候选中（${allThree.join(' / ')}），你精准看穿了其中两张准确牌面：✅ ${accurateTxt}！`
+      });
+      this.broadcastToast(`🔭 ${p.name} 发动了【透视眼】看穿两张准确未来牌！`, 'sky');
       this.broadcastGameState();
+      return;
+    }
+
+    if (skillId === 'ai_assistant') {
+      p.aiAssistantActive = true;
+      p.skillUsedThisHand = true;
+      this.sendTo(ws, {
+        type: 'skillResult',
+        skillId,
+        title: '🧠 AI 顶级助手已上线！',
+        text: '本手牌全程为你开启传奇 GTO+EV 实时教练，提供胜率、底池赔率、对手尺度拆解与一键最优操作建议！'
+      });
+      this.broadcastToast(`🧠 ${p.name} 发动了【AI助手】召唤职业教练附体！`, 'sky');
+      this.broadcastGameState();
+      return;
+    }
+
+    if (skillId === 'eggplant_possess') {
+      p.eggplantHalfStake = true;
+      p.skillUsedThisHand = true;
+      const begTxt = '🍆 茄子附体！老子直接梭哈，输赢只算一半！不敢跟就每人拿 1BB！';
+      const chatObj = { sender: p.name, text: begTxt, ts: Date.now() };
+      this.chatMessages.push(chatObj);
+      if (this.chatMessages.length > 60) this.chatMessages.shift();
+      this.broadcastAll({ type: 'chatMsg', sender: p.name, text: begTxt });
+      this.broadcastToast(`🍆 ${p.name} 发动【茄子附体】直接全下（输赢只算一半）！`, 'amber');
+
+      if (this.turnIdx === idx) {
+        this.performAction(idx, 'allin');
+      } else {
+        if (p.chips > 0) {
+          this.postChips(idx, p.chips);
+          p.acted = true;
+          if (p.bet > this.currentBet) {
+            const delta = p.bet - this.currentBet;
+            if (delta >= this.minRaise) this.minRaise = delta;
+            this.currentBet = p.bet;
+            for (const other of this.players) {
+              if (other.id !== idx && !other.eliminated && !other.folded && !other.allIn) other.acted = false;
+            }
+          }
+          p.lastAction = `🍆茄子全下 ${fmtNum(p.bet)}`;
+          this.broadcastSfx('chip');
+        }
+        this.broadcastGameState();
+      }
       return;
     }
 
@@ -1460,17 +1603,227 @@ class PokerRoom {
     }
   }
 
+  executeAISurrenderHalf(idx) {
+    const p = this.players[idx];
+    if (!p || p.eliminated || p.folded || p.skillUsedThisHand) return;
+    const begLine = SURRENDER_BEG_LINES[Math.floor(Math.random() * SURRENDER_BEG_LINES.length)];
+    const refund = Math.floor((p.totalContributed || 0) / 2);
+    if (refund > 0) {
+      p.chips += refund;
+      p.totalContributed -= refund;
+      p.bet = Math.max(0, p.bet - refund);
+    }
+    p.folded = true;
+    p.acted = true;
+    p.skillUsedThisHand = true;
+    p.lastAction = `投降输一半(+${fmtNum(refund)})`;
+    this.logHandAction(`🏳️ ${p.name} 发动【投降输一半】，退回 ${fmtNum(refund)} 筹码`);
+
+    const chatObj = { sender: p.name, text: begLine, ts: Date.now() };
+    this.chatMessages.push(chatObj);
+    if (this.chatMessages.length > 60) this.chatMessages.shift();
+    this.broadcastAll({ type: 'chatMsg', sender: p.name, text: begLine });
+    this.broadcastToast(`🏳️ ${p.name} 发动【投降输一半】，退回 ${fmtNum(refund)} 筹码！`, 'amber');
+    this.broadcastSfx('fold');
+
+    const remaining = this.players.filter(pl => !pl.eliminated && !pl.folded);
+    if (remaining.length === 1) {
+      this.awardSingleWinner(remaining[0]);
+      return;
+    }
+    if (this.turnIdx === idx) {
+      if (this.isBettingRoundComplete()) {
+        this.advancePhase();
+      } else {
+        this.turnIdx = this.nextActorIdx(idx);
+        this.turnSecondsLeft = TURN_TIME_LIMIT;
+        this.broadcastGameState();
+        this.advanceTurnFlow();
+      }
+    } else {
+      this.broadcastGameState();
+    }
+  }
+
+  executeAISkill(idx) {
+    if (this.gameFormat !== 'superpower' || this.handOver) return false;
+    const p = this.players[idx];
+    if (!p || !p.isAI || p.eliminated || p.folded || p.skillUsedThisHand || !p.assignedSkillId) return false;
+
+    const skillId = p.assignedSkillId;
+    const SUITS_LIST = ['♠', '♥', '♦', '♣'];
+    const RANK_LBL = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A' };
+
+    const sayBot = (text) => {
+      const chatObj = { sender: p.name, text, ts: Date.now() };
+      this.chatMessages.push(chatObj);
+      if (this.chatMessages.length > 60) this.chatMessages.shift();
+      this.broadcastAll({ type: 'chatMsg', sender: p.name, text });
+    };
+
+    if (skillId === 'eggplant_possess') {
+      p.eggplantHalfStake = true;
+      p.skillUsedThisHand = true;
+      sayBot('🍆 茄子附体！老子直接梭哈，输赢只算一半！不敢跟就每人拿 1BB！');
+      this.broadcastToast(`🍆 ${p.name} 发动【茄子附体】直接全下（输赢只算一半）！`, 'amber');
+      this.logHandAction(`🍆 ${p.name} 发动【茄子附体】全下`);
+      this.performAction(idx, 'allin');
+      return true;
+    }
+
+    if (skillId === 'ai_assistant') {
+      p.aiAssistantActive = true;
+      p.skillUsedThisHand = true;
+      sayBot('🧠 AI助手已上线，本手开启金手链顶级算力！');
+      this.broadcastToast(`🧠 ${p.name} 发动了【AI助手】开启大师级 GTO+EV 算力！`, 'sky');
+      this.logHandAction(`🧠 ${p.name} 发动【AI助手】`);
+      this.broadcastGameState();
+      return false;
+    }
+
+    if (skillId === 'rub_card') {
+      if (this.phase === 'river' || this.community.length >= 5 || p.cards.length < 2) return false;
+      const usedKeys = new Set(this.community.map(c => `${c.rank}${c.suit}`));
+      let bestScore = -1;
+      let bestMod = null;
+      for (let ci = 0; ci < 2; ci++) {
+        const orig = p.cards[ci];
+        const other = p.cards[1 - ci];
+        const candidates = [];
+        for (const s of SUITS_LIST) {
+          if (s !== orig.suit) candidates.push({ rank: orig.rank, suit: s });
+        }
+        if (orig.rank < 14) candidates.push({ rank: orig.rank + 1, suit: orig.suit });
+        if (orig.rank > 2) candidates.push({ rank: orig.rank - 1, suit: orig.suit });
+        for (const cand of candidates) {
+          if (cand.rank === other.rank && cand.suit === other.suit) continue;
+          if (usedKeys.has(`${cand.rank}${cand.suit}`)) continue;
+          const testHole = ci === 0 ? [cand, other] : [other, cand];
+          let sc = 0;
+          if (this.community.length >= 3) {
+            sc = evaluateBestHand([...testHole, ...this.community]).score;
+          } else {
+            const hs = computeHandStrength(testHole, []);
+            sc = (hs ? hs.pct : 40) * 100 + (testHole[0].rank === testHole[1].rank ? 2500 : 0) + (testHole[0].suit === testHole[1].suit ? 450 : 0) + Math.max(testHole[0].rank, testHole[1].rank) * 20;
+          }
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestMod = { ci, rank: cand.rank, suit: cand.suit };
+          }
+        }
+      }
+      if (bestMod) {
+        p.cards[bestMod.ci].rank = bestMod.rank;
+        p.cards[bestMod.ci].suit = bestMod.suit;
+        p.cards[bestMod.ci].id = `${bestMod.rank}${bestMod.suit}_rub_${Date.now()}`;
+        p.skillUsedThisHand = true;
+        sayBot('🃏 发动【搓牌】！嘿嘿，手牌偷偷变大了！');
+        this.broadcastToast(`⚡ ${p.name} 发动了超能力【搓牌】！`, 'amber');
+        this.logHandAction(`🃏 ${p.name} 发动【搓牌】`);
+        this.broadcastGameState();
+      }
+      return false;
+    }
+
+    if (skillId === 'killing_intent') {
+      const activeOthers = this.players.filter(pl => !pl.eliminated && !pl.folded);
+      let myScore = 0;
+      let maxScore = 0;
+      for (const pl of activeOthers) {
+        let sc = 0;
+        if (this.community.length >= 3) {
+          sc = evaluateBestHand([...pl.cards, ...this.community]).score;
+        } else {
+          const hs = computeHandStrength(pl.cards, this.community);
+          sc = hs ? hs.pct * 1000 + Math.max(pl.cards[0].rank, pl.cards[1].rank) * 15 + Math.min(pl.cards[0].rank, pl.cards[1].rank) : 0;
+        }
+        if (pl.id === p.id) myScore = sc;
+        if (sc > maxScore) maxScore = sc;
+      }
+      p._aiKnowsNuts = myScore >= maxScore;
+      p.skillUsedThisHand = true;
+      sayBot(p._aiKnowsNuts ? '👁️ 杀意感知完成！哼，这把没人比我大！' : '👁️ 发动【杀意感知】探测全场杀气...');
+      this.broadcastToast(`👁️ ${p.name} 发动了【杀意感知】探测全场牌力！`, 'sky');
+      this.logHandAction(`👁️ ${p.name} 发动【杀意感知】`);
+      this.broadcastGameState();
+      return false;
+    }
+
+    if (skillId === 'clairvoyance') {
+      if (this.community.length >= 4) return false;
+      const turnIdx = this.community.length === 0 ? Math.min(3, this.deck.length - 1) : 0;
+      const riverIdx = this.community.length === 0 ? Math.min(4, this.deck.length - 1) : Math.min(1, this.deck.length - 1);
+      const futureCards = [];
+      if (this.deck[turnIdx]) futureCards.push(this.deck[turnIdx]);
+      if (riverIdx !== turnIdx && this.deck[riverIdx]) futureCards.push(this.deck[riverIdx]);
+      if (futureCards.length > 0 && p.cards.length === 2) {
+        const simBoard = [...this.community, ...futureCards];
+        if (simBoard.length >= 3) {
+          const ev = evaluateBestHand([...p.cards, ...simBoard]);
+          p._aiClairvoyanceBoost = ev.cat >= 4 ? 0.28 : (ev.cat >= 2 ? 0.14 : (ev.cat === 1 ? 0.04 : -0.06));
+        } else {
+          const hit = futureCards.some(fc => p.cards.some(hc => hc.rank === fc.rank));
+          p._aiClairvoyanceBoost = hit ? 0.14 : -0.03;
+        }
+      }
+      p.skillUsedThisHand = true;
+      sayBot('🔭 透视眼已看穿未来两张准确牌面！');
+      this.broadcastToast(`🔭 ${p.name} 发动了【透视眼】看穿两张准确未来牌！`, 'sky');
+      this.logHandAction(`🔭 ${p.name} 发动【透视眼】`);
+      this.broadcastGameState();
+      return false;
+    }
+
+    if (skillId === 'steal_swap') {
+      const targets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 2);
+      if (targets.length === 0 || p.cards.length < 2) return false;
+      const target = targets[Math.floor(Math.random() * targets.length)];
+      const myCi = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
+      const targetCi = Math.floor(Math.random() * 2);
+      const myOld = p.cards[myCi];
+      const theirOld = target.cards[targetCi];
+      p.cards[myCi] = theirOld;
+      target.cards[targetCi] = myOld;
+      p.skillUsedThisHand = true;
+
+      const targetWs = this.sockets.get(target.peerId);
+      if (targetWs) {
+        this.sendTo(targetWs, {
+          type: 'skillResult',
+          skillId,
+          title: '😱 你的牌被偷换了！',
+          text: `${p.name} 发动了【顺手牵羊】，把你的 ${RANK_LBL[theirOld.rank]}${theirOld.suit} 换成了 ${RANK_LBL[myOld.rank]}${myOld.suit}！`
+        });
+      }
+      sayBot(`🤏 顺手牵羊！借 ${target.name} 一张好牌用用！`);
+      this.broadcastToast(`🤏 ${p.name} 对 ${target.name} 发动了【顺手牵羊】，互换了一张手牌！`, 'amber');
+      this.logHandAction(`🤏 ${p.name} 对 ${target.name} 发动【顺手牵羊】`);
+      this.broadcastGameState();
+      return false;
+    }
+
+    // surrender_half is triggered automatically when the AI is about to fold
+    return false;
+  }
+
   runAIDecision(idx) {
     if (this.handOver || this.turnIdx !== idx) return;
     const p = this.players[idx];
+    if (this.gameFormat === 'superpower' && p.isAI && !p.skillUsedThisHand && p.assignedSkillId) {
+      const ended = this.executeAISkill(idx);
+      if (ended || this.handOver || this.turnIdx !== idx) return;
+    }
     const toCall = Math.max(0, this.currentBet - p.bet);
     const pot = this.totalPot();
-    const diff = this.aiDifficulty || 'bracelet';
+    const diff = p.aiAssistantActive ? 'bracelet' : (this.aiDifficulty || 'bracelet');
     const step = this.bb >= 10 ? 5 : 1;
     const roundChips = (v) => Math.max(this.bb, Math.round(v / step) * step);
 
     const hs = computeHandStrength(p.cards, this.community);
-    const strength = hs ? hs.pct / 100 : 0.4;
+    let strength = hs ? hs.pct / 100 : 0.4;
+    if (p._aiKnowsNuts === true) strength = Math.min(0.98, strength + 0.30);
+    else if (p._aiKnowsNuts === false && toCall > 0) strength = Math.max(0.08, strength - 0.10);
+    if (p._aiClairvoyanceBoost) strength = Math.max(0.08, Math.min(0.97, strength + p._aiClairvoyanceBoost));
     const stackBBs = p.chips / Math.max(1, this.bb);
     const potOdds = toCall / Math.max(1, pot + toCall);
     const betPctOfPot = toCall / Math.max(1, pot);
@@ -1616,6 +1969,7 @@ wss.on('connection', (ws) => {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) room.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) room.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) room.aiDifficulty = msg.aiDifficulty;
+      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
       rooms.set(code, room);
       ws.clientId = cid;
       ws.roomCode = code;
