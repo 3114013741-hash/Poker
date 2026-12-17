@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>德州扑克锦标赛 · 房主主机多人联机版</title>
+  <title>德州扑克锦标赛 · 专业赛事联机版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -35,8 +35,8 @@
       pointer-events: none;
     }
     .playing-card {
-      width: 44px;
-      height: 62px;
+      width: 42px;
+      height: 58px;
       border-radius: 6px;
       background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(15, 23, 42, 0.1);
@@ -49,22 +49,35 @@
       transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
     .playing-card.community {
-      width: 54px;
-      height: 76px;
-      padding: 5px 6px;
+      width: 50px;
+      height: 70px;
+      padding: 4px 5px;
       border-radius: 8px;
+    }
+    .playing-card.community-sm {
+      width: 38px;
+      height: 52px;
+      padding: 3px 4px;
+      border-radius: 6px;
+      font-size: 11px;
     }
     @media (max-width: 640px) {
       .playing-card {
-        width: 34px;
-        height: 48px;
+        width: 32px;
+        height: 44px;
         padding: 2px 3px;
-        font-size: 11px;
+        font-size: 10px;
       }
       .playing-card.community {
-        width: 42px;
-        height: 60px;
+        width: 38px;
+        height: 54px;
         padding: 3px 4px;
+      }
+      .playing-card.community-sm {
+        width: 30px;
+        height: 42px;
+        padding: 2px 3px;
+        font-size: 9px;
       }
     }
     .playing-card.back {
@@ -80,7 +93,7 @@
     }
     .playing-card.win-highlight {
       box-shadow: 0 0 0 2.5px #fbbf24, 0 0 18px rgba(251, 191, 36, 0.75);
-      transform: translateY(-4px);
+      transform: translateY(-3px);
     }
     .seat-box {
       position: absolute;
@@ -109,58 +122,83 @@
     input[type="range"] {
       accent-color: #f59e0b;
     }
+    @keyframes seatShake {
+      0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+      20% { transform: translate(-53%, -48%) rotate(-4deg); }
+      40% { transform: translate(-47%, -52%) rotate(4deg); }
+      60% { transform: translate(-52%, -51%) rotate(-3deg); }
+      80% { transform: translate(-48%, -49%) rotate(3deg); }
+    }
+    .animate-shake {
+      animation: seatShake 0.4s ease-in-out;
+    }
+    @keyframes propBurst {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+      60% { opacity: 1; transform: translate(-50%, -50%) scale(1.45); }
+      100% { opacity: 0; transform: translate(-50%, -65%) scale(1.8); }
+    }
+    .prop-burst {
+      animation: propBurst 0.75s ease-out forwards;
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
 
   <!-- Top Header -->
-  <header class="w-full bg-slate-950/90 border-b border-slate-800/80 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur">
+  <header class="w-full bg-slate-950/90 border-b border-slate-800/80 px-2.5 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30 backdrop-blur">
     <div class="flex items-center gap-2 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-base shadow shrink-0">♠</div>
+      <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-sm sm:text-base shadow shrink-0">♠</div>
       <div class="truncate">
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">德州扑克锦标赛</h1>
+        <h1 class="text-xs sm:text-base font-bold tracking-tight text-white truncate">德州扑克锦标赛</h1>
       </div>
     </div>
 
     <!-- Live Tournament Status Pills -->
-    <div id="header-status" class="hidden items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-      <div id="hdr-room-pill" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-xs">
-        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <div id="header-status" class="hidden items-center gap-1.5 sm:gap-2.5 text-xs">
+      <div id="hdr-room-pill" class="hidden items-center gap-1 px-2 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-[11px]">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
         <span id="hdr-room-code"></span>
       </div>
-      <div id="blind-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-amber-500/40 text-amber-300 font-semibold">
+      <div id="blind-pill" class="flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900 border border-amber-500/40 text-amber-300 font-semibold text-[11px] sm:text-xs">
         <span id="hdr-level">Lv.1</span>
         <span class="text-slate-500">|</span>
-        <span id="hdr-blinds">5 / 10</span>
+        <span id="hdr-blinds">50/100</span>
         <span class="text-slate-500">|</span>
         <span id="hdr-timer" class="font-mono text-white">05:00</span>
       </div>
-      <div class="hidden md:flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-200 font-medium">
+      <div class="hidden lg:flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-200 font-medium">
         <span>剩余</span>
         <span id="hdr-alive" class="text-emerald-400 font-bold">8/8</span>
       </div>
     </div>
 
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btn-rules" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">盲注与牌型</button>
-      <button id="btn-mute" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition" title="音效开关">🔊</button>
-      <button id="btn-back-lobby" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-xs font-medium transition">结束本局</button>
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap">
+      <button id="btn-unit-toggle" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/30 text-amber-300 text-[11px] font-bold transition" title="切换筹码/BB显示">💰 筹码</button>
+      <button id="btn-stats" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">📊 数据</button>
+      <button id="btn-history" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">📜 记录</button>
+      <button id="btn-chat" class="hidden relative px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">
+        💬 聊天
+        <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
+      </button>
+      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">盲注与牌型</button>
+      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition" title="音效开关">🔊</button>
+      <button id="btn-back-lobby" class="hidden px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
     </div>
   </header>
 
   <!-- Toast Container -->
-  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none max-w-[90vw]"></div>
 
   <!-- LOBBY VIEW -->
   <main id="lobby-view" class="flex-1 flex items-center justify-center p-4">
     <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-7 space-y-5">
       <div class="text-center space-y-1.5">
-        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">P2P 房主主机联机 · 最多 8 人</span>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">专业赛事版 · 房主主机联机 · 最多 8 人</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克锦标赛大厅</h2>
-        <p class="text-xs sm:text-sm text-slate-400">每人初始 10,000 筹码 · 初始盲注 5/10 · 每 5 分钟盲注翻 5 倍 · 决出最后唯一胜者</p>
+        <p class="text-xs sm:text-sm text-slate-400">10,000 筹码 · 50/100 盲注 · 每 5 分钟 ×2 倍 · 60秒限时 · 淘汰可观战 · 支持丢道具</p>
       </div>
 
-      <!-- Mode Selector (3 modes) -->
+      <!-- Mode Selector -->
       <div class="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
         <button id="mode-online" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow">
           🌐 多人联机 (房主主机)
@@ -173,9 +211,14 @@
         </button>
       </div>
 
-      <!-- ONLINE MULTIPLAYER PANEL (Host-as-Server via WebRTC PeerJS) -->
+      <!-- ONLINE MULTIPLAYER PANEL -->
       <div id="panel-online" class="space-y-4">
-        <!-- Setup View (Create or Join) -->
+        <!-- Quick Reconnect Banner (if previous room saved in localStorage) -->
+        <div id="reconnect-banner" class="hidden flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs">
+          <span id="reconnect-text" class="text-amber-200 font-medium">检测到上次联机房间，是否断线重连回原座位？</span>
+          <button id="btn-quick-reconnect" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold shrink-0 transition">一键重连</button>
+        </div>
+
         <div id="online-setup-box" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Host Column -->
@@ -185,7 +228,7 @@
                   <span class="text-lg">👑</span>
                   <h3 class="font-bold text-white text-sm">我是房主（作为服务器主机）</h3>
                 </div>
-                <p class="text-[11px] text-slate-400 leading-relaxed">你的浏览器将作为权威主机负责发牌、计时与结算，好友无需部署服务器，凭房间号或链接直连加入。</p>
+                <p class="text-[11px] text-slate-400 leading-relaxed">你的浏览器作为权威主机发牌、计时与统计，支持好友断线用原昵称重连回原座位。</p>
                 <div>
                   <label class="text-[11px] text-slate-400 block mb-1">房主昵称</label>
                   <input id="host-name-input" type="text" maxlength="10" value="房主" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
@@ -201,10 +244,10 @@
               <div class="space-y-2">
                 <div class="flex items-center gap-2">
                   <span class="text-lg">🎮</span>
-                  <h3 class="font-bold text-white text-sm">加入好友房间</h3>
+                  <h3 class="font-bold text-white text-sm">加入好友房间 / 断线重连</h3>
                 </div>
                 <div>
-                  <label class="text-[11px] text-slate-400 block mb-1">你的昵称</label>
+                  <label class="text-[11px] text-slate-400 block mb-1">你的昵称（重连请填原昵称）</label>
                   <input id="guest-name-input" type="text" maxlength="10" placeholder="例如: 小明" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400" />
                 </div>
                 <div>
@@ -221,7 +264,7 @@
           <div id="online-status-bar" class="hidden px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-center"></div>
         </div>
 
-        <!-- Waiting Room (Once Connected as Host or Guest) -->
+        <!-- Waiting Room -->
         <div id="online-waiting-box" class="hidden bg-slate-950/80 border border-amber-500/40 rounded-xl p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div>
@@ -246,7 +289,6 @@
             <div id="wait-players-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
           </div>
 
-          <!-- Host Controls inside Waiting Room -->
           <div id="host-wait-controls" class="hidden flex flex-wrap items-center gap-2 pt-1">
             <button id="btn-add-bot" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
               + 添加 AI 补位
@@ -261,7 +303,7 @@
         </div>
       </div>
 
-      <!-- LOCAL / AI PANEL (Hidden when Online mode is selected) -->
+      <!-- LOCAL / AI PANEL -->
       <div id="panel-local" class="hidden space-y-4">
         <div class="space-y-2">
           <div class="flex items-center justify-between">
@@ -289,82 +331,131 @@
         </div>
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
           <div class="text-[11px] text-slate-400">初始大小盲</div>
-          <div class="text-sm font-bold text-emerald-400 mt-0.5">5 / 10</div>
+          <div class="text-sm font-bold text-emerald-400 mt-0.5">50 / 100</div>
         </div>
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
           <div class="text-[11px] text-slate-400">涨盲机制</div>
-          <div class="text-sm font-bold text-rose-400 mt-0.5">每5分钟 ×5倍</div>
+          <div class="text-sm font-bold text-rose-400 mt-0.5">每5分钟 ×2倍</div>
         </div>
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-          <div class="text-[11px] text-slate-400">赛制</div>
-          <div class="text-sm font-bold text-sky-400 mt-0.5">单桌淘汰制</div>
+          <div class="text-[11px] text-slate-400">行动限时</div>
+          <div class="text-sm font-bold text-sky-400 mt-0.5">60 秒/次</div>
         </div>
       </div>
     </div>
   </main>
 
   <!-- GAME VIEW -->
-  <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-3">
+  <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-2.5">
     <!-- Table Arena -->
-    <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-2">
+    <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
       <!-- Oval Felt Table -->
-      <div id="poker-table" class="felt-table w-[92%] sm:w-[82%] h-[300px] sm:h-[370px] rounded-[150px] sm:rounded-[190px] flex flex-col items-center justify-center px-4">
+      <div id="poker-table" class="felt-table w-[92%] sm:w-[82%] h-[310px] sm:h-[380px] rounded-[155px] sm:rounded-[190px] flex flex-col items-center justify-center px-4">
         <div class="felt-inner-ring"></div>
 
         <!-- Pot & Phase Info -->
-        <div class="z-10 flex flex-col items-center gap-1.5 mb-2">
+        <div class="z-10 flex flex-col items-center gap-1 mb-1.5">
           <div class="flex items-center gap-2">
             <span id="phase-badge" class="px-2.5 py-0.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-semibold text-emerald-200 tracking-wide">翻牌前</span>
             <span id="hand-num-badge" class="px-2 py-0.5 rounded-full bg-black/30 text-[11px] text-slate-300">第 1 手</span>
           </div>
-          <div class="px-4 py-1 rounded-full bg-slate-950/75 border border-amber-400/50 text-amber-300 font-extrabold text-sm sm:text-base shadow">
+          <div class="px-3.5 py-0.5 rounded-full bg-slate-950/75 border border-amber-400/50 text-amber-300 font-extrabold text-xs sm:text-base shadow">
             总底池: <span id="pot-amount">0</span>
           </div>
-          <div id="side-pots-display" class="text-[11px] text-amber-200/80 hidden"></div>
+          <div id="side-pots-display" class="text-[10px] text-amber-200/85 hidden"></div>
         </div>
 
-        <!-- Community Cards -->
-        <div id="community-cards" class="z-10 flex items-center justify-center gap-1.5 sm:gap-2.5 min-h-[64px] sm:min-h-[80px]"></div>
+        <!-- Community Cards (Board 1 & optional Board 2 for Run It Twice) -->
+        <div id="community-wrap" class="z-10 flex flex-col items-center gap-1.5">
+          <div class="flex items-center gap-1.5">
+            <span id="board1-label" class="hidden text-[10px] font-bold text-amber-300 bg-black/40 px-1.5 py-0.5 rounded">1st</span>
+            <div id="community-cards" class="flex items-center justify-center gap-1 sm:gap-2 min-h-[56px] sm:min-h-[72px]"></div>
+          </div>
+          <div id="board2-row" class="hidden items-center gap-1.5">
+            <span class="text-[10px] font-bold text-sky-300 bg-black/40 px-1.5 py-0.5 rounded">2nd</span>
+            <div id="community-cards-2" class="flex items-center justify-center gap-1 sm:gap-2"></div>
+          </div>
+        </div>
 
         <!-- Action Status Message -->
-        <div id="table-message" class="z-10 mt-2.5 px-3 py-1 rounded-lg bg-black/45 text-xs sm:text-sm text-slate-100 font-medium text-center max-w-[85%] truncate">
+        <div id="table-message" class="z-10 mt-2 px-3 py-1 rounded-lg bg-black/50 text-[11px] sm:text-xs text-slate-100 font-medium text-center max-w-[88%] truncate">
           准备发牌...
         </div>
       </div>
 
       <!-- 8 Seats Container -->
       <div id="seats-layer" class="absolute inset-0 pointer-events-none"></div>
+      <!-- Props Flight & Impact Layer -->
+      <div id="props-fx-layer" class="absolute inset-0 pointer-events-none z-40 overflow-hidden"></div>
+    </div>
+
+    <!-- Spectator Mode Banner -->
+    <div id="spectator-bar" class="hidden w-full bg-sky-950/80 border border-sky-500/40 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-200">
+      <span>👁 你当前处于<strong>观战模式</strong>（可继续观看牌局、发聊天消息，点击任意玩家头像可丢道具互动）</span>
+      <span class="text-[11px] text-sky-400 font-semibold">淘汰/掉线后凭房号也可随时重连观战</span>
+    </div>
+
+    <!-- Show / Muck Cards Offer Banner (Winner before river/showdown) -->
+    <div id="show-cards-bar" class="hidden w-full bg-amber-950/80 border border-amber-400/60 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+      <div class="text-xs sm:text-sm font-bold text-amber-200">🎉 你在摊牌前赢得底池！是否向全桌秀牌？</div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btn-show-none" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">盖牌 (Muck)</button>
+        <button id="btn-show-c1" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold transition">只秀第 1 张</button>
+        <button id="btn-show-c2" class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold transition">只秀第 2 张</button>
+        <button id="btn-show-both" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">秀全部手牌</button>
+      </div>
     </div>
 
     <!-- Bottom Controls -->
-    <div class="w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-2xl space-y-3">
+    <div class="w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-3 sm:p-4 shadow-2xl space-y-2.5">
+      <!-- Turn Timer + Hand Strength Meter + Next Hand -->
       <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span id="turn-indicator" class="font-bold text-amber-400">等待开局</span>
-          <span id="hand-strength-hint" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-xs font-semibold"></span>
+          <span id="turn-timer-pill" class="hidden px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 font-mono text-xs font-bold text-emerald-300">⏱ 60s</span>
+          <!-- Own Hand Strength Meter -->
+          <div id="hand-strength-hint" class="hidden flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-xs">
+            <span id="hand-strength-name" class="text-emerald-300 font-bold">当前牌型</span>
+            <span class="text-slate-500">|</span>
+            <div class="w-14 h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hand-strength-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 50%"></div>
+            </div>
+            <span id="hand-strength-tier" class="font-bold text-amber-300 text-[11px]">中等 50%</span>
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-next-hand" class="hidden px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow transition">
             进入下一手 →
           </button>
-          <span id="next-blind-preview" class="text-xs text-slate-400">下级盲注: 25 / 50</span>
+          <span id="next-blind-preview" class="text-xs text-slate-400">下级盲注: 100 / 200</span>
         </div>
       </div>
 
-      <div id="action-bar" class="space-y-2.5">
-        <div id="raise-controls" class="flex flex-wrap items-center gap-2 bg-slate-950/70 p-2 rounded-xl border border-slate-800">
-          <div class="flex items-center gap-1.5">
-            <button data-quick="min" class="quick-bet px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">最小</button>
-            <button data-quick="half" class="quick-bet px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">1/2池</button>
-            <button data-quick="pot" class="quick-bet px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">底池</button>
-            <button data-quick="allin" class="quick-bet px-2.5 py-1 rounded-md bg-purple-900/70 hover:bg-purple-800 text-xs font-semibold text-purple-200 transition">全下</button>
+      <!-- Shot Clock Progress Bar -->
+      <div id="shot-clock-track" class="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+        <div id="shot-clock-fill" class="h-full bg-emerald-400 transition-all duration-500" style="width: 100%"></div>
+      </div>
+
+      <!-- Action Controls -->
+      <div id="action-bar" class="space-y-2">
+        <!-- Raise Sizing Row (BB + Pot Quick Bets + Slider) -->
+        <div id="raise-controls" class="flex flex-wrap items-center gap-1.5 bg-slate-950/70 p-2 rounded-xl border border-slate-800">
+          <div class="flex flex-wrap items-center gap-1">
+            <button data-quick="min" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">最小</button>
+            <button data-quick="2bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">2 BB</button>
+            <button data-quick="3bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">3 BB</button>
+            <button data-quick="5bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">5 BB</button>
+            <button data-quick="half" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">1/2池</button>
+            <button data-quick="pot" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">底池</button>
+            <button data-quick="allin" class="quick-bet px-2 py-1 rounded-md bg-purple-900/70 hover:bg-purple-800 text-[11px] font-semibold text-purple-200 transition">全下</button>
           </div>
-          <div class="flex-1 flex items-center gap-2 min-w-[150px]">
+          <div class="flex-1 flex items-center gap-2 min-w-[160px]">
             <input id="raise-slider" type="range" min="20" max="10000" step="5" value="20" class="flex-1 cursor-pointer" />
-            <span id="raise-value-display" class="font-mono font-bold text-amber-400 text-sm w-16 text-right">20</span>
+            <span id="raise-value-display" class="font-mono font-bold text-amber-400 text-xs sm:text-sm whitespace-nowrap">20 (2 BB)</span>
           </div>
         </div>
 
+        <!-- Primary Action Buttons -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button id="btn-fold" class="py-2.5 rounded-xl bg-rose-700/90 hover:bg-rose-600 disabled:opacity-35 disabled:cursor-not-allowed text-white font-bold text-sm transition">
             弃牌 (Fold)
@@ -382,6 +473,127 @@
       </div>
     </div>
   </main>
+
+  <!-- RUN IT ONCE / TWICE MODAL -->
+  <div id="runit-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-amber-400/60 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="text-3xl">⚡</div>
+      <div class="space-y-1">
+        <div class="text-xs font-bold uppercase tracking-wider text-amber-400">全下跑马协议</div>
+        <h3 class="text-xl font-extrabold text-white">选择发一次牌还是发两次牌？</h3>
+        <p id="runit-desc" class="text-xs text-slate-400">双方全部同意「发两次」将发出两套独立公共牌，底池平分两半分别结算（剩余 <span id="runit-timer" class="text-amber-300 font-mono font-bold">15</span>s）</p>
+      </div>
+      <div id="runit-vote-status" class="text-xs text-emerald-300 font-medium"></div>
+      <div id="runit-buttons" class="grid grid-cols-2 gap-3 pt-1">
+        <button id="btn-run-once" class="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm transition">
+          发一次 (Run Once)
+        </button>
+        <button id="btn-run-twice" class="py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-sm transition">
+          发两次 (Run Twice)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- THROW PROP MODAL -->
+  <div id="prop-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-amber-500/40 rounded-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 id="prop-target-title" class="text-sm font-bold text-white">🎯 对玩家丢道具</h3>
+        <button id="btn-close-prop" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-prop="tomato" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-rose-950/70 border border-slate-800 hover:border-rose-500/50 transition">
+          <span class="text-2xl">🍅</span>
+          <span class="text-xs font-semibold text-slate-200">砸番茄</span>
+        </button>
+        <button data-prop="egg" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-amber-950/70 border border-slate-800 hover:border-amber-500/50 transition">
+          <span class="text-2xl">🥚</span>
+          <span class="text-xs font-semibold text-slate-200">扔鸡蛋</span>
+        </button>
+        <button data-prop="rose" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-pink-950/70 border border-slate-800 hover:border-pink-500/50 transition">
+          <span class="text-2xl">🌹</span>
+          <span class="text-xs font-semibold text-slate-200">送玫瑰</span>
+        </button>
+        <button data-prop="beer" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-amber-950/70 border border-slate-800 hover:border-amber-400/50 transition">
+          <span class="text-2xl">🍺</span>
+          <span class="text-xs font-semibold text-slate-200">碰个杯</span>
+        </button>
+        <button data-prop="bomb" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-orange-500/50 transition">
+          <span class="text-2xl">💣</span>
+          <span class="text-xs font-semibold text-slate-200">丢炸弹</span>
+        </button>
+        <button data-prop="rocket" class="prop-item-btn flex flex-col items-center gap-1 py-3 rounded-xl bg-slate-950 hover:bg-sky-950/70 border border-slate-800 hover:border-sky-500/50 transition">
+          <span class="text-2xl">🚀</span>
+          <span class="text-xs font-semibold text-slate-200">刷火箭</span>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-500 text-center">提示：牌桌上直接点击任意对手头像即可快速丢道具</p>
+    </div>
+  </div>
+
+  <!-- CHAT DRAWER MODAL -->
+  <div id="chat-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl flex flex-col h-[70vh] max-h-[520px] shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/70">
+        <h3 class="text-sm font-bold text-white">💬 牌桌局内聊天</h3>
+        <button id="btn-close-chat" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+      </div>
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+      <!-- Quick Phrases -->
+      <div class="px-3 py-1.5 border-t border-slate-800/80 flex items-center gap-1.5 overflow-x-auto bg-slate-950/40">
+        <button class="quick-chat shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">别偷鸡了 😏</button>
+        <button class="quick-chat shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">All-in 见真章 🔥</button>
+        <button class="quick-chat shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">好牌！👏</button>
+        <button class="quick-chat shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">快点行动 ⏱</button>
+        <button class="quick-chat shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200">GG 🤝</button>
+      </div>
+      <div class="p-2.5 border-t border-slate-800 flex items-center gap-2 bg-slate-950/80">
+        <input id="chat-input" type="text" maxlength="80" placeholder="输入聊天内容..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+        <button id="btn-send-chat" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HAND HISTORY MODAL -->
+  <div id="history-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl p-5 max-h-[85vh] flex flex-col space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white">📜 上局手牌与历史记录</h3>
+        <button id="btn-close-history" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div id="history-list" class="flex-1 overflow-y-auto space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- PRO PLAYER STATS MODAL -->
+  <div id="stats-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl p-5 max-h-[85vh] flex flex-col space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">📊 锦标赛专业数据统计</h3>
+          <p id="stats-summary-line" class="text-[11px] text-slate-400 mt-0.5">均码: 10,000 · VPIP(入局率) · PFR(翻前加注率) · 胜率 · 摊牌胜率</p>
+        </div>
+        <button id="btn-close-stats" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-slate-800">
+        <table class="w-full text-xs text-left whitespace-nowrap">
+          <thead class="bg-slate-950 text-slate-400">
+            <tr>
+              <th class="px-3 py-2">排名/玩家</th>
+              <th class="px-3 py-2">筹码 (BB)</th>
+              <th class="px-3 py-2">手数</th>
+              <th class="px-3 py-2">入局率 VPIP</th>
+              <th class="px-3 py-2">加注率 PFR</th>
+              <th class="px-3 py-2">历史胜率</th>
+              <th class="px-3 py-2">摊牌胜率</th>
+            </tr>
+          </thead>
+          <tbody id="stats-table-body" class="divide-y divide-slate-800/80 text-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <!-- PASS-AND-PLAY PRIVACY MODAL -->
   <div id="privacy-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
@@ -407,7 +619,7 @@
       </div>
 
       <div class="space-y-2">
-        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">盲注升级表（每 5 分钟翻 5 倍）</h4>
+        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-400">盲注升级表（每 5 分钟翻 2 倍）</h4>
         <div class="overflow-hidden rounded-xl border border-slate-800">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-950 text-slate-400">
@@ -504,6 +716,11 @@
         chip() { tone(880, 0.06, 'sine', 0.07); tone(1320, 0.05, 'sine', 0.05, 0.03); },
         check() { tone(240, 0.07, 'triangle', 0.09); },
         fold() { tone(220, 0.09, 'sawtooth', 0.04); tone(160, 0.1, 'sawtooth', 0.03, 0.05); },
+        tick() { tone(660, 0.04, 'sine', 0.04); },
+        chat() { tone(740, 0.06, 'sine', 0.05); },
+        splat() { tone(180, 0.09, 'sawtooth', 0.09); tone(110, 0.14, 'triangle', 0.08, 0.04); },
+        cheer() { tone(587, 0.1, 'sine', 0.08); tone(880, 0.15, 'sine', 0.08, 0.08); },
+        boom() { tone(95, 0.28, 'sawtooth', 0.12); tone(60, 0.32, 'triangle', 0.1, 0.05); },
         blindUp() { tone(523, 0.14, 'triangle', 0.1); tone(659, 0.14, 'triangle', 0.1, 0.12); tone(784, 0.25, 'triangle', 0.12, 0.24); },
         win() { tone(523, 0.12, 'sine', 0.1); tone(659, 0.12, 'sine', 0.1, 0.1); tone(784, 0.12, 'sine', 0.1, 0.2); tone(1046, 0.3, 'sine', 0.12, 0.3); }
       };
@@ -522,18 +739,30 @@
       showdown: '摊牌 (Showdown)'
     };
     const SEAT_POSITIONS = [
-      { left: 50, top: 89 }, // 0: Bottom center (Self)
-      { left: 16, top: 77 }, // 1: Bottom left
-      { left: 8,  top: 47 }, // 2: Mid left
-      { left: 22, top: 15 }, // 3: Top left
-      { left: 50, top: 9  }, // 4: Top center
-      { left: 78, top: 15 }, // 5: Top right
-      { left: 92, top: 47 }, // 6: Mid right
-      { left: 84, top: 77 }  // 7: Bottom right
+      { left: 50, top: 89 },
+      { left: 16, top: 77 },
+      { left: 8,  top: 47 },
+      { left: 22, top: 15 },
+      { left: 50, top: 9  },
+      { left: 78, top: 15 },
+      { left: 92, top: 47 },
+      { left: 84, top: 77 }
     ];
     const PEER_PREFIX = 'txholdem-tourney-';
+    const STORAGE_KEY = 'txholdem_last_session_v2';
 
     function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
+    function fmtAmount(chips) {
+      if (state.displayInBB) {
+        const bbs = chips / Math.max(1, state.bb);
+        return `${bbs >= 100 ? Math.round(bbs) : Number(bbs.toFixed(1))} BB`;
+      }
+      return fmtNum(chips);
+    }
+    function fmtCardText(c) { return c ? `${RANK_LABELS[c.rank]}${c.suit}` : '🂠'; }
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
 
     function copyTextSafe(text) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -551,6 +780,19 @@
       ta.select();
       try { document.execCommand('copy'); } catch (e) {}
       ta.remove();
+    }
+
+    function saveSession(roomCode, name) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ roomCode, name, ts: Date.now() })); } catch (e) {}
+    }
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (Date.now() - data.ts > 6 * 3600 * 1000) return null;
+        return data;
+      } catch (e) { return null; }
     }
 
     function createDeck() {
@@ -621,6 +863,65 @@
       return best;
     }
 
+    // Pro Hand Strength Meter (0-99% + Tier Label)
+    function computeHandStrength(holeCards, community) {
+      const validHole = (holeCards || []).filter(Boolean);
+      if (validHole.length !== 2) return null;
+      const comm = (community || []).filter(Boolean);
+
+      if (comm.length === 0) {
+        // Chen Formula based pre-flop strength (0-99%)
+        const [c1, c2] = validHole;
+        const hi = Math.max(c1.rank, c2.rank);
+        const lo = Math.min(c1.rank, c2.rank);
+        const suited = c1.suit === c2.suit;
+        const pair = hi === lo;
+        const baseMap = { 14: 10, 13: 8, 12: 7, 11: 6, 10: 5, 9: 4.5, 8: 4, 7: 3.5, 6: 3, 5: 2.5, 4: 2, 3: 1.5, 2: 1 };
+        let pts = baseMap[hi];
+        if (pair) pts = Math.max(5, pts * 2);
+        if (suited) pts += 2;
+        const gap = hi - lo - 1;
+        if (!pair) {
+          if (gap === 1) pts -= 1;
+          else if (gap === 2) pts -= 2;
+          else if (gap === 3) pts -= 4;
+          else if (gap >= 4) pts -= 5;
+          if (gap <= 1 && hi < 12) pts += 1;
+        }
+        const pct = Math.max(15, Math.min(98, Math.round(((pts + 3) / 23) * 100)));
+        const ev = evaluateBestHand(validHole);
+        return { name: ev.name, pct, tier: strengthTier(pct) };
+      }
+
+      const ev = evaluateBestHand([...validHole, ...comm]);
+      if (!ev) return null;
+      const baseByCat = [22, 46, 67, 77, 83, 88, 93, 97, 99, 99];
+      let pct = baseByCat[ev.cat];
+      // Add draw bonus on flop/turn if high card or pair
+      if (comm.length < 5 && ev.cat <= 1) {
+        const all = [...validHole, ...comm];
+        const suitCnt = {};
+        for (const c of all) suitCnt[c.suit] = (suitCnt[c.suit] || 0) + 1;
+        const hasFlushDraw = Object.values(suitCnt).some(v => v === 4);
+        if (hasFlushDraw) pct = Math.min(78, pct + 14);
+      }
+      // Adjust pair strength by rank
+      if (ev.cat === 1) {
+        const boardMax = Math.max(...comm.map(c => c.rank));
+        if (validHole[0].rank > boardMax && validHole[1].rank > boardMax) pct += 12;
+        else if (validHole.some(c => c.rank === boardMax)) pct += 7;
+      }
+      pct = Math.max(12, Math.min(99, pct));
+      return { name: ev.name, pct, tier: strengthTier(pct) };
+    }
+
+    function strengthTier(pct) {
+      if (pct >= 82) return { label: '极强', color: 'bg-amber-400', text: 'text-amber-300' };
+      if (pct >= 62) return { label: '强牌', color: 'bg-emerald-400', text: 'text-emerald-300' };
+      if (pct >= 42) return { label: '中等', color: 'bg-sky-400', text: 'text-sky-300' };
+      return { label: '偏弱', color: 'bg-rose-400', text: 'text-rose-300' };
+    }
+
     // ===================== NETWORK (P2P HOST-AS-SERVER via PeerJS) =====================
     const net = {
       role: null, // 'host' | 'guest' | null
@@ -628,15 +929,19 @@
       roomCode: '',
       myPeerId: '',
       myPlayerIdx: 0,
-      hostConn: null,        // Guest -> Host connection
-      guestConns: new Map(), // Host -> Map<peerId, DataConnection>
-      lobbyPlayers: []       // [{ peerId, name, isHost, isAI }]
+      hostConn: null,
+      guestConns: new Map(),
+      spectatorConns: new Map(),
+      myName: '',
+      lobbyPlayers: []
     };
 
     function resetNetwork() {
       if (net.hostConn) { try { net.hostConn.close(); } catch (e) {} net.hostConn = null; }
       for (const c of net.guestConns.values()) { try { c.close(); } catch (e) {} }
       net.guestConns.clear();
+      for (const sObj of net.spectatorConns.values()) { try { sObj.conn.close(); } catch (e) {} }
+      net.spectatorConns.clear();
       if (net.peer) { try { net.peer.destroy(); } catch (e) {} net.peer = null; }
       net.role = null;
       net.roomCode = '';
@@ -654,24 +959,28 @@
 
     // ===================== GAME STATE =====================
     const INITIAL_CHIPS = 10000;
-    const INITIAL_SB = 5;
-    const INITIAL_BB = 10;
+    const INITIAL_SB = 50;
+    const INITIAL_BB = 100;
     const BLIND_INTERVAL_SEC = 300; // 5 minutes
-    const BLIND_MULTIPLIER = 5;
+    const BLIND_MULTIPLIER = 2;
+    const TURN_TIME_LIMIT = 60; // 60 seconds per action
 
     const state = {
       mode: 'online', // 'online' | 'ai' | 'pnp'
+      displayInBB: false,
       playerCount: 8,
       players: [],
       eliminationOrder: [],
       deck: [],
       community: [],
+      community2: [], // Second board when Run It Twice is chosen
       phase: 'preflop',
       handNumber: 0,
       dealerIdx: -1,
       sbIdx: -1,
       bbIdx: -1,
       turnIdx: -1,
+      turnSecondsLeft: TURN_TIME_LIMIT,
       currentBet: 0,
       minRaise: INITIAL_BB,
       blindLevel: 1,
@@ -687,7 +996,14 @@
       winningCardIds: new Set(),
       tableMessage: '',
       privacyLocked: false,
-      privacyTargetIdx: -1
+      privacyTargetIdx: -1,
+      // New Pro Features State
+      runItPrompt: { active: false, voters: [], votes: {}, secondsLeft: 15 },
+      showCardOffer: { active: false, winnerId: -1, decided: false },
+      chatMessages: [],
+      unreadChat: false,
+      currentHandLog: null,
+      handHistory: []
     };
 
     // ===================== DOM REFERENCES =====================
@@ -697,6 +1013,11 @@
       headerStatus: document.getElementById('header-status'),
       hdrRoomPill: document.getElementById('hdr-room-pill'),
       hdrRoomCode: document.getElementById('hdr-room-code'),
+      btnUnitToggle: document.getElementById('btn-unit-toggle'),
+      btnStats: document.getElementById('btn-stats'),
+      btnHistory: document.getElementById('btn-history'),
+      btnChat: document.getElementById('btn-chat'),
+      chatUnreadDot: document.getElementById('chat-unread-dot'),
       btnBackLobby: document.getElementById('btn-back-lobby'),
       hdrLevel: document.getElementById('hdr-level'),
       hdrBlinds: document.getElementById('hdr-blinds'),
@@ -708,6 +1029,9 @@
       modePnp: document.getElementById('mode-pnp'),
       panelOnline: document.getElementById('panel-online'),
       panelLocal: document.getElementById('panel-local'),
+      reconnectBanner: document.getElementById('reconnect-banner'),
+      reconnectText: document.getElementById('reconnect-text'),
+      btnQuickReconnect: document.getElementById('btn-quick-reconnect'),
       onlineSetupBox: document.getElementById('online-setup-box'),
       onlineWaitingBox: document.getElementById('online-waiting-box'),
       onlineStatusBar: document.getElementById('online-status-bar'),
@@ -732,14 +1056,27 @@
       playerInputs: document.getElementById('player-inputs'),
       btnStartGame: document.getElementById('btn-start-game'),
       seatsLayer: document.getElementById('seats-layer'),
+      propsFxLayer: document.getElementById('props-fx-layer'),
+      spectatorBar: document.getElementById('spectator-bar'),
+      propModal: document.getElementById('prop-modal'),
+      propTargetTitle: document.getElementById('prop-target-title'),
       communityCards: document.getElementById('community-cards'),
+      communityCards2: document.getElementById('community-cards-2'),
+      board1Label: document.getElementById('board1-label'),
+      board2Row: document.getElementById('board2-row'),
       potAmount: document.getElementById('pot-amount'),
       sidePotsDisplay: document.getElementById('side-pots-display'),
       phaseBadge: document.getElementById('phase-badge'),
       handNumBadge: document.getElementById('hand-num-badge'),
       tableMessage: document.getElementById('table-message'),
+      showCardsBar: document.getElementById('show-cards-bar'),
       turnIndicator: document.getElementById('turn-indicator'),
-      handStrengthHint: document.getElementById('hand-strength-hint'),
+      turnTimerPill: document.getElementById('turn-timer-pill'),
+      shotClockFill: document.getElementById('shot-clock-fill'),
+      handStrengthBox: document.getElementById('hand-strength-hint'),
+      handStrengthName: document.getElementById('hand-strength-name'),
+      handStrengthBar: document.getElementById('hand-strength-bar'),
+      handStrengthTier: document.getElementById('hand-strength-tier'),
       btnNextHand: document.getElementById('btn-next-hand'),
       nextBlindPreview: document.getElementById('next-blind-preview'),
       raiseSlider: document.getElementById('raise-slider'),
@@ -748,6 +1085,20 @@
       btnCheckCall: document.getElementById('btn-check-call'),
       btnRaise: document.getElementById('btn-raise'),
       btnAllin: document.getElementById('btn-allin'),
+      runitModal: document.getElementById('runit-modal'),
+      runitTimer: document.getElementById('runit-timer'),
+      runitVoteStatus: document.getElementById('runit-vote-status'),
+      runitButtons: document.getElementById('runit-buttons'),
+      btnRunOnce: document.getElementById('btn-run-once'),
+      btnRunTwice: document.getElementById('btn-run-twice'),
+      chatModal: document.getElementById('chat-modal'),
+      chatMessages: document.getElementById('chat-messages'),
+      chatInput: document.getElementById('chat-input'),
+      historyModal: document.getElementById('history-modal'),
+      historyList: document.getElementById('history-list'),
+      statsModal: document.getElementById('stats-modal'),
+      statsSummaryLine: document.getElementById('stats-summary-line'),
+      statsTableBody: document.getElementById('stats-table-body'),
       privacyModal: document.getElementById('privacy-modal'),
       privacyPlayerName: document.getElementById('privacy-player-name'),
       btnRevealHand: document.getElementById('btn-reveal-hand'),
@@ -766,7 +1117,8 @@
       const colors = {
         amber: 'bg-amber-500/95 text-slate-950 border-amber-300',
         emerald: 'bg-emerald-500/95 text-slate-950 border-emerald-300',
-        rose: 'bg-rose-600/95 text-white border-rose-400'
+        rose: 'bg-rose-600/95 text-white border-rose-400',
+        sky: 'bg-sky-600/95 text-white border-sky-400'
       };
       const div = document.createElement('div');
       div.className = `px-4 py-2 rounded-xl border font-bold text-xs sm:text-sm shadow-xl transition-all duration-300 ${colors[tone] || colors.amber}`;
@@ -791,10 +1143,222 @@
       el.onlineStatusBar.classList.remove('hidden');
     }
 
+    // ===================== CHAT SYSTEM =====================
+    function appendChatMessage(sender, text) {
+      const now = new Date();
+      const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const msg = { sender, text: String(text).slice(0, 80), time };
+      state.chatMessages.push(msg);
+      if (state.chatMessages.length > 60) state.chatMessages.shift();
+      renderChatMessages();
+      SoundFX.chat();
+      if (el.chatModal.classList.contains('hidden')) {
+        state.unreadChat = true;
+        el.chatUnreadDot.classList.remove('hidden');
+        showToast(`💬 ${msg.sender}: ${msg.text}`, 'sky');
+      }
+    }
+
+    function sendChatText(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return;
+      if (state.mode === 'online' && net.role === 'guest') {
+        if (net.hostConn && net.hostConn.open) {
+          net.hostConn.send({ type: 'chat', text });
+        }
+        return;
+      }
+      const myPlayer = state.players[state.mode === 'online' ? 0 : (state.mode === 'pnp' ? Math.max(0, state.turnIdx) : 0)];
+      const sender = myPlayer ? myPlayer.name : (net.myName || '玩家');
+      appendChatMessage(sender, text);
+      if (state.mode === 'online' && net.role === 'host') {
+        hostSendAll({ type: 'chatMsg', sender, text });
+      }
+    }
+
+    function renderChatMessages() {
+      if (state.chatMessages.length === 0) {
+        el.chatMessages.innerHTML = `<div class="text-center text-slate-500 py-8">暂无聊天消息，发句快捷语活跃气氛吧！</div>`;
+        return;
+      }
+      el.chatMessages.innerHTML = state.chatMessages.map(m => `
+        <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
+            <span class="font-bold text-amber-300">${escapeHtml(m.sender)}</span>
+            <span>${m.time}</span>
+          </div>
+          <div class="text-slate-100 break-words">${escapeHtml(m.text)}</div>
+        </div>
+      `).join('');
+      el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    }
+
+    // ===================== INTERACTIVE PROPS SYSTEM =====================
+    const PROPS_CATALOG = {
+      tomato: { emoji: '🍅', burst: '💦', verb: '砸了番茄', sfx: 'splat' },
+      egg:    { emoji: '🥚', burst: '🍳', verb: '扔了鸡蛋', sfx: 'splat' },
+      rose:   { emoji: '🌹', burst: '✨', verb: '送了玫瑰', sfx: 'cheer' },
+      beer:   { emoji: '🍺', burst: '🍻', verb: '碰了杯',   sfx: 'cheer' },
+      bomb:   { emoji: '💣', burst: '💥', verb: '丢了炸弹', sfx: 'boom' },
+      rocket: { emoji: '🚀', burst: '🔥', verb: '刷了火箭', sfx: 'boom' }
+    };
+    let pendingPropTargetIdx = -1;
+
+    function openPropPicker(targetIdx) {
+      const target = state.players[targetIdx];
+      if (!target) return;
+      pendingPropTargetIdx = targetIdx;
+      el.propTargetTitle.textContent = `🎯 向 ${target.name} 丢道具`;
+      el.propModal.classList.remove('hidden');
+    }
+
+    function sendThrowProp(toIdx, propId) {
+      el.propModal.classList.add('hidden');
+      if (!PROPS_CATALOG[propId] || !state.players[toIdx]) return;
+      if (state.mode === 'online' && net.role === 'guest') {
+        if (net.hostConn && net.hostConn.open) {
+          net.hostConn.send({ type: 'throwProp', toIdx, propId });
+        }
+        return;
+      }
+      const fromIdx = state.mode === 'online' ? 0 : (state.mode === 'ai' ? 0 : Math.max(0, state.turnIdx));
+      const fromName = state.players[fromIdx]?.name || '观众';
+      const toName = state.players[toIdx].name;
+      playPropAnimation(fromIdx, fromName, toIdx, toName, propId);
+      if (state.mode === 'online' && net.role === 'host') {
+        hostSendAll({ type: 'throwProp', fromIdx, fromName, toIdx, toName, propId });
+      }
+    }
+
+    function getVisualSeatPercent(playerIdx) {
+      if (playerIdx < 0 || !state.players[playerIdx]) return { left: 50, top: 94 };
+      const n = state.players.length;
+      const seatMap = getSeatMapping(n);
+      const anchorIdx = state.mode === 'online' ? Math.max(0, net.myPlayerIdx) : 0;
+      const relIdx = (playerIdx - anchorIdx + n) % n;
+      return SEAT_POSITIONS[seatMap[relIdx]] || { left: 50, top: 50 };
+    }
+
+    function playPropAnimation(fromIdx, fromName, toIdx, toName, propId) {
+      const prop = PROPS_CATALOG[propId];
+      if (!prop || !el.propsFxLayer) return;
+      const startPos = getVisualSeatPercent(fromIdx);
+      const endPos = getVisualSeatPercent(toIdx);
+
+      const fly = document.createElement('div');
+      fly.textContent = prop.emoji;
+      fly.className = 'absolute text-3xl sm:text-4xl pointer-events-none select-none drop-shadow-lg';
+      fly.style.left = `${startPos.left}%`;
+      fly.style.top = `${startPos.top}%`;
+      fly.style.transform = 'translate(-50%, -50%) scale(0.9)';
+      fly.style.transition = 'left 0.52s cubic-bezier(0.25, 0.8, 0.25, 1), top 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.15), transform 0.52s ease';
+      el.propsFxLayer.appendChild(fly);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          fly.style.left = `${endPos.left}%`;
+          fly.style.top = `${endPos.top}%`;
+          fly.style.transform = 'translate(-50%, -50%) scale(1.25) rotate(340deg)';
+        });
+      });
+
+      setTimeout(() => {
+        fly.remove();
+        SoundFX.play(prop.sfx);
+
+        const burst = document.createElement('div');
+        burst.textContent = prop.burst;
+        burst.className = 'absolute text-4xl sm:text-5xl pointer-events-none prop-burst';
+        burst.style.left = `${endPos.left}%`;
+        burst.style.top = `${endPos.top}%`;
+        el.propsFxLayer.appendChild(burst);
+        setTimeout(() => burst.remove(), 800);
+
+        const targetSeat = el.seatsLayer.querySelector(`[data-seat-idx="${toIdx}"]`);
+        if (targetSeat) {
+          targetSeat.classList.remove('animate-shake');
+          void targetSeat.offsetWidth;
+          targetSeat.classList.add('animate-shake');
+        }
+        showToast(`${prop.emoji} ${fromName} 向 ${toName} ${prop.verb}！`, propId === 'rose' || propId === 'beer' ? 'emerald' : 'amber');
+      }, 530);
+    }
+
+    function hostSendAll(payload) {
+      if (net.role !== 'host') return;
+      for (const c of net.guestConns.values()) if (c.open) c.send(payload);
+      for (const sObj of net.spectatorConns.values()) if (sObj.conn.open) sObj.conn.send(payload);
+    }
+
+    // ===================== HAND HISTORY & PRO STATS =====================
+    function logHandAction(text) {
+      if (!state.currentHandLog) return;
+      state.currentHandLog.events.push(text);
+    }
+
+    function finalizeHandLog(summaryText) {
+      if (!state.currentHandLog) return;
+      state.currentHandLog.community = state.community.map(fmtCardText);
+      state.currentHandLog.community2 = state.community2.map(fmtCardText);
+      state.currentHandLog.summary = summaryText;
+      state.currentHandLog.pot = totalPot();
+      state.handHistory.unshift(state.currentHandLog);
+      if (state.handHistory.length > 10) state.handHistory.pop();
+      state.currentHandLog = null;
+    }
+
+    function renderHandHistoryModal() {
+      if (state.handHistory.length === 0) {
+        el.historyList.innerHTML = `<div class="text-center text-slate-500 py-8">暂无已完成的对局记录，完成一手牌后即可查看。</div>`;
+        return;
+      }
+      el.historyList.innerHTML = state.handHistory.map((h, i) => `
+        <div class="bg-slate-950/80 border ${i === 0 ? 'border-amber-500/40' : 'border-slate-800'} rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold ${i === 0 ? 'text-amber-300' : 'text-slate-200'}">第 ${h.handNumber} 手 ${i === 0 ? '(上一手)' : ''}</span>
+            <span class="text-[11px] text-slate-400">盲注 ${fmtNum(h.sb)}/${fmtNum(h.bb)} · 底池 ${fmtNum(h.pot)}</span>
+          </div>
+          ${h.community.length ? `<div class="text-[11px] text-emerald-300">公共牌${h.community2.length ? ' (1st)' : ''}: <span class="font-mono font-bold text-white">${h.community.join(' ')}</span></div>` : ''}
+          ${h.community2.length ? `<div class="text-[11px] text-sky-300">公共牌 (2nd): <span class="font-mono font-bold text-white">${h.community2.join(' ')}</span></div>` : ''}
+          <div class="text-[11px] text-slate-400 leading-relaxed">${h.events.map(e => escapeHtml(e)).join(' → ')}</div>
+          <div class="text-[11px] font-bold text-amber-300 pt-1 border-t border-slate-800/80">结果: ${escapeHtml(h.summary)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderStatsModal() {
+      const alive = alivePlayers();
+      const totalChips = state.players.reduce((s, p) => s + p.chips, 0);
+      const avgStack = alive.length ? Math.round(totalChips / alive.length) : 0;
+      el.statsSummaryLine.textContent = `在场 ${alive.length}/${state.players.length} 人 · 均码: ${fmtNum(avgStack)} (${(avgStack / Math.max(1, state.bb)).toFixed(1)} BB)`;
+
+      const sorted = [...state.players].sort((a, b) => b.chips - a.chips);
+      el.statsTableBody.innerHTML = sorted.map((p, idx) => {
+        const st = p.stats || { hands: 0, vpip: 0, pfr: 0, wins: 0, showdowns: 0, sdWins: 0 };
+        const pct = (num, den) => den > 0 ? `${Math.round((num / den) * 100)}%` : '-';
+        const bbs = (p.chips / Math.max(1, state.bb)).toFixed(1);
+        return `
+          <tr class="${p.eliminated ? 'opacity-45' : ''}">
+            <td class="px-3 py-2 font-bold">
+              <span class="text-amber-400 mr-1">#${idx + 1}</span>
+              ${escapeHtml(p.name)}
+              ${p.disconnected ? '<span class="text-[10px] text-rose-400 ml-1">(断线)</span>' : ''}
+            </td>
+            <td class="px-3 py-2 font-mono text-amber-300">${fmtNum(p.chips)} <span class="text-slate-400 text-[10px]">(${bbs} BB)</span></td>
+            <td class="px-3 py-2 font-mono">${st.hands}</td>
+            <td class="px-3 py-2 font-mono text-sky-300">${pct(st.vpip, st.hands)}</td>
+            <td class="px-3 py-2 font-mono text-purple-300">${pct(st.pfr, st.hands)}</td>
+            <td class="px-3 py-2 font-mono text-emerald-300">${pct(st.wins, st.hands)}</td>
+            <td class="px-3 py-2 font-mono text-amber-200">${pct(st.sdWins, st.showdowns)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     // ===================== HOST-AS-SERVER P2P LOGIC =====================
     function createHostRoom() {
       if (typeof Peer === 'undefined') {
-        setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面，或切换至同屏/人机模式。', 'rose');
+        setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
         return;
       }
       resetNetwork();
@@ -836,13 +1400,13 @@
       }
     }
 
-    function joinHostRoom() {
+    function joinHostRoom(overrideCode = null, overrideName = null) {
       if (typeof Peer === 'undefined') {
         setOnlineStatus('联机组件未能加载，请检查网络连接后刷新页面。', 'rose');
         return;
       }
-      const code = el.joinRoomInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const guestName = el.guestNameInput.value.trim() || `玩家${Math.floor(100 + Math.random() * 899)}`;
+      const code = (overrideCode || el.joinRoomInput.value).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const guestName = (overrideName || el.guestNameInput.value).trim() || `玩家${Math.floor(100 + Math.random() * 899)}`;
       if (!code || code.length < 4) {
         setOnlineStatus('请输入正确的房间号（由房主提供）。', 'rose');
         return;
@@ -872,6 +1436,8 @@
 
           conn.on('open', () => {
             clearTimeout(connectTimeout);
+            net.myName = guestName;
+            saveSession(code, guestName);
             conn.send({ type: 'join', name: guestName });
           });
 
@@ -879,14 +1445,15 @@
 
           conn.on('close', () => {
             el.btnJoinRoom.disabled = false;
-            showToast('与房主主机的连接已断开', 'rose');
+            showToast('与房主主机的连接已断开，可在大厅用原昵称重连', 'rose');
             if (!el.gameView.classList.contains('hidden')) {
               returnToLobby();
-              setOnlineStatus('房主主机已断开连接，本局已终止。', 'rose');
+              setOnlineStatus('连接已断开。若房主仍在线，可点上方「一键重连」回到原座位！', 'amber');
+              checkReconnectBanner();
             } else {
               el.onlineWaitingBox.classList.add('hidden');
               el.onlineSetupBox.classList.remove('hidden');
-              setOnlineStatus('房主已解散房间或断开连接。', 'rose');
+              setOnlineStatus('房主已解散房间或连接断开。', 'rose');
             }
           });
 
@@ -912,16 +1479,39 @@
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'join') {
+        const cleanName = String(msg.name || '').trim().slice(0, 10) || `玩家${net.lobbyPlayers.length + 1}`;
+
+        // Reconnect Mid-Game Check (Active, Eliminated, or New Spectator!)
         if (!el.gameView.classList.contains('hidden')) {
-          conn.send({ type: 'rejected', reason: '该房间锦标赛已经开始，无法中途加入。' });
+          const seat = state.players.find(p => p.name === cleanName && !p.isAI && (p.disconnected || p.eliminated));
+          if (seat) {
+            seat.peerId = conn.peer;
+            seat.disconnected = false;
+            if (!seat.eliminated) seat.lastAction = '已重连';
+            net.guestConns.set(conn.peer, conn);
+            hostBroadcastToast(seat.eliminated ? `👁 ${seat.name} 重连回到牌桌观战！` : `🎉 ${seat.name} 已断线重连回到原座位！`, 'emerald');
+            conn.send({ type: 'syncExtras', chatMessages: state.chatMessages, handHistory: state.handHistory });
+            broadcastGameState();
+            renderAll();
+            return;
+          }
+          // Allow anyone else joining mid-game to enter as a Spectator!
+          net.spectatorConns.set(conn.peer, { conn, name: cleanName });
+          hostBroadcastToast(`👁 ${cleanName} 进入牌桌观战！`, 'sky');
+          conn.send({ type: 'syncExtras', chatMessages: state.chatMessages, handHistory: state.handHistory });
+          broadcastGameState();
           return;
         }
+
         if (net.lobbyPlayers.length >= 8) {
           conn.send({ type: 'rejected', reason: '房间已满（最多支持 8 人）。' });
           return;
         }
+        if (net.lobbyPlayers.some(p => p.name === cleanName)) {
+          conn.send({ type: 'rejected', reason: `昵称「${cleanName}」已被占用，请换一个昵称。` });
+          return;
+        }
         net.guestConns.set(conn.peer, conn);
-        const cleanName = String(msg.name || '').trim().slice(0, 10) || `玩家${net.lobbyPlayers.length + 1}`;
         net.lobbyPlayers.push({ peerId: conn.peer, name: cleanName, isHost: false, isAI: false });
         renderWaitingRoom();
         broadcastLobbyState();
@@ -931,14 +1521,39 @@
         const idx = state.players.findIndex(p => p.peerId === conn.peer);
         if (idx === -1 || idx !== state.turnIdx) return;
         performAction(idx, msg.actionType, msg.amount);
+      } else if (msg.type === 'chat') {
+        const p = state.players.find(pl => pl.peerId === conn.peer)
+          || net.lobbyPlayers.find(pl => pl.peerId === conn.peer)
+          || net.spectatorConns.get(conn.peer);
+        if (!p) return;
+        const cleanText = String(msg.text || '').slice(0, 80);
+        appendChatMessage(p.name, cleanText);
+        hostSendAll({ type: 'chatMsg', sender: p.name, text: cleanText });
+      } else if (msg.type === 'throwProp') {
+        if (!PROPS_CATALOG[msg.propId] || !state.players[msg.toIdx]) return;
+        const fromIdx = state.players.findIndex(pl => pl.peerId === conn.peer);
+        const spec = net.spectatorConns.get(conn.peer);
+        const fromName = fromIdx >= 0 ? state.players[fromIdx].name : (spec ? spec.name : '观众');
+        const toName = state.players[msg.toIdx].name;
+        playPropAnimation(fromIdx, fromName, msg.toIdx, toName, msg.propId);
+        hostSendAll({ type: 'throwProp', fromIdx, fromName, toIdx: msg.toIdx, toName, propId: msg.propId });
+      } else if (msg.type === 'runItVote') {
+        const idx = state.players.findIndex(p => p.peerId === conn.peer);
+        if (idx !== -1) submitRunItVote(idx, msg.choice);
+      } else if (msg.type === 'showCards') {
+        const idx = state.players.findIndex(p => p.peerId === conn.peer);
+        if (idx !== -1) applyShowCardsChoice(idx, msg.indices);
       }
     }
 
     function handleGuestDisconnect(peerId) {
       if (net.role !== 'host') return;
       net.guestConns.delete(peerId);
+      if (net.spectatorConns.has(peerId)) {
+        net.spectatorConns.delete(peerId);
+        return;
+      }
 
-      // If still in waiting room
       if (el.gameView.classList.contains('hidden')) {
         const idx = net.lobbyPlayers.findIndex(p => p.peerId === peerId);
         if (idx > 0) {
@@ -950,17 +1565,16 @@
         return;
       }
 
-      // If in active game
+      // Mid-game disconnect: preserve seat & chips for reconnection!
       const pIdx = state.players.findIndex(p => p.peerId === peerId);
       if (pIdx !== -1 && !state.players[pIdx].eliminated) {
         const p = state.players[pIdx];
         p.disconnected = true;
-        p.lastAction = '已断线';
-        hostBroadcastToast(`${p.name} 已断开连接，系统将自动为其弃牌`, 'rose');
+        p.lastAction = '已断线(保留座位)';
+        hostBroadcastToast(`${p.name} 暂时断线，已保留原座位与筹码（可用原昵称重连）`, 'amber');
         if (!state.handOver && state.turnIdx === pIdx) {
           performAction(pIdx, 'fold');
         } else {
-          p.folded = true;
           broadcastGameState();
           renderAll();
         }
@@ -970,52 +1584,59 @@
     function broadcastLobbyState() {
       if (net.role !== 'host') return;
       const payload = { type: 'lobbyState', roomCode: net.roomCode, players: net.lobbyPlayers };
-      for (const conn of net.guestConns.values()) {
-        if (conn.open) conn.send(payload);
-      }
+      hostSendAll(payload);
     }
 
     function hostBroadcastToast(msg, tone = 'amber') {
       showToast(msg, tone);
-      if (net.role === 'host') {
-        for (const conn of net.guestConns.values()) {
-          if (conn.open) conn.send({ type: 'toast', msg, tone });
-        }
-      }
+      if (net.role === 'host') hostSendAll({ type: 'toast', msg, tone });
     }
 
     function hostBroadcastSfx(sound) {
       SoundFX.play(sound);
-      if (net.role === 'host') {
-        for (const conn of net.guestConns.values()) {
-          if (conn.open) conn.send({ type: 'sfx', sound });
-        }
-      }
+      if (net.role === 'host') hostSendAll({ type: 'sfx', sound });
     }
 
     function broadcastGameState() {
       if (state.mode !== 'online' || net.role !== 'host') return;
       const showAll = state.phase === 'showdown' && state.players.filter(p => !p.eliminated && !p.folded).length > 1;
-      const pots = computeSidePots();
+      const runoutReveal = state.runItPrompt.active || state.community2.length > 0;
 
+      const recipients = [];
       for (const [peerId, conn] of net.guestConns.entries()) {
-        if (!conn.open) continue;
-        const myIdx = state.players.findIndex(p => p.peerId === peerId);
-        const sanitizedPlayers = state.players.map((p, idx) => ({
-          id: p.id,
-          name: p.name,
-          isHost: p.isHost,
-          isAI: p.isAI,
-          chips: p.chips,
-          bet: p.bet,
-          totalContributed: p.totalContributed,
-          folded: p.folded,
-          allIn: p.allIn,
-          eliminated: p.eliminated,
-          disconnected: p.disconnected,
-          lastAction: p.lastAction,
-          cards: (idx === myIdx || (showAll && !p.folded && !p.eliminated)) ? p.cards : p.cards.map(() => null)
-        }));
+        if (conn.open) recipients.push({ conn, myIdx: state.players.findIndex(p => p.peerId === peerId) });
+      }
+      for (const sObj of net.spectatorConns.values()) {
+        if (sObj.conn.open) recipients.push({ conn: sObj.conn, myIdx: -1 });
+      }
+
+      for (const { conn, myIdx } of recipients) {
+        const sanitizedPlayers = state.players.map((p, idx) => {
+          const rev = p.revealedCardIndices || [];
+          const cards = p.cards.map((c, ci) => {
+            if (idx === myIdx) return c;
+            if ((showAll || runoutReveal) && !p.folded && !p.eliminated) return c;
+            if (rev.includes(ci)) return c;
+            return null;
+          });
+          return {
+            id: p.id,
+            name: p.name,
+            isHost: p.isHost,
+            isAI: p.isAI,
+            chips: p.chips,
+            bet: p.bet,
+            totalContributed: p.totalContributed,
+            folded: p.folded,
+            allIn: p.allIn,
+            eliminated: p.eliminated,
+            disconnected: p.disconnected,
+            lastAction: p.lastAction,
+            revealedCardIndices: rev,
+            stats: p.stats,
+            cards
+          };
+        });
 
         conn.send({
           type: 'gameState',
@@ -1027,6 +1648,7 @@
           sbIdx: state.sbIdx,
           bbIdx: state.bbIdx,
           turnIdx: state.turnIdx,
+          turnSecondsLeft: state.turnSecondsLeft,
           currentBet: state.currentBet,
           minRaise: state.minRaise,
           blindLevel: state.blindLevel,
@@ -1034,12 +1656,15 @@
           bb: state.bb,
           blindSecondsLeft: state.blindSecondsLeft,
           community: state.community,
+          community2: state.community2,
           handOver: state.handOver,
           tournamentOver: state.tournamentOver,
           winnerIds: state.winnerIds,
           winningCardIds: [...state.winningCardIds],
           tableMessage: state.tableMessage,
-          pots,
+          runItPrompt: state.runItPrompt,
+          showCardOffer: state.showCardOffer,
+          handHistory: state.handHistory,
           players: sanitizedPlayers
         });
       }
@@ -1055,9 +1680,7 @@
         bb: state.bb,
         standings: standings.map(p => ({ name: p.name, chips: p.chips }))
       };
-      for (const conn of net.guestConns.values()) {
-        if (conn.open) conn.send(payload);
-      }
+      for (const conn of net.guestConns.values()) if (conn.open) conn.send(payload);
     }
 
     function handleGuestReceive(msg) {
@@ -1077,12 +1700,26 @@
         showToast(msg.msg, msg.tone);
       } else if (msg.type === 'sfx') {
         SoundFX.play(msg.sound);
+      } else if (msg.type === 'chatMsg') {
+        appendChatMessage(msg.sender, msg.text);
+      } else if (msg.type === 'throwProp') {
+        playPropAnimation(msg.fromIdx, msg.fromName, msg.toIdx, msg.toName, msg.propId);
+      } else if (msg.type === 'syncExtras') {
+        state.chatMessages = msg.chatMessages || [];
+        state.handHistory = msg.handHistory || [];
+        renderChatMessages();
       } else if (msg.type === 'tick') {
         state.blindLevel = msg.blindLevel;
         state.sb = msg.sb;
         state.bb = msg.bb;
         state.blindSecondsLeft = msg.blindSecondsLeft;
+        state.turnSecondsLeft = msg.turnSecondsLeft;
+        if (msg.runItSecondsLeft !== undefined && state.runItPrompt.active) {
+          state.runItPrompt.secondsLeft = msg.runItSecondsLeft;
+          el.runitTimer.textContent = msg.runItSecondsLeft;
+        }
         updateHeaderStats();
+        updateTurnTimerUI();
       } else if (msg.type === 'gameState') {
         net.myPlayerIdx = msg.myIdx;
         state.phase = msg.phase;
@@ -1091,6 +1728,7 @@
         state.sbIdx = msg.sbIdx;
         state.bbIdx = msg.bbIdx;
         state.turnIdx = msg.turnIdx;
+        state.turnSecondsLeft = msg.turnSecondsLeft;
         state.currentBet = msg.currentBet;
         state.minRaise = msg.minRaise;
         state.blindLevel = msg.blindLevel;
@@ -1098,22 +1736,19 @@
         state.bb = msg.bb;
         state.blindSecondsLeft = msg.blindSecondsLeft;
         state.community = msg.community;
+        state.community2 = msg.community2 || [];
         state.handOver = msg.handOver;
         state.tournamentOver = msg.tournamentOver;
         state.winnerIds = msg.winnerIds;
         state.winningCardIds = new Set(msg.winningCardIds || []);
         state.tableMessage = msg.tableMessage;
+        state.runItPrompt = msg.runItPrompt || { active: false, voters: [], votes: {}, secondsLeft: 15 };
+        state.showCardOffer = msg.showCardOffer || { active: false, winnerId: -1, decided: false };
+        state.handHistory = msg.handHistory || state.handHistory;
         state.players = msg.players;
 
         if (!el.lobbyView.classList.contains('hidden')) {
-          el.lobbyView.classList.add('hidden');
-          el.gameView.classList.remove('hidden');
-          el.headerStatus.classList.remove('hidden');
-          el.headerStatus.classList.add('flex');
-          el.hdrRoomPill.classList.remove('hidden');
-          el.hdrRoomPill.classList.add('flex');
-          el.hdrRoomCode.textContent = `房号 ${net.roomCode}`;
-          el.btnBackLobby.classList.remove('hidden');
+          enterGameViewUI(true, `房号 ${net.roomCode}`);
         }
         el.btnNextHand.classList.add('hidden');
         renderAll();
@@ -1124,6 +1759,7 @@
 
     function showWaitingRoom() {
       el.onlineSetupBox.classList.add('hidden');
+      el.reconnectBanner.classList.add('hidden');
       el.onlineWaitingBox.classList.remove('hidden');
       el.waitRoomCode.textContent = net.roomCode;
       el.waitRoleLabel.textContent = net.role === 'host'
@@ -1146,7 +1782,7 @@
           const removeBtn = (net.role === 'host' && !p.isHost)
             ? `<button data-rm="${i}" class="rm-player-btn text-slate-500 hover:text-rose-400 font-bold ml-1" title="移除">✕</button>`
             : '';
-          card.innerHTML = `<span class="truncate font-semibold text-white">${badge} ${p.name}</span>${removeBtn}`;
+          card.innerHTML = `<span class="truncate font-semibold text-white">${badge} ${escapeHtml(p.name)}</span>${removeBtn}`;
         } else {
           card.className = 'px-2.5 py-2 rounded-lg bg-slate-950/50 border border-dashed border-slate-800 text-[11px] text-slate-600 text-center';
           card.textContent = `空位 ${i + 1}`;
@@ -1184,6 +1820,16 @@
     const DEFAULT_AI_NAMES = ['你 (玩家)', '高进', '周星驰', '陈刀仔', '阿星', '龙五', '大傻', '海棠'];
     const DEFAULT_PNP_NAMES = ['玩家 1', '玩家 2', '玩家 3', '玩家 4', '玩家 5', '玩家 6', '玩家 7', '玩家 8'];
 
+    function checkReconnectBanner() {
+      const saved = loadSession();
+      if (saved && saved.roomCode && saved.name && state.mode === 'online' && el.onlineWaitingBox.classList.contains('hidden')) {
+        el.reconnectText.textContent = `上次房间: ${saved.roomCode}（昵称: ${saved.name}），支持断线重连回原座位`;
+        el.reconnectBanner.classList.remove('hidden');
+      } else {
+        el.reconnectBanner.classList.add('hidden');
+      }
+    }
+
     function renderLobbyControls() {
       const activeCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow';
       const idleCls = 'py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
@@ -1194,7 +1840,10 @@
       el.panelOnline.classList.toggle('hidden', state.mode !== 'online');
       el.panelLocal.classList.toggle('hidden', state.mode === 'online');
 
-      if (state.mode === 'online') return;
+      if (state.mode === 'online') {
+        checkReconnectBanner();
+        return;
+      }
 
       el.lobbyCountLabel.textContent = `${state.playerCount} 人桌`;
       el.countButtons.innerHTML = '';
@@ -1218,7 +1867,7 @@
         const tag = state.mode === 'ai' ? (i === 0 ? '人类' : 'AI') : `座位 ${i + 1}`;
         wrap.innerHTML = `
           <span class="text-[10px] text-slate-400 font-medium">${tag}</span>
-          <input type="text" maxlength="10" value="${val.replace(/"/g, '&quot;')}"
+          <input type="text" maxlength="10" value="${escapeHtml(val)}"
             class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
         `;
         el.playerInputs.appendChild(wrap);
@@ -1245,9 +1894,40 @@
       }
     }
 
+    function enterGameViewUI(showRoomBadge = false, roomLabel = '') {
+      el.lobbyView.classList.add('hidden');
+      el.gameView.classList.remove('hidden');
+      el.headerStatus.classList.remove('hidden');
+      el.headerStatus.classList.add('flex');
+      el.btnUnitToggle.classList.remove('hidden');
+      el.btnStats.classList.remove('hidden');
+      el.btnHistory.classList.remove('hidden');
+      el.btnChat.classList.remove('hidden');
+      el.btnBackLobby.classList.remove('hidden');
+      el.championModal.classList.add('hidden');
+
+      if (showRoomBadge) {
+        el.hdrRoomPill.classList.remove('hidden');
+        el.hdrRoomPill.classList.add('flex');
+        el.hdrRoomCode.textContent = roomLabel;
+      } else {
+        el.hdrRoomPill.classList.add('hidden');
+        el.hdrRoomPill.classList.remove('flex');
+      }
+    }
+
     // ===================== TOURNAMENT LIFECYCLE =====================
+    function createEmptyStats() {
+      return { hands: 0, vpip: 0, pfr: 0, wins: 0, showdowns: 0, sdWins: 0 };
+    }
+
     function startTournament(fromOnlineHost = false) {
       clearAllTimers();
+      state.chatMessages = [];
+      state.handHistory = [];
+      state.unreadChat = false;
+      el.chatUnreadDot.classList.add('hidden');
+
       if (fromOnlineHost) {
         state.players = net.lobbyPlayers.map((lp, idx) => ({
           id: idx,
@@ -1264,7 +1944,11 @@
           eliminated: false,
           disconnected: false,
           acted: false,
-          lastAction: ''
+          lastAction: '',
+          revealedCardIndices: [],
+          stats: createEmptyStats(),
+          _vpipDone: false,
+          _pfrDone: false
         }));
         net.myPlayerIdx = 0;
       } else {
@@ -1284,7 +1968,11 @@
           eliminated: false,
           disconnected: false,
           acted: false,
-          lastAction: ''
+          lastAction: '',
+          revealedCardIndices: [],
+          stats: createEmptyStats(),
+          _vpipDone: false,
+          _pfrDone: false
         }));
       }
 
@@ -1297,24 +1985,11 @@
       state.blindSecondsLeft = BLIND_INTERVAL_SEC;
       state.tournamentOver = false;
       state.handOver = false;
+      state.runItPrompt = { active: false, voters: [], votes: {}, secondsLeft: 15 };
+      state.showCardOffer = { active: false, winnerId: -1, decided: false };
 
-      el.lobbyView.classList.add('hidden');
-      el.gameView.classList.remove('hidden');
-      el.headerStatus.classList.remove('hidden');
-      el.headerStatus.classList.add('flex');
-      el.btnBackLobby.classList.remove('hidden');
-      el.championModal.classList.add('hidden');
-
-      if (fromOnlineHost) {
-        el.hdrRoomPill.classList.remove('hidden');
-        el.hdrRoomPill.classList.add('flex');
-        el.hdrRoomCode.textContent = `主机 ${net.roomCode}`;
-      } else {
-        el.hdrRoomPill.classList.add('hidden');
-        el.hdrRoomPill.classList.remove('flex');
-      }
-
-      startBlindTimer();
+      enterGameViewUI(fromOnlineHost, `主机 ${net.roomCode}`);
+      startMasterTimer();
       startNewHand();
     }
 
@@ -1337,10 +2012,13 @@
       if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
     }
 
-    function startBlindTimer() {
+    // Master 1-second timer (Blind Level + 60s Shot Clock + Run-It-Twice Vote Clock)
+    function startMasterTimer() {
       if (state.blindTimerId) clearInterval(state.blindTimerId);
       state.blindTimerId = setInterval(() => {
         if (state.tournamentOver) return;
+
+        // 1. Blind Timer
         state.blindSecondsLeft--;
         if (state.blindSecondsLeft <= 0) {
           state.blindLevel++;
@@ -1348,18 +2026,49 @@
           state.bb *= BLIND_MULTIPLIER;
           state.blindSecondsLeft = BLIND_INTERVAL_SEC;
           hostBroadcastSfx('blindUp');
-          hostBroadcastToast(`盲注翻 5 倍！Level ${state.blindLevel}：${fmtNum(state.sb)} / ${fmtNum(state.bb)}（下一手生效）`, 'amber');
+          hostBroadcastToast(`盲注翻 2 倍！Level ${state.blindLevel}：${fmtNum(state.sb)} / ${fmtNum(state.bb)}（下一手生效）`, 'amber');
         }
+
+        // 2. Run It Twice Vote Countdown
+        if (state.runItPrompt.active) {
+          state.runItPrompt.secondsLeft--;
+          el.runitTimer.textContent = Math.max(0, state.runItPrompt.secondsLeft);
+          if (state.runItPrompt.secondsLeft <= 0) {
+            finalizeRunItDecision('once');
+          }
+        }
+
+        // 3. 60-Second Turn Shot Clock (Feature 5)
+        if (!state.handOver && !state.runItPrompt.active && !state.privacyLocked && state.turnIdx >= 0) {
+          const curP = state.players[state.turnIdx];
+          if (curP && !curP.isAI) {
+            state.turnSecondsLeft--;
+            if (state.turnSecondsLeft <= 5 && state.turnSecondsLeft > 0) {
+              hostBroadcastSfx('tick');
+            }
+            if (state.turnSecondsLeft <= 0) {
+              const toCall = Math.max(0, state.currentBet - curP.bet);
+              const autoAct = toCall === 0 ? 'check' : 'fold';
+              hostBroadcastToast(`⏱ ${curP.name} 思考超时（60秒），系统自动${autoAct === 'check' ? '过牌' : '弃牌'}`, 'rose');
+              performAction(state.turnIdx, autoAct);
+            }
+          }
+        }
+
         updateHeaderStats();
+        updateTurnTimerUI();
+
         if (state.mode === 'online' && net.role === 'host') {
           const tick = {
             type: 'tick',
             blindLevel: state.blindLevel,
             sb: state.sb,
             bb: state.bb,
-            blindSecondsLeft: state.blindSecondsLeft
+            blindSecondsLeft: state.blindSecondsLeft,
+            turnSecondsLeft: state.turnSecondsLeft,
+            runItSecondsLeft: state.runItPrompt.active ? state.runItPrompt.secondsLeft : undefined
           };
-          for (const c of net.guestConns.values()) if (c.open) c.send(tick);
+          hostSendAll(tick);
         }
       }, 1000);
     }
@@ -1385,15 +2094,15 @@
       return -1;
     }
 
-    // ===================== HAND ENGINE (RUNS ON HOST / LOCAL) =====================
+    // ===================== HAND ENGINE (HOST / LOCAL) =====================
     function startNewHand() {
       if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
       if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
 
       for (const p of state.players) {
-        if (!p.eliminated && (p.chips <= 0 || p.disconnected)) {
+        if (!p.eliminated && p.chips <= 0) {
           p.eliminated = true;
-          p.lastAction = p.disconnected ? '已断线淘汰' : '已淘汰';
+          p.lastAction = '已淘汰';
           state.eliminationOrder.push(p);
         }
       }
@@ -1410,9 +2119,14 @@
       state.winningCardIds = new Set();
       state.deck = createDeck();
       state.community = [];
+      state.community2 = [];
       state.phase = 'preflop';
       state.currentBet = 0;
       state.minRaise = state.bb;
+      state.turnSecondsLeft = TURN_TIME_LIMIT;
+      state.runItPrompt = { active: false, voters: [], votes: {}, secondsLeft: 15 };
+      state.showCardOffer = { active: false, winnerId: -1, decided: false };
+      state.currentHandLog = { handNumber: state.handNumber, sb: state.sb, bb: state.bb, events: [], community: [], community2: [], summary: '', pot: 0 };
 
       for (const p of state.players) {
         p.cards = [];
@@ -1421,7 +2135,11 @@
         p.folded = p.eliminated;
         p.allIn = false;
         p.acted = false;
-        p.lastAction = p.eliminated ? '已淘汰' : '';
+        p.revealedCardIndices = [];
+        p._vpipDone = false;
+        p._pfrDone = false;
+        p.lastAction = p.eliminated ? '已淘汰' : (p.disconnected ? '断线中' : '');
+        if (!p.eliminated) p.stats.hands++;
       }
 
       state.dealerIdx = state.dealerIdx === -1 ? alive[0].id : nextAliveIdx(state.dealerIdx);
@@ -1438,6 +2156,8 @@
 
       postChips(state.sbIdx, state.sb, '小盲');
       postChips(state.bbIdx, state.bb, '大盲');
+      logHandAction(`${state.players[state.sbIdx].name} 小盲 ${state.sb}`);
+      logHandAction(`${state.players[state.bbIdx].name} 大盲 ${state.bb}`);
       state.currentBet = Math.max(state.players[state.sbIdx].bet, state.players[state.bbIdx].bet, state.bb);
       state.minRaise = state.bb;
 
@@ -1518,20 +2238,31 @@
 
       if (type === 'fold') {
         p.folded = true; p.acted = true; p.lastAction = '弃牌';
+        logHandAction(`${p.name} 弃牌`);
         hostBroadcastSfx('fold');
       } else if (type === 'check') {
         p.acted = true; p.lastAction = '过牌';
+        logHandAction(`${p.name} 过牌`);
         hostBroadcastSfx('check');
       } else if (type === 'call') {
         const paid = postChips(idx, toCall);
         p.acted = true;
+        if (state.phase === 'preflop' && !p._vpipDone) { p._vpipDone = true; p.stats.vpip++; }
         p.lastAction = p.allIn ? `全下 ${fmtNum(p.bet)}` : `跟注 ${fmtNum(paid)}`;
+        logHandAction(`${p.name} ${p.lastAction}`);
         hostBroadcastSfx('chip');
       } else if (type === 'raise' || type === 'allin') {
         const maxPossible = p.bet + p.chips;
         const desired = type === 'allin' ? maxPossible : Math.min(maxPossible, Math.max(targetTotalBet, state.currentBet + state.minRaise));
+        const prevCurBet = state.currentBet;
         postChips(idx, desired - p.bet);
         p.acted = true;
+
+        if (state.phase === 'preflop') {
+          if (!p._vpipDone) { p._vpipDone = true; p.stats.vpip++; }
+          if (p.bet > prevCurBet && !p._pfrDone) { p._pfrDone = true; p.stats.pfr++; }
+        }
+
         if (p.bet > state.currentBet) {
           const raiseDelta = p.bet - state.currentBet;
           if (raiseDelta >= state.minRaise) state.minRaise = raiseDelta;
@@ -1541,6 +2272,7 @@
           }
         }
         p.lastAction = p.allIn ? `全下 ${fmtNum(p.bet)}` : `${toCall === 0 ? '下注' : '加注到'} ${fmtNum(p.bet)}`;
+        logHandAction(`${p.name} ${p.lastAction}`);
         hostBroadcastSfx('chip');
       }
 
@@ -1557,6 +2289,7 @@
         advancePhase();
       } else {
         state.turnIdx = nextActorIdx(idx);
+        state.turnSecondsLeft = TURN_TIME_LIMIT;
         broadcastGameState();
         renderAll();
         advanceTurnFlow();
@@ -1571,10 +2304,29 @@
       state.currentBet = 0;
       state.minRaise = state.bb;
 
+      // Feature 3: Check if All-In runout before River -> offer Run It Once vs Run It Twice!
+      const active = state.players.filter(p => !p.eliminated && !p.folded);
+      const canAct = active.filter(p => !p.allIn);
+      if (canAct.length <= 1 && active.length >= 2 && state.community.length < 5 && !state.runItPrompt.active && state.community2.length === 0) {
+        const humanVoters = active.filter(p => !p.isAI && !p.disconnected).map(p => p.id);
+        if (humanVoters.length > 0) {
+          state.turnIdx = -1;
+          state.runItPrompt = { active: true, voters: humanVoters, votes: {}, secondsLeft: 15 };
+          state.tableMessage = '全下对决！正在协商发一次牌还是发两次牌...';
+          broadcastGameState();
+          renderAll();
+          return;
+        }
+      }
+
+      dealNextStreetOnce();
+    }
+
+    function dealNextStreetOnce() {
       if (state.phase === 'preflop') { state.phase = 'flop'; state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop()); hostBroadcastSfx('deal'); }
       else if (state.phase === 'flop') { state.phase = 'turn'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); }
       else if (state.phase === 'turn') { state.phase = 'river'; state.community.push(state.deck.pop()); hostBroadcastSfx('deal'); }
-      else if (state.phase === 'river') { resolveShowdown(); return; }
+      else if (state.phase === 'river') { resolveShowdown(false); return; }
 
       const canAct = state.players.filter(p => !p.eliminated && !p.folded && !p.allIn);
       if (canAct.length <= 1) {
@@ -1582,75 +2334,173 @@
         state.tableMessage = `${PHASE_NAMES[state.phase]} · 玩家全下，自动发公共牌...`;
         broadcastGameState();
         renderAll();
-        state.aiTimerId = setTimeout(() => advancePhase(), 950);
+        state.aiTimerId = setTimeout(() => dealNextStreetOnce(), 950);
         return;
       }
 
       state.turnIdx = nextActorIdx(state.dealerIdx);
+      state.turnSecondsLeft = TURN_TIME_LIMIT;
       state.tableMessage = `${PHASE_NAMES[state.phase]} · 轮到 ${state.players[state.turnIdx].name} 行动`;
       broadcastGameState();
       renderAll();
       advanceTurnFlow();
     }
 
+    // Feature 3: Run It Once / Twice Voting & Execution
+    function submitRunItVote(playerIdx, choice) {
+      if (state.mode === 'online' && net.role === 'guest') {
+        if (net.hostConn && net.hostConn.open) {
+          net.hostConn.send({ type: 'runItVote', choice });
+        }
+        return;
+      }
+      if (!state.runItPrompt.active) return;
+      state.runItPrompt.votes[playerIdx] = choice;
+
+      // If anyone votes 'once', immediately run once
+      if (choice === 'once') {
+        finalizeRunItDecision('once');
+        return;
+      }
+      const allVoted = state.runItPrompt.voters.every(id => state.runItPrompt.votes[id]);
+      if (allVoted) {
+        const allTwice = state.runItPrompt.voters.every(id => state.runItPrompt.votes[id] === 'twice');
+        finalizeRunItDecision(allTwice ? 'twice' : 'once');
+      } else {
+        broadcastGameState();
+        renderAll();
+      }
+    }
+
+    function finalizeRunItDecision(mode) {
+      state.runItPrompt.active = false;
+      if (mode === 'twice') {
+        hostBroadcastToast('⚡ 双方达成协议：发两次牌（Run It Twice）！底池平分两半结算', 'amber');
+        logHandAction('协议发两次牌 (Run It Twice)');
+        const baseBoard = [...state.community];
+        const needed = 5 - baseBoard.length;
+        const board1 = [...baseBoard];
+        const board2 = [...baseBoard];
+        for (let i = 0; i < needed; i++) board1.push(state.deck.pop());
+        for (let i = 0; i < needed; i++) board2.push(state.deck.pop());
+        state.community = board1;
+        state.community2 = board2;
+        hostBroadcastSfx('deal');
+        resolveShowdown(true);
+      } else {
+        hostBroadcastToast('发一次牌（Run It Once），一锤定音！', 'sky');
+        dealNextStreetOnce();
+      }
+    }
+
+    // Feature 6: Award single winner before showdown + Show/Muck offer
     function awardSingleWinner(winner) {
       const pot = totalPot();
       winner.chips += pot;
+      winner.stats.wins++;
       state.handOver = true;
       state.phase = 'showdown';
       state.turnIdx = -1;
       state.winnerIds = [winner.id];
-      state.tableMessage = `${winner.name} 赢得底池 ${fmtNum(pot)}（其他玩家均弃牌）`;
+      const msg = `${winner.name} 赢得底池 ${fmtNum(pot)}（其他玩家均弃牌）`;
+      state.tableMessage = msg;
+      finalizeHandLog(msg);
+
+      if (!winner.isAI && !winner.disconnected) {
+        state.showCardOffer = { active: true, winnerId: winner.id, decided: false };
+      }
       hostBroadcastSfx('win');
       checkImmediateEliminationsAndShowNext();
     }
 
-    function resolveShowdown() {
+    function applyShowCardsChoice(playerIdx, indices) {
+      if (state.mode === 'online' && net.role === 'guest') {
+        if (net.hostConn && net.hostConn.open) {
+          net.hostConn.send({ type: 'showCards', indices });
+        }
+        return;
+      }
+      if (!state.showCardOffer.active || state.showCardOffer.winnerId !== playerIdx) return;
+      const p = state.players[playerIdx];
+      p.revealedCardIndices = Array.isArray(indices) ? indices : [];
+      state.showCardOffer.active = false;
+      state.showCardOffer.decided = true;
+
+      if (p.revealedCardIndices.length > 0) {
+        const shownStr = p.revealedCardIndices.map(i => fmtCardText(p.cards[i])).join(' ');
+        hostBroadcastToast(`👀 ${p.name} 选择秀牌：${shownStr}`, 'amber');
+        if (state.handHistory[0]) {
+          state.handHistory[0].summary += `（秀牌: ${shownStr}）`;
+        }
+      } else {
+        hostBroadcastToast(`${p.name} 选择盖牌 (Muck)`, 'sky');
+      }
+      broadcastGameState();
+      renderAll();
+    }
+
+    function resolveShowdown(isTwice = false) {
       state.phase = 'showdown';
       state.handOver = true;
       state.turnIdx = -1;
 
       const pots = computeSidePots();
-      const evals = {};
-      for (const p of state.players) {
-        if (!p.eliminated && !p.folded) evals[p.id] = evaluateBestHand([...p.cards, ...state.community]);
-      }
+      const nonFolded = state.players.filter(p => !p.eliminated && !p.folded);
+      for (const p of nonFolded) p.stats.showdowns++;
 
       const winnersSet = new Set();
       const winMsgs = [];
       state.winningCardIds = new Set();
 
-      for (const pot of pots) {
-        if (pot.eligible.length === 0) continue;
-        let bestScore = -1, potWinners = [];
-        for (const pid of pot.eligible) {
-          const ev = evals[pid];
-          if (ev.score > bestScore) { bestScore = ev.score; potWinners = [pid]; }
-          else if (ev.score === bestScore) potWinners.push(pid);
+      function settleBoard(board, potList, labelPrefix = '') {
+        const evals = {};
+        for (const p of nonFolded) evals[p.id] = evaluateBestHand([...p.cards, ...board]);
+
+        for (const pot of potList) {
+          if (pot.eligible.length === 0 || pot.amount <= 0) continue;
+          let bestScore = -1, potWinners = [];
+          for (const pid of pot.eligible) {
+            if (evals[pid].score > bestScore) { bestScore = evals[pid].score; potWinners = [pid]; }
+            else if (evals[pid].score === bestScore) potWinners.push(pid);
+          }
+          const share = Math.floor(pot.amount / potWinners.length);
+          let remainder = pot.amount - share * potWinners.length;
+
+          const orderedWinners = [...potWinners].sort((a, b) => {
+            const da = (a - state.dealerIdx - 1 + state.players.length) % state.players.length;
+            const db = (b - state.dealerIdx - 1 + state.players.length) % state.players.length;
+            return da - db;
+          });
+
+          for (const wid of orderedWinners) {
+            const extra = remainder > 0 ? 1 : 0;
+            if (remainder > 0) remainder--;
+            state.players[wid].chips += share + extra;
+            winnersSet.add(wid);
+            evals[wid].best5.forEach(c => state.winningCardIds.add(c.id));
+          }
+          const names = orderedWinners.map(id => state.players[id].name).join('、');
+          winMsgs.push(`${labelPrefix}${names}（${evals[orderedWinners[0]].name}）赢得 ${fmtNum(pot.amount)}`);
         }
-        const share = Math.floor(pot.amount / potWinners.length);
-        let remainder = pot.amount - share * potWinners.length;
+      }
 
-        const orderedWinners = [...potWinners].sort((a, b) => {
-          const da = (a - state.dealerIdx - 1 + state.players.length) % state.players.length;
-          const db = (b - state.dealerIdx - 1 + state.players.length) % state.players.length;
-          return da - db;
-        });
+      if (isTwice && state.community2.length === 5) {
+        const halfPots1 = pots.map(pt => ({ amount: Math.ceil(pt.amount / 2), eligible: pt.eligible }));
+        const halfPots2 = pots.map(pt => ({ amount: Math.floor(pt.amount / 2), eligible: pt.eligible }));
+        settleBoard(state.community, halfPots1, '[第1次] ');
+        settleBoard(state.community2, halfPots2, '[第2次] ');
+      } else {
+        settleBoard(state.community, pots, '');
+      }
 
-        for (const wid of orderedWinners) {
-          const extra = remainder > 0 ? 1 : 0;
-          if (remainder > 0) remainder--;
-          state.players[wid].chips += share + extra;
-          winnersSet.add(wid);
-          evals[wid].best5.forEach(c => state.winningCardIds.add(c.id));
-        }
-
-        const names = orderedWinners.map(id => state.players[id].name).join('、');
-        winMsgs.push(`${names}（${evals[orderedWinners[0]].name}）赢得 ${fmtNum(pot.amount)}`);
+      for (const wid of winnersSet) {
+        state.players[wid].stats.wins++;
+        state.players[wid].stats.sdWins++;
       }
 
       state.winnerIds = [...winnersSet];
       state.tableMessage = winMsgs.join(' ｜ ');
+      finalizeHandLog(state.tableMessage);
       hostBroadcastSfx('win');
       checkImmediateEliminationsAndShowNext();
     }
@@ -1664,10 +2514,10 @@
         hostBroadcastToast(`${bustedNames.join('、')} 筹码归零，惨遭淘汰！`, 'rose');
       }
 
-      const survivors = state.players.filter(p => !p.eliminated && p.chips > 0 && !p.disconnected);
+      const survivors = state.players.filter(p => !p.eliminated && p.chips > 0);
       if (survivors.length <= 1) {
         for (const p of state.players) {
-          if (!p.eliminated && (p.chips <= 0 || p.disconnected)) {
+          if (!p.eliminated && p.chips <= 0) {
             p.eliminated = true;
             state.eliminationOrder.push(p);
           }
@@ -1680,9 +2530,10 @@
         broadcastGameState();
         renderAll();
         if (state.mode === 'online' && net.role === 'host') {
+          const delayMs = state.showCardOffer.active ? 8000 : 5500;
           state.autoNextHandId = setTimeout(() => {
             if (state.handOver && !state.tournamentOver) startNewHand();
-          }, 5000);
+          }, delayMs);
         }
       }
     }
@@ -1703,7 +2554,7 @@
       el.championStats.textContent = `最终筹码 ${fmtNum(champion ? champion.chips : 0)} · 共进行 ${handNumber} 手牌 · 终局盲注 ${fmtNum(sb)}/${fmtNum(bb)}`;
       el.standingsList.innerHTML = standings.map((p, i) => `
         <div class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-0">
-          <span class="${i === 0 ? 'text-amber-400 font-bold' : 'text-slate-300'}">第 ${i + 1} 名 · ${p.name}</span>
+          <span class="${i === 0 ? 'text-amber-400 font-bold' : 'text-slate-300'}">第 ${i + 1} 名 · ${escapeHtml(p.name)}</span>
           <span class="font-mono ${i === 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${i === 0 ? fmtNum(p.chips) + ' 筹码' : '已淘汰'}</span>
         </div>
       `).join('');
@@ -1715,8 +2566,16 @@
     function advanceTurnFlow() {
       if (state.handOver || state.turnIdx === -1) return;
       const p = state.players[state.turnIdx];
+      state.turnSecondsLeft = TURN_TIME_LIMIT;
       state.tableMessage = `${PHASE_NAMES[state.phase]} · 轮到 ${p.name} 行动`;
       broadcastGameState();
+
+      if (p.disconnected) {
+        // Auto-check/fold disconnected player smoothly while preserving seat
+        const toCall = Math.max(0, state.currentBet - p.bet);
+        state.aiTimerId = setTimeout(() => performAction(p.id, toCall === 0 ? 'check' : 'fold'), 800);
+        return;
+      }
 
       if (p.isAI) {
         renderAll();
@@ -1738,20 +2597,11 @@
       const toCall = Math.max(0, state.currentBet - p.bet);
       const pot = totalPot();
 
-      let strength = 0.35;
-      if (state.phase === 'preflop') {
-        const [c1, c2] = p.cards;
-        const hi = Math.max(c1.rank, c2.rank), lo = Math.min(c1.rank, c2.rank);
-        const pair = c1.rank === c2.rank, suited = c1.suit === c2.suit, gap = hi - lo;
-        strength = pair ? 0.55 + (hi / 14) * 0.42 : (hi + lo) / 36 + (suited ? 0.08 : 0) + (gap <= 2 ? 0.06 : 0);
-      } else {
-        const ev = evaluateBestHand([...p.cards, ...state.community]);
-        const catMap = [0.22, 0.48, 0.68, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99, 1.0];
-        strength = catMap[ev.cat] || 0.3;
-      }
-
+      const hs = computeHandStrength(p.cards, state.community);
+      const strength = hs ? hs.pct / 100 : 0.4;
       const roll = strength + (Math.random() - 0.5) * 0.18;
       const stackBBs = p.chips / Math.max(1, state.bb);
+
       if (stackBBs <= 6) {
         if (roll > 0.56 || toCall === 0) performAction(idx, roll > 0.62 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
         else performAction(idx, 'fold');
@@ -1774,17 +2624,17 @@
     }
 
     // ===================== RENDERING =====================
-    function cardHTML(card, faceUp, isCommunity = false, isHighlight = false) {
-      const cls = `playing-card ${isCommunity ? 'community' : ''} ${faceUp && card ? '' : 'back'} ${isHighlight ? 'win-highlight' : ''} animate-deal`;
+    function cardHTML(card, faceUp, sizeCls = '', isHighlight = false) {
+      const cls = `playing-card ${sizeCls} ${faceUp && card ? '' : 'back'} ${isHighlight ? 'win-highlight' : ''} animate-deal`;
       if (!faceUp || !card) return `<div class="${cls}"></div>`;
       const isRed = card.suit === '♥' || card.suit === '♦';
       const color = isRed ? 'text-rose-600' : 'text-slate-900';
       const lbl = RANK_LABELS[card.rank];
       return `
         <div class="${cls} ${color}">
-          <div class="text-left text-[11px] sm:text-xs font-black">${lbl}</div>
-          <div class="text-center text-base sm:text-xl leading-none">${card.suit}</div>
-          <div class="text-right text-[10px] sm:text-xs font-black rotate-180">${lbl}</div>
+          <div class="text-left text-[10px] sm:text-xs font-black">${lbl}</div>
+          <div class="text-center text-sm sm:text-lg leading-none">${card.suit}</div>
+          <div class="text-right text-[9px] sm:text-xs font-black rotate-180">${lbl}</div>
         </div>
       `;
     }
@@ -1793,67 +2643,138 @@
       const m = Math.floor(state.blindSecondsLeft / 60);
       const s = state.blindSecondsLeft % 60;
       el.hdrLevel.textContent = `Lv.${state.blindLevel}`;
-      el.hdrBlinds.textContent = `${fmtNum(state.sb)} / ${fmtNum(state.bb)}`;
+      el.hdrBlinds.textContent = `${fmtNum(state.sb)}/${fmtNum(state.bb)}`;
       el.hdrTimer.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       el.hdrAlive.textContent = `${alivePlayers().length}/${state.players.length}`;
-      el.nextBlindPreview.textContent = `下级盲注: ${fmtNum(state.sb * BLIND_MULTIPLIER)} / ${fmtNum(state.bb * BLIND_MULTIPLIER)}`;
+      el.nextBlindPreview.textContent = `下级盲注: ${fmtNum(state.sb * BLIND_MULTIPLIER)}/${fmtNum(state.bb * BLIND_MULTIPLIER)}`;
       el.blindPill.className = state.blindSecondsLeft <= 30
-        ? 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-950/90 border border-rose-500 text-rose-300 font-semibold animate-pulse'
-        : 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-amber-500/40 text-amber-300 font-semibold';
+        ? 'flex items-center gap-1 px-2 py-1 rounded-full bg-rose-950/90 border border-rose-500 text-rose-300 font-semibold text-[11px] sm:text-xs animate-pulse'
+        : 'flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900 border border-amber-500/40 text-amber-300 font-semibold text-[11px] sm:text-xs';
+    }
+
+    function updateTurnTimerUI() {
+      const activeHumanTurn = !state.handOver && !state.runItPrompt.active && state.turnIdx >= 0 && state.players[state.turnIdx] && !state.players[state.turnIdx].isAI;
+      if (!activeHumanTurn) {
+        el.turnTimerPill.classList.add('hidden');
+        el.shotClockFill.style.width = '0%';
+        return;
+      }
+      const sec = Math.max(0, state.turnSecondsLeft);
+      el.turnTimerPill.classList.remove('hidden');
+      el.turnTimerPill.textContent = `⏱ ${sec}s`;
+      const pct = (sec / TURN_TIME_LIMIT) * 100;
+      el.shotClockFill.style.width = `${pct}%`;
+
+      if (sec <= 10) {
+        el.turnTimerPill.className = 'px-2 py-0.5 rounded-full bg-rose-950 border border-rose-500 font-mono text-xs font-bold text-rose-300 animate-pulse';
+        el.shotClockFill.className = 'h-full bg-rose-500 transition-all duration-500';
+      } else if (sec <= 20) {
+        el.turnTimerPill.className = 'px-2 py-0.5 rounded-full bg-amber-950 border border-amber-500 font-mono text-xs font-bold text-amber-300';
+        el.shotClockFill.className = 'h-full bg-amber-400 transition-all duration-500';
+      } else {
+        el.turnTimerPill.className = 'px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 font-mono text-xs font-bold text-emerald-300';
+        el.shotClockFill.className = 'h-full bg-emerald-400 transition-all duration-500';
+      }
+    }
+
+    function renderRunItModal() {
+      const rp = state.runItPrompt;
+      if (!rp || !rp.active) {
+        el.runitModal.classList.add('hidden');
+        return;
+      }
+      const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+      const isVoter = rp.voters.includes(myIdx);
+      const myVote = rp.votes[myIdx];
+
+      el.runitModal.classList.remove('hidden');
+      el.runitTimer.textContent = Math.max(0, rp.secondsLeft);
+      const votedCount = Object.keys(rp.votes).length;
+      el.runitVoteStatus.textContent = `已表态 ${votedCount}/${rp.voters.length} 人` + (myVote ? `（你已选择：${myVote === 'twice' ? '发两次' : '发一次'}）` : '');
+      el.runitButtons.classList.toggle('hidden', !isVoter || Boolean(myVote));
     }
 
     function renderAll() {
       updateHeaderStats();
+      updateTurnTimerUI();
+      renderRunItModal();
+
       el.phaseBadge.textContent = PHASE_NAMES[state.phase] || '';
       el.handNumBadge.textContent = `第 ${state.handNumber} 手`;
-      el.potAmount.textContent = fmtNum(totalPot());
+      el.potAmount.textContent = fmtAmount(totalPot());
       el.tableMessage.textContent = state.tableMessage;
 
       const pots = computeSidePots();
       if (pots.length > 1) {
         el.sidePotsDisplay.classList.remove('hidden');
-        el.sidePotsDisplay.textContent = pots.map((pt, i) => `${i === 0 ? '主池' : '边池' + i}: ${fmtNum(pt.amount)}`).join(' · ');
+        el.sidePotsDisplay.textContent = pots.map((pt, i) => `${i === 0 ? '主池' : '边池' + i}: ${fmtAmount(pt.amount)}`).join(' · ');
       } else {
         el.sidePotsDisplay.classList.add('hidden');
       }
+
+      // Community cards (Board 1 + optional Board 2)
+      const isTwice = state.community2 && state.community2.length > 0;
+      const cSize = isTwice ? 'community-sm' : 'community';
+      el.board1Label.classList.toggle('hidden', !isTwice);
+      el.board2Row.classList.toggle('hidden', !isTwice);
+      el.board2Row.classList.toggle('flex', isTwice);
 
       let commHtml = '';
       for (let i = 0; i < 5; i++) {
         if (state.community[i]) {
           const c = state.community[i];
-          commHtml += cardHTML(c, true, true, state.winningCardIds.has(c.id));
+          commHtml += cardHTML(c, true, cSize, state.winningCardIds.has(c.id));
         } else {
-          commHtml += `<div class="w-[42px] h-[60px] sm:w-[54px] sm:h-[76px] rounded-lg border border-dashed border-emerald-300/20 bg-black/15"></div>`;
+          commHtml += `<div class="w-[38px] h-[54px] sm:w-[50px] sm:h-[70px] rounded-lg border border-dashed border-emerald-300/20 bg-black/15"></div>`;
         }
       }
       el.communityCards.innerHTML = commHtml;
 
-      // Rotate seats so local player sits at bottom center (Seat 0) in online mode
+      if (isTwice) {
+        el.communityCards2.innerHTML = state.community2.map(c => cardHTML(c, true, 'community-sm', state.winningCardIds.has(c.id))).join('');
+      }
+
+      // Show/Muck Offer Bar (Feature 6)
+      const myIdxForShow = state.mode === 'online' ? net.myPlayerIdx : (state.mode === 'ai' ? 0 : state.showCardOffer.winnerId);
+      const canShowOffer = state.showCardOffer.active && state.showCardOffer.winnerId === myIdxForShow;
+      el.showCardsBar.classList.toggle('hidden', !canShowOffer);
+
+      // Spectator Mode Banner (Eliminated player or mid-game spectator)
+      const isSpectating = (state.mode === 'online' && (net.myPlayerIdx === -1 || (state.players[net.myPlayerIdx] && state.players[net.myPlayerIdx].eliminated)))
+        || (state.mode === 'ai' && state.players[0] && state.players[0].eliminated);
+      el.spectatorBar.classList.toggle('hidden', !isSpectating);
+
+      // Rotate seats so local player sits at Seat 0
       const n = state.players.length;
       const seatMap = getSeatMapping(n);
       const anchorIdx = state.mode === 'online' ? Math.max(0, net.myPlayerIdx) : 0;
+      const runoutReveal = state.runItPrompt.active || isTwice;
 
       el.seatsLayer.innerHTML = '';
       for (let i = 0; i < n; i++) {
         const p = state.players[i];
         const relIdx = (i - anchorIdx + n) % n;
         const pos = SEAT_POSITIONS[seatMap[relIdx]];
-        const isTurn = !state.handOver && state.turnIdx === i;
+        const isTurn = !state.handOver && !state.runItPrompt.active && state.turnIdx === i;
         const isWinner = state.winnerIds.includes(p.id);
         const isMe = state.mode === 'online' ? (i === net.myPlayerIdx) : (state.mode === 'ai' && i === 0);
+        const rev = p.revealedCardIndices || [];
 
-        let showCards = false;
-        if (!p.eliminated && p.cards.length === 2) {
-          if (state.phase === 'showdown' && !p.folded && state.players.filter(x => !x.eliminated && !x.folded).length > 1) showCards = true;
-          else if (state.mode === 'online' && isMe) showCards = true;
-          else if (state.mode === 'ai' && !p.isAI) showCards = true;
-          else if (state.mode === 'pnp' && isTurn && !state.privacyLocked) showCards = true;
-        }
+        const showAllCards = (state.phase === 'showdown' && !p.folded && state.players.filter(x => !x.eliminated && !x.folded).length > 1)
+          || (runoutReveal && !p.folded && !p.eliminated)
+          || (state.mode === 'online' && isMe)
+          || (state.mode === 'ai' && !p.isAI)
+          || (state.mode === 'pnp' && isTurn && !state.privacyLocked);
 
         const seatDiv = document.createElement('div');
-        seatDiv.className = `seat-box pointer-events-auto flex flex-col items-center gap-1 ${p.eliminated ? 'opacity-35 grayscale' : p.folded ? 'opacity-55' : ''}`;
+        seatDiv.dataset.seatIdx = String(i);
+        seatDiv.className = `seat-box pointer-events-auto flex flex-col items-center gap-1 ${isMe ? '' : 'cursor-pointer'} ${p.eliminated ? 'opacity-45 grayscale' : p.folded ? 'opacity-55' : ''}`;
         seatDiv.style.left = `${pos.left}%`;
         seatDiv.style.top = `${pos.top}%`;
+        if (!isMe) {
+          seatDiv.title = `点击向 ${p.name} 丢道具`;
+          seatDiv.addEventListener('click', () => openPropPicker(i));
+        }
 
         const badges = [];
         if (i === state.dealerIdx) badges.push('<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[9px]">D</span>');
@@ -1861,24 +2782,28 @@
         if (i === state.bbIdx) badges.push('<span class="px-1.5 py-0.5 rounded-full bg-purple-500 text-white font-bold text-[9px]">BB</span>');
 
         const cardsBlock = p.cards.length === 2 && !p.eliminated
-          ? `<div class="flex items-center -space-x-2 mb-0.5">${p.cards.map(c => cardHTML(c, showCards, false, c && state.winningCardIds.has(c.id))).join('')}</div>`
+          ? `<div class="flex items-center -space-x-2 mb-0.5">${p.cards.map((c, ci) => cardHTML(c, showAllCards || rev.includes(ci), '', c && state.winningCardIds.has(c.id))).join('')}</div>`
           : '';
 
         const betBadge = p.bet > 0
-          ? `<div class="chip-pill px-2 py-0.5 rounded-full text-[10px] font-mono font-bold text-amber-300 shadow">🪙 ${fmtNum(p.bet)}</div>`
+          ? `<div class="chip-pill px-2 py-0.5 rounded-full text-[10px] font-mono font-bold text-amber-300 shadow">🪙 ${fmtAmount(p.bet)}</div>`
           : '';
 
         const crown = (state.mode === 'online' && p.isHost) ? '👑' : '';
+        const st = p.stats || { hands: 0, vpip: 0, wins: 0 };
+        const vpipStr = st.hands > 0 ? `VPIP ${Math.round((st.vpip / st.hands) * 100)}%` : '';
 
         seatDiv.innerHTML = `
           ${cardsBlock}
-          <div class="w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1.5 text-center shadow-lg">
+          <div class="w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1 text-center shadow-lg">
             <div class="flex items-center justify-center gap-1">
-              <span class="text-[11px] sm:text-xs font-bold ${isMe ? 'text-emerald-300' : 'text-white'} truncate">${crown}${p.name}</span>
+              <span class="text-[11px] sm:text-xs font-bold ${isMe ? 'text-emerald-300' : 'text-white'} truncate">${crown}${escapeHtml(p.name)}</span>
               ${badges.join('')}
             </div>
-            <div class="text-[11px] sm:text-xs font-mono font-bold text-amber-400 mt-0.5">${fmtNum(p.chips)}</div>
-            ${p.lastAction ? `<div class="text-[10px] font-semibold mt-0.5 ${p.allIn ? 'text-purple-300' : p.folded ? 'text-rose-400' : 'text-emerald-300'} truncate">${p.lastAction}</div>` : ''}
+            <div class="text-[11px] sm:text-xs font-mono font-bold text-amber-400">${fmtAmount(p.chips)}</div>
+            ${p.lastAction
+              ? `<div class="text-[10px] font-semibold ${p.disconnected ? 'text-amber-300' : p.allIn ? 'text-purple-300' : p.folded ? 'text-rose-400' : 'text-emerald-300'} truncate">${escapeHtml(p.lastAction)}</div>`
+              : (vpipStr ? `<div class="text-[9px] text-slate-500 font-mono">${vpipStr}</div>` : '')}
           </div>
           ${betBadge}
         `;
@@ -1891,29 +2816,36 @@
     function renderActionControls() {
       const p = state.turnIdx >= 0 ? state.players[state.turnIdx] : null;
       let isMyTurn = false;
-      if (p && !state.handOver && !state.privacyLocked) {
+      if (p && !state.handOver && !state.privacyLocked && !state.runItPrompt.active) {
         if (state.mode === 'online') isMyTurn = (state.turnIdx === net.myPlayerIdx && !p.isAI);
         else isMyTurn = !p.isAI;
       }
 
       if (state.handOver) {
         el.turnIndicator.textContent = state.mode === 'online' && net.role === 'guest' ? '本手结束，等待下一手...' : '本手牌已结束';
+      } else if (state.runItPrompt.active) {
+        el.turnIndicator.textContent = '全下协商发牌次数中...';
       } else if (p) {
         el.turnIndicator.textContent = isMyTurn ? `轮到你 (${p.name}) 行动` : `等待 ${p.name} 行动...`;
       }
 
+      // Feature 2: Own Hand Strength Meter
       const hintPlayer = state.mode === 'online'
         ? state.players[net.myPlayerIdx]
         : (state.mode === 'ai' ? state.players[0] : (isMyTurn ? p : null));
 
       if (hintPlayer && !hintPlayer.eliminated && !hintPlayer.folded && hintPlayer.cards.length === 2 && hintPlayer.cards[0]) {
-        const ev = evaluateBestHand([...hintPlayer.cards, ...state.community]);
-        if (ev) {
-          el.handStrengthHint.textContent = `当前牌型: ${ev.name}`;
-          el.handStrengthHint.classList.remove('hidden');
+        const hs = computeHandStrength(hintPlayer.cards, state.community);
+        if (hs) {
+          el.handStrengthName.textContent = hs.name;
+          el.handStrengthBar.style.width = `${hs.pct}%`;
+          el.handStrengthBar.className = `h-full ${hs.tier.color} transition-all duration-300`;
+          el.handStrengthTier.textContent = `${hs.tier.label} ${hs.pct}%`;
+          el.handStrengthTier.className = `font-bold ${hs.tier.text} text-[11px]`;
+          el.handStrengthBox.classList.remove('hidden');
         }
       } else {
-        el.handStrengthHint.classList.add('hidden');
+        el.handStrengthBox.classList.add('hidden');
       }
 
       if (!isMyTurn) {
@@ -1936,8 +2868,8 @@
       el.btnAllin.disabled = p.chips <= 0;
 
       if (toCall === 0) el.btnCheckCall.textContent = '过牌 (Check)';
-      else if (toCall >= p.chips) el.btnCheckCall.textContent = `全下跟注 (${fmtNum(p.chips)})`;
-      else el.btnCheckCall.textContent = `跟注 ${fmtNum(toCall)}`;
+      else if (toCall >= p.chips) el.btnCheckCall.textContent = `全下跟注 (${fmtAmount(p.chips)})`;
+      else el.btnCheckCall.textContent = `跟注 ${fmtAmount(toCall)}`;
 
       const canRaise = maxTotal > state.currentBet && p.chips > toCall;
       el.btnRaise.disabled = !canRaise;
@@ -1949,12 +2881,17 @@
         el.raiseSlider.step = Math.max(5, Math.min(state.sb, 50));
         const curVal = Math.min(maxTotal, Math.max(minRaiseTotal, Number(el.raiseSlider.value) || minRaiseTotal));
         el.raiseSlider.value = curVal;
-        el.raiseValueDisplay.textContent = fmtNum(curVal);
-        el.btnRaise.textContent = `${toCall === 0 ? '下注' : '加注到'} ${fmtNum(curVal)}`;
+        updateRaiseDisplay(curVal, toCall);
       } else {
         el.raiseValueDisplay.textContent = '-';
         el.btnRaise.textContent = '无法加注';
       }
+    }
+
+    function updateRaiseDisplay(val, toCall) {
+      const bbs = (val / Math.max(1, state.bb)).toFixed(1);
+      el.raiseValueDisplay.textContent = `${fmtNum(val)} (${bbs} BB)`;
+      el.btnRaise.textContent = `${toCall === 0 ? '下注' : '加注到'} ${fmtAmount(val)}`;
     }
 
     // ===================== EVENT LISTENERS =====================
@@ -1963,7 +2900,15 @@
     el.modePnp.addEventListener('click', () => { state.mode = 'pnp'; renderLobbyControls(); });
 
     el.btnCreateRoom.addEventListener('click', createHostRoom);
-    el.btnJoinRoom.addEventListener('click', joinHostRoom);
+    el.btnJoinRoom.addEventListener('click', () => joinHostRoom());
+    el.btnQuickReconnect.addEventListener('click', () => {
+      const saved = loadSession();
+      if (saved) {
+        el.joinRoomInput.value = saved.roomCode;
+        el.guestNameInput.value = saved.name;
+        joinHostRoom(saved.roomCode, saved.name);
+      }
+    });
 
     el.btnCopyCode.addEventListener('click', () => {
       copyTextSafe(net.roomCode);
@@ -1973,13 +2918,14 @@
       const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
       const url = isHttp ? `${location.origin}${location.pathname}?room=${net.roomCode}` : net.roomCode;
       copyTextSafe(url);
-      showToast(isHttp ? '已复制房间邀请链接！发给好友即可直接加入' : `已复制房间号 ${net.roomCode}（托管为网页后可复制完整链接）`, 'emerald');
+      showToast(isHttp ? '已复制房间邀请链接！发给好友即可直接加入' : `已复制房间号 ${net.roomCode}`, 'emerald');
     });
     el.btnLeaveRoom.addEventListener('click', () => {
       resetNetwork();
       el.onlineWaitingBox.classList.add('hidden');
       el.onlineSetupBox.classList.remove('hidden');
       el.onlineStatusBar.classList.add('hidden');
+      checkReconnectBanner();
     });
     el.btnAddBot.addEventListener('click', () => {
       if (net.role !== 'host' || net.lobbyPlayers.length >= 8) return;
@@ -1997,6 +2943,7 @@
 
     el.btnStartGame.addEventListener('click', () => startTournament(false));
 
+    // Action Buttons
     el.btnFold.addEventListener('click', () => submitPlayerAction('fold'));
     el.btnCheckCall.addEventListener('click', () => {
       const idx = state.mode === 'online' ? net.myPlayerIdx : state.turnIdx;
@@ -2012,8 +2959,7 @@
       const idx = state.mode === 'online' ? net.myPlayerIdx : state.turnIdx;
       const p = state.players[idx];
       const toCall = p ? Math.max(0, state.currentBet - p.bet) : 0;
-      el.raiseValueDisplay.textContent = fmtNum(val);
-      el.btnRaise.textContent = `${toCall === 0 ? '下注' : '加注到'} ${fmtNum(val)}`;
+      updateRaiseDisplay(val, toCall);
     });
 
     document.querySelectorAll('.quick-bet').forEach(btn => {
@@ -2027,6 +2973,9 @@
         const type = btn.dataset.quick;
         let target = minTotal;
         if (type === 'min') target = minTotal;
+        else if (type === '2bb') target = Math.max(minTotal, Math.min(maxTotal, state.bb * 2));
+        else if (type === '3bb') target = Math.max(minTotal, Math.min(maxTotal, state.bb * 3));
+        else if (type === '5bb') target = Math.max(minTotal, Math.min(maxTotal, state.bb * 5));
         else if (type === 'half') target = Math.max(minTotal, Math.min(maxTotal, state.currentBet + Math.round(pot * 0.5)));
         else if (type === 'pot') target = Math.max(minTotal, Math.min(maxTotal, state.currentBet + pot));
         else if (type === 'allin') target = maxTotal;
@@ -2034,6 +2983,78 @@
         el.raiseSlider.dispatchEvent(new Event('input'));
       });
     });
+
+    // Feature 3: Run It Once / Twice buttons
+    el.btnRunOnce.addEventListener('click', () => {
+      const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+      submitRunItVote(myIdx, 'once');
+    });
+    el.btnRunTwice.addEventListener('click', () => {
+      const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+      submitRunItVote(myIdx, 'twice');
+    });
+
+    // Feature 6: Show / Muck buttons
+    document.getElementById('btn-show-none').addEventListener('click', () => {
+      applyShowCardsChoice(state.showCardOffer.winnerId, []);
+    });
+    document.getElementById('btn-show-c1').addEventListener('click', () => {
+      applyShowCardsChoice(state.showCardOffer.winnerId, [0]);
+    });
+    document.getElementById('btn-show-c2').addEventListener('click', () => {
+      applyShowCardsChoice(state.showCardOffer.winnerId, [1]);
+    });
+    document.getElementById('btn-show-both').addEventListener('click', () => {
+      applyShowCardsChoice(state.showCardOffer.winnerId, [0, 1]);
+    });
+
+    // Feature 4: BB Display Toggle
+    el.btnUnitToggle.addEventListener('click', () => {
+      state.displayInBB = !state.displayInBB;
+      el.btnUnitToggle.textContent = state.displayInBB ? '📊 BB 单位' : '💰 筹码';
+      renderAll();
+    });
+
+    // Interactive Props Events
+    document.getElementById('btn-close-prop').addEventListener('click', () => el.propModal.classList.add('hidden'));
+    document.querySelectorAll('.prop-item-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (pendingPropTargetIdx >= 0) sendThrowProp(pendingPropTargetIdx, btn.dataset.prop);
+      });
+    });
+
+    // Feature 1: Chat Drawer Events
+    el.btnChat.addEventListener('click', () => {
+      state.unreadChat = false;
+      el.chatUnreadDot.classList.add('hidden');
+      renderChatMessages();
+      el.chatModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-chat').addEventListener('click', () => el.chatModal.classList.add('hidden'));
+    document.getElementById('btn-send-chat').addEventListener('click', () => {
+      sendChatText(el.chatInput.value);
+      el.chatInput.value = '';
+    });
+    el.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { sendChatText(el.chatInput.value); el.chatInput.value = ''; }
+    });
+    document.querySelectorAll('.quick-chat').forEach(btn => {
+      btn.addEventListener('click', () => sendChatText(btn.textContent));
+    });
+
+    // Feature 8: Hand History Modal
+    el.btnHistory.addEventListener('click', () => {
+      renderHandHistoryModal();
+      el.historyModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-history').addEventListener('click', () => el.historyModal.classList.add('hidden'));
+
+    // Feature 9: Pro Stats Modal
+    el.btnStats.addEventListener('click', () => {
+      renderStatsModal();
+      el.statsModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-stats').addEventListener('click', () => el.statsModal.classList.add('hidden'));
 
     el.btnNextHand.addEventListener('click', startNewHand);
 
@@ -2078,11 +3099,20 @@
       el.headerStatus.classList.remove('flex');
       el.hdrRoomPill.classList.add('hidden');
       el.hdrRoomPill.classList.remove('flex');
+      el.btnUnitToggle.classList.add('hidden');
+      el.btnStats.classList.add('hidden');
+      el.btnHistory.classList.add('hidden');
+      el.btnChat.classList.add('hidden');
       el.btnBackLobby.classList.add('hidden');
+      el.runitModal.classList.add('hidden');
+      el.showCardsBar.classList.add('hidden');
+      el.propModal.classList.add('hidden');
+      el.spectatorBar.classList.add('hidden');
       el.onlineWaitingBox.classList.add('hidden');
       el.onlineSetupBox.classList.remove('hidden');
       el.onlineStatusBar.classList.add('hidden');
       el.lobbyView.classList.remove('hidden');
+      checkReconnectBanner();
     }
 
     // Init & Auto-fill room code from URL ?room=XXXX
