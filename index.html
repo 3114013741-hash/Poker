@@ -558,12 +558,7 @@
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 16px rgba(212, 175, 55, 0.28);
     }
     .v9-corner-dock:active { transform: scale(0.95); }
-    #v9-corner-sicbo { left: 0.4rem; }
-    #v9-corner-eggplant { right: 0.4rem; }
-    @media (min-width: 640px) {
-      #v9-corner-sicbo { left: 1rem; top: 0.5rem; }
-      #v9-corner-eggplant { right: 1rem; top: 0.5rem; }
-    }
+    #v9-corner-sicbo, #v9-corner-eggplant { position: relative; left: auto; right: auto; top: auto; }
     /* Hide the old bottom-right eggplant duplicate when V9 top-right corner dock is active */
     #table-eggplant-wrap { display: none !important; }
 
@@ -593,8 +588,8 @@
     body.v20-css-landscape #v9-landscape-hint {
       display: inline-flex !important;
     }
-    @media (max-width: 767px) and (orientation: portrait) {
-      #game-view:not(.hidden) #v9-landscape-hint {
+    @media (max-width: 767px) {
+      #v9-landscape-hint {
         display: inline-flex;
       }
     }
@@ -1030,7 +1025,7 @@
     <div class="w-full flex flex-col gap-1.5 pt-0.5">
       <div class="flex items-center gap-1 flex-wrap">
         <button id="btn-unit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition" title="切换🪙积分/BB显示"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>🪙积分</span></button>
-        <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开猜大小"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>猜大小</span></button>
+        <button id="btn-ingame-sicbo" class="hidden" aria-hidden="true"></button>
         <button id="btn-account-status" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（🪙虚拟积分与20手复盘永久存硬盘）"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">🪙登录存积分</span></button>
         <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
         <button id="btn-v19-puzzles" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-emerald-950/90 to-teal-950/90 hover:from-emerald-900 hover:to-teal-900 border border-emerald-400/50 text-emerald-200 text-[11px] font-bold transition shadow" title="240题 GTO 残局闯关与错题本"><span>🎯 残局</span></button>
@@ -1041,6 +1036,20 @@
           <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天</span>
           <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
         </button>
+        <button id="v9-corner-sicbo" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开实时猜大小（非锦标赛赢取🪙积分实时带入牌桌）">
+          <svg class="w-3 h-3 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
+          <span>猜大小</span>
+          <span id="v9-sicbo-bringin-tag" class="hidden">赢码实时带入</span>
+        </button>
+        <button id="v9-corner-eggplant" type="button" class="hidden relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-900/90 hover:bg-purple-800 border border-purple-400/60 text-purple-100 text-[11px] font-extrabold transition shadow active:scale-95" title="实时抽茄子（每次 +1000 🪙积分，非锦标赛实时带入当前牌桌）">
+          <svg id="v9-corner-eggplant-svg" viewBox="0 0 120 120" class="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#a78bfa"/>
+            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
+          </svg>
+          <span>抽茄子 <span class="text-amber-300">+1000</span></span>
+          <span id="v9-eggplant-bringin-tag" class="hidden">+1000 实时带入</span>
+          <span id="v9-eggplant-pop-anchor" class="absolute -bottom-3 left-1/2 -translate-x-1/2 pointer-events-none"></span>
+        </button>
       </div>
       <div class="flex items-center gap-1 flex-wrap">
         <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
@@ -1048,6 +1057,7 @@
         <button id="btn-rules" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
         <button id="btn-bgm-switch" class="px-2 py-1 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
         <button id="btn-mute" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
+        <button id="v9-landscape-hint" type="button" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-400/45 text-amber-200 text-[11px] font-bold transition">横屏</button>
         <button id="btn-back-lobby" class="hidden px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
       </div>
     </div>
@@ -1759,36 +1769,7 @@
   <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-2.5">
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
-      <!-- V9.0 Top-Left Floating Live Sic Bo Machine (Real-Time Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时猜大小（非锦标赛赢取🪙积分实时带入牌桌）">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-700 to-rose-950 border border-amber-400/60 flex items-center justify-center shrink-0 shadow">
-          <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
-        </div>
-        <div class="text-left leading-tight">
-          <div class="text-[11px] sm:text-xs font-black text-amber-200">实时猜大小</div>
-          <div id="v9-sicbo-bringin-tag" class="text-[9px] font-bold text-emerald-300">赢码实时带入</div>
-        </div>
-      </button>
-
-      <!-- V9.0 Mobile Portrait -> Landscape Helper -->
-      <button id="v9-landscape-hint" type="button" class="absolute top-1.5 left-1/2 -translate-x-1/2 z-38 items-center gap-1 px-2.5 py-1 rounded-full bg-stone-950/90 border border-amber-400/55 text-amber-200 text-[10px] font-extrabold shadow-lg">
-        <span>横屏全屏体验更佳 · 点此切换</span>
-      </button>
-
-      <!-- V9.0 Top-Right Floating Live Eggplant Draw (Real-Time +1000 Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +1000 🪙积分，非锦标赛实时带入当前牌桌）">
-        <div class="relative w-8 h-8 rounded-lg bg-gradient-to-br from-purple-900 to-indigo-950 border border-purple-400/60 flex items-center justify-center shrink-0 shadow">
-          <svg id="v9-corner-eggplant-svg" viewBox="0 0 120 120" class="w-7 h-7 drop-shadow" aria-hidden="true">
-            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
-            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
-          </svg>
-          <span id="v9-eggplant-pop-anchor" class="absolute -bottom-2 left-1/2 -translate-x-1/2 pointer-events-none"></span>
-        </div>
-        <div class="text-left leading-tight">
-          <div class="text-[11px] sm:text-xs font-black text-purple-200">实时抽茄子</div>
-          <div id="v9-eggplant-bringin-tag" class="text-[9px] font-bold text-amber-300">+1000 实时带入</div>
-        </div>
-      </button>
+      <!-- V23.2: 猜大小 & 抽茄子 & 横屏按钮已移至顶部聊天栏旁，彻底避免遮挡上方两家座位与荷官 -->
       <!-- Pokerist-Style Steel-Blue Oval Texas Hold'em Table -->
       <div id="poker-table" class="felt-table v22-table-3d-host w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-7 sm:pt-9">
         <!-- V22.0 Pseudo-3D Perspective Poker Table Body -->
@@ -2785,7 +2766,7 @@
       <div data-skill-card="chocolate_shield" class="rounded-xl bg-slate-950/90 border border-amber-700/60 p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-xs font-extrabold text-amber-400">🍫 巧克力护体</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">咬一口牌桌大师巧克力，秘密获得第 3 张底牌！本手用 3 张底牌 + 5 张公共牌凑最强牌型！</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">秘密获得第 3 张底牌，且必与前两张牌中的任意一张【同花色】或【点数相邻】！</div>
         </div>
         <button id="btn-skill-chocolate" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-white font-extrabold text-xs shadow">吃巧克力</button>
       </div>
@@ -2803,7 +2784,7 @@
       <div data-skill-card="reverse_bomb" class="rounded-xl bg-slate-950/90 border border-red-500/50 p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-xs font-extrabold text-red-400">💣 倒转乾坤炸弹（最高优先级）</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">埋下炸弹：未弃牌进摊牌时按人数奇偶反转（1 人比小、2 人负负得正变回比大、3 人又比小，以此类推）！</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">埋下炸弹：未弃牌进摊牌时奇偶反转（1/3 比小、2/4 比大）；通过技能触发比小获胜后，本局收益减半！</div>
         </div>
         <button id="btn-skill-reverse" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs shadow">埋弹</button>
       </div>
@@ -2819,19 +2800,19 @@
       <!-- 11. 强制亮牌 -->
       <div data-skill-card="force_reveal" class="rounded-xl bg-slate-950/90 border border-cyan-500/45 p-3 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold text-cyan-300">🎭 强制亮牌（3 选 1 猜牌复制）</span>
-          <span id="skill-reveal-left" class="text-[10px] font-bold text-cyan-200">三选一复制</span>
+          <span class="text-xs font-extrabold text-cyan-300">🎭 强制亮牌（2 选 1 · 可用 2 次）</span>
+          <span id="skill-reveal-left" class="text-[10px] font-bold text-cyan-200">剩余 2 次</span>
         </div>
-        <div class="text-[10px] text-slate-400">从 3 张牌（含且仅含 1 张目标手牌）中猜出正确那张：猜中即复制进你的手牌，且对手必须向全桌展示此牌！</div>
+        <div class="text-[10px] text-slate-400">从 2 张牌（含且仅含 1 张目标手牌）中猜出正确那张：猜中复制进你的手牌，且对手向全桌展示此牌（可用 2 次，不同对手）！</div>
         <select id="skill-reveal-target" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-cyan-200 font-bold text-xs"></select>
-        <button id="btn-skill-reveal" type="button" class="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-extrabold text-xs shadow">开启 3 选 1 猜牌</button>
+        <button id="btn-skill-reveal" type="button" class="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-extrabold text-xs shadow">开启 2 选 1 猜牌</button>
       </div>
 
       <!-- 12. 变身布鲁诺 -->
       <div data-skill-card="bruno_wild" class="rounded-xl bg-slate-950/90 border border-yellow-400/60 p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-xs font-extrabold text-yellow-300">🃏 变身布鲁诺（明牌万能 · 方案A）</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">两张手牌融成 1 张明牌【ovo 万能牌】并全桌广播！正常比大自动变最强牌（注意：怕倒转乾坤，且可被顺手牵羊偷走）。</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">融成 1 张明牌【ovo 万能牌】全桌广播；若与对手平分底池，需上交 25% 收益所得给其他获胜者（怕倒转乾坤、可被偷走）。</div>
         </div>
         <button id="btn-skill-bruno" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-extrabold text-xs shadow">变身！</button>
       </div>
@@ -2841,9 +2822,9 @@
   <!-- V23.0 FORCE REVEAL 3-CARD GUESS MODAL -->
   <div id="force-reveal-guess-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-slate-900 border border-cyan-400/70 rounded-2xl p-5 text-center space-y-3.5 shadow-2xl">
-      <h3 class="text-base sm:text-lg font-extrabold text-cyan-300">🎭 强制亮牌 · 3 选 1 猜牌</h3>
-      <p id="force-reveal-guess-desc" class="text-xs text-slate-300 leading-relaxed">以下 3 张牌中有且仅有 1 张是对手的真实手牌，猜中即可复制到你的手牌并令其向全桌亮出！</p>
-      <div id="force-reveal-guess-options" class="grid grid-cols-3 gap-2.5 pt-1"></div>
+      <h3 class="text-base sm:text-lg font-extrabold text-cyan-300">🎭 强制亮牌 · 2 选 1 猜牌</h3>
+      <p id="force-reveal-guess-desc" class="text-xs text-slate-300 leading-relaxed">以下 2 张牌中有且仅有 1 张是对手的真实手牌，猜中即可复制到你的手牌并令其向全桌亮出！</p>
+      <div id="force-reveal-guess-options" class="grid grid-cols-2 gap-3 pt-1"></div>
     </div>
   </div>
 
@@ -3008,19 +2989,43 @@
     const OVO_CARD_IMG = "data:image/webp;base64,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";
     const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 GTO教科书', bracelet: '🏆 金手链得主' };
     const SUPERPOWER_SKILLS = [
-      { id: 'rub_card', icon: '🃏', name: '赌圣搓牌', short: '搓牌', color: '#f59e0b', desc: '9.2% · 河牌前任选花色+点数，25% 几率搓糊变废牌 2' },
+      { id: 'rub_card', icon: '🃏', name: '赌圣搓牌', short: '搓牌', color: '#f59e0b', desc: '9.2% · 任意阶段均可使用！任选花色+点数，25% 几率搓糊变废牌 2' },
       { id: 'killing_intent', icon: '👁️', name: '杀意感知', short: '杀意感知', color: '#ef4444', desc: '9.2% · 翻/转/河任意对手加注即感知强弱；转/河任意对手跟注必看穿其较大底牌' },
       { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', color: '#0ea5e9', desc: '9.2% · 随机看穿 5 张公共牌中的任意 3 张并常驻桌面' },
       { id: 'steal_swap', icon: '🤏', name: '顺手牵羊', short: '顺手牵羊', color: '#a855f7', desc: '9.2% · 目标有明牌(布鲁诺/亮牌)时可自选偷明牌或暗牌，20%反千惩罚不变' },
       { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降一半', color: '#10b981', desc: '9.2% · 被动：弃牌退一半并埋牌；若未投降且最终赢/平底池则奖励翻倍！' },
       { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', color: '#d946ef', desc: '3% · 立刻梭哈！输赢算一半，无人跟注发1BB，赢撒花输砸茄子' },
-      { id: 'chocolate_shield', icon: '🍫', name: '巧克力护体', short: '巧克力', color: '#b45309', desc: '9.2% · 秘密获得第 3 张底牌，用 3+5 凑最强牌型' },
+      { id: 'chocolate_shield', icon: '🍫', name: '巧克力护体', short: '巧克力', color: '#b45309', desc: '9.2% · 秘密获得第 3 张底牌（必与前两张任意一张同花色或点数相邻）' },
       { id: 'heaven_shift', icon: '🔄', name: '乾坤大挪移', short: '大挪移', color: '#6366f1', desc: '9.2% · 五张公共牌摊牌落败时自动重发五张新公共牌重比' },
-      { id: 'reverse_bomb', icon: '💣', name: '倒转乾坤炸弹', short: '倒转乾坤', color: '#dc2626', desc: '9.2% · 奇偶反转：1人比小、2人负负得正变回比大、3人又比小（天克布鲁诺）' },
+      { id: 'reverse_bomb', icon: '💣', name: '倒转乾坤炸弹', short: '倒转乾坤', color: '#dc2626', desc: '9.2% · 奇偶反转（1/3比小、2/4比大）；通过触发比小获胜后本局收益减半' },
       { id: 'shared_fate', icon: '🦗', name: '一根绳上的蚂蚱', short: '绑蚂蚱', color: '#84cc16', desc: '9.2% · 绑定1名对手，本手总盈亏五五平分' },
-      { id: 'force_reveal', icon: '🎭', name: '强制亮牌', short: '强制亮牌', color: '#06b6d4', desc: '9.2% · 3选1猜对手手牌：猜中直接复制进手牌，且对手向全桌展示该牌！' },
-      { id: 'bruno_wild', icon: '🃏', name: '变身布鲁诺', short: '布鲁诺', color: '#eab308', desc: '5% · 融成1张明牌 ovo 万能牌（全桌广播、怕倒转乾坤、可被顺手牵羊偷走）' }
+      { id: 'force_reveal', icon: '🎭', name: '强制亮牌', short: '强制亮牌', color: '#06b6d4', desc: '9.2% · 可用2次（不同人）· 2选1猜对手手牌，猜中复制进手牌并全桌亮牌！' },
+      { id: 'bruno_wild', icon: '🃏', name: '变身布鲁诺', short: '布鲁诺', color: '#eab308', desc: '5% · 融成明牌 ovo 万能牌（平分底池需上交25%收益给其他获胜者）' }
     ];
+    function drawChocolateCard(deck, holeCards) {
+      if (!Array.isArray(deck) || deck.length === 0) return null;
+      const refs = (holeCards || []).slice(0, 2).filter(c => c && !c.isBrunoWild);
+      if (refs.length > 0) {
+        const matchIdxs = [];
+        for (let i = 0; i < deck.length; i++) {
+          const c = deck[i];
+          if (!c) continue;
+          const ok = refs.some(h => {
+            if (c.suit === h.suit) return true;
+            const diff = Math.abs(c.rank - h.rank);
+            if (diff === 1) return true;
+            if ((c.rank === 14 && h.rank === 2) || (c.rank === 2 && h.rank === 14)) return true;
+            return false;
+          });
+          if (ok) matchIdxs.push(i);
+        }
+        if (matchIdxs.length > 0) {
+          const pickIdx = matchIdxs[Math.floor(Math.random() * matchIdxs.length)];
+          return deck.splice(pickIdx, 1)[0];
+        }
+      }
+      return deck.pop();
+    }
     function drawWeightedSuperpowerSkill() {
       const r = Math.random() * 100;
       if (r < 3) return 'eggplant_possess';
@@ -4566,6 +4571,7 @@
       el.btnStats.classList.remove('hidden');
       el.btnHistory.classList.remove('hidden');
       el.btnChat.classList.remove('hidden');
+      const _hdrEg = document.getElementById('v9-corner-eggplant'); if (_hdrEg) _hdrEg.classList.remove('hidden');
       el.btnBackLobby.classList.remove('hidden');
       el.championModal.classList.add('hidden');
 
@@ -4721,7 +4727,10 @@
       state.tournamentOver = false;
       state.handOver = false;
       state._userToggledAiCoachOff = false;
-      if (state.mode === 'ai' || state.mode === 'triton' || state.gameFormat === 'tournament') {
+      if (state.gameFormat === 'superpower') {
+        state.allowAiAssist = false;
+        state.aiCoachEnabled = false;
+      } else if (state.mode === 'ai' || state.mode === 'triton' || state.gameFormat === 'tournament') {
         state.allowAiAssist = true;
         state.aiCoachEnabled = true;
       }
@@ -5552,6 +5561,58 @@
           const firstWinnerId = [...winnersSet].find(wid => wid !== ep.id);
           if (firstWinnerId !== undefined) {
             playPropAnimation(ep.id, ep.name, firstWinnerId, state.players[firstWinnerId].name, 'eggplant');
+          }
+        }
+      }
+
+      // 🃏 变身布鲁诺（V23.2）：平分底池时，布鲁诺持有者上交 25% 收益所得给其他获胜者
+      if (state.gameFormat === 'superpower' && winnersSet.size > 1) {
+        for (const wpId of winnersSet) {
+          const bp = state.players[wpId];
+          if (!bp || !bp.cards || !bp.cards.some(c => c && c.isBrunoWild)) continue;
+          const otherWinners = [...winnersSet].filter(id => id !== bp.id).map(id => state.players[id]).filter(Boolean);
+          if (otherWinners.length === 0) continue;
+          const startC = typeof bp._handStartChips === 'number' ? bp._handStartChips : bp.chips;
+          const wonShare = Math.max(0, (bp.chips - startC) + (bp.totalContributed || 0));
+          const tax = Math.min(bp.chips, Math.floor(wonShare * 0.25));
+          if (tax > 0) {
+            bp.chips -= tax;
+            const each = Math.floor(tax / otherWinners.length);
+            let rem = tax - each * otherWinners.length;
+            for (const ow of otherWinners) {
+              const add = each + (rem > 0 ? 1 : 0);
+              if (rem > 0) rem--;
+              ow.chips += add;
+            }
+            winMsgs.push(`🃏${bp.name}布鲁诺平分上交25%收益(${fmtNum(tax)})给其他获胜者`);
+          }
+        }
+      }
+
+      // 💣 倒转乾坤炸弹（V23.2）：通过倒转乾坤触发获胜后，本局净收益减半
+      if (state.gameFormat === 'superpower' && reverseLow) {
+        for (const wpId of winnersSet) {
+          const rp = state.players[wpId];
+          if (!rp || !rp.reverseBombActive) continue;
+          const startC = typeof rp._handStartChips === 'number' ? rp._handStartChips : rp.chips;
+          const net = rp.chips - startC;
+          if (net > 0) {
+            const giveBack = Math.min(rp.chips, Math.floor(net / 2));
+            if (giveBack > 0) {
+              const losers = state.players.filter(l => l.id !== rp.id && !l.eliminated && l.chips < (typeof l._handStartChips === 'number' ? l._handStartChips : l.chips));
+              const totalLoss = losers.reduce((s, l) => s + ((typeof l._handStartChips === 'number' ? l._handStartChips : l.chips) - l.chips), 0);
+              rp.chips -= giveBack;
+              if (totalLoss > 0 && losers.length > 0) {
+                let rem = giveBack;
+                losers.forEach((l, li) => {
+                  const lLoss = (typeof l._handStartChips === 'number' ? l._handStartChips : l.chips) - l.chips;
+                  const add = li === losers.length - 1 ? rem : Math.floor((giveBack * lLoss) / totalLoss);
+                  l.chips += add;
+                  rem -= add;
+                });
+              }
+              winMsgs.push(`💣${rp.name}倒转乾坤获胜收益减半(退还${fmtNum(giveBack)})`);
+            }
           }
         }
       }
@@ -6655,8 +6716,8 @@
 
       if (skillId === 'chocolate_shield') {
         if (state.deck.length > 0 && p.cards.length < 3) {
-          p.cards.push(state.deck.pop());
-          p.skillUsedThisHand = true;
+          const extra = drawChocolateCard(state.deck, p.cards);
+          if (extra) { p.cards.push(extra); p.skillUsedThisHand = true; }
         }
         return false;
       }
@@ -6683,11 +6744,11 @@
       }
 
       if (skillId === 'force_reveal') {
-        const targets = state.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 1);
-        if (targets.length > 0) {
-          const target = targets[Math.floor(Math.random() * targets.length)];
-          p.skillUsedThisHand = true;
-          if (Math.random() < (1 / 3)) {
+        if (!Array.isArray(p.forceRevealTargets)) p.forceRevealTargets = [];
+        const targets = state.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 1 && !p.forceRevealTargets.includes(pl.id));
+        for (const target of targets.slice(0, 2 - p.forceRevealTargets.length)) {
+          p.forceRevealTargets.push(target.id);
+          if (Math.random() < 0.5) {
             const nonBruno = target.cards.map((c, i) => (c && !c.isBrunoWild) ? i : -1).filter(i => i >= 0);
             const ci = nonBruno.length > 0 ? nonBruno[Math.floor(Math.random() * nonBruno.length)] : 0;
             const realCard = target.cards[ci];
@@ -6700,6 +6761,7 @@
             }
           }
         }
+        p.skillUsedThisHand = true;
         return false;
       }
 
@@ -8937,7 +8999,7 @@
       // V22.2: AI Real-Time Coach — Enabled in Solo (ai), Triton (triton), and Tournament (online/solo tournament); OFF in online cash/superpower
       const myHeroObj = state.mode === 'online' ? state.players[net.myPlayerIdx] : state.players[0];
       const aiToggleBtn = document.getElementById('btn-ai-coach-toggle');
-      const isOnlineNoAi = (state.mode === 'online' && state.gameFormat !== 'tournament');
+      const isOnlineNoAi = (state.gameFormat === 'superpower') || (state.mode === 'online' && state.gameFormat !== 'tournament');
       if (isOnlineNoAi) {
         state.allowAiAssist = false;
         state.aiCoachEnabled = false;
@@ -9477,6 +9539,7 @@
       el.btnStats.classList.add('hidden');
       el.btnHistory.classList.add('hidden');
       el.btnChat.classList.add('hidden');
+      const _hdrEgHide = document.getElementById('v9-corner-eggplant'); if (_hdrEgHide) _hdrEgHide.classList.add('hidden');
       el.btnBackLobby.classList.add('hidden');
       const aiBtn = document.getElementById('btn-ai-coach-toggle'); if (aiBtn) aiBtn.classList.add('hidden');
       el.runitModal.classList.add('hidden');
@@ -10089,7 +10152,7 @@
         // 1. 赌圣搓牌
         selectedRubCardIdx = 0;
         updateRubCardPreview();
-        const canRub = state.phase !== 'river' && state.community.length < 5;
+        const canRub = true; // V23.2: Rub card usable at ALL times
         const rubDesc = document.getElementById('skill-rub-desc');
         if (rubDesc) {
           rubDesc.textContent = canRub
@@ -10155,18 +10218,19 @@
         const fateBtn = document.getElementById('btn-skill-fate');
         if (fateBtn) fateBtn.disabled = fateTargets.length === 0;
 
-        // 11. 强制亮牌（V23.0：3选1猜牌复制）
+        // 11. 强制亮牌（V23.2：2选1猜牌复制，本手可用2次且不可重复同一人）
+        const revDone = me.forceRevealTargets || [];
         const revLeftEl = document.getElementById('skill-reveal-left');
-        if (revLeftEl) revLeftEl.textContent = '3 选 1 复制';
+        if (revLeftEl) revLeftEl.textContent = `剩余 ${Math.max(0, 2 - revDone.length)} 次`;
         const revSel = document.getElementById('skill-reveal-target');
-        const revTargets = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && !pl.folded && pl.cards && pl.cards.length >= 1);
+        const revTargets = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && !pl.folded && pl.cards && pl.cards.length >= 1 && !revDone.includes(pl.id));
         if (revSel) {
           revSel.innerHTML = revTargets.length
-            ? revTargets.map(t => `<option value="${t.id}">猜 ${escapeHtml(t.name)} 的底牌（3选1）</option>`).join('')
-            : '<option value="">无可用对手</option>';
+            ? revTargets.map(t => `<option value="${t.id}">猜 ${escapeHtml(t.name)} 的底牌（2选1）</option>`).join('')
+            : '<option value="">无可用新对手</option>';
         }
         const revBtn = document.getElementById('btn-skill-reveal');
-        if (revBtn) revBtn.disabled = revTargets.length === 0;
+        if (revBtn) revBtn.disabled = revTargets.length === 0 || revDone.length >= 2;
 
         document.getElementById('skill-modal').classList.remove('hidden');
       };
@@ -10183,10 +10247,7 @@
         if (me.assignedSkillId && skillId !== me.assignedSkillId) return;
 
         if (skillId === 'rub_card') {
-          if (state.phase === 'river' || state.community.length >= 5) {
-            showToast('河牌圈不可再搓牌！', 'rose');
-            return;
-          }
+          // V23.2: Rub card usable at ALL times
           const ci = payload.cardIndex === 1 && me.cards[1] ? 1 : 0;
           const card = me.cards[ci];
           if (!card) return;
@@ -10303,11 +10364,12 @@
           else renderAll();
         } else if (skillId === 'chocolate_shield') {
           if (state.deck.length === 0) { showToast('牌堆已空！', 'rose'); return; }
-          const extraCard = state.deck.pop();
+          const extraCard = drawChocolateCard(state.deck, me.cards);
+          if (!extraCard) return;
           me.cards.push(extraCard);
           me.skillUsedThisHand = true;
           SoundFX.play('deal');
-          openSkillResultModal('🍫 巧克力护体生效！', `你秘密获得了第 3 张底牌：【${fmtCardText(extraCard)}】！本手用 3 张底牌参与比拼！`);
+          openSkillResultModal('🍫 巧克力护体生效！', `你秘密获得了第 3 张底牌：【${fmtCardText(extraCard)}】（与前两张同花色或点数相邻）！本手用 3 张底牌参与比拼！`);
           renderAll();
         } else if (skillId === 'heaven_shift') {
           me.heavenShiftArmed = true;
@@ -10330,8 +10392,10 @@
           openSkillResultModal('🦗 一根绳上的蚂蚱', `已秘密绑定 ${target.name}！本手结算时你俩的总盈亏将五五平分！`);
           renderAll();
         } else if (skillId === 'force_reveal') {
+          if (!Array.isArray(me.forceRevealTargets)) me.forceRevealTargets = [];
           const target = state.players[Number(payload.targetIdx)];
           if (!target || target.id === me.id || target.eliminated || target.folded || target.cards.length < 1) { showToast('目标不可亮牌！', 'rose'); return; }
+          if (me.forceRevealTargets.includes(target.id)) { showToast('不能对同一人施放两次强制亮牌！', 'rose'); return; }
           const nonBruno = target.cards.map((c, i) => (c && !c.isBrunoWild) ? i : -1).filter(i => i >= 0);
           const realIdx = nonBruno.length > 0 ? nonBruno[Math.floor(Math.random() * nonBruno.length)] : 0;
           const realCard = target.cards[realIdx];
@@ -10345,27 +10409,27 @@
               if (!forbidden.has(`${r}_${s}`)) decoys.push({ rank: r, suit: s, id: `decoy_${r}_${s}` });
             }
           }
-          for (let i = decoys.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [decoys[i], decoys[j]] = [decoys[j], decoys[i]];
-          }
-          const rawOpts = [{ rank: realCard.rank, suit: realCard.suit, isBrunoWild: !!realCard.isBrunoWild, id: realCard.id }, decoys[0], decoys[1]];
-          const order = [0, 1, 2].sort(() => Math.random() - 0.5);
+          const decoy = decoys[Math.floor(Math.random() * decoys.length)];
+          const rawOpts = [{ rank: realCard.rank, suit: realCard.suit, isBrunoWild: !!realCard.isBrunoWild, id: realCard.id }, decoy];
+          const order = Math.random() < 0.5 ? [0, 1] : [1, 0];
           const shuffled = order.map(k => rawOpts[k]);
           const correctIndex = order.indexOf(0);
           window.openForceRevealGuessModal(target.id, target.name, shuffled, (choiceIdx) => {
-            me.skillUsedThisHand = true;
+            if (!me.forceRevealTargets.includes(target.id)) me.forceRevealTargets.push(target.id);
+            const remOthers = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && !pl.folded && !me.forceRevealTargets.includes(pl.id));
+            if (me.forceRevealTargets.length >= 2 || remOthers.length === 0) me.skillUsedThisHand = true;
+            const leftCnt = Math.max(0, 2 - me.forceRevealTargets.length);
             if (choiceIdx === correctIndex) {
               me.cards.push({ ...realCard, id: `copied_${realCard.rank}_${realCard.suit}_${Date.now()}`, isCopiedReveal: true });
               if (!Array.isArray(target.revealedCardIndices)) target.revealedCardIndices = [];
               if (!target.revealedCardIndices.includes(realIdx)) target.revealedCardIndices.push(realIdx);
               SoundFX.play('win');
               showToast(`🎭 强制亮牌命中！你复制了 ${target.name} 的【${fmtCardText(realCard)}】，该牌已向全桌公开！`, 'amber');
-              openSkillResultModal('🎭 猜牌命中！复制成功！', `你精准猜中了 ${target.name} 的手牌【${fmtCardText(realCard)}】！已复制到你的手牌，且 ${target.name} 已向全桌亮出此牌！`);
+              openSkillResultModal('🎭 猜牌命中！复制成功！', `你精准猜中了 ${target.name} 的手牌【${fmtCardText(realCard)}】！已复制到你的手牌，且 ${target.name} 已向全桌亮出此牌！（本手还剩 ${leftCnt} 次）`);
             } else {
               SoundFX.play('fold');
               const picked = shuffled[choiceIdx];
-              openSkillResultModal('🎭 猜牌未中', `很遗憾，${target.name} 手里并没有【${picked ? fmtCardText(picked) : '?'}】，未能复制对手手牌。`);
+              openSkillResultModal('🎭 猜牌未中', `很遗憾，${target.name} 手里并没有【${picked ? fmtCardText(picked) : '?'}】，未能复制对手手牌。（本手还剩 ${leftCnt} 次）`);
             }
             renderAll();
           });
@@ -10385,7 +10449,7 @@
         const desc = document.getElementById('force-reveal-guess-desc');
         const box = document.getElementById('force-reveal-guess-options');
         if (!modal || !box) return;
-        if (desc) desc.textContent = `以下 3 张牌中有且仅有 1 张是【${targetName || '对手'}】的真实手牌，猜中即复制进你的手牌并令其向全桌展示！`;
+        if (desc) desc.textContent = `以下 2 张牌中有且仅有 1 张是【${targetName || '对手'}】的真实手牌，猜中即复制进你的手牌并令其向全桌展示！`;
         box.innerHTML = '';
         (options || []).forEach((c, idx) => {
           const isRed = c && (c.suit === '♥' || c.suit === '♦');
