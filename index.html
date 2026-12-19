@@ -625,6 +625,18 @@
       display: none !important;
     }
 
+  
+    /* === V16.0: Pure Solo 猜大小 & Pure 1v1 Solo 21点 (Zero Multiplayer UI) === */
+    #btn-sb-mode-online,
+    #sb-online-status,
+    #sb-online-totals,
+    #btn-bj-mode-online,
+    #bj-online-room-bar,
+    #bj-seat-count,
+    #v12-page-bj {
+      display: none !important;
+    }
+
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -661,7 +673,7 @@
     <div class="w-full flex flex-col gap-1.5 pt-0.5">
       <div class="flex items-center gap-1 flex-wrap">
         <button id="btn-unit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition" title="切换🪙积分/BB显示"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>🪙积分</span></button>
-        <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开骰宝机"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>骰宝</span></button>
+        <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开猜大小"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>猜大小</span></button>
         <button id="btn-account-status" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（🪙虚拟积分与20手复盘永久存硬盘）"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">🪙登录存积分</span></button>
         <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
         <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
@@ -700,7 +712,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
-                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V15.0</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V16.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
                 <span>🪙虚拟积分钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
@@ -777,15 +789,15 @@
             </div>
           </button>
 
-          <!-- 5. 骰宝模式 -->
+          <!-- 5. 猜大小模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="sicbo">
-            <img class="v9-card-art" src="/art/card-sicbo.webp" alt="骰宝模式" loading="eager" />
+            <img class="v9-card-art" src="/art/card-sicbo.webp" alt="猜大小模式" loading="eager" />
             <div class="v9-card-scrim"></div>
-            <span class="v9-card-badge bg-rose-950/85 text-rose-200">联机同屏 · 1赔30围骰</span>
+            <span class="v9-card-badge bg-rose-950/85 text-rose-200">单机极速 · 1赔30围骰</span>
             <div class="v9-card-body">
-              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">骰宝模式</div>
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">猜大小模式</div>
               <div class="text-[11px] text-rose-200/90 leading-snug">三骰摇晃猜大小/围骰 · 🪙50/500/5000积分</div>
-              <div class="v9-card-cta bg-gradient-to-r from-rose-500 to-orange-400 text-white">进入骰宝厅</div>
+              <div class="v9-card-cta bg-gradient-to-r from-rose-500 to-orange-400 text-white">进入猜大小</div>
             </div>
           </button>
 
@@ -793,7 +805,7 @@
           <button type="button" class="v9-mode-card" data-v9-mode="blackjack">
             <img class="v9-card-art" src="/art/card-bj.webp" alt="21点模式" loading="eager" />
             <div class="v9-card-scrim"></div>
-            <span class="v9-card-badge bg-indigo-950/85 text-amber-200">3人联机 · AI记牌</span>
+            <span class="v9-card-badge bg-indigo-950/85 text-amber-200">1v1 单机 · AI记牌</span>
             <div class="v9-card-body">
               <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">21点模式</div>
               <div class="text-[11px] text-indigo-200/90 leading-snug">黑杰克3:2 · 分牌/保险/双倍/对子 · AI胜率</div>
@@ -1119,7 +1131,7 @@
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg><span>单机人机</span>
         </button>
         <button id="mode-sicbo" class="py-2 px-2 rounded-lg text-xs font-bold transition text-rose-300 hover:text-white flex items-center justify-center gap-1">
-          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>骰宝机</span>
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>猜大小</span>
         </button>
         <button id="mode-blackjack" class="py-2 px-2 rounded-lg text-xs font-bold transition text-amber-200 hover:text-white flex items-center justify-center gap-1">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C9 7 4 10 4 14a4 4 0 0 0 7 2.6V21h2v-4.4A4 4 0 0 0 20 14c0-4-5-7-8-12z"/></svg><span>21点</span>
@@ -1385,12 +1397,12 @@
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
       <!-- V9.0 Top-Left Floating Live Sic Bo Machine (Real-Time Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时骰宝机（非锦标赛赢取🪙积分实时带入牌桌）">
+      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时猜大小（非锦标赛赢取🪙积分实时带入牌桌）">
         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-700 to-rose-950 border border-amber-400/60 flex items-center justify-center shrink-0 shadow">
           <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
         </div>
         <div class="text-left leading-tight">
-          <div class="text-[11px] sm:text-xs font-black text-amber-200">实时骰宝机</div>
+          <div class="text-[11px] sm:text-xs font-black text-amber-200">实时猜大小</div>
           <div id="v9-sicbo-bringin-tag" class="text-[9px] font-bold text-emerald-300">赢码实时带入</div>
         </div>
       </button>
@@ -1777,13 +1789,13 @@
 
   <!-- CHAT SIDE PANEL (Non-blocking, floating on the right side) -->
   
-  <!-- V8.0 SIC BO (骰宝机) MODAL (Accessible from Lobby Mode AND In-Game Icon) -->
+  <!-- V8.0 SIC BO (猜大小) MODAL (Accessible from Lobby Mode AND In-Game Icon) -->
   <div id="sicbo-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-lg bg-gradient-to-b from-stone-900 via-red-950/35 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
         <div>
           <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">ARENA VIP SIC BO</div>
-          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟尊享骰宝机</h3>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟尊享猜大小</h3>
         </div>
         <div class="flex items-center gap-2">
           <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">🪙积分: <strong id="sb-balance">0</strong></span>
@@ -1861,13 +1873,11 @@
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2.5">
         <div>
           <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">GOLDEN CREST VIP BLACKJACK · 6-DECK SHOE</div>
-          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟杯 21 点（最多 3 人同桌）</h3>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟 1v1 经典 21 点（单机 · AI 记牌）</h3>
         </div>
         <div class="flex items-center gap-2">
           <select id="bj-seat-count" class="px-2 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs text-amber-200 font-bold">
-            <option value="1">1 位玩家</option>
-            <option value="2">2 人同桌</option>
-            <option value="3" selected>3 人同桌</option>
+            <option value="1" selected>1v1 对决</option>
           </select>
           <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">🪙积分: <strong id="bj-balance">0</strong></span>
           <button id="btn-close-bj" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">返回大厅</button>
@@ -7641,8 +7651,9 @@
               settled = true;
               clearTimeout(timer);
               if (res && res.ok) {
-                if ((_tier === 'bracelet' || _tier === 'hard') && res.cfrFrequencies) {
-                  const f = res.cfrFrequencies;
+                const _cfrFreq = res.cfrFrequencies || res.mix;
+                if ((_tier === 'bracelet' || _tier === 'hard') && _cfrFreq) {
+                  const f = _cfrFreq;
                   const tc = Math.max(0, state.currentBet - p.bet);
                   const wSum = (tc > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
                   if (wSum > 0) {
@@ -9746,7 +9757,7 @@
     // - PWA Service Worker Registration
     // - 4-Color CFR Frequency Bar & Left AI Detail Drawer
     // - Vertical Raise Slider Popover
-    // - Sic Bo (骰宝机: 50/500/5000, Big/Small 1:2, Triple 1:30)
+    // - Sic Bo (猜大小: 50/500/5000, Big/Small 1:2, Triple 1:30)
     // - 3-Player Blackjack (21点: 100/1000/5000/10000, 3:2 BJ, Insurance, Split, Double, Perfect Pairs, Live AI Advisor)
     // - Career & Review Room (/api/stats)
     // =========================================================================
@@ -9817,7 +9828,7 @@
         });
       }
 
-      // 2. SIC BO (骰宝机) CONTROLLER
+      // 2. SIC BO (猜大小) CONTROLLER
       const sicboModal = document.getElementById('sicbo-modal');
       const modeSicboBtn = document.getElementById('mode-sicbo');
       const ingameSicboBtn = document.getElementById('btn-ingame-sicbo');
@@ -10457,7 +10468,7 @@
           if (m.type === 'sicbo_payout' && mpSicboMode === 'online') {
             const net = (m.payout || 0) - (m.spent || 0);
             if (m.spent > 0 && typeof showToast === 'function') {
-              showToast(`联机骰宝结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 🪙积分`, net >= 0 ? 'emerald' : 'rose');
+              showToast(`联机猜大小结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 🪙积分`, net >= 0 ? 'emerald' : 'rose');
             }
           }
           if (m.type === 'bj_state' && mpBjMode === 'online') {
@@ -10656,7 +10667,7 @@
           if (fmtSel) { fmtSel.value = 'tournament'; fmtSel.dispatchEvent(new Event('change')); }
         } else if (mode === 'triton') {
           if (subpageTitle) subpageTitle.textContent = '传奇职业赛 · 1v7 金手链 AI';
-          const m传奇大师 = document.getElementById('mode-triton');
+          const mTriton = document.getElementById('mode-triton');
           if (mTriton) mTriton.click();
         } else if (mode === 'solo') {
           if (subpageTitle) subpageTitle.textContent = '单机模式 · 自由人机桌';
@@ -10848,7 +10859,7 @@
             if (won > 0) {
               const ok = bringInChipsToActiveTable(won, 'sicbo');
               if (ok && typeof showToast === 'function') {
-                showToast(`骰宝机净赢 +${won.toLocaleString()} 🪙积分，已实时带入当前牌桌！`, 'emerald');
+                showToast(`猜大小净赢 +${won.toLocaleString()} 🪙积分，已实时带入当前牌桌！`, 'emerald');
               }
             }
           }
@@ -10937,7 +10948,7 @@
             showOnlyPage(pageTourney);
           } else if (mode === 'triton') {
             // Direct 1-click launch into 1v7 Bracelet Pro match!
-            const m传奇大师 = document.getElementById('mode-triton');
+            const mTriton = document.getElementById('mode-triton');
             if (mTriton) mTriton.click();
             const tName = document.getElementById('triton-name-input');
             if (tName) tName.value = getGlobalName();
@@ -11816,6 +11827,54 @@
           navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
         }
       } catch (_) {}
+    })();
+  </script>
+
+
+  <!-- V16.0 Direct 1v1 Solo 21点 & Solo 猜大小 Enforcer -->
+  <script>
+    (function () {
+      // Force Home Screen 21点 card to open 1v1 Solo Blackjack directly (capture before V12)
+      document.querySelectorAll('.v9-mode-card[data-v9-mode="blackjack"]').forEach(card => {
+        card.addEventListener('click', (e) => {
+          e.stopImmediatePropagation();
+          const seatSel = document.getElementById('bj-seat-count');
+          if (seatSel) { seatSel.value = '1'; seatSel.dispatchEvent(new Event('change')); }
+          const openBtn = document.getElementById('mode-blackjack');
+          if (openBtn) openBtn.click();
+          const soloBtn = document.getElementById('btn-bj-mode-solo');
+          if (soloBtn) soloBtn.click();
+        }, true);
+      });
+
+      // Whenever Sic Bo (猜大小) modal opens, ensure Solo mode is active
+      const sbModal = document.getElementById('sicbo-modal');
+      if (sbModal) {
+        const sbObs = new MutationObserver(() => {
+          if (!sbModal.classList.contains('hidden')) {
+            const soloBtn = document.getElementById('btn-sb-mode-solo');
+            if (soloBtn) soloBtn.click();
+          }
+        });
+        sbObs.observe(sbModal, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      // Whenever Blackjack modal opens, ensure 1v1 Solo mode is active
+      const bjModal = document.getElementById('blackjack-modal');
+      if (bjModal) {
+        const bjObs = new MutationObserver(() => {
+          if (!bjModal.classList.contains('hidden')) {
+            const seatSel = document.getElementById('bj-seat-count');
+            if (seatSel && seatSel.value !== '1') {
+              seatSel.value = '1';
+              seatSel.dispatchEvent(new Event('change'));
+            }
+            const soloBtn = document.getElementById('btn-bj-mode-solo');
+            if (soloBtn) soloBtn.click();
+          }
+        });
+        bjObs.observe(bjModal, { attributes: true, attributeFilter: ['class'] });
+      }
     })();
   </script>
 

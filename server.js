@@ -2185,7 +2185,7 @@ class PokerRoom {
       if (!p) return;
       p.chips = Math.max(0, (p.chips || 0) + amt);
       if (p.chips > 0 && p.eliminated) p.eliminated = false;
-      const srcLabel = msg.source === 'eggplant' ? '抽茄子' : (msg.source === 'sicbo' ? '骰宝机' : '实时补码');
+      const srcLabel = msg.source === 'eggplant' ? '抽茄子' : (msg.source === 'sicbo' ? '猜大小' : '实时补码');
       this.tableMessage = `${p.name} 通过${srcLabel}实时带入 +${amt.toLocaleString()} 🪙积分`;
       this.broadcastState();
       return;
@@ -3964,7 +3964,7 @@ class PokerRoom {
     // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
     let mcEquity = strength;
     if (this.phase !== 'preflop' && this.community.length >= 3) {
-      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 1200);
+      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 1600);
       if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
       else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
       if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
@@ -4018,8 +4018,8 @@ class PokerRoom {
       if (_tier === 'bracelet' && typeof solveTurnRiverCfrV8 === 'function') {
         try {
           const cfrRes = solveTurnRiverCfrV8(_aiCtx, dec);
-          if (cfrRes && cfrRes.frequencies) {
-            const f = cfrRes.frequencies;
+          const f = cfrRes && (cfrRes.frequencies || cfrRes);
+          if (f && typeof f.call === 'number') {
             const totalW = (toCall > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
             if (totalW > 0) {
               let r = (crypto.randomInt(0, 10000) / 10000) * totalW;
@@ -4170,7 +4170,7 @@ function recordHandToStoreV8(entry) {
 
 // Real-Time Turn/River CFR Regret-Matching Mixed Frequency Solver (V8.0)
 const gtoBlueprintCacheV8 = new Map();
-const MAX_BLUEPRINT_ENTRIES_V8 = 120000;
+const MAX_BLUEPRINT_ENTRIES_V8 = 200000;
 
 function solveTurnRiverCfrV8(ctx, baseDec) {
   const toCall = Math.max(0, Number(ctx.toCall) || 0);
@@ -4216,7 +4216,12 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   if (toCall === 0) { evs[0] = -99; }
   if (evRaise < -50) evs[2] = -99;
 
-  for (let it = 0; it < 24; it++) {
+  // V16.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
+  const texBonus = (w.overbetPolarShift || 0) + (w.cbetFreqShift || 0) * 0.5;
+  if (evs[2] > -50) evs[2] += texBonus;
+  if (evs[1] > -50 && toCall > 0) evs[1] += (w.bluffCatchShift || 0);
+  for (let it = 0; it < 48; it++) {
+    const iterW = it + 1;
     let u = 0;
     for (let a = 0; a < 4; a++) if (evs[a] > -50) u += strat[a] * evs[a];
     let posSum = 0;
@@ -4232,10 +4237,10 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
       strat = [0, 0, 0, 0];
       strat[bestA] = 1;
     }
-    for (let a = 0; a < 4; a++) stratSum[a] += strat[a];
+    for (let a = 0; a < 4; a++) stratSum[a] += strat[a] * iterW;
   }
 
-  let probs = stratSum.map(v => v / 24);
+  let probs = stratSum.map(v => v / 1176);
   // Anchor 55% weight on V7.4 authoritative decision so UI bar & recommended move stay coherent
   const anchorIdx = baseDec.action === 'fold' ? 0 : ((baseDec.action === 'call' || baseDec.action === 'check') ? 1 : (baseDec.action === 'raise' ? 2 : 3));
   for (let a = 0; a < 4; a++) {
@@ -4692,7 +4697,7 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify({
       name: '金麟杯 · 德州扑克俱乐部',
       short_name: '金麟德州',
-      description: '金麟德州策略训练馆德州扑克 · AI CFR 辅助 · 骰宝 · 21点',
+      description: '金麟德州策略训练馆德州扑克 · AI CFR 辅助 · 猜大小 · 21点',
       start_url: '/',
       display: 'standalone',
       orientation: 'any',
@@ -5114,6 +5119,10 @@ wss.on('connection', (ws) => {
     }
 
     // === V8.5 MULTIPLAYER SIC BO HALL ===
+    // === V16.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
+    if (typeof msg.type === 'string' && (msg.type.startsWith('sicbo_') || msg.type.startsWith('bj_'))) {
+      return;
+    }
     if (msg.type === 'sicbo_join') {
       sicboHall.clients.add(ws);
       broadcastSicboState();
