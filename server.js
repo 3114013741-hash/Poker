@@ -1947,6 +1947,7 @@ class PokerRoom {
   }
 
   broadcastLobbyState() {
+    if (typeof persistActiveRoomsSnapshotV204 === 'function') persistActiveRoomsSnapshotV204(false);
     const players = this.lobbyPlayers.map(p => ({
       peerId: p.clientId,
       name: p.name,
@@ -4023,7 +4024,7 @@ class PokerRoom {
     // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
     let mcEquity = strength;
     if (this.phase !== 'preflop' && this.community.length >= 3) {
-      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 2400);
+      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 360);
       if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
       else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
       if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
@@ -4282,8 +4283,9 @@ function loadBlueprintFromDiskV18() {
   }
 }
 
+let _bpSavingAsyncV204 = false;
 function saveBlueprintToDiskV18(force = false) {
-  if (!force && _blueprintDirtyCountV18 < 400) return false;
+  if (!force && (_blueprintDirtyCountV18 < 400 || _bpSavingAsyncV204)) return false;
   if (gtoBlueprintCacheV8.size === 0) return false;
   try {
     if (!fs.existsSync(DATA_DIR_V8)) fs.mkdirSync(DATA_DIR_V8, { recursive: true });
@@ -4292,14 +4294,27 @@ function saveBlueprintToDiskV18(force = false) {
       entries.push([k, [v.fold || 0, v.call || 0, v.raise || 0, v.allin || 0]]);
     }
     const payload = JSON.stringify({ v: 181, savedAt: new Date().toISOString(), count: entries.length, entries });
-    const gz = zlib.gzipSync(Buffer.from(payload, 'utf8'), { level: 6 });
     const tmp = BLUEPRINT_DISK_FILE_V18 + '.tmp';
-    fs.writeFileSync(tmp, gz);
-    fs.renameSync(tmp, BLUEPRINT_DISK_FILE_V18);
-    _blueprintDirtyCountV18 = 0;
-    _blueprintLastSavedAtV18 = new Date().toISOString();
+    if (force) {
+      const gz = zlib.gzipSync(Buffer.from(payload, 'utf8'), { level: 6 });
+      fs.writeFileSync(tmp, gz);
+      fs.renameSync(tmp, BLUEPRINT_DISK_FILE_V18);
+      _blueprintDirtyCountV18 = 0;
+      _blueprintLastSavedAtV18 = new Date().toISOString();
+      return true;
+    }
+    _bpSavingAsyncV204 = true;
+    zlib.gzip(Buffer.from(payload, 'utf8'), { level: 4 }, (err, gz) => {
+      if (err) { _bpSavingAsyncV204 = false; return; }
+      fs.promises.writeFile(tmp, gz)
+        .then(() => fs.promises.rename(tmp, BLUEPRINT_DISK_FILE_V18))
+        .then(() => { _blueprintDirtyCountV18 = 0; _blueprintLastSavedAtV18 = new Date().toISOString(); })
+        .catch(() => {})
+        .finally(() => { _bpSavingAsyncV204 = false; });
+    });
     return true;
   } catch (e) {
+    _bpSavingAsyncV204 = false;
     console.warn('[V18.1] Failed to save blueprint to disk:', e.message);
     return false;
   }
@@ -4423,6 +4438,7 @@ function getMemoryBudgetTelemetryV8() {
 
 function runAutonomousSelfPlayTickV8() {
   if (!_bgTrainerActive) return;
+  if (typeof rooms !== 'undefined' && rooms.size > 0) return; // Zero CPU contention during live online games
   const rssMB = process.memoryUsage().rss / 1048576;
   if (rssMB >= AI_RAM_CEILING_MB) return;
   // Run a tiny 8-scenario CFR blueprint pre-warming & weight-calibration slice (~4ms)
@@ -5852,7 +5868,7 @@ const server = http.createServer((req, res) => {
         const step = bb >= 10 ? 5 : 1;
         const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
         const equity = (d.community && d.community.length >= 3)
-          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 2400)
+          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 600)
           : (Number(d.fallbackEquity) || 0.5);
         const dec = decideUnifiedProEV({
           phase: d.phase || 'flop',
@@ -6095,6 +6111,7 @@ wss.on('connection', (ws) => {
       ws.clientId = cid;
       ws.roomCode = code;
       room.handleJoin(ws, cid, msg.name, true, msg.buyInGold || 0);
+      if (typeof persistActiveRoomsSnapshotV204 === 'function') persistActiveRoomsSnapshotV204(false);
       return;
     }
 
@@ -6155,6 +6172,88 @@ const heartbeatInterval = setInterval(() => {
 }, 25000);
 
 wss.on('close', () => clearInterval(heartbeatInterval));
+
+// === V20.4: Lightweight Async Room Persistence (/data/active_rooms_v20.json) + Crash Guards ===
+const ACTIVE_ROOMS_FILE_V204 = path.join(DATA_DIR_V8, 'active_rooms_v20.json');
+let _roomsSaveTimerV204 = null;
+
+function persistActiveRoomsSnapshotV204(immediate = false) {
+  const doSave = () => {
+    try {
+      if (!fs.existsSync(DATA_DIR_V8)) fs.mkdirSync(DATA_DIR_V8, { recursive: true });
+      const now = Date.now();
+      const list = [];
+      for (const [code, room] of rooms.entries()) {
+        if (now - (room.lastActivity || now) > 2 * 3600 * 1000) continue;
+        list.push({
+          roomCode: code,
+          lastActivity: room.lastActivity || now,
+          gameFormat: room.gameFormat,
+          cashBlinds: room.cashBlinds,
+          aiDifficulty: room.aiDifficulty,
+          dealerAvatar: room.dealerAvatar,
+          allowAiAssist: room.allowAiAssist,
+          lobbyPlayers: (room.lobbyPlayers || []).map(lp => ({
+            clientId: lp.clientId,
+            name: lp.name,
+            isHost: !!lp.isHost,
+            isAI: !!lp.isAI,
+            aiTier: lp.aiTier || null,
+            proId: lp.proId || null,
+            disconnected: !lp.isAI,
+            buyInGold: lp.buyInGold || 0
+          }))
+        });
+      }
+      const data = JSON.stringify({ v: 204, savedAt: now, rooms: list });
+      const tmp = ACTIVE_ROOMS_FILE_V204 + '.tmp';
+      if (immediate) {
+        fs.writeFileSync(tmp, data, 'utf8');
+        fs.renameSync(tmp, ACTIVE_ROOMS_FILE_V204);
+      } else {
+        fs.promises.writeFile(tmp, data, 'utf8')
+          .then(() => fs.promises.rename(tmp, ACTIVE_ROOMS_FILE_V204))
+          .catch(() => {});
+      }
+    } catch (_) {}
+  };
+  if (immediate) { doSave(); return; }
+  if (_roomsSaveTimerV204) return;
+  _roomsSaveTimerV204 = setTimeout(() => { _roomsSaveTimerV204 = null; doSave(); }, 800);
+}
+
+function restoreActiveRoomsSnapshotV204() {
+  try {
+    if (!fs.existsSync(ACTIVE_ROOMS_FILE_V204)) return;
+    const raw = JSON.parse(fs.readFileSync(ACTIVE_ROOMS_FILE_V204, 'utf8'));
+    if (!raw || !Array.isArray(raw.rooms)) return;
+    const now = Date.now();
+    let restored = 0;
+    for (const item of raw.rooms) {
+      if (!item || !item.roomCode || rooms.has(item.roomCode)) continue;
+      if (now - (item.lastActivity || 0) > 2 * 3600 * 1000) continue;
+      const room = new PokerRoom(item.roomCode);
+      room.lastActivity = item.lastActivity || now;
+      if (['tournament', 'cash', 'superpower'].includes(item.gameFormat)) room.gameFormat = item.gameFormat;
+      if (CASH_BLIND_PRESETS[item.cashBlinds]) room.cashBlinds = item.cashBlinds;
+      if (['novice', 'ev_gto', 'bracelet'].includes(item.aiDifficulty)) room.aiDifficulty = item.aiDifficulty;
+      if (['eggplant', 'ovo'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
+      if (typeof item.allowAiAssist === 'boolean') room.allowAiAssist = item.allowAiAssist;
+      if (Array.isArray(item.lobbyPlayers)) room.lobbyPlayers = item.lobbyPlayers;
+      rooms.set(item.roomCode, room);
+      restored++;
+    }
+    if (restored > 0) console.log(`[V20.4] Restored ${restored} active room(s) from disk.`);
+  } catch (e) {
+    console.warn('[V20.4] Failed to restore rooms snapshot:', e.message);
+  }
+}
+
+restoreActiveRoomsSnapshotV204();
+process.on('uncaughtException', (err) => { console.error('[V20.4 uncaughtException]', err); });
+process.on('unhandledRejection', (err) => { console.error('[V20.4 unhandledRejection]', err); });
+process.on('SIGTERM', () => { try { persistActiveRoomsSnapshotV204(true); } catch (_) {} });
+process.on('SIGINT', () => { try { persistActiveRoomsSnapshotV204(true); } catch (_) {} });
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Texas Hold'em Server running on port ${PORT}`);

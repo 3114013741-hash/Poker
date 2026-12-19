@@ -4117,6 +4117,11 @@
     }
 
     function enterGameViewUI(showRoomBadge = false, roomLabel = '') {
+      // V20.4: Auto-close 猜大小 / 21点 / 复盘 / 残局 / 弹窗 so host starting game never freezes behind a modal!
+      ['sicbo-modal', 'blackjack-modal', 'v18-review-modal', 'v19-puzzle-modal', 'v19-replay-modal', 'rules-modal', 'stats-modal', 'history-modal'].forEach(mid => {
+        const mEl = document.getElementById(mid);
+        if (mEl) mEl.classList.add('hidden');
+      });
       el.lobbyView.classList.add('hidden');
       el.gameView.classList.remove('hidden');
       el.headerStatus.classList.remove('hidden');
@@ -10613,11 +10618,13 @@
 
       // === SHARED LIGHTWEIGHT WS FOR ONLINE SIC BO & 3P BLACKJACK ===
       let mpWs = null;
-      let mpSicboMode = 'online';
-      let mpBjMode = 'online';
+      let mpSicboMode = 'solo';
+      let mpBjMode = 'solo';
       let mpBjState = null;
 
       function ensureMpWs() {
+        // V20.4: 猜大小 & 21点 are strictly local solo modes — never spawn a redundant second WebSocket!
+        return null;
         if (mpWs && (mpWs.readyState === 0 || mpWs.readyState === 1)) return mpWs;
         if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
