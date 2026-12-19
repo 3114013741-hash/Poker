@@ -626,7 +626,7 @@
     }
 
   
-    /* === V18.0: Pure Solo 猜大小 & Pure 1v1 Solo 21点 (Zero Multiplayer UI) === */
+    /* === V19.0: Pure Solo 猜大小 & Pure 1v1 Solo 21点 (Zero Multiplayer UI) === */
     #btn-sb-mode-online,
     #sb-online-status,
     #sb-online-totals,
@@ -676,6 +676,8 @@
         <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开猜大小"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>猜大小</span></button>
         <button id="btn-account-status" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（🪙虚拟积分与20手复盘永久存硬盘）"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">🪙登录存积分</span></button>
         <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
+        <button id="btn-v19-puzzles" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-emerald-950/90 to-teal-950/90 hover:from-emerald-900 hover:to-teal-900 border border-emerald-400/50 text-emerald-200 text-[11px] font-bold transition shadow" title="240题 GTO 残局闯关与错题本"><span>🎯 残局</span></button>
+        <button id="btn-v19-exploit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-purple-400/50 text-purple-200 text-[11px] font-bold transition" title="开启后金手链大师将按你的历史倾向动态针对性进化">🧠 进化对抗: 关</button>
         <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
         <button id="btn-history" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">记录</button>
         <button id="btn-chat" class="hidden relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">
@@ -712,7 +714,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
-                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V18.0</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V19.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
                 <span>🪙虚拟积分钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
@@ -1816,7 +1818,7 @@
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌围骰: <strong id="sb-tot-triple" class="text-amber-300">0</strong></div>
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押大: <strong id="sb-tot-big" class="text-rose-300">0</strong></div>
       </div>
-      <!-- 3 Dice Display Arena (V18.0 3D Ivory SVG Die Faces) -->
+      <!-- 3 Dice Display Arena (V19.0 3D Ivory SVG Die Faces) -->
       <div class="rounded-2xl p-4 flex flex-col items-center gap-3 border border-amber-400/45 shadow-inner" style="background: radial-gradient(ellipse at 50% 40%, #154d39 0%, #0b2d21 65%, #061812 100%);">
         <div id="sb-dice-row" class="flex items-center justify-center gap-4 sm:gap-5 py-1">
           <div id="sb-die-0" class="w-16 h-16 flex items-center justify-center select-none"><svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md" aria-label="骰子1点"><defs><linearGradient id="dieIvory1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="55%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#ded4be"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="13" fill="url(#dieIvory1)" stroke="#d4af37" stroke-width="2.5"/><rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/><circle cx="32" cy="32" r="8.2" fill="#dc2626" /></svg></div>
@@ -1866,7 +1868,7 @@
     </div>
   </div>
 
-  <!-- V18.0 LUXURY EMERALD-GOLD 1v1 BLACKJACK MODAL -->
+  <!-- V19.0 LUXURY EMERALD-GOLD 1v1 BLACKJACK MODAL -->
   <div id="blackjack-modal" class="hidden fixed inset-0 z-50 bg-black/88 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="w-full max-w-2xl rounded-3xl p-4 sm:p-6 shadow-[0_24px_70px_rgba(0,0,0,0.85)] border-2 border-amber-400/65 space-y-4 my-auto relative overflow-hidden" style="background: radial-gradient(ellipse at 50% 25%, #165942 0%, #0d3a2a 55%, #061c14 100%);">
       <!-- Subtle Gold Felt Rim Inner Accent -->
@@ -1996,7 +1998,7 @@
     </div>
   </div>
 
-  <!-- V18.0 Per-Hand Compact AI Summary Floating Toast Banner (Owner AI Tables Only) -->
+  <!-- V19.0 Per-Hand Compact AI Summary Floating Toast Banner (Owner AI Tables Only) -->
   <div id="v18-hand-summary-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl pointer-events-auto">
     <div class="rounded-2xl bg-slate-950/95 border border-amber-400/65 px-3.5 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md flex items-center gap-3">
       <div id="v18-hs-grade" class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center shrink-0 shadow">A</div>
@@ -2014,7 +2016,7 @@
     </div>
   </div>
 
-  <!-- V18.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW CENTER MODAL -->
+  <!-- V19.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW CENTER MODAL -->
   <div id="career-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
     <div class="w-full max-w-3xl rounded-3xl border-2 border-amber-400/60 p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.9)] space-y-3 max-h-[88vh] flex flex-col" style="background: linear-gradient(180deg, #0c261d 0%, #091612 45%, #070b0f 100%);">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-3">
@@ -2032,11 +2034,12 @@
         </div>
       </div>
 
-      <!-- 3-Tier Navigation Tabs -->
-      <div id="v18-review-tabs" class="grid grid-cols-3 gap-2">
-        <button type="button" data-v18-tab="hands" class="v18-tab-btn py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">📝 单手缩略 (50手)</button>
-        <button type="button" data-v18-tab="sessions" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm hover:border-amber-400/40 transition">📋 每盘详细总结</button>
-        <button type="button" data-v18-tab="multi" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm hover:border-amber-400/40 transition">📊 多盘综合分析</button>
+      <!-- 4-Tier Navigation Tabs (V19.0: 50手单手 / 100手星标收藏 / 每盘详细 / 多盘综合) -->
+      <div id="v18-review-tabs" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <button type="button" data-v18-tab="hands" class="v18-tab-btn py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow transition">📝 单手 (50手)</button>
+        <button type="button" data-v18-tab="starred" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs hover:border-amber-400/40 transition">⭐ 星标收藏 (100)</button>
+        <button type="button" data-v18-tab="sessions" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs hover:border-amber-400/40 transition">📋 每盘详细</button>
+        <button type="button" data-v18-tab="multi" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs hover:border-amber-400/40 transition">📊 多盘综合</button>
       </div>
 
       <div id="career-body" class="flex-1 overflow-y-auto space-y-3 text-xs text-stone-200 pr-1">加载中...</div>
@@ -7698,7 +7701,7 @@
         payload.aliveStacks = state.players.filter(pl => !pl.eliminated && pl.chips + pl.bet > 0).map(pl => pl.chips + pl.bet);
         payload.villainStack = primaryOpp ? (primaryOpp.chips + primaryOpp.bet) : (p.chips + p.bet);
         payload.oppActionLine = primaryOpp ? (primaryOpp._handLine || []) : [];
-        if ((_tier === 'bracelet' || _tier === 'hard' || p.aiAssistantActive) && state.phase !== 'preflop' && state.community.length >= 3 && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        if ((_tier === 'bracelet' || _tier === 'hard' || p.aiAssistantActive) && (location.protocol === 'http:' || location.protocol === 'https:')) {
           const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
           let settled = false;
           const timer = setTimeout(() => {
@@ -7707,7 +7710,7 @@
             if (ctrl) try { ctrl.abort(); } catch (_) {}
             runLocalV3();
           }, 450);
-          fetch('/api/gto-eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined })
+          fetch('/api/gto-eval', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.v13GetDeviceToken && window.v13GetDeviceToken() ? { 'X-Owner-Device-Token': window.v13GetDeviceToken() } : {}) }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined })
             .then(r => r.ok ? r.json() : null)
             .then(res => {
               if (settled) return;
@@ -7715,8 +7718,29 @@
               clearTimeout(timer);
               if (res && res.ok) {
                 const _cfrFreq = res.cfrFrequencies || res.mix;
+                if (p.aiAssistantActive && _cfrFreq && typeof window.updateV8CfrBar === 'function') {
+                  window.updateV8CfrBar({ mix: _cfrFreq });
+                  if (res.engineTag || res.exploitNote) {
+                    const _coachEl = document.getElementById('triton-coach-text');
+                    if (_coachEl && res.engineTag) {
+                      _coachEl.dataset.v19Engine = res.engineTag;
+                    }
+                  }
+                }
                 if ((_tier === 'bracelet' || _tier === 'hard') && _cfrFreq) {
-                  const f = _cfrFreq;
+                  const f = { ..._cfrFreq };
+                  // V19.0 Adaptive Exploit Modulation when owner enabled 进化对抗
+                  if (window.v19ExploitEnabled && window.v19ExploitAdj && state.mode !== 'online') {
+                    const adj = window.v19ExploitAdj;
+                    if (state.phase === 'preflop' && adj.bot3BetBoost > 0) {
+                      const shift = Math.round(adj.bot3BetBoost * 100);
+                      f.raise = Math.min(95, (f.raise || 0) + shift);
+                      f.fold = Math.max(0, (f.fold || 0) - shift);
+                    } else if (state.phase === 'river') {
+                      const shift = Math.round(((adj.botRiverBluffShift || 0) + (adj.botValueThinShift || 0)) * 50);
+                      f.raise = Math.max(0, Math.min(95, (f.raise || 0) + shift));
+                    }
+                  }
                   const tc = Math.max(0, state.currentBet - p.bet);
                   const wSum = (tc > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
                   if (wSum > 0) {
@@ -8444,6 +8468,7 @@
         el.btnCheckCall.disabled = true;
         el.btnRaise.disabled = true;
         el.btnAllin.disabled = true;
+        const _rp = document.getElementById('raise-controls'); if (_rp) _rp.classList.add('hidden');
         el.raiseSlider.disabled = true;
         el.btnCheckCall.textContent = '过牌 / 跟注';
         el.btnRaise.textContent = '加注';
@@ -9881,10 +9906,14 @@
       const btnConfirmRaise = document.getElementById('btn-confirm-raise-pop');
       if (btnRaise && raisePop) {
         btnRaise.addEventListener('click', (e) => {
+          if (btnRaise.disabled) return;
           if (raisePop.classList.contains('hidden')) {
             e.stopImmediatePropagation();
             e.preventDefault();
             raisePop.classList.remove('hidden');
+          } else {
+            // Second click while popover open: submit current slider amount and close popover
+            raisePop.classList.add('hidden');
           }
         }, true);
         if (btnCancelRaise) btnCancelRaise.addEventListener('click', () => raisePop.classList.add('hidden'));
@@ -9892,7 +9921,12 @@
           raisePop.classList.add('hidden');
           const slider = document.getElementById('raise-slider');
           const amt = slider ? Number(slider.value) : 0;
-          if (typeof handleHumanAction === 'function') handleHumanAction('raise', amt);
+          if (typeof submitPlayerAction === 'function') submitPlayerAction('raise', amt);
+        });
+        // Auto-hide raise popover when clicking fold / check-call / allin
+        ['btn-fold', 'btn-check-call', 'btn-allin'].forEach(id => {
+          const b = document.getElementById(id);
+          if (b) b.addEventListener('click', () => raisePop.classList.add('hidden'));
         });
       }
 
@@ -11946,7 +11980,7 @@
   </script>
 
 
-  <!-- V18.0 Direct 1v1 Solo 21点 & Solo 猜大小 Enforcer -->
+  <!-- V19.0 Direct 1v1 Solo 21点 & Solo 猜大小 Enforcer -->
   <script>
     (function () {
       // Force Home Screen 21点 card to open 1v1 Solo Blackjack directly (capture before V12)
@@ -11994,7 +12028,7 @@
   </script>
 
 
-  <!-- V18.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW SYSTEM (Per-Hand Compact + Per-Session Detailed + Multi-Session Analysis) -->
+  <!-- V19.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW SYSTEM (Per-Hand Compact + Per-Session Detailed + Multi-Session Analysis) -->
   <script>
     (function initV18OwnerAiReviewSystem() {
       const LS_KEY = 'poker_v18_owner_ai_reviews';
@@ -12803,6 +12837,478 @@
 
       // Sync once shortly after page boot (after V13 owner status resolves)
       setTimeout(() => { syncFromServer(); }, 1200);
+    })();
+  </script>
+
+
+  <!-- V19.0 GTO 240-PUZZLE TRAINER MODAL -->
+  <div id="v19-puzzle-modal" class="hidden fixed inset-0 z-50 bg-black/88 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl rounded-3xl border-2 border-emerald-400/60 p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.9)] space-y-3.5 my-auto" style="background: radial-gradient(ellipse at 50% 20%, #124a38 0%, #0a291f 55%, #06130f 100%);">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-400/25 pb-3">
+        <div>
+          <div class="text-[10px] font-bold tracking-[0.16em] text-emerald-300/85 uppercase">240 GTO SPOTS · EV LOSS & WRONG-BOOK</div>
+          <h3 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+            <span>🎯 GTO 高难残局闯关</span>
+            <span id="v19-pz-stats" class="px-2.5 py-0.5 rounded-full bg-slate-950/80 border border-amber-400/50 text-amber-200 font-mono text-[11px]">连胜 0 · 正确率 --%</span>
+          </h3>
+        </div>
+        <button id="btn-close-v19-puzzle" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold">关闭</button>
+      </div>
+
+      <!-- Category Pills -->
+      <div id="v19-pz-cats" class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" data-pz-cat="daily" class="v19-pz-cat px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[11px]">🔥 每日10题</button>
+        <button type="button" data-pz-cat="river_bluffcatch" class="v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]">河牌抓诈</button>
+        <button type="button" data-pz-cat="icm_15bb" class="v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]">15BB ICM</button>
+        <button type="button" data-pz-cat="3bet_cbet" class="v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]">3-Bet底池</button>
+        <button type="button" data-pz-cat="wet_control" class="v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]">湿润控池</button>
+        <button type="button" data-pz-cat="turn_overbet" class="v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]">转牌超池</button>
+        <button type="button" data-pz-cat="wrong" class="v19-pz-cat px-2.5 py-1 rounded-full bg-rose-950/80 text-rose-200 border border-rose-500/50 font-bold text-[11px]">📕 错题本</button>
+      </div>
+
+      <!-- Puzzle Arena -->
+      <div id="v19-pz-arena" class="rounded-2xl bg-black/35 border border-amber-400/35 p-4 space-y-3.5">
+        <div class="text-center text-amber-200 text-xs py-6">正在加载 240 道 GTO 残局题库...</div>
+      </div>
+
+      <!-- Result & Explanation Box -->
+      <div id="v19-pz-result" class="hidden rounded-2xl bg-slate-950/90 border border-amber-400/50 p-3.5 space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- V19.0 STREET-BY-STREET HAND REPLAY MODAL -->
+  <div id="v19-replay-modal" class="hidden fixed inset-0 z-[60] bg-black/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-xl rounded-3xl border-2 border-amber-400/65 p-4 sm:p-5 shadow-2xl space-y-3.5" style="background: radial-gradient(ellipse at 50% 25%, #165942 0%, #0d3a2a 55%, #071912 100%);">
+      <div class="flex items-center justify-between border-b border-amber-400/25 pb-2.5">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-amber-300/85 uppercase">STREET-BY-STREET REPLAY</div>
+          <h3 id="v19-rp-title" class="text-base font-black text-white">🎬 牌局逐街回放</h3>
+        </div>
+        <button id="btn-close-v19-replay" type="button" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">关闭</button>
+      </div>
+      <div id="v19-rp-stage" class="rounded-2xl bg-black/35 border border-amber-400/35 p-4 space-y-3"></div>
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-v19-rp-prev" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-white text-xs font-bold">◀ 上一街</button>
+        <span id="v19-rp-step-label" class="font-mono text-xs font-black text-amber-300">翻前 (1/1)</span>
+        <button id="btn-v19-rp-next" type="button" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-35 text-slate-950 text-xs font-black">下一街 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V19.0 FRONTEND CONTROLLERS: GTO PUZZLES + ADAPTIVE EXPLOIT + STARRED FAVORITES + STREET REPLAY -->
+  <script>
+    (function initV19SuperSystems() {
+      const renderMiniCard = (txt) => {
+        if (!txt) return '';
+        const suit = txt.slice(-1);
+        const rank = txt.slice(0, -1);
+        const isRed = suit === '♥' || suit === '♦';
+        const col = isRed ? '#dc2626' : '#0f172a';
+        return `<div class="w-11 h-16 sm:w-12 sm:h-[68px] rounded-xl bg-gradient-to-b from-white to-stone-100 border border-stone-300 flex flex-col justify-between p-1 font-black shadow-lg select-none" style="color:${col} !important;"><span class="text-xs leading-none" style="color:${col} !important;">${rank}</span><span class="text-lg sm:text-xl leading-none text-center" style="color:${col} !important;">${suit}</span><span class="text-[9px] leading-none text-right opacity-70" style="color:${col} !important;">${rank}</span></div>`;
+      };
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const getTok = () => (typeof window.v13GetDeviceToken === 'function' ? window.v13GetDeviceToken() : '');
+      const isOwner = () => (typeof window.v12IsOwner === 'function' && window.v12IsOwner() === true);
+
+      // =====================================================================
+      // A. ADAPTIVE EXPLOIT TOGGLE (Owner Only)
+      // =====================================================================
+      window.v19ExploitEnabled = false;
+      window.v19ExploitAdj = { bot3BetBoost: 0, botRiverBluffShift: 0, botValueThinShift: 0 };
+      const expBtn = document.getElementById('btn-v19-exploit-toggle');
+
+      function renderExploitBtn() {
+        if (!expBtn) return;
+        if (!isOwner()) { expBtn.classList.add('hidden'); return; }
+        expBtn.classList.remove('hidden');
+        expBtn.textContent = window.v19ExploitEnabled ? '🧠 进化对抗: 开' : '🧠 进化对抗: 关';
+        expBtn.className = window.v19ExploitEnabled
+          ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-700/90 hover:bg-purple-600 border border-purple-300/75 text-white text-[11px] font-black transition shadow'
+          : 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-purple-400/50 text-purple-200 text-[11px] font-bold transition';
+      }
+
+      async function syncExploitProfile() {
+        if (!isOwner()) { renderExploitBtn(); return; }
+        const tok = getTok();
+        if (!tok) return;
+        try {
+          const r = await fetch('/api/owner/exploit', { headers: { 'X-Owner-Device-Token': tok } });
+          if (r.ok) {
+            const d = await r.json();
+            if (d && d.ok) {
+              window.v19ExploitEnabled = Boolean(d.enabled);
+              window.v19ExploitAdj = (d.profile && d.profile.adjustments) || window.v19ExploitAdj;
+            }
+          }
+        } catch (_) {}
+        renderExploitBtn();
+      }
+
+      if (expBtn) {
+        expBtn.addEventListener('click', async () => {
+          if (!isOwner()) return;
+          const next = !window.v19ExploitEnabled;
+          const tok = getTok();
+          try {
+            const r = await fetch('/api/owner/exploit/toggle', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Owner-Device-Token': tok },
+              body: JSON.stringify({ deviceToken: tok, enabled: next })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              window.v19ExploitEnabled = Boolean(d.enabled);
+              window.v19ExploitAdj = (d.profile && d.profile.adjustments) || window.v19ExploitAdj;
+              renderExploitBtn();
+              if (typeof showToast === 'function') {
+                showToast(window.v19ExploitEnabled
+                  ? '🧠 已开启进化对抗：7位金手链大师将结合你的历史习惯动态针对性博弈！'
+                  : '已关闭进化对抗，恢复标准 GTO 平衡博弈。', window.v19ExploitEnabled ? 'amber' : 'slate');
+              }
+            }
+          } catch (_) {}
+        });
+      }
+
+      // Feed every owner AI hand into /api/owner/exploit/update
+      const origOnHand = window.v18OnHandFinished;
+      if (typeof origOnHand === 'function') {
+        window.v18OnHandFinished = function (handLog, summaryText) {
+          origOnHand(handLog, summaryText);
+          if (!isOwner()) return;
+          const tok = getTok();
+          if (!tok) return;
+          try {
+            const raw = localStorage.getItem('poker_v18_owner_ai_reviews');
+            const parsed = raw ? JSON.parse(raw) : null;
+            const latest = parsed && parsed.hands && parsed.hands[0];
+            if (!latest) return;
+            fetch('/api/owner/exploit/update', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Owner-Device-Token': tok },
+              body: JSON.stringify({
+                deviceToken: tok,
+                vpip: latest.vpip, pfr: latest.pfr,
+                postAggr: latest.postAggr, postPass: latest.postPass,
+                riverFacedBet: latest.finalStreet === '河牌' || latest.finalStreet === '摊牌',
+                riverCalled: latest.wentToShowdown
+              })
+            }).then(r => r.ok ? r.json() : null).then(d => {
+              if (d && d.ok && d.profile && d.profile.adjustments) {
+                window.v19ExploitAdj = d.profile.adjustments;
+              }
+            }).catch(() => {});
+          } catch (_) {}
+        };
+      }
+
+      // =====================================================================
+      // B. 240-PUZZLE GTO TRAINER MODAL
+      // =====================================================================
+      const pzModal = document.getElementById('v19-puzzle-modal');
+      const btnOpenPz = document.getElementById('btn-v19-puzzles');
+      const btnClosePz = document.getElementById('btn-close-v19-puzzle');
+      let pzCat = 'daily';
+      let pzList = [];
+      let pzIdx = 0;
+      let pzAnswered = false;
+
+      function updatePzStatsUI(prog) {
+        const stEl = document.getElementById('v19-pz-stats');
+        if (!stEl || !prog) return;
+        const acc = prog.solved ? Math.round((prog.correct / prog.solved) * 100) : 0;
+        stEl.textContent = `已刷 ${prog.solved || 0}题 · 正确率 ${prog.solved ? acc + '%' : '--'} · 连胜 ${prog.streak || 0}`;
+      }
+
+      function renderCurrentPuzzle() {
+        const arena = document.getElementById('v19-pz-arena');
+        const resBox = document.getElementById('v19-pz-result');
+        if (!arena) return;
+        if (resBox) resBox.classList.add('hidden');
+        pzAnswered = false;
+
+        if (!pzList.length) {
+          arena.innerHTML = `<div class="text-center py-8 space-y-2"><div class="text-3xl">🎉</div><div class="text-sm font-black text-emerald-300">${pzCat === 'wrong' ? '错题本已全部清空！' : '该分类暂无题目'}</div><div class="text-xs text-slate-400">切换其他分类继续高密度 GTO 残局特训。</div></div>`;
+          return;
+        }
+        const pz = pzList[pzIdx % pzList.length];
+        arena.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200 font-bold">#${pz.idx} · ${esc(pz.catLabel)}</span>
+            <span class="font-mono text-emerald-200 font-bold">位置 ${esc(pz.pos)} · 有效码深 ${pz.stackBB}BB · 底池 ${pz.potBB}BB</span>
+          </div>
+          <div class="rounded-xl bg-slate-950/75 border border-white/10 px-3 py-2 text-xs sm:text-sm font-bold text-amber-100">
+            📢 局势：${esc(pz.villain)}${pz.toCallBB > 0 ? `（需跟注 <span class="text-rose-300 font-mono">${pz.toCallBB}BB</span>）` : '（轮到你行动，可过牌或下注）'}
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-around gap-4 py-2">
+            <div class="text-center space-y-1.5">
+              <div class="text-[11px] font-bold text-emerald-200/80">公共牌 Board</div>
+              <div class="flex items-center justify-center gap-1.5 min-h-[68px]">
+                ${pz.board && pz.board.length ? pz.board.map(renderMiniCard).join('') : '<span class="px-3 py-2 rounded-xl bg-black/40 border border-dashed border-emerald-400/35 text-xs text-emerald-200/80">翻前决策局（无公共牌）</span>'}
+              </div>
+            </div>
+            <div class="text-center space-y-1.5">
+              <div class="text-[11px] font-bold text-amber-300">你的手牌 Hero (${esc(pz.pos)})</div>
+              <div class="flex items-center justify-center gap-2">${(pz.hole || []).map(renderMiniCard).join('')}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button type="button" data-pz-act="fold" class="v19-pz-act-btn py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-black text-xs sm:text-sm transition">弃牌 Fold</button>
+            <button type="button" data-pz-act="call" class="v19-pz-act-btn py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 border border-sky-400/50 text-white font-black text-xs sm:text-sm transition">${pz.toCallBB > 0 ? '跟注 Call' : '过牌 Check'}</button>
+            <button type="button" data-pz-act="raise" class="v19-pz-act-btn py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-black text-xs sm:text-sm transition">${pz.toCallBB > 0 ? '加注 Raise' : '下注 Bet'}</button>
+            <button type="button" data-pz-act="allin" class="v19-pz-act-btn py-2.5 rounded-xl bg-rose-700 hover:bg-rose-600 border border-rose-400/50 text-white font-black text-xs sm:text-sm transition">全下 All-in</button>
+          </div>`;
+
+        arena.querySelectorAll('.v19-pz-act-btn').forEach(btn => {
+          btn.addEventListener('click', () => submitPuzzleAnswer(pz, btn.dataset.pzAct));
+        });
+      }
+
+      async function submitPuzzleAnswer(pz, action) {
+        if (pzAnswered) return;
+        pzAnswered = true;
+        const tok = getTok();
+        try {
+          const r = await fetch('/api/puzzles/answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(tok ? { 'X-Owner-Device-Token': tok } : {}) },
+            body: JSON.stringify({ puzzleId: pz.id, action, deviceToken: tok })
+          });
+          const d = await r.json();
+          if (!d || !d.ok) return;
+          if (d.progress) updatePzStatsUI(d.progress);
+          const actLabel = { fold: '弃牌', call: pz.toCallBB > 0 ? '跟注' : '过牌', raise: pz.toCallBB > 0 ? '加注' : '下注', allin: '全下' };
+          const m = d.mix || { fold: 0, call: 0, raise: 0, allin: 0 };
+          const resBox = document.getElementById('v19-pz-result');
+          if (resBox) {
+            resBox.classList.remove('hidden');
+            resBox.innerHTML = `
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm sm:text-base font-black ${d.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${d.isCorrect ? '✅ 完美命中 GTO 最优解！' : `⚠️ 偏离最优解 · 推荐「${actLabel[d.best] || d.best}」`}</span>
+                <span class="px-2.5 py-0.5 rounded-full font-mono text-xs font-black ${d.evLoss <= 0.1 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50' : 'bg-rose-500/20 text-rose-300 border border-rose-400/50'}">EV 损失：-${Number(d.evLoss).toFixed(2)} BB</span>
+              </div>
+              <div class="space-y-1">
+                <div class="h-3 rounded-full overflow-hidden flex bg-slate-900 border border-white/10">
+                  <div style="width:${m.fold}%" class="bg-slate-500"></div>
+                  <div style="width:${m.call}%" class="bg-sky-500"></div>
+                  <div style="width:${m.raise}%" class="bg-amber-400"></div>
+                  <div style="width:${m.allin}%" class="bg-rose-600"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] font-mono text-slate-300">
+                  <span>弃牌 ${m.fold}%</span><span class="text-sky-300">过/跟 ${m.call}%</span><span class="text-amber-300">下注/加注 ${m.raise}%</span><span class="text-rose-300">全下 ${m.allin}%</span>
+                </div>
+              </div>
+              <div class="text-xs text-amber-100 leading-relaxed bg-black/40 rounded-xl p-2.5 border border-white/10"><strong class="text-amber-300">GTO 解析：</strong>${esc(d.explain)}</div>
+              <button id="btn-v19-pz-next" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-sm shadow">下一题 ▶</button>`;
+            const nextBtn = document.getElementById('btn-v19-pz-next');
+            if (nextBtn) nextBtn.addEventListener('click', () => { pzIdx++; renderCurrentPuzzle(); });
+          }
+        } catch (_) {}
+      }
+
+      async function loadPuzzles(cat) {
+        pzCat = cat || 'daily';
+        document.querySelectorAll('.v19-pz-cat').forEach(b => {
+          const act = b.dataset.pzCat === pzCat;
+          b.className = act
+            ? 'v19-pz-cat px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] shadow'
+            : 'v19-pz-cat px-2.5 py-1 rounded-full bg-slate-900/85 text-slate-200 border border-slate-700 font-bold text-[11px]';
+        });
+        const tok = getTok();
+        try {
+          const r = await fetch(`/api/puzzles/list?cat=${encodeURIComponent(pzCat)}`, { headers: tok ? { 'X-Owner-Device-Token': tok } : {} });
+          const d = await r.json();
+          if (d && d.ok) {
+            pzList = d.puzzles || [];
+            pzIdx = 0;
+            updatePzStatsUI(d.progress);
+            renderCurrentPuzzle();
+          }
+        } catch (_) {}
+      }
+
+      if (btnOpenPz) btnOpenPz.addEventListener('click', () => { if (pzModal) pzModal.classList.remove('hidden'); loadPuzzles(pzCat); });
+      if (btnClosePz) btnClosePz.addEventListener('click', () => { if (pzModal) pzModal.classList.add('hidden'); });
+      document.querySelectorAll('.v19-pz-cat').forEach(b => b.addEventListener('click', () => loadPuzzles(b.dataset.pzCat)));
+
+      // =====================================================================
+      // C. STREET-BY-STREET REPLAY MODAL + ⭐ STARRED FAVORITES (100 HANDS)
+      // =====================================================================
+      const rpModal = document.getElementById('v19-replay-modal');
+      const btnCloseRp = document.getElementById('btn-close-v19-replay');
+      const btnRpPrev = document.getElementById('btn-v19-rp-prev');
+      const btnRpNext = document.getElementById('btn-v19-rp-next');
+      let rpSteps = [];
+      let rpIdx = 0;
+      let rpHand = null;
+
+      function buildReplaySteps(h) {
+        const comm = Array.isArray(h.community) ? h.community : [];
+        const evs = Array.isArray(h.events) ? h.events : [];
+        const streets = [
+          { name: '翻前 (Preflop)', board: [], actions: [] },
+          { name: '翻牌 (Flop)', board: comm.slice(0, 3), actions: [] },
+          { name: '转牌 (Turn)', board: comm.slice(0, 4), actions: [] },
+          { name: '河牌 (River)', board: comm.slice(0, 5), actions: [] }
+        ];
+        let cur = 0;
+        for (const e of evs) {
+          if (/翻牌|Flop/i.test(e)) cur = 1;
+          else if (/转牌|Turn/i.test(e)) cur = 2;
+          else if (/河牌|River/i.test(e)) cur = 3;
+          streets[cur].actions.push(e);
+        }
+        const active = streets.filter((st, idx) => idx === 0 || st.board.length >= (idx === 1 ? 3 : idx === 2 ? 4 : 5) || st.actions.length > 0);
+        active.push({ name: '摊牌结算 (Result)', board: comm, actions: [h.resultSummary || '本手结束'], isFinal: true });
+        return active;
+      }
+
+      function renderReplayStep() {
+        const stEl = document.getElementById('v19-rp-stage');
+        const lbl = document.getElementById('v19-rp-step-label');
+        if (!stEl || !rpHand || !rpSteps.length) return;
+        const step = rpSteps[rpIdx];
+        if (lbl) lbl.textContent = `${step.name} (${rpIdx + 1}/${rpSteps.length})`;
+        if (btnRpPrev) btnRpPrev.disabled = rpIdx <= 0;
+        if (btnRpNext) btnRpNext.disabled = rpIdx >= rpSteps.length - 1;
+
+        const holeArr = String(rpHand.holeText || '').split(/\s+/).filter(Boolean);
+        stEl.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-200 font-bold">${esc(rpHand.modeLabel)} · ${esc(rpHand.position)}</span>
+            <span class="font-mono font-black ${rpHand.netBB >= 0 ? 'text-emerald-300' : 'text-rose-300'}">底池 ${rpHand.potBB}BB · 净 ${rpHand.netBB >= 0 ? '+' : ''}${rpHand.netBB}BB</span>
+          </div>
+          <div class="flex flex-col items-center gap-3 py-2">
+            <div class="text-center space-y-1">
+              <div class="text-[11px] text-emerald-200/80 font-bold">当前街公共牌</div>
+              <div class="flex items-center justify-center gap-1.5 min-h-[68px]">
+                ${step.board.length ? step.board.map(renderMiniCard).join('') : '<span class="px-3 py-2 rounded-xl bg-black/40 border border-dashed border-amber-400/30 text-xs text-slate-300">翻前尚未发公共牌</span>'}
+              </div>
+            </div>
+            <div class="text-center space-y-1">
+              <div class="text-[11px] text-amber-300 font-bold">你的底牌</div>
+              <div class="flex items-center justify-center gap-2">${holeArr.map(renderMiniCard).join('')}</div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-slate-950/85 border border-white/10 p-3 space-y-1 max-h-36 overflow-y-auto text-xs text-slate-200">
+            ${step.actions.length ? step.actions.map((a, i) => `<div><span class="text-amber-400 font-mono mr-1">${i + 1}.</span>${esc(a)}</div>`).join('') : '<div class="text-slate-400">本街无额外加注行动</div>'}
+          </div>
+          ${step.isFinal ? `<div class="rounded-xl bg-amber-950/35 border border-amber-400/45 p-2.5 text-xs text-amber-100"><strong class="text-amber-300">AI 复盘总结 (${esc(rpHand.grade)}级)：</strong>${esc(rpHand.shortSummary)}</div>` : ''}
+        `;
+      }
+
+      window.v19OpenHandReplay = function (handObj) {
+        if (!handObj || !rpModal) return;
+        rpHand = handObj;
+        rpSteps = buildReplaySteps(handObj);
+        rpIdx = 0;
+        const tEl = document.getElementById('v19-rp-title');
+        if (tEl) tEl.textContent = `🎬 第 ${handObj.handNumber} 手逐街回放 (${handObj.holeText})`;
+        rpModal.classList.remove('hidden');
+        renderReplayStep();
+      };
+
+      if (btnCloseRp) btnCloseRp.addEventListener('click', () => rpModal && rpModal.classList.add('hidden'));
+      if (btnRpPrev) btnRpPrev.addEventListener('click', () => { if (rpIdx > 0) { rpIdx--; renderReplayStep(); } });
+      if (btnRpNext) btnRpNext.addEventListener('click', () => { if (rpIdx < rpSteps.length - 1) { rpIdx++; renderReplayStep(); } });
+
+      // Starred Favorites State & Review Room Enhancement Observer
+      let starredList = [];
+      async function fetchStarredFromServer() {
+        if (!isOwner()) return [];
+        const tok = getTok();
+        if (!tok) return starredList;
+        try {
+          const r = await fetch('/api/owner/reviews', { headers: { 'X-Owner-Device-Token': tok } });
+          if (r.ok) {
+            const d = await r.json();
+            if (d && d.ok && Array.isArray(d.starred)) starredList = d.starred;
+          }
+        } catch (_) {}
+        return starredList;
+      }
+
+      async function toggleStarHand(handObj, btnEl) {
+        if (!isOwner() || !handObj) return;
+        const tok = getTok();
+        try {
+          const r = await fetch('/api/owner/reviews/star', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Owner-Device-Token': tok },
+            body: JSON.stringify({ deviceToken: tok, handId: handObj.id, hand: handObj })
+          });
+          const d = await r.json();
+          if (d && d.ok) {
+            await fetchStarredFromServer();
+            if (btnEl) btnEl.textContent = d.isStarred ? '★ 已收藏' : '☆ 收藏';
+            if (typeof showToast === 'function') showToast(d.isStarred ? '⭐ 已加入永久星标收藏夹（不会被50手滚动覆盖）' : '已取消星标收藏', 'amber');
+          }
+        } catch (_) {}
+      }
+
+      // Hook the 4th tab (⭐ 星标收藏) & inject Star + Replay buttons on rendered hand cards
+      const careerBody = document.getElementById('career-body');
+      document.querySelectorAll('.v18-tab-btn').forEach(btn => {
+        if (btn.dataset.v18Tab === 'starred') {
+          btn.addEventListener('click', async () => {
+            if (!isOwner() || !careerBody) return;
+            careerBody.innerHTML = '<div class="text-center py-6 text-amber-300">正在加载永久星标收藏夹...</div>';
+            await fetchStarredFromServer();
+            if (!starredList.length) {
+              careerBody.innerHTML = '<div class="rounded-2xl bg-black/30 border border-dashed border-amber-400/35 p-8 text-center space-y-1.5"><div class="text-3xl">⭐</div><div class="text-sm font-bold text-amber-200">暂无星标收藏手牌</div><div class="text-xs text-slate-400">在「单手」列表中点击「☆ 收藏」，即可将经典对局或 Bad Beat 永久锁存（最多 100 手，永不被 50 手滚动覆盖）。</div></div>';
+              return;
+            }
+            careerBody.innerHTML = `<div class="text-[11px] text-amber-200/85 pb-1">⭐ 已永久收藏 ${starredList.length}/100 手（不受 50 手滚动淘汰影响）</div>` + starredList.map((h, i) => `
+              <div class="rounded-2xl bg-slate-950/85 border border-amber-400/45 p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2"><span class="font-mono text-amber-300 font-bold">★ #${i + 1}</span><span class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-200 text-[10px] font-bold">${esc(h.modeLabel)}</span><span class="font-mono font-black text-sm text-white">${esc(h.holeText)}</span><span class="text-[11px] text-amber-200">${esc(h.position)}</span></div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-mono font-black text-sm ${h.netBB >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${h.netBB >= 0 ? '+' : ''}${h.netBB}BB</span>
+                    <button type="button" data-star-replay="${i}" class="px-2 py-1 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 text-[11px] font-bold">🎬 逐街回放</button>
+                    <button type="button" data-star-remove="${i}" class="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 text-[11px] font-bold">移除</button>
+                  </div>
+                </div>
+                <div class="text-xs text-amber-100 bg-black/35 rounded-xl p-2">${esc(h.shortSummary)}</div>
+              </div>`).join('');
+            careerBody.querySelectorAll('[data-star-replay]').forEach(b => b.addEventListener('click', () => window.v19OpenHandReplay(starredList[Number(b.dataset.starReplay)])));
+            careerBody.querySelectorAll('[data-star-remove]').forEach(b => b.addEventListener('click', async () => {
+              const h = starredList[Number(b.dataset.starRemove)];
+              await toggleStarHand(h, null);
+              btn.click();
+            }));
+          });
+        }
+      });
+
+      // MutationObserver to decorate V18 hand cards in Tab 1 with ⭐ 收藏 & 🎬 逐街回放 buttons
+      if (careerBody && typeof MutationObserver !== 'undefined') {
+        const obs = new MutationObserver(() => {
+          if (!isOwner()) return;
+          const detailsList = careerBody.querySelectorAll('details');
+          if (!detailsList.length) return;
+          let handsArr = [];
+          try { handsArr = (JSON.parse(localStorage.getItem('poker_v18_owner_ai_reviews') || '{}').hands) || []; } catch (_) {}
+          const starredIds = new Set(starredList.map(x => x && x.id));
+          detailsList.forEach((det, idx) => {
+            if (det.dataset.v19Decorated) return;
+            det.dataset.v19Decorated = '1';
+            const hObj = handsArr[idx];
+            if (!hObj) return;
+            const bar = document.createElement('div');
+            bar.className = 'flex items-center justify-end gap-2 pt-1.5';
+            const isSt = starredIds.has(hObj.id);
+            bar.innerHTML = `
+              <button type="button" class="v19-btn-star px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[11px] font-bold">${isSt ? '★ 已收藏' : '☆ 收藏'}</button>
+              <button type="button" class="v19-btn-replay px-2.5 py-1 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-400/50 text-emerald-100 text-[11px] font-bold">🎬 逐街回放</button>`;
+            det.appendChild(bar);
+            bar.querySelector('.v19-btn-star').addEventListener('click', (e) => { e.stopPropagation(); toggleStarHand(hObj, e.currentTarget); });
+            bar.querySelector('.v19-btn-replay').addEventListener('click', (e) => { e.stopPropagation(); window.v19OpenHandReplay(hObj); });
+          });
+        });
+        obs.observe(careerBody, { childList: true });
+      }
+
+      setTimeout(() => { syncExploitProfile(); fetchStarredFromServer(); }, 1500);
     })();
   </script>
 

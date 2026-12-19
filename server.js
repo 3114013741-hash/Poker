@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 
 const OWNER_HOST_KEY = (process.env.OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
@@ -11,10 +12,11 @@ const OWNER_RESET_CODE = (process.env.OWNER_RESET_CODE || '').trim();
 const OWNER_LOCK_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
 const OWNER_DEVICE_LOCK_FILE = path.join(OWNER_LOCK_DIR, 'owner_device_lock_v13.json');
 
-// V18.0 Owner-Only 50-Hand AI Texas Hold'em Review Archive (Pure strategy review, zero balance/account data)
+// V19.0 Owner-Only 50-Hand AI Texas Hold'em Review Archive (Pure strategy review, zero balance/account data)
 const OWNER_REVIEWS_FILE = path.join(OWNER_LOCK_DIR, 'owner_ai_reviews_v18.json');
 const OWNER_REVIEW_MAX_HANDS = 50;
 const OWNER_REVIEW_MAX_SESSIONS = 20;
+const OWNER_REVIEW_MAX_STARRED = 100;
 
 function loadOwnerReviewsV18() {
   try {
@@ -22,11 +24,12 @@ function loadOwnerReviewsV18() {
       const parsed = JSON.parse(fs.readFileSync(OWNER_REVIEWS_FILE, 'utf8'));
       return {
         hands: Array.isArray(parsed.hands) ? parsed.hands.slice(0, OWNER_REVIEW_MAX_HANDS) : [],
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : []
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : [],
+        starred: Array.isArray(parsed.starred) ? parsed.starred.slice(0, OWNER_REVIEW_MAX_STARRED) : []
       };
     }
   } catch (_) {}
-  return { hands: [], sessions: [] };
+  return { hands: [], sessions: [], starred: [] };
 }
 
 function saveOwnerReviewsV18(store) {
@@ -35,7 +38,8 @@ function saveOwnerReviewsV18(store) {
     const clean = {
       updatedAt: new Date().toISOString(),
       hands: Array.isArray(store.hands) ? store.hands.slice(0, OWNER_REVIEW_MAX_HANDS) : [],
-      sessions: Array.isArray(store.sessions) ? store.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : []
+      sessions: Array.isArray(store.sessions) ? store.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : [],
+      starred: Array.isArray(store.starred) ? store.starred.slice(0, OWNER_REVIEW_MAX_STARRED) : []
     };
     const tmp = OWNER_REVIEWS_FILE + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(clean), 'utf8');
@@ -4206,6 +4210,57 @@ function recordHandToStoreV8(entry) {
 // Real-Time Turn/River CFR Regret-Matching Mixed Frequency Solver (V8.0)
 const gtoBlueprintCacheV8 = new Map();
 const MAX_BLUEPRINT_ENTRIES_V8 = 200000;
+const BLUEPRINT_DISK_FILE_V18 = path.join(DATA_DIR_V8, 'gto_blueprint_v18.json.gz');
+let _blueprintDirtyCountV18 = 0;
+let _blueprintLoadedFromDiskV18 = 0;
+let _blueprintLastSavedAtV18 = null;
+
+function loadBlueprintFromDiskV18() {
+  try {
+    if (!fs.existsSync(BLUEPRINT_DISK_FILE_V18)) return 0;
+    const raw = zlib.gunzipSync(fs.readFileSync(BLUEPRINT_DISK_FILE_V18)).toString('utf8');
+    const parsed = JSON.parse(raw);
+    const entries = Array.isArray(parsed && parsed.entries) ? parsed.entries : [];
+    let loaded = 0;
+    for (const item of entries) {
+      if (!Array.isArray(item) || item.length !== 2) continue;
+      const [k, arr] = item;
+      if (typeof k === 'string' && Array.isArray(arr) && arr.length === 4 && gtoBlueprintCacheV8.size < MAX_BLUEPRINT_ENTRIES_V8) {
+        gtoBlueprintCacheV8.set(k, { fold: arr[0], call: arr[1], raise: arr[2], allin: arr[3] });
+        loaded++;
+      }
+    }
+    _blueprintLoadedFromDiskV18 = loaded;
+    console.log(`[V18.1] Warm-loaded ${loaded} CFR blueprint states from ${BLUEPRINT_DISK_FILE_V18}`);
+    return loaded;
+  } catch (e) {
+    console.warn('[V18.1] Failed to load blueprint from disk:', e.message);
+    return 0;
+  }
+}
+
+function saveBlueprintToDiskV18(force = false) {
+  if (!force && _blueprintDirtyCountV18 < 400) return false;
+  if (gtoBlueprintCacheV8.size === 0) return false;
+  try {
+    if (!fs.existsSync(DATA_DIR_V8)) fs.mkdirSync(DATA_DIR_V8, { recursive: true });
+    const entries = [];
+    for (const [k, v] of gtoBlueprintCacheV8.entries()) {
+      entries.push([k, [v.fold || 0, v.call || 0, v.raise || 0, v.allin || 0]]);
+    }
+    const payload = JSON.stringify({ v: 181, savedAt: new Date().toISOString(), count: entries.length, entries });
+    const gz = zlib.gzipSync(Buffer.from(payload, 'utf8'), { level: 6 });
+    const tmp = BLUEPRINT_DISK_FILE_V18 + '.tmp';
+    fs.writeFileSync(tmp, gz);
+    fs.renameSync(tmp, BLUEPRINT_DISK_FILE_V18);
+    _blueprintDirtyCountV18 = 0;
+    _blueprintLastSavedAtV18 = new Date().toISOString();
+    return true;
+  } catch (e) {
+    console.warn('[V18.1] Failed to save blueprint to disk:', e.message);
+    return false;
+  }
+}
 
 function solveTurnRiverCfrV8(ctx, baseDec) {
   const toCall = Math.max(0, Number(ctx.toCall) || 0);
@@ -4251,11 +4306,11 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   if (toCall === 0) { evs[0] = -99; }
   if (evRaise < -50) evs[2] = -99;
 
-  // V18.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
+  // V19.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
   const texBonus = (w.overbetPolarShift || 0) + (w.cbetFreqShift || 0) * 0.5;
   if (evs[2] > -50) evs[2] += texBonus;
   if (evs[1] > -50 && toCall > 0) evs[1] += (w.bluffCatchShift || 0);
-  for (let it = 0; it < 48; it++) {
+  for (let it = 0; it < 64; it++) {
     const iterW = it + 1;
     let u = 0;
     for (let a = 0; a < 4; a++) if (evs[a] > -50) u += strat[a] * evs[a];
@@ -4275,7 +4330,7 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
     for (let a = 0; a < 4; a++) stratSum[a] += strat[a] * iterW;
   }
 
-  let probs = stratSum.map(v => v / 1176);
+  let probs = stratSum.map(v => v / 2080);
   // Anchor 55% weight on V7.4 authoritative decision so UI bar & recommended move stay coherent
   const anchorIdx = baseDec.action === 'fold' ? 0 : ((baseDec.action === 'call' || baseDec.action === 'check') ? 1 : (baseDec.action === 'raise' ? 2 : 3));
   for (let a = 0; a < 4; a++) {
@@ -4290,6 +4345,7 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   const mix = { fold: pcts[0], call: pcts[1], raise: pcts[2], allin: pcts[3] };
   if (gtoBlueprintCacheV8.size < MAX_BLUEPRINT_ENTRIES_V8) {
     gtoBlueprintCacheV8.set(key, mix);
+    _blueprintDirtyCountV18++;
   }
   return mix;
 }
@@ -4315,7 +4371,10 @@ function getMemoryBudgetTelemetryV8() {
     selfPlayHandsTrained: persistentStoreV8.trainer.totalSelfPlayHands,
     trainerStatus: rssMB < AI_RAM_CEILING_MB ? 'running_autonomous' : 'paused_memory_guard',
     diskPath: DATA_DIR_V8,
-    diskPersistent: fs.existsSync('/data')
+    diskPersistent: fs.existsSync('/data'),
+    blueprintLoadedFromDisk: _blueprintLoadedFromDiskV18,
+    blueprintLastSavedAt: _blueprintLastSavedAtV18,
+    blueprintDiskKB: fs.existsSync(BLUEPRINT_DISK_FILE_V18) ? Number((fs.statSync(BLUEPRINT_DISK_FILE_V18).size / 1024).toFixed(1)) : 0
   };
 }
 
@@ -4338,11 +4397,414 @@ function runAutonomousSelfPlayTickV8() {
   }
   if (persistentStoreV8.trainer.totalSelfPlayHands % 400 === 0) {
     scheduleSaveStoreV8();
+    saveBlueprintToDiskV18(false);
   }
 }
 
+
+// =========================================================================
+// V19.0 DISK-BACKED AI ENGINES:
+// 1. 169 x 6 x 4 x 4 Preflop GTO Mixed-Frequency Matrix (/data/gto_preflop_matrix_v19.json.gz)
+// 2. Postflop Board Texture & Blocker Equity Analyzer
+// 3. Owner-Only Adaptive Exploit Profile (/data/owner_exploit_profile_v19.json)
+// 4. 240-Puzzle High-Difficulty GTO Trainer & Wrong-Answer Notebook (/data/gto_puzzles_v19.json)
+// =========================================================================
+const PREFLOP_MATRIX_FILE_V19 = path.join(DATA_DIR_V8, 'gto_preflop_matrix_v19.json.gz');
+const OWNER_EXPLOIT_FILE_V19 = path.join(OWNER_LOCK_DIR, 'owner_exploit_profile_v19.json');
+const GTO_PUZZLES_PROGRESS_FILE_V19 = path.join(OWNER_LOCK_DIR, 'gto_puzzles_v19.json');
+
+const PREFLOP_RANKS_V19 = ['A', 'K', 'Q', 'J', 'T', '9', '8', '7', '6', '5', '4', '3', '2'];
+const PREFLOP_POS_V19 = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
+const PREFLOP_STACKS_V19 = [100, 50, 25, 15];
+const PREFLOP_SPOTS_V19 = ['RFI', 'vsOpen', 'vs3Bet', 'vs4Bet'];
+let gtoPreflopMatrixV19 = {};
+
+function rankNumToCharV19(r) {
+  if (r === 14) return 'A';
+  if (r === 13) return 'K';
+  if (r === 12) return 'Q';
+  if (r === 11) return 'J';
+  if (r === 10) return 'T';
+  return String(r);
+}
+
+function canonicalHandKeyV19(cards) {
+  if (!Array.isArray(cards) || cards.length < 2) return null;
+  const r1 = Number(cards[0].rank || 0), r2 = Number(cards[1].rank || 0);
+  if (!r1 || !r2) return null;
+  const hi = Math.max(r1, r2), lo = Math.min(r1, r2);
+  const c1 = rankNumToCharV19(hi), c2 = rankNumToCharV19(lo);
+  if (hi === lo) return c1 + c2;
+  const suited = cards[0].suit && cards[1].suit && cards[0].suit === cards[1].suit;
+  return c1 + c2 + (suited ? 's' : 'o');
+}
+
+function scoreCanonicalHandV19(hiIdx, loIdx, suited) {
+  // hiIdx, loIdx in 0..12 where 0='A', 12='2'
+  const pair = hiIdx === loIdx;
+  if (pair) return 100 - hiIdx * 3.1; // AA=100, KK=96.9, ..., 22=62.8
+  const gap = Math.abs(loIdx - hiIdx) - 1;
+  const hiVal = 14 - hiIdx, loVal = 14 - loIdx;
+  let sc = hiVal * 4.4 + loVal * 2.1;
+  if (suited) sc += 8.5;
+  if (gap === 0) sc += 5.5;
+  else if (gap === 1) sc += 2.8;
+  else if (gap === 2) sc += 0.5;
+  else sc -= Math.min(10, gap * 1.8);
+  // Wheel Ace suited bonus (A5s-A2s blocker & straight equity)
+  if (hiIdx === 0 && suited && loVal <= 5) sc += 7.5;
+  return Math.max(12, Math.min(96, Number(sc.toFixed(1))));
+}
+
+function buildPreflopMatrixV19() {
+  const mat = {};
+  const rfiCut = { UTG: 70, MP: 64, CO: 56, BTN: 43, SB: 46, BB: 40 };
+  const vsOpen3B = { UTG: 82, MP: 79, CO: 76, BTN: 73, SB: 75, BB: 77 };
+  const vsOpenCall = { UTG: 73, MP: 67, CO: 61, BTN: 53, SB: 63, BB: 45 };
+
+  for (let i = 0; i < 13; i++) {
+    for (let j = i; j < 13; j++) {
+      const combos = i === j ? [false] : [true, false];
+      for (const suited of combos) {
+        const hand = i === j ? (PREFLOP_RANKS_V19[i] + PREFLOP_RANKS_V19[j]) : (PREFLOP_RANKS_V19[i] + PREFLOP_RANKS_V19[j] + (suited ? 's' : 'o'));
+        const sc = scoreCanonicalHandV19(i, j, suited);
+        const isWheelBlocker = (i === 0 && suited && j >= 9); // A5s-A2s
+        const isSuitedConn = (suited && j - i === 1 && i >= 4 && i <= 9); // T9s-54s
+        const isPremium = sc >= 89; // QQ+, AK
+
+        for (const pos of PREFLOP_POS_V19) {
+          for (const stack of PREFLOP_STACKS_V19) {
+            for (const spot of PREFLOP_SPOTS_V19) {
+              let f = 0, c = 0, r = 0, a = 0, sizeBB = 2.5;
+              if (spot === 'RFI') {
+                const cut = rfiCut[pos] - (stack <= 15 ? 4 : 0);
+                if (stack <= 15 && sc >= cut + 2) {
+                  // 15BB ICM Push/Fold & min-raise mix
+                  if (sc >= 88) { r = 65; a = 35; sizeBB = 2.0; }
+                  else if (sc >= cut + 8) { a = 85; r = 15; sizeBB = 15; }
+                  else { a = 60; f = 40; sizeBB = 15; }
+                } else if (sc >= cut + 6) {
+                  r = 100; sizeBB = (pos === 'BTN' || pos === 'CO') ? 2.3 : (pos === 'SB' ? 3.0 : 2.5);
+                } else if (sc >= cut - 3) {
+                  r = Math.round(35 + (sc - (cut - 3)) * 6.5);
+                  c = pos === 'SB' ? Math.min(35, 100 - r) : 0;
+                  f = Math.max(0, 100 - r - c);
+                  sizeBB = pos === 'SB' ? 3.0 : 2.5;
+                } else {
+                  f = 100;
+                }
+              } else if (spot === 'vsOpen') {
+                const c3 = vsOpen3B[pos], cc = vsOpenCall[pos];
+                if (isPremium) {
+                  r = stack <= 25 ? 35 : 92; a = stack <= 25 ? 65 : 8; sizeBB = 9.0;
+                } else if (sc >= c3) {
+                  r = stack <= 25 ? 40 : 75; a = stack <= 25 ? 45 : 5; c = Math.max(0, 100 - r - a); sizeBB = 8.5;
+                } else if ((isWheelBlocker || isSuitedConn) && (pos === 'BTN' || pos === 'SB' || pos === 'BB')) {
+                  // Polarized GTO 3-bet bluff mix
+                  r = isWheelBlocker ? 65 : 35; c = isWheelBlocker ? 35 : 50; f = Math.max(0, 100 - r - c); sizeBB = 9.0;
+                } else if (sc >= cc) {
+                  c = 80; r = 10; f = 10; sizeBB = 8.0;
+                } else if (sc >= cc - 5 && pos === 'BB') {
+                  c = 55; f = 45;
+                } else {
+                  f = 100;
+                }
+              } else if (spot === 'vs3Bet') {
+                if (sc >= 94) { // AA, KK, AKs
+                  r = stack <= 50 ? 35 : 80; a = stack <= 50 ? 65 : 20; sizeBB = 22;
+                } else if (sc >= 87) { // QQ, JJ, AKo
+                  r = 45; c = 45; a = stack <= 25 ? 10 : 10; sizeBB = 21;
+                } else if (isWheelBlocker && stack >= 50) {
+                  r = 45; c = 25; f = 30; sizeBB = 22; // 4-bet bluff blocker
+                } else if (sc >= 74) {
+                  c = 70; f = 30;
+                } else {
+                  f = 100;
+                }
+              } else {
+                // vs4Bet
+                if (sc >= 96) { a = 95; c = 5; sizeBB = stack; }
+                else if (sc >= 90) { a = 60; c = 35; f = 5; sizeBB = stack; }
+                else if (sc >= 84) { c = 40; a = 15; f = 45; }
+                else { f = 100; }
+              }
+              const s = f + c + r + a || 100;
+              const nf = Math.round(f * 100 / s), nc = Math.round(c * 100 / s), nr = Math.round(r * 100 / s);
+              const na = Math.max(0, 100 - nf - nc - nr);
+              mat[`${hand}|${pos}|${stack}|${spot}`] = [nf, nc, nr, na, sizeBB, Math.round(sc)];
+            }
+          }
+        }
+      }
+    }
+  }
+  return mat;
+}
+
+function initPreflopMatrixV19() {
+  try {
+    if (fs.existsSync(PREFLOP_MATRIX_FILE_V19)) {
+      const raw = zlib.gunzipSync(fs.readFileSync(PREFLOP_MATRIX_FILE_V19)).toString('utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.matrix && Object.keys(parsed.matrix).length >= 15000) {
+        gtoPreflopMatrixV19 = parsed.matrix;
+        console.log(`[V19.0] Loaded ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO matrix entries from ${PREFLOP_MATRIX_FILE_V19}`);
+        return;
+      }
+    }
+  } catch (e) {
+    console.warn('[V19.0] Preflop matrix reload fallback:', e.message);
+  }
+  gtoPreflopMatrixV19 = buildPreflopMatrixV19();
+  try {
+    if (!fs.existsSync(DATA_DIR_V8)) fs.mkdirSync(DATA_DIR_V8, { recursive: true });
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify({ v: 190, count: Object.keys(gtoPreflopMatrixV19).length, matrix: gtoPreflopMatrixV19 }), 'utf8'), { level: 6 });
+    const tmp = PREFLOP_MATRIX_FILE_V19 + '.tmp';
+    fs.writeFileSync(tmp, gz);
+    fs.renameSync(tmp, PREFLOP_MATRIX_FILE_V19);
+    console.log(`[V19.0] Generated & persisted ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO entries (${(gz.length / 1024).toFixed(1)} KB gz)`);
+  } catch (e) {
+    console.warn('[V19.0] Failed saving preflop matrix:', e.message);
+  }
+}
+
+function lookupPreflopGtoV19(cards, position, stackBB, spot) {
+  const hand = typeof cards === 'string' ? cards : canonicalHandKeyV19(cards);
+  if (!hand) return null;
+  const pos = PREFLOP_POS_V19.includes(position) ? position : 'BTN';
+  const st = stackBB <= 18 ? 15 : (stackBB <= 35 ? 25 : (stackBB <= 70 ? 50 : 100));
+  const sp = PREFLOP_SPOTS_V19.includes(spot) ? spot : 'RFI';
+  const entry = gtoPreflopMatrixV19[`${hand}|${pos}|${st}|${sp}`];
+  if (!entry) return null;
+  return {
+    hand, pos, stackBucket: st, spot: sp,
+    mix: { fold: entry[0], call: entry[1], raise: entry[2], allin: entry[3] },
+    sizeBB: entry[4],
+    strengthScore: entry[5]
+  };
+}
+
+function analyzeBoardAndBlockersV19(holeCards, boardCards) {
+  if (!Array.isArray(boardCards) || boardCards.length < 3 || !Array.isArray(holeCards) || holeCards.length < 2) {
+    return { wetness: 0.3, hasNutFlushBlocker: false, hasStraightBlocker: false, textureTag: '翻前阶段', blockerNote: '' };
+  }
+  const suitCnt = {};
+  const rankCnt = {};
+  for (const c of boardCards) {
+    suitCnt[c.suit] = (suitCnt[c.suit] || 0) + 1;
+    rankCnt[c.rank] = (rankCnt[c.rank] || 0) + 1;
+  }
+  const maxSuitEntry = Object.entries(suitCnt).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+  const maxSuit = maxSuitEntry[0], maxSuitN = maxSuitEntry[1];
+  const isPaired = Object.values(rankCnt).some(v => v >= 2);
+  const uniqRanks = [...new Set(boardCards.map(c => Number(c.rank)))].sort((a, b) => a - b);
+  let connPairs = 0;
+  for (let i = 1; i < uniqRanks.length; i++) if (uniqRanks[i] - uniqRanks[i - 1] <= 2) connPairs++;
+
+  let wetness = 0.25;
+  if (maxSuitN >= 3) wetness += 0.38;
+  else if (maxSuitN === 2) wetness += 0.16;
+  if (connPairs >= 2) wetness += 0.25;
+  else if (connPairs === 1) wetness += 0.10;
+  if (isPaired) wetness -= 0.08;
+  wetness = Math.max(0.1, Math.min(0.95, Number(wetness.toFixed(2))));
+
+  const hasNutFlushBlocker = maxSuitN >= 3 && holeCards.some(c => c.suit === maxSuit && (c.rank === 14 || c.rank === 13));
+  const topBoardRank = uniqRanks[uniqRanks.length - 1] || 10;
+  const hasStraightBlocker = connPairs >= 2 && holeCards.some(c => Math.abs(Number(c.rank) - topBoardRank) <= 2);
+
+  const textureTag = maxSuitN >= 3 ? '同花面' : (isPaired ? '公对牌面' : (connPairs >= 2 ? '湿润连接面' : '干燥牌面'));
+  const notes = [];
+  if (hasNutFlushBlocker) notes.push('持有坚果同花阻断牌（有利极化施压/半诈唬）');
+  if (hasStraightBlocker) notes.push('持有顺子关键阻断牌');
+  return { wetness, hasNutFlushBlocker, hasStraightBlocker, textureTag, blockerNote: notes.join(' · ') };
+}
+
+// 3. Owner-Only Adaptive Exploit Profile
+function loadOwnerExploitV19() {
+  try {
+    if (fs.existsSync(OWNER_EXPLOIT_FILE_V19)) {
+      const p = JSON.parse(fs.readFileSync(OWNER_EXPLOIT_FILE_V19, 'utf8'));
+      if (p && typeof p === 'object') return p;
+    }
+  } catch (_) {}
+  return {
+    enabled: false,
+    hands: 0, vpipHands: 0, pfrHands: 0, faced3Bet: 0, folded3Bet: 0,
+    riverFacedBet: 0, riverCalled: 0, postAggr: 0, postPass: 0,
+    updatedAt: null
+  };
+}
+
+function saveOwnerExploitV19(prof) {
+  try {
+    if (!fs.existsSync(OWNER_LOCK_DIR)) fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    prof.updatedAt = new Date().toISOString();
+    const tmp = OWNER_EXPLOIT_FILE_V19 + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(prof), 'utf8');
+    fs.renameSync(tmp, OWNER_EXPLOIT_FILE_V19);
+  } catch (_) {}
+}
+
+function computeExploitAdjustmentsV19(p) {
+  const n = Math.max(1, p.hands || 0);
+  const vpipPct = p.hands ? Math.round((p.vpipHands / n) * 100) : 25;
+  const pfrPct = p.hands ? Math.round((p.pfrHands / n) * 100) : 18;
+  const riverCallPct = p.riverFacedBet ? Math.round((p.riverCalled / p.riverFacedBet) * 100) : 40;
+  const af = p.postPass > 0 ? Number((p.postAggr / p.postPass).toFixed(2)) : 2.0;
+
+  let bot3BetBoost = 0, botRiverBluffShift = 0, botValueThinShift = 0;
+  const warnings = [];
+  if (p.hands >= 6) {
+    if (vpipPct > 36) {
+      bot3BetBoost = 0.14;
+      warnings.push(`你历史入池率 VPIP ${vpipPct}% 偏松，进化大师会提高 3-Bet 隔离频率`);
+    }
+    if (riverCallPct > 55 && p.riverFacedBet >= 3) {
+      botRiverBluffShift = -0.18;
+      botValueThinShift = 0.16;
+      warnings.push(`你河牌跟注率 ${riverCallPct}% 偏高，进化大师会减少诈唬并做更薄价值重注`);
+    } else if (riverCallPct < 25 && p.riverFacedBet >= 3) {
+      botRiverBluffShift = 0.16;
+      warnings.push(`你河牌弃牌偏多，进化大师会增加河牌极化诈唬压力`);
+    }
+    if (af < 1.3) {
+      bot3BetBoost += 0.08;
+      warnings.push(`翻后激进度 AF=${af} 偏被动，大师会更频繁抢夺底池主动权`);
+    }
+  }
+  return {
+    vpipPct, pfrPct, riverCallPct, af,
+    adjustments: {
+      bot3BetBoost: Number(bot3BetBoost.toFixed(2)),
+      botRiverBluffShift: Number(botRiverBluffShift.toFixed(2)),
+      botValueThinShift: Number(botValueThinShift.toFixed(2))
+    },
+    warnings
+  };
+}
+
+// 4. 240-Puzzle High-Difficulty GTO Library
+const GTO_PUZZLE_BANK_V19 = (function generate240Puzzles() {
+  const templates = [
+    {
+      cat: 'river_bluffcatch', catLabel: '河牌抓诈与阻断牌',
+      spots: [
+        { hole: ['A♠', 'Q♦'], board: ['K♠', '9♠', '4♣', '2♥', '7♠'], pos: 'BB', stackBB: 95, potBB: 24, toCallBB: 18, villain: 'BTN 河牌 75% 底池重注 (18BB)', best: 'raise', mix: { fold: 10, call: 25, raise: 65, allin: 0 }, evLoss: { fold: 1.85, call: 0.72, raise: 0, allin: 1.4 }, explain: '你持有坚果同花阻断牌 A♠，对手极难持有坚果同花；直接转化为河牌极化反加诈唬（或抓诈）EV 远高于盲目弃牌。' },
+        { hole: ['J♥', 'J♦'], board: ['A♠', '8♣', '5♦', '3♠', '2♣'], pos: 'CO', stackBB: 88, potBB: 18, toCallBB: 22, villain: 'BB 河牌超池 120% 重注 (22BB)', best: 'fold', mix: { fold: 82, call: 18, raise: 0, allin: 0 }, evLoss: { fold: 0, call: 2.35, raise: 4.8, allin: 6.1 }, explain: '面对河牌超池极化下注，你需要 >35% 胜率；JJ 既打不过任何 Ax 也未阻断对手顺子/暗三条价值组合，GTO 果断弃牌止损。' },
+        { hole: ['K♣', 'Q♣'], board: ['K♦', 'T♠', '6♥', '4♠', '9♦'], pos: 'BTN', stackBB: 100, potBB: 20, toCallBB: 10, villain: 'SB 河牌半池下注 (10BB)', best: 'call', mix: { fold: 5, call: 88, raise: 7, allin: 0 }, evLoss: { fold: 3.1, call: 0, raise: 1.55, allin: 3.9 }, explain: '顶对好踢脚面对半池只需 25% 胜率，牌面错失黑桃听牌较多，KQ 是标准抓诈牌；加注会被更好牌跟注而打跑所有诈唬，跟注最优。' },
+        { hole: ['A♦', '5♦'], board: ['Q♦', '8♦', '3♣', 'K♠', '2♦'], pos: 'BTN', stackBB: 105, potBB: 28, toCallBB: 0, villain: 'BB 河牌过牌', best: 'raise', mix: { fold: 0, call: 8, raise: 78, allin: 14 }, evLoss: { fold: 9.0, call: 5.4, raise: 0, allin: 0.85 }, explain: '河牌击中坚果同花且位置有利，对手过牌范围含大量 Kx/Qx/小同花，必须做 75%~100% 价值重注榨取最大 EV。' }
+      ]
+    },
+    {
+      cat: 'icm_15bb', catLabel: '15BB 泡沫期 ICM',
+      spots: [
+        { hole: ['A♥', '7♣'], board: [], pos: 'BTN', stackBB: 15, potBB: 2.5, toCallBB: 1, villain: '前位全弃，泡沫期盲注 1/2', best: 'allin', mix: { fold: 8, call: 0, raise: 22, allin: 70 }, evLoss: { fold: 1.15, call: 1.6, raise: 0.35, allin: 0 }, explain: '15BB 筹码深度在 BTN 位持 A7o 具备极佳 A 阻断牌，直接全下施压盲注位 ICM 压力，收盲 EV 显著优于平跟或弃牌。' },
+        { hole: ['5♠', '5♦'], board: [], pos: 'UTG', stackBB: 14, potBB: 2.5, toCallBB: 1, villain: '8人桌前位开局，后位多名深码', best: 'fold', mix: { fold: 68, call: 0, raise: 12, allin: 20 }, evLoss: { fold: 0, call: 1.9, raise: 0.85, allin: 0.92 }, explain: '8人桌泡沫期 UTG 后方有 7 名玩家，14BB 持 55 全下遇强牌风险过高，在 ICM 惩罚下小对子前位应偏紧弃牌。' },
+        { hole: ['K♠', 'J♠'], board: [], pos: 'SB', stackBB: 16, potBB: 4.5, toCallBB: 2, villain: 'BTN 2.2BB 开池，BB 18BB', best: 'allin', mix: { fold: 5, call: 15, raise: 0, allin: 80 }, evLoss: { fold: 1.45, call: 0.82, raise: 0.9, allin: 0 }, explain: 'BTN 开池范围很宽，16BB 在 SB 持 KJs 拥有高牌力与同花连张韧性，直接再全下（Reshove）弃牌率极高且被跟注也有可观胜率。' },
+        { hole: ['Q♦', '9♦'], board: [], pos: 'CO', stackBB: 15, potBB: 2.5, toCallBB: 1, villain: 'UTG/MP 弃牌，盲注偏紧', best: 'raise', mix: { fold: 12, call: 0, raise: 68, allin: 20 }, evLoss: { fold: 0.95, call: 1.3, raise: 0, allin: 0.42 }, explain: '15BB 在 CO 位持 Q9s 适合 2BB 最小开池偷盲，既给盲注施压又保留面对 3-Bet 全下时安全弃牌的弹性。' }
+      ]
+    },
+    {
+      cat: '3bet_cbet', catLabel: '3-Bet 底池翻牌圈',
+      spots: [
+        { hole: ['A♣', 'K♦'], board: ['Q♠', '7♦', '2♣'], pos: 'BTN', stackBB: 92, potBB: 19, toCallBB: 0, villain: 'CO 翻前跟注你的 3-Bet，翻牌过牌', best: 'raise', mix: { fold: 0, call: 18, raise: 82, allin: 0 }, evLoss: { fold: 5.0, call: 0.65, raise: 0, allin: 2.9 }, explain: '干燥 Q 高牌面你作为 3-Bet 进攻方具备极强范围与坚果优势（AA/KK/QQ/AQ），持 AKo 用 1/3 底池高频持续下注能轻松打走对手中小口袋对和听牌。' },
+        { hole: ['A♥', '5♥'], board: ['9♣', '8♣', '6♦'], pos: 'SB', stackBB: 88, potBB: 21, toCallBB: 0, villain: 'BTN 跟注你的 3-Bet，翻牌行动到你', best: 'call', mix: { fold: 0, call: 78, raise: 22, allin: 0 }, evLoss: { fold: 4.0, call: 0, raise: 0.95, allin: 3.4 }, explain: '9-8-6 湿润中低连接面极度利好 BTN 跟注范围（大量两对/顺子/暗三条），SB 逆位置无听牌 A5s 应高频过牌控池而非盲目 C-Bet。' },
+        { hole: ['T♠', 'T♦'], board: ['J♥', '5♣', '2♠'], pos: 'CO', stackBB: 90, potBB: 20, toCallBB: 7, villain: 'BTN 3-Bet 进攻方翻牌 1/3 池持续下注 (7BB)', best: 'call', mix: { fold: 4, call: 90, raise: 6, allin: 0 }, evLoss: { fold: 2.8, call: 0, raise: 1.3, allin: 4.1 }, explain: '面对 1/3 小尺度高频 C-Bet，第二大对子 TT 领先对手大量空气与低对，标准跟注控池并保护过牌跟注范围。' },
+        { hole: ['Q♠', 'Q♥'], board: ['A♦', '9♠', '4♠'], pos: 'BTN', stackBB: 94, potBB: 22, toCallBB: 0, villain: 'BB 跟注 3-Bet 后过牌', best: 'call', mix: { fold: 0, call: 74, raise: 26, allin: 0 }, evLoss: { fold: 5.0, call: 0, raise: 0.58, allin: 2.7 }, explain: 'A 高面 QQ 属于典型中等摊牌价值牌（抓诈强但被 Ax 压制），且持 Q♠ 阻断黑桃听牌，翻牌后位过牌控池可防止底池失控。' }
+      ]
+    },
+    {
+      cat: 'wet_control', catLabel: '湿润牌面控池',
+      spots: [
+        { hole: ['K♥', 'Q♦'], board: ['K♠', 'J♠', 'T♣'], pos: 'CO', stackBB: 96, potBB: 14, toCallBB: 0, villain: 'BB 过牌', best: 'call', mix: { fold: 0, call: 72, raise: 28, allin: 0 }, evLoss: { fold: 4.0, call: 0, raise: 0.62, allin: 2.8 }, explain: 'K-J-T 单张成顺湿润面，KQ 虽为顶对+两端顺子听牌，但在多人或宽防守池中过牌控池可防被过牌加注逼出底池，同时延迟转牌拿价值。' },
+        { hole: ['9♠', '8♠'], board: ['T♠', '7♦', '2♠'], pos: 'BTN', stackBB: 100, potBB: 12, toCallBB: 4, villain: 'SB 翻牌下注 4BB', best: 'raise', mix: { fold: 0, call: 32, raise: 68, allin: 0 }, evLoss: { fold: 4.2, call: 0.45, raise: 0, allin: 1.6 }, explain: '同花听牌 + 两端顺子听牌（15 张强补牌，胜率超过 54%！），具备极强底池权益，直接加注半诈唬既能夺取弃牌率也能为成牌做大底池。' },
+        { hole: ['A♦', 'J♦'], board: ['J♣', '9♥', '8♥'], pos: 'MP', stackBB: 95, potBB: 16, toCallBB: 12, villain: 'BB 翻牌 3/4 池反主动下注 (12BB)', best: 'call', mix: { fold: 15, call: 75, raise: 10, allin: 0 }, evLoss: { fold: 1.9, call: 0, raise: 1.25, allin: 3.5 }, explain: '顶对顶踢脚在湿润面面对领先下注不应轻易弃牌，但加注只会把底池打大到对手两对/顺子手里，先跟注评估转牌安全度最优。' },
+        { hole: ['7♣', '7♥'], board: ['7♠', '6♠', '5♦'], pos: 'BTN', stackBB: 100, potBB: 15, toCallBB: 0, villain: 'BB 过牌', best: 'raise', mix: { fold: 0, call: 10, raise: 90, allin: 0 }, evLoss: { fold: 6.0, call: 1.75, raise: 0, allin: 1.2 }, explain: '顶暗三条在极度湿润的 7-6-5 牌面绝不能慢打！必须用 66%~75% 重注向大量听牌收费并保护手牌。' }
+      ]
+    },
+    {
+      cat: 'turn_overbet', catLabel: '转牌极化超池',
+      spots: [
+        { hole: ['A♠', 'T♠'], board: ['A♣', '8♦', '3♥', '2♣'], pos: 'BTN', stackBB: 90, potBB: 18, toCallBB: 0, villain: 'BB 翻牌跟注后转牌过牌', best: 'raise', mix: { fold: 0, call: 25, raise: 75, allin: 0 }, evLoss: { fold: 5.0, call: 0.55, raise: 0, allin: 2.1 }, explain: '转牌 2♣ 为空白张，BTN 持有顶对中踢脚在安全牌面可以继续施压 50%~66% 拿薄价值，同时保护手牌免受免费河牌反超。' },
+        { hole: ['6♠', '5♠'], board: ['K♦', '9♠', '3♠', 'A♥'], pos: 'CO', stackBB: 92, potBB: 20, toCallBB: 0, villain: 'BB 翻牌跟注后转牌过牌', best: 'raise', mix: { fold: 0, call: 30, raise: 70, allin: 0 }, evLoss: { fold: 4.0, call: 0.48, raise: 0, allin: 2.4 }, explain: '转牌发出 A♥ 极大增强 CO 进攻方范围优势，持黑桃同花听牌可借高张惊悚牌开出转牌二枪半诈唬，迫使对手 Kx/9x 陷入两难。' },
+        { hole: ['Q♣', 'J♣'], board: ['Q♦', '9♦', '4♠', 'K♠'], pos: 'BB', stackBB: 86, potBB: 24, toCallBB: 28, villain: 'BTN 转牌 115% 超池下注 (28BB)', best: 'fold', mix: { fold: 76, call: 24, raise: 0, allin: 0 }, evLoss: { fold: 0, call: 1.95, raise: 4.5, allin: 5.8 }, explain: '转牌 K♠ 让对手大量 Kx 听牌反超且超池下注极度极化，QJ 变成第二大对子弱踢脚且无方块/黑桃阻断，面对超池重注应纪律弃牌。' },
+        { hole: ['8♦', '8♣'], board: ['Q♥', '8♠', '4♣', '2♦'], pos: 'BTN', stackBB: 98, potBB: 22, toCallBB: 0, villain: 'BB 过牌', best: 'raise', mix: { fold: 0, call: 5, raise: 90, allin: 5 }, evLoss: { fold: 8.0, call: 2.1, raise: 0, allin: 1.1 }, explain: '干燥牌面击中中暗三条且无同花/顺子威胁，面对对手封顶范围（大量 Qx），转牌直接打 120% 超池价值下注能为河牌全下铺垫 SPR。' }
+      ]
+    }
+  ];
+
+  // Expand cleanly to 240 unique puzzles with varied stack/pot/suit rotations
+  const bank = [];
+  const suitRot = [
+    { '♠': '♠', '♥': '♥', '♦': '♦', '♣': '♣' },
+    { '♠': '♥', '♥': '♣', '♦': '♠', '♣': '♦' },
+    { '♠': '♦', '♥': '♠', '♦': '♣', '♣': '♥' },
+    { '♠': '♣', '♥': '♦', '♦': '♥', '♣': '♠' }
+  ];
+  const remapCard = (c, m) => c.slice(0, -1) + (m[c.slice(-1)] || c.slice(-1));
+  let pid = 1;
+  for (let round = 0; round < 12; round++) {
+    const sm = suitRot[round % 4];
+    const scale = round < 4 ? 1 : (round < 8 ? 1.1 : 0.9);
+    for (const grp of templates) {
+      for (const sp of grp.spots) {
+        bank.push({
+          id: `pz_${pid}`,
+          idx: pid,
+          cat: grp.cat,
+          catLabel: grp.catLabel,
+          hole: sp.hole.map(c => remapCard(c, sm)),
+          board: sp.board.map(c => remapCard(c, sm)),
+          pos: sp.pos,
+          stackBB: Math.max(12, Math.round(sp.stackBB * scale)),
+          potBB: Number((sp.potBB * scale).toFixed(1)),
+          toCallBB: Number((sp.toCallBB * scale).toFixed(1)),
+          villain: sp.villain,
+          best: sp.best,
+          mix: sp.mix,
+          evLoss: sp.evLoss,
+          explain: sp.explain
+        });
+        pid++;
+      }
+    }
+  }
+  return bank;
+})();
+
+function loadPuzzleProgressV19() {
+  try {
+    if (fs.existsSync(GTO_PUZZLES_PROGRESS_FILE_V19)) {
+      const p = JSON.parse(fs.readFileSync(GTO_PUZZLES_PROGRESS_FILE_V19, 'utf8'));
+      if (p && typeof p === 'object') return p;
+    }
+  } catch (_) {}
+  return { solved: 0, correct: 0, streak: 0, bestStreak: 0, wrongIds: [], solvedIds: [] };
+}
+
+function savePuzzleProgressV19(prog) {
+  try {
+    if (!fs.existsSync(OWNER_LOCK_DIR)) fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    const tmp = GTO_PUZZLES_PROGRESS_FILE_V19 + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(prog), 'utf8');
+    fs.renameSync(tmp, GTO_PUZZLES_PROGRESS_FILE_V19);
+  } catch (_) {}
+}
+
+initPreflopMatrixV19();
+
 loadPersistentStoreV8();
+loadBlueprintFromDiskV18();
 const _bgTrainerInterval = setInterval(runAutonomousSelfPlayTickV8, 3500);
+const _bpPeriodicSaveV18 = setInterval(() => saveBlueprintToDiskV18(false), 300000);
+if (_bpPeriodicSaveV18.unref) _bpPeriodicSaveV18.unref();
+['SIGTERM', 'SIGINT'].forEach(sig => {
+  process.once(sig, () => {
+    try { saveBlueprintToDiskV18(true); } catch (_) {}
+    process.exit(0);
+  });
+});
 if (_bgTrainerInterval.unref) _bgTrainerInterval.unref();
 
 
@@ -4791,7 +5253,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V18.0 Owner-Only 50-Hand AI Texas Hold'em Review Endpoints
+  // V19.0 Owner-Only 50-Hand AI Texas Hold'em Review Endpoints
   if (urlPath === '/api/owner/reviews' && req.method === 'GET') {
     const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
     if (!isAuthorizedOwnerDevice(hdrToken)) {
@@ -4801,7 +5263,7 @@ const server = http.createServer((req, res) => {
     }
     const store = loadOwnerReviewsV18();
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, maxHands: OWNER_REVIEW_MAX_HANDS, hands: store.hands, sessions: store.sessions }));
+    res.end(JSON.stringify({ ok: true, maxHands: OWNER_REVIEW_MAX_HANDS, maxStarred: OWNER_REVIEW_MAX_STARRED, hands: store.hands, sessions: store.sessions, starred: store.starred || [] }));
     return;
   }
   if (urlPath === '/api/owner/reviews' && req.method === 'DELETE') {
@@ -4811,7 +5273,7 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ ok: false, error: '仅限已绑定的唯一开房者设备清空复盘档案' }));
       return;
     }
-    saveOwnerReviewsV18({ hands: [], sessions: [] });
+    const _prevSt = loadOwnerReviewsV18(); saveOwnerReviewsV18({ hands: [], sessions: [], starred: _prevSt.starred || [] });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
     return;
@@ -4872,6 +5334,191 @@ const server = http.createServer((req, res) => {
       } catch (_) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+
+  // V19.0 Star / Unstar Permanent Favorite Hand (max 100, never overwritten by 50-hand FIFO)
+  if (urlPath === '/api/owner/reviews/star' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 32768) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '仅限唯一开房者设备收藏牌谱' }));
+          return;
+        }
+        const store = loadOwnerReviewsV18();
+        const handId = String(data.handId || (data.hand && data.hand.id) || '');
+        if (!handId) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false })); return; }
+        const exists = (store.starred || []).some(h => h && h.id === handId);
+        let isStarred = false;
+        if (exists) {
+          store.starred = store.starred.filter(h => h && h.id !== handId);
+          isStarred = false;
+        } else {
+          const target = data.hand || store.hands.find(h => h && h.id === handId);
+          if (target) {
+            store.starred = [{ ...target, starredAt: Date.now() }, ...(store.starred || [])].slice(0, OWNER_REVIEW_MAX_STARRED);
+            isStarred = true;
+          }
+        }
+        saveOwnerReviewsV18(store);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, isStarred, starredCount: store.starred.length }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+    return;
+  }
+
+  // V19.0 Owner Adaptive Exploit Profile APIs
+  if (urlPath === '/api/owner/exploit' && req.method === 'GET') {
+    const tok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+    if (!isAuthorizedOwnerDevice(tok)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: '仅限唯一开房者设备访问自适应剥削档案' }));
+      return;
+    }
+    const prof = loadOwnerExploitV19();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, enabled: Boolean(prof.enabled), profile: { ...prof, ...computeExploitAdjustmentsV19(prof) } }));
+    return;
+  }
+  if (urlPath === '/api/owner/exploit/toggle' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false }));
+          return;
+        }
+        const prof = loadOwnerExploitV19();
+        prof.enabled = Boolean(data.enabled);
+        saveOwnerExploitV19(prof);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, enabled: prof.enabled, profile: { ...prof, ...computeExploitAdjustmentsV19(prof) } }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+    return;
+  }
+  if (urlPath === '/api/owner/exploit/update' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 8192) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false }));
+          return;
+        }
+        const prof = loadOwnerExploitV19();
+        prof.hands = (prof.hands || 0) + 1;
+        if (data.vpip) prof.vpipHands = (prof.vpipHands || 0) + 1;
+        if (data.pfr) prof.pfrHands = (prof.pfrHands || 0) + 1;
+        if (data.postAggr) prof.postAggr = (prof.postAggr || 0) + 1;
+        if (data.postPass) prof.postPass = (prof.postPass || 0) + 1;
+        if (data.riverFacedBet) {
+          prof.riverFacedBet = (prof.riverFacedBet || 0) + 1;
+          if (data.riverCalled) prof.riverCalled = (prof.riverCalled || 0) + 1;
+        }
+        saveOwnerExploitV19(prof);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, enabled: Boolean(prof.enabled), profile: { ...prof, ...computeExploitAdjustmentsV19(prof) } }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+    return;
+  }
+
+  // V19.0 Preflop 169x6x4 GTO Matrix Lookup API
+  if (urlPath === '/api/gto/preflop' && req.method === 'GET') {
+    const qs = new URL(req.url, 'http://localhost').searchParams;
+    const hit = lookupPreflopGtoV19(qs.get('hand') || 'AKs', qs.get('pos') || 'BTN', Number(qs.get('stack') || 100), qs.get('spot') || 'RFI');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: Boolean(hit), matrixSize: Object.keys(gtoPreflopMatrixV19).length, result: hit }));
+    return;
+  }
+
+  // V19.0 240-Puzzle GTO Trainer APIs
+  if (urlPath === '/api/puzzles/list' && req.method === 'GET') {
+    const qs = new URL(req.url, 'http://localhost').searchParams;
+    const cat = qs.get('cat') || 'all';
+    const tok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+    const isOwner = isAuthorizedOwnerDevice(tok);
+    const prog = isOwner ? loadPuzzleProgressV19() : { solved: 0, correct: 0, streak: 0, bestStreak: 0, wrongIds: [], solvedIds: [] };
+    let list = GTO_PUZZLE_BANK_V19;
+    if (cat === 'wrong') {
+      const wSet = new Set(prog.wrongIds || []);
+      list = GTO_PUZZLE_BANK_V19.filter(p => wSet.has(p.id));
+    } else if (cat === 'daily') {
+      const daySeed = Math.floor(Date.now() / 86400000);
+      const start = (daySeed * 7) % GTO_PUZZLE_BANK_V19.length;
+      list = Array.from({ length: 10 }, (_, k) => GTO_PUZZLE_BANK_V19[(start + k * 3) % GTO_PUZZLE_BANK_V19.length]);
+    } else if (cat !== 'all') {
+      list = GTO_PUZZLE_BANK_V19.filter(p => p.cat === cat);
+    }
+    const sanitized = list.slice(0, 30).map(p => ({
+      id: p.id, idx: p.idx, cat: p.cat, catLabel: p.catLabel,
+      hole: p.hole, board: p.board, pos: p.pos, stackBB: p.stackBB, potBB: p.potBB, toCallBB: p.toCallBB, villain: p.villain
+    }));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, totalBank: GTO_PUZZLE_BANK_V19.length, isOwner, progress: prog, puzzles: sanitized }));
+    return;
+  }
+
+  if (urlPath === '/api/puzzles/answer' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const pz = GTO_PUZZLE_BANK_V19.find(p => p.id === data.puzzleId);
+        if (!pz) { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false })); return; }
+        const chosen = String(data.action || 'fold');
+        const isCorrect = chosen === pz.best || (pz.mix[chosen] >= 35);
+        const evLoss = Number((pz.evLoss && pz.evLoss[chosen] != null) ? pz.evLoss[chosen] : 1.5);
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        let prog = null;
+        if (isAuthorizedOwnerDevice(tok)) {
+          prog = loadPuzzleProgressV19();
+          prog.solved = (prog.solved || 0) + 1;
+          if (isCorrect) {
+            prog.correct = (prog.correct || 0) + 1;
+            prog.streak = (prog.streak || 0) + 1;
+            prog.bestStreak = Math.max(prog.bestStreak || 0, prog.streak);
+            prog.wrongIds = (prog.wrongIds || []).filter(id => id !== pz.id);
+          } else {
+            prog.streak = 0;
+            if (!(prog.wrongIds || []).includes(pz.id)) prog.wrongIds = [pz.id, ...(prog.wrongIds || [])].slice(0, 100);
+          }
+          if (!(prog.solvedIds || []).includes(pz.id)) prog.solvedIds = [pz.id, ...(prog.solvedIds || [])].slice(0, 240);
+          savePuzzleProgressV19(prog);
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          ok: true, isCorrect, chosen, best: pz.best, evLoss, mix: pz.mix, explain: pz.explain, progress: prog
+        }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
       }
     });
     return;
@@ -5162,7 +5809,7 @@ const server = http.createServer((req, res) => {
         const step = bb >= 10 ? 5 : 1;
         const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
         const equity = (d.community && d.community.length >= 3)
-          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 1200)
+          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 2400)
           : (Number(d.fallbackEquity) || 0.5);
         const dec = decideUnifiedProEV({
           phase: d.phase || 'flop',
@@ -5193,7 +5840,38 @@ const server = http.createServer((req, res) => {
           roundChips
         });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        const bInfo = (d.community && d.community.length >= 3) ? analyzeBoardAndBlockers(d.holeCards || [], d.community || []) : {}; const cfrMix = solveTurnRiverCfrV8({ phase: d.phase || 'flop', isIP: !!d.isIP, toCall: Number(d.toCall) || 0, pot: Math.max(bb, Number(d.pot) || bb), chips: Number(d.chips) || 0, bet: Number(d.bet) || 0, bb, minRaise: Number(d.minRaise) || bb, equity }, dec); res.end(JSON.stringify({ ok: true, action: dec.action, raiseTo: dec.raiseTo, equity, realizedEq: dec.realizedEq, evDiffBB: dec.evDiffBB, foldEq: dec.foldEq, spr: dec.spr, summary: dec.summary, mix: cfrMix, boardClass: bInfo.flopClass || '', runoutType: bInfo.runoutType || '', bluffScore: bInfo.bluffScore || 0, bluffCatchScore: bInfo.bluffCatchScore || 0 }));
+        const bInfo = (d.community && d.community.length >= 3) ? analyzeBoardAndBlockers(d.holeCards || [], d.community || []) : {};
+        const boardV19 = analyzeBoardAndBlockersV19(d.holeCards || [], d.community || []);
+        let cfrMix = solveTurnRiverCfrV8({ phase: d.phase || 'flop', isIP: !!d.isIP, toCall: Number(d.toCall) || 0, pot: Math.max(bb, Number(d.pot) || bb), chips: Number(d.chips) || 0, bet: Number(d.bet) || 0, bb, minRaise: Number(d.minRaise) || bb, equity }, dec);
+        let engineTag = `2400-MC · 64-DCFR · ${boardV19.textureTag}`;
+        let preflopMatrixHit = null;
+        if (!d.community || d.community.length === 0) {
+          const stackBB = Math.round(Number(d.effStackBB) || ((Number(d.chips) || 200) / bb));
+          const spotGuess = Number(d.preflopRaiseCount || 0) >= 2 ? 'vs3Bet' : ((Number(d.toCall) || 0) > bb ? 'vsOpen' : 'RFI');
+          preflopMatrixHit = lookupPreflopGtoV19(d.holeCards || [], d.pos || (d.isIP ? 'BTN' : 'BB'), stackBB, spotGuess);
+          if (preflopMatrixHit) {
+            cfrMix = preflopMatrixHit.mix;
+            engineTag = `169×6×4 GTO翻前矩阵 (${preflopMatrixHit.pos} · ${preflopMatrixHit.stackBucket}BB · ${preflopMatrixHit.spot})`;
+          }
+        } else if (boardV19.hasNutFlushBlocker && cfrMix.raise > 0) {
+          const boost = Math.min(12, cfrMix.fold + cfrMix.call);
+          cfrMix = { ...cfrMix, raise: Math.min(95, cfrMix.raise + boost), call: Math.max(0, cfrMix.call - Math.round(boost * 0.6)), fold: Math.max(0, cfrMix.fold - Math.floor(boost * 0.4)) };
+          engineTag = `2400-MC · 64-DCFR · ${boardV19.textureTag} + 坚果阻断牌`;
+        }
+        let exploitNote = '';
+        const hdrTok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (isAuthorizedOwnerDevice(hdrTok)) {
+          const expProf = loadOwnerExploitV19();
+          const expCalc = computeExploitAdjustmentsV19(expProf);
+          if (expCalc.warnings.length) exploitNote = expCalc.warnings[0];
+        }
+        res.end(JSON.stringify({
+          ok: true, action: dec.action, raiseTo: dec.raiseTo, equity, realizedEq: dec.realizedEq,
+          evDiffBB: dec.evDiffBB, foldEq: dec.foldEq, spr: dec.spr, summary: dec.summary,
+          mix: cfrMix, engineTag, preflopMatrix: preflopMatrixHit, boardInfoV19: boardV19, exploitNote,
+          boardClass: bInfo.flopClass || '', runoutType: bInfo.runoutType || '',
+          bluffScore: bInfo.bluffScore || 0, bluffCatchScore: bInfo.bluffCatchScore || 0
+        }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: 'invalid_payload' }));
@@ -5240,7 +5918,7 @@ wss.on('connection', (ws) => {
     }
 
     // === V8.5 MULTIPLAYER SIC BO HALL ===
-    // === V18.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
+    // === V19.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
     if (typeof msg.type === 'string' && (msg.type.startsWith('sicbo_') || msg.type.startsWith('bj_'))) {
       return;
     }
