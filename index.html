@@ -3,11 +3,6 @@
 <head>
   <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="/icon-192.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="金麟德州" />
   <meta name="theme-color" content="#7f1d1d" />
   <title>金麟德州 · AI 策略竞技训练平台（纯虚拟积分）</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -622,6 +617,14 @@
       font-weight: 800;
     }
 
+  
+    /* === V15.0: Cloud Accounts & Server Point Ledgers Completely Removed === */
+    #btn-account-status,
+    #btn-v9-home-account,
+    #account-modal {
+      display: none !important;
+    }
+
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -697,12 +700,12 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
-                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V14.0</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V15.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
                 <span>🪙虚拟积分钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
                 <span class="text-stone-600">|</span>
-                <span id="v9-home-user-label" class="text-emerald-300 truncate">游客模式</span>
+                <span id="v9-home-user-label" class="text-emerald-300 truncate">纯本地娱乐 · 无云端记账</span>
               </div>
             </div>
           </div>
@@ -9749,7 +9752,7 @@
     // =========================================================================
     (function initV80Upgrades() {
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
+        navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
       }
 
       // 1. Left AI Detail Drawer Toggle
@@ -10621,9 +10624,7 @@
         }
         const uEl = document.getElementById('v9-home-user-label');
         const accBtn = document.getElementById('btn-account-status');
-        if (uEl && accBtn) {
-          uEl.textContent = accBtn.textContent.trim() || '游客模式';
-        }
+        if (uEl) { uEl.textContent = '纯本地娱乐 · 无云端记账'; }
       }
 
       // Open sub-page for chosen mode
@@ -11252,7 +11253,7 @@
         <p><strong class="text-emerald-300">1. 纯虚拟积分声明：</strong>本平台所有 🪙 积分、金币及赛事排名均为免费虚拟积分，仅供德州扑克数学概率、AI 策略复盘与好友休闲娱乐使用，<strong>绝不支持任何形式的真钱充值、提现、实物兑奖或玩家间积分交易</strong>。</p>
         <p><strong class="text-amber-300">2. 单设备建房锁、单房硬上限与总电闸合规保险：</strong>本应用从底层架构彻底杜绝任何私自开房或变相涉赌风险：① 实行<strong>单手机持久化硬件绑定锁</strong>，除开发者本人唯一绑定手机外，其他任何设备即使获取密钥也无法绑定或创建联机房，仅可自主游玩单机模式；② 实行<strong>全服单房硬上限</strong>，服务器同一时间全站最多仅允许存在 <strong>1 间</strong>亲友联机切磋房；③ 配备<strong>服务端联机总电闸</strong>（平时可一键关闭，全站纯单机运行）及<strong>建房审计存盘日志</strong>。开发者本人建房亦仅限与朋友探讨数学概率与技术切磋，全程纯虚拟积分、零抽水、零结算，并自愿接受相关部门及社会监督，愿配合追查核验无任何微信、支付宝或银行账户涉赌资金往来。</p>
         <p><strong class="text-rose-300">3. 严禁赌博与适龄提示：</strong>本平台坚决抵制任何形式的赌博及违法违规行为。未满 18 周岁未成年人请勿使用本应用。</p>
-        <p><strong class="text-sky-300">4. 隐私数据最小化：</strong>云端账户仅存储昵称、加盐加密密码哈希与虚拟积分/复盘记录，不收集手机号、身份证或任何金融支付信息。</p>
+        <p><strong class="text-sky-300">4. 零云端账户与零积分记账：</strong>本应用已彻底取消云端账户、桌面 App 安装及服务器积分存储功能，服务器<strong>绝不记录、不保存</strong>任何玩家的积分余额、账号或账目数据，所有虚拟积分仅限当前浏览器单机娱乐体验使用，不收集任何个人隐私或支付信息。</p>
         <p><strong class="text-slate-200">5. 健康游戏忠告：</strong>抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。</p>
       </div>
 
@@ -11281,7 +11282,7 @@
       const chkAge = document.getElementById('v11-chk-age');
       const chkNoGamble = document.getElementById('v11-chk-nogamble');
       const btnAccept = document.getElementById('btn-v11-accept-gate');
-      const CONSENT_KEY = 'poker_v14_compliance_ok';
+      const CONSENT_KEY = 'poker_v15_compliance_ok';
 
       function syncAcceptBtn() {
         if (!btnAccept) return;
@@ -11802,6 +11803,19 @@
       }
 
       syncV14Switch();
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      try {
+        localStorage.removeItem('poker_v85_token');
+        localStorage.removeItem('poker_v85_user');
+        if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+          navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+        }
+      } catch (_) {}
     })();
   </script>
 
