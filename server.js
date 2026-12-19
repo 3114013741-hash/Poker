@@ -132,9 +132,10 @@ const INDEX_PATH = path.join(__dirname, 'index.html');
 const STARTING_CHIPS = 10000;
 const INITIAL_SB = 50;
 const CASH_BLIND_PRESETS = {
-  '1_2': { sb: 1, bb: 2, maxBuyIn: 1000 },
-  '5_10': { sb: 5, bb: 10, maxBuyIn: 5000 },
-  '25_50': { sb: 25, bb: 50, maxBuyIn: 20000 }
+  '100_200': { sb: 100, bb: 200, maxBuyIn: 10000 },
+  '1_2': { sb: 100, bb: 200, maxBuyIn: 10000 },
+  '5_10': { sb: 100, bb: 200, maxBuyIn: 10000 },
+  '25_50': { sb: 100, bb: 200, maxBuyIn: 10000 }
 };
 const SUPERPOWER_SKILL_IDS = [
   'rub_card', 'killing_intent', 'clairvoyance', 'steal_swap',
@@ -144,11 +145,12 @@ const SUPERPOWER_SKILL_IDS = [
 function drawWeightedSuperpowerSkill() {
   const r = Math.random() * 100;
   if (r < 3) return 'eggplant_possess'; // 3%
+  if (r < 8) return 'bruno_wild';       // 5% (Plan A nerf)
   const others = [
     'rub_card', 'killing_intent', 'clairvoyance', 'steal_swap',
     'surrender_half', 'chocolate_shield', 'heaven_shift',
-    'reverse_bomb', 'shared_fate', 'force_reveal', 'bruno_wild'
-  ]; // 97% / 11 ≈ 8.818% each
+    'reverse_bomb', 'shared_fate', 'force_reveal'
+  ]; // 92% / 10 = 9.2% each
   return others[Math.floor(Math.random() * others.length)];
 }
 const SURRENDER_BEG_LINES = [
@@ -271,7 +273,8 @@ function evaluatePlayerShowdownHand(holeCards, board, reverseLow = false) {
         const cand = { rank: r, suit: s, id: `bruno_as_${r}${s}` };
         const ev = evaluateBestHand([...nonWildHole, cand, ...validBoard]);
         if (!ev) continue;
-        if (!bestEv || (reverseLow ? ev.score < bestEv.score : ev.score > bestEv.score)) {
+        // V23.0 Plan A: Bruno no longer adapts to reverse_bomb — always transforms into highest hand
+        if (!bestEv || ev.score > bestEv.score) {
           bestEv = ev;
           bestWildCard = cand;
         }
@@ -1891,7 +1894,7 @@ class PokerRoom {
     this.currentBet = 0;
     this.minRaise = INITIAL_BB;
     this.gameFormat = 'tournament'; // 'tournament' | 'cash'
-    this.cashBlinds = '1_2'; // '1_2' | '5_10' | '25_50'
+    this.cashBlinds = '100_200'; // '1_2' | '5_10' | '25_50'
     this.aiDifficulty = 'bracelet'; // 'novice' | 'ev_gto' | 'bracelet'
     this.dealerAvatar = 'eggplant'; // 'eggplant' | 'ovo'
     this.allowAiAssist = true;
@@ -2686,6 +2689,7 @@ class PokerRoom {
       p.allIn = false;
       p.acted = false;
       p.revealedCardIndices = [];
+      p.pendingForceReveal = null;
       p.skillUsedThisHand = false;
       p.aiAssistantActive = false;
       p.eggplantHalfStake = false;
@@ -3046,6 +3050,11 @@ class PokerRoom {
     this.winnerIds = [winner.id];
     const extraMsgs = [];
     let msg = `${winner.name} 赢得底池 ${fmtNum(pot)}（其他玩家均弃牌）`;
+    if (this.gameFormat === 'superpower' && winner.assignedSkillId === 'surrender_half' && !winner.folded && !winner.skillUsedThisHand && pot > 0) {
+      winner.chips += pot;
+      winner.skillUsedThisHand = true;
+      extraMsgs.push(`🏳️${winner.name}未投降收池，触发【投降输一半】奖励翻倍(+${fmtNum(pot)})`);
+    }
     if (winner.eggplantHalfStake) {
       const recipients = this.players.filter(pl => pl.id !== winner.id && !pl.eliminated);
       let givenTotal = 0;
@@ -3100,12 +3109,24 @@ class PokerRoom {
     const nonFolded = this.players.filter(p => !p.eliminated && !p.folded);
     for (const p of nonFolded) p.stats.showdowns++;
 
-    // 1. 💣 倒转乾坤炸弹优先级最高（只要埋弹者未弃牌进入摊牌即生效 -> 全局比小）
-    const isReversed = this.gameFormat === 'superpower' && nonFolded.some(p => p.reverseBombActive);
+    // 1. 💣 倒转乾坤炸弹优先级最高（V23.1 奇偶叠加：1人比小、2人负负得正变回比大、3人又比小，以此类推）
+    const reverseHolders = this.gameFormat === 'superpower' ? nonFolded.filter(p => p.reverseBombActive) : [];
+    const reverseCnt = reverseHolders.length;
+    const isReversed = (reverseCnt % 2 === 1);
     const winMsgs = [];
     if (isReversed) {
-      winMsgs.push('💣倒转乾坤炸弹引爆！本手比小决胜');
-      this.broadcastToast('💣 倒转乾坤炸弹引爆！本手摊牌规则反转：牌力最小者通吃底池！', 'rose');
+      const names = reverseHolders.map(p => p.name).join('、');
+      if (reverseCnt >= 3) {
+        winMsgs.push(`💣×${reverseCnt} 倒转乾坤多重叠加(${names})·奇数生效比小决胜`);
+        this.broadcastToast(`💣×${reverseCnt} 倒转乾坤多重叠加（奇数生效）！本手规则仍为【比小】决胜！`, 'rose');
+      } else {
+        winMsgs.push('💣倒转乾坤炸弹引爆！本手比小决胜');
+        this.broadcastToast('💣 倒转乾坤炸弹引爆！本手摊牌规则反转：牌力最小者通吃底池！', 'rose');
+      }
+    } else if (reverseCnt >= 2) {
+      const names = reverseHolders.map(p => p.name).join('、');
+      winMsgs.push(`💣×${reverseCnt} 倒转乾坤负负得正(${names})·恢复比大决胜！`);
+      this.broadcastToast(`💣×${reverseCnt} 倒转乾坤偶数抵消（负负得正）！本手恢复【比大】规则！`, 'amber');
     }
 
     // 2. 🔄 乾坤大挪移检查：五张公共牌发完比拼时，若持有者落败则自动重发全新五张公共牌重新比拼（每手最多触发一次）
@@ -3243,6 +3264,21 @@ class PokerRoom {
             toName: this.players[firstWinnerId].name,
             propId: 'eggplant'
           });
+        }
+      }
+    }
+
+    // 3.5 🏳️ 投降输一半（V23.0）：未投降且最终赢池/平局分池，奖励翻倍
+    if (this.gameFormat === 'superpower') {
+      for (const wpId of winnersSet) {
+        const wp = this.players[wpId];
+        if (!wp || wp.folded || wp.eliminated || wp.assignedSkillId !== 'surrender_half' || wp.skillUsedThisHand) continue;
+        const startC = typeof wp._handStartChips === 'number' ? wp._handStartChips : wp.chips;
+        const wonAmount = Math.max(0, (wp.chips - startC) + (wp.totalContributed || 0));
+        if (wonAmount > 0) {
+          wp.chips += wonAmount;
+          wp.skillUsedThisHand = true;
+          winMsgs.push(`🏳️${wp.name}未投降赢/平底池，触发【投降输一半】奖励翻倍(+${fmtNum(wonAmount)})`);
         }
       }
     }
@@ -3428,22 +3464,27 @@ class PokerRoom {
     if (!caller || caller.cards.length < 1) return;
     for (const pl of this.players) {
       if (pl.id === callerIdx || pl.eliminated || pl.folded || !pl.killingIntentActive) continue;
-      if (pl.bet <= 0 && this._lastRaiserIdx !== pl.id) continue;
-      const peekCi = Math.floor(Math.random() * caller.cards.length);
-      const peekCard = caller.cards[peekCi];
       if (!pl.peekedOpponentCards) pl.peekedOpponentCards = {};
       if (!pl.peekedOpponentCards[caller.id]) pl.peekedOpponentCards[caller.id] = [];
-      if (!pl.peekedOpponentCards[caller.id].includes(peekCi)) {
-        pl.peekedOpponentCards[caller.id].push(peekCi);
+      const already = pl.peekedOpponentCards[caller.id];
+      // V23.0: Always peek the caller's HIGHEST-rank card (preferring unpeeked highest first)
+      const rankScore = (c) => (!c ? -1 : (c.isBrunoWild ? 99 : (c.rank || 0)));
+      const unpeekedIdxs = caller.cards.map((_, i) => i).filter(i => !already.includes(i));
+      const pool = unpeekedIdxs.length > 0 ? unpeekedIdxs : caller.cards.map((_, i) => i);
+      let peekCi = pool[0];
+      for (const ci of pool) {
+        if (rankScore(caller.cards[ci]) > rankScore(caller.cards[peekCi])) peekCi = ci;
       }
+      const peekCard = caller.cards[peekCi];
+      if (!already.includes(peekCi)) already.push(peekCi);
       if (!pl.isAI) {
         const ws = this.sockets.get(pl.peerId);
         if (ws) {
           this.sendTo(ws, {
             type: 'skillResult',
             skillId: 'killing_intent',
-            title: '👁️ 杀意感知 · 看穿跟注底牌！',
-            text: `${caller.name} 在${this.phase === 'turn' ? '转牌圈' : '河牌圈'}跟注了你！你秘密看穿了他的一张底牌：【${fmtCardText(peekCard)}】！`
+            title: '👁️ 杀意感知 · 看穿较大底牌！',
+            text: `${caller.name} 在${this.phase === 'turn' ? '转牌圈' : '河牌圈'}跟注！你秘密看穿了他点数较大的一张底牌：【${fmtCardText(peekCard)}】！`
           });
         }
       }
@@ -3551,12 +3592,12 @@ class PokerRoom {
       return;
     }
 
-    // 4. 🤏 顺手牵羊：专门偷走对方点数更大的那张牌；若对方手握未用技能，有 20% 反千反噬
+    // 4. 🤏 顺手牵羊（V23.0）：若目标有明牌（布鲁诺/强制亮牌），可自选偷明牌或暗牌；20% 反千惩罚不变
     if (skillId === 'steal_swap') {
       const target = this.players[Number(msg.targetIdx)];
       const myCi = msg.myCardIndex === 1 && p.cards[1] ? 1 : 0;
-      if (!target || target.id === p.id || target.eliminated || target.folded || target.cards.length < 2 || target.cards.some(c => c.isBrunoWild)) {
-        this.sendTo(ws, { type: 'toast', msg: '请选择一名未弃牌且未变身布鲁诺的对手！', tone: 'rose' });
+      if (!target || target.id === p.id || target.eliminated || target.folded || target.cards.length < 1) {
+        this.sendTo(ws, { type: 'toast', msg: '请选择一名未弃牌的对手！', tone: 'rose' });
         return;
       }
       if (!target.skillUsedThisHand && target.assignedSkillId && Math.random() < 0.20) {
@@ -3582,17 +3623,37 @@ class PokerRoom {
         this.broadcastGameState();
         return;
       }
-      const targetCi = target.cards[0].rank >= target.cards[1].rank ? 0 : 1;
+      const revList = target.revealedCardIndices || [];
+      const publicIdxs = target.cards.map((c, i) => (c && (c.isBrunoWild || revList.includes(i))) ? i : -1).filter(i => i >= 0);
+      const hiddenIdxs = target.cards.map((c, i) => (!c || (!c.isBrunoWild && !revList.includes(i))) ? i : -1).filter(i => i >= 0);
+      const stealMode = msg.stealMode === 'public' ? 'public' : (msg.stealMode === 'hidden' ? 'hidden' : 'auto');
+      const rankVal = (c) => (!c ? -1 : (c.isBrunoWild ? 99 : (c.rank || 0)));
+      let pool = hiddenIdxs.length > 0 ? hiddenIdxs : publicIdxs;
+      if (stealMode === 'public' && publicIdxs.length > 0) pool = publicIdxs;
+      else if (stealMode === 'hidden' && hiddenIdxs.length > 0) pool = hiddenIdxs;
+      else if (stealMode === 'auto' && publicIdxs.length > 0 && hiddenIdxs.length === 0) pool = publicIdxs;
+      let targetCi = pool[0];
+      for (const ci of pool) {
+        if (rankVal(target.cards[ci]) > rankVal(target.cards[targetCi])) targetCi = ci;
+      }
       const myOld = p.cards[myCi];
       const theirOld = target.cards[targetCi];
       p.cards[myCi] = theirOld;
       target.cards[targetCi] = myOld;
+      if (Array.isArray(target.revealedCardIndices)) {
+        target.revealedCardIndices = target.revealedCardIndices.filter(i => i !== targetCi);
+      }
+      if (theirOld && theirOld.isBrunoWild) {
+        if (!Array.isArray(p.revealedCardIndices)) p.revealedCardIndices = [];
+        if (!p.revealedCardIndices.includes(myCi)) p.revealedCardIndices.push(myCi);
+        this.broadcastToast(`🤏 惊天盗窃！${p.name} 顺手牵羊偷走了 ${target.name} 的【🃏 布鲁诺万能牌】！`, 'amber');
+      }
       p.skillUsedThisHand = true;
       this.sendTo(ws, {
         type: 'skillResult',
         skillId,
         title: '🤏 精准顺手牵羊成功！',
-        text: `你用 ${fmtCardText(myOld)} 精准偷走了 ${target.name} 点数更大的手牌【${fmtCardText(theirOld)}】！`
+        text: `你用 ${fmtCardText(myOld)} 偷走了 ${target.name} 的${stealMode === 'public' ? '明牌' : '手牌'}【${fmtCardText(theirOld)}】！`
       });
       this.broadcastGameState();
       return;
@@ -3751,47 +3812,86 @@ class PokerRoom {
       return;
     }
 
-    // 11. 🎭 强制亮牌：本手可施放两次，但不能对同一人施放两次
+    // 11. 🎭 强制亮牌（V23.0）：从 3 张候选牌（含且仅含 1 张目标手牌）中猜出正确牌 -> 复制进自己手牌并向全桌展示对手该牌
     if (skillId === 'force_reveal') {
       const target = this.players[Number(msg.targetIdx)];
-      if (!p.forceRevealTargets) p.forceRevealTargets = [];
       if (!target || target.id === p.id || target.eliminated || target.folded || target.cards.length < 1) {
         this.sendTo(ws, { type: 'toast', msg: '请选择一名未弃牌的对手！', tone: 'rose' });
         return;
       }
-      if (p.forceRevealTargets.includes(target.id)) {
-        this.sendTo(ws, { type: 'toast', msg: '不能对同一名玩家施放两次强制亮牌！', tone: 'rose' });
+      // Step 2: submit guess
+      if (typeof msg.choiceIndex === 'number' && p.pendingForceReveal && p.pendingForceReveal.targetId === target.id) {
+        const ch = p.pendingForceReveal;
+        p.pendingForceReveal = null;
+        p.skillUsedThisHand = true;
+        const picked = ch.options[msg.choiceIndex];
+        const isCorrect = msg.choiceIndex === ch.correctIndex;
+        if (isCorrect && picked) {
+          const realCard = target.cards[ch.realCardIdx] || picked;
+          p.cards.push({ ...realCard, id: `copied_${realCard.rank}_${realCard.suit}_${Date.now()}`, isCopiedReveal: true });
+          if (!Array.isArray(target.revealedCardIndices)) target.revealedCardIndices = [];
+          if (!target.revealedCardIndices.includes(ch.realCardIdx)) target.revealedCardIndices.push(ch.realCardIdx);
+          this.broadcastToast(`🎭 强制亮牌命中！${p.name} 猜中并复制了 ${target.name} 的【${fmtCardText(realCard)}】，该牌已向全桌公开！`, 'amber');
+          this.sendTo(ws, {
+            type: 'skillResult',
+            skillId,
+            title: '🎭 猜牌命中！复制成功！',
+            text: `你精准猜中了 ${target.name} 的底牌【${fmtCardText(realCard)}】！已将该牌复制加入你的手牌，且 ${target.name} 已向全桌展示此牌！`
+          });
+        } else {
+          this.sendTo(ws, {
+            type: 'skillResult',
+            skillId,
+            title: '🎭 猜牌未中',
+            text: `很遗憾，${target.name} 手里并没有你选择的【${picked ? fmtCardText(picked) : '?'}】，未能复制对手手牌。`
+          });
+        }
+        this.broadcastGameState();
         return;
       }
-      const revCi = Math.floor(Math.random() * target.cards.length);
-      if (!p.peekedOpponentCards) p.peekedOpponentCards = {};
-      if (!p.peekedOpponentCards[target.id]) p.peekedOpponentCards[target.id] = [];
-      if (!p.peekedOpponentCards[target.id].includes(revCi)) p.peekedOpponentCards[target.id].push(revCi);
-      p.forceRevealTargets.push(target.id);
-      const remainingOtherTargets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && !p.forceRevealTargets.includes(pl.id));
-      if (p.forceRevealTargets.length >= 2 || remainingOtherTargets.length === 0) {
-        p.skillUsedThisHand = true;
+      // Step 1: generate 3 candidates (1 real from target + 2 decoys not in target/caster/board)
+      const nonBrunoIdxs = target.cards.map((c, i) => (c && !c.isBrunoWild) ? i : -1).filter(i => i >= 0);
+      const realIdx = nonBrunoIdxs.length > 0 ? nonBrunoIdxs[Math.floor(Math.random() * nonBrunoIdxs.length)] : 0;
+      const realCard = target.cards[realIdx];
+      const forbidden = new Set();
+      for (const c of [...target.cards, ...p.cards, ...this.community]) {
+        if (c && !c.isBrunoWild) forbidden.add(`${c.rank}_${c.suit}`);
       }
-      const leftCnt = Math.max(0, 2 - p.forceRevealTargets.length);
+      const decoyPool = [];
+      for (const s of SUITS) {
+        for (let r = 2; r <= 14; r++) {
+          if (!forbidden.has(`${r}_${s}`)) decoyPool.push({ rank: r, suit: s, id: `decoy_${r}_${s}` });
+        }
+      }
+      for (let i = decoyPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [decoyPool[i], decoyPool[j]] = [decoyPool[j], decoyPool[i]];
+      }
+      const options = [{ rank: realCard.rank, suit: realCard.suit, isBrunoWild: !!realCard.isBrunoWild, id: realCard.id }, decoyPool[0], decoyPool[1]];
+      const order = [0, 1, 2].sort(() => Math.random() - 0.5);
+      const shuffled = order.map(k => options[k]);
+      const correctIndex = order.indexOf(0);
+      p.pendingForceReveal = { targetId: target.id, targetName: target.name, realCardIdx: realIdx, options: shuffled, correctIndex };
       this.sendTo(ws, {
-        type: 'skillResult',
-        skillId,
-        title: '🎭 强制亮牌成功！',
-        text: `你暗中翻开了 ${target.name} 的一张手牌：【${fmtCardText(target.cards[revCi])}】！本手还可使用 ${leftCnt} 次（不可重复指定同一人）。`
+        type: 'forceRevealChallenge',
+        targetIdx: target.id,
+        targetName: target.name,
+        options: shuffled
       });
-      this.broadcastGameState();
       return;
     }
 
-    // 12. 🃏 变身布鲁诺：两张牌合二为一变成 1 张 ovo 形象的万能牌
+    // 12. 🃏 变身布鲁诺（V23.0 方案 A）：全桌广播 + 明牌展示 + 取消倒转乾坤自适应 + 可被顺手牵羊偷走
     if (skillId === 'bruno_wild') {
       p.cards = [{ rank: 0, suit: '★', isBrunoWild: true, id: `bruno_wild_${p.id}_${Date.now()}` }];
+      p.revealedCardIndices = [0];
       p.skillUsedThisHand = true;
+      this.broadcastToast(`🃏 全桌警报：${p.name} 已变身布鲁诺（明牌威慑，怕倒转乾坤、可被顺手牵羊偷走）！`, 'amber');
       this.sendTo(ws, {
         type: 'skillResult',
         skillId,
-        title: '🃏 变身布鲁诺成功！',
-        text: '你的两张手牌已融合为 1 张专属【ovo万能牌】！结算时将自动变成对你最有利的任意牌（若触发倒转乾坤则自动变为最小牌）！'
+        title: '🃏 变身布鲁诺成功！（全桌已明牌广播）',
+        text: '你的两张手牌已融合为 1 张明牌【ovo万能牌】！正常比大时自动变最强神牌（注意：不再适配倒转乾坤，且可被顺手牵羊偷走）！'
       });
       this.broadcastGameState();
       return;
@@ -3920,18 +4020,30 @@ class PokerRoom {
     }
 
     if (skillId === 'force_reveal') {
-      if (!p.forceRevealTargets) p.forceRevealTargets = [];
-      const targets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 1 && !p.forceRevealTargets.includes(pl.id));
-      for (const t of targets.slice(0, 2)) {
-        p.forceRevealTargets.push(t.id);
+      const targets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 1);
+      if (targets.length > 0) {
+        const target = targets[Math.floor(Math.random() * targets.length)];
+        p.skillUsedThisHand = true;
+        if (Math.random() < (1 / 3)) {
+          const nonBruno = target.cards.map((c, i) => (c && !c.isBrunoWild) ? i : -1).filter(i => i >= 0);
+          const ci = nonBruno.length > 0 ? nonBruno[Math.floor(Math.random() * nonBruno.length)] : 0;
+          const realCard = target.cards[ci];
+          if (realCard) {
+            p.cards.push({ ...realCard, id: `ai_copied_${realCard.rank}_${realCard.suit}_${Date.now()}`, isCopiedReveal: true });
+            if (!Array.isArray(target.revealedCardIndices)) target.revealedCardIndices = [];
+            if (!target.revealedCardIndices.includes(ci)) target.revealedCardIndices.push(ci);
+            this.broadcastToast(`🎭 强制亮牌命中！${p.name} 猜中并复制了 ${target.name} 的【${fmtCardText(realCard)}】，该牌已向全桌公开！`, 'amber');
+          }
+        }
       }
-      p.skillUsedThisHand = true;
       return false;
     }
 
     if (skillId === 'bruno_wild') {
       p.cards = [{ rank: 0, suit: '★', isBrunoWild: true, id: `bruno_wild_${p.id}_${Date.now()}` }];
+      p.revealedCardIndices = [0];
       p.skillUsedThisHand = true;
+      this.broadcastToast(`🃏 全桌警报：${p.name} 已变身布鲁诺（明牌威慑）！`, 'amber');
       return false;
     }
 
@@ -3969,9 +4081,11 @@ class PokerRoom {
     }
 
     if (skillId === 'steal_swap') {
-      const targets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 2 && !pl.cards.some(c => c.isBrunoWild));
+      const targets = this.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded && pl.cards.length >= 1);
       if (targets.length === 0 || p.cards.length < 2) return false;
-      const target = targets[Math.floor(Math.random() * targets.length)];
+      // AI prioritizes stealing a public Bruno wild card if one exists!
+      const brunoTarget = targets.find(t => t.cards.some(c => c && c.isBrunoWild));
+      const target = brunoTarget || targets[Math.floor(Math.random() * targets.length)];
       const myCi = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
       if (!target.skillUsedThisHand && target.assignedSkillId && Math.random() < 0.20) {
         p.skillUsedThisHand = true;
@@ -3981,11 +4095,19 @@ class PokerRoom {
         this.broadcastGameState();
         return false;
       }
-      const targetCi = target.cards[0].rank >= target.cards[1].rank ? 0 : 1;
+      const rankVal = (c) => (!c ? -1 : (c.isBrunoWild ? 99 : (c.rank || 0)));
+      let targetCi = 0;
+      for (let k = 1; k < target.cards.length; k++) if (rankVal(target.cards[k]) > rankVal(target.cards[targetCi])) targetCi = k;
       const myOld = p.cards[myCi];
       const theirOld = target.cards[targetCi];
       p.cards[myCi] = theirOld;
       target.cards[targetCi] = myOld;
+      if (Array.isArray(target.revealedCardIndices)) target.revealedCardIndices = target.revealedCardIndices.filter(i => i !== targetCi);
+      if (theirOld && theirOld.isBrunoWild) {
+        if (!Array.isArray(p.revealedCardIndices)) p.revealedCardIndices = [];
+        if (!p.revealedCardIndices.includes(myCi)) p.revealedCardIndices.push(myCi);
+        this.broadcastToast(`🤏 惊天盗窃！${p.name} 顺手牵羊偷走了 ${target.name} 的【🃏 布鲁诺万能牌】！`, 'amber');
+      }
       p.skillUsedThisHand = true;
       this.broadcastGameState();
       return false;
@@ -6190,8 +6312,8 @@ wss.on('connection', (ws) => {
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) room.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) room.aiDifficulty = msg.aiDifficulty;
       if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
-      // V21.0: Online multiplayer always disables AI Coach (hand-strength meter remains enabled)
-      room.allowAiAssist = false;
+      // V22.2: Tournament enables AI Coach (lazy-loaded on client); online cash/superpower keeps AI Coach OFF
+      room.allowAiAssist = (room.gameFormat === 'tournament');
       rooms.set(code, room);
       ws.clientId = cid;
       ws.roomCode = code;
@@ -6323,7 +6445,7 @@ function restoreActiveRoomsSnapshotV204() {
       if (CASH_BLIND_PRESETS[item.cashBlinds]) room.cashBlinds = item.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(item.aiDifficulty)) room.aiDifficulty = item.aiDifficulty;
       if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
-      room.allowAiAssist = false;
+      room.allowAiAssist = (room.gameFormat === 'tournament');
       if (Array.isArray(item.lobbyPlayers)) room.lobbyPlayers = item.lobbyPlayers;
       rooms.set(item.roomCode, room);
       restored++;
