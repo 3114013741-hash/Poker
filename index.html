@@ -11187,7 +11187,7 @@
         const dlSel = document.getElementById('online-dealer-select');
         if (dlSel && dealer) dlSel.value = dealer;
         const aiSel = document.getElementById('online-ai-assist-select');
-        if (aiSel) aiSel.value = allowAi ? '1' : '0';
+        if (aiSel) aiSel.value = allowAi ? 'on' : 'off';
         const btn = document.getElementById('btn-create-room');
         if (btn) btn.click();
       }
@@ -11625,20 +11625,7 @@
         });
       }
 
-      // Intercept Create Room buttons in capture phase if not owner
-      ['btn-v10-tx-create', 'btn-v10-trn-create', 'btn-create-room', 'btn-bj-create-room'].forEach(id => {
-        const elBtn = document.getElementById(id);
-        if (elBtn) {
-          elBtn.addEventListener('click', (e) => {
-            if (!ownerKey) {
-              e.stopImmediatePropagation();
-              e.preventDefault();
-              if (typeof showToast === 'function') showToast('仅限房主管理员创建联机房间，请验证房主密钥或前往单机模式！', 'amber');
-              openOwnerModal();
-            }
-          }, true);
-        }
-      });
+      // V20.1: Removed stale V12 closure guard (V13 live hardware-bound guard is the sole authoritative check so verified owner never re-verifies!)
 
       // Route Home Screen '21点模式' card to dedicated #v12-page-bj (capture phase before V10)
       const pageBj = document.getElementById('v12-page-bj');
@@ -11680,7 +11667,7 @@
       const bjCreateOnline = document.getElementById('btn-v12-bj-create-online');
       if (bjCreateOnline) {
         bjCreateOnline.addEventListener('click', () => {
-          if (!ownerKey) {
+          if (!(typeof window.v12IsOwner === 'function' && window.v12IsOwner())) {
             if (typeof showToast === 'function') showToast('仅限房主管理员创建 21 点联机房，请验证房主密钥或游玩单机 21 点！', 'amber');
             openOwnerModal();
             return;
