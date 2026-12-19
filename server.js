@@ -12,9 +12,9 @@ const OWNER_RESET_CODE = (process.env.OWNER_RESET_CODE || '').trim();
 const OWNER_LOCK_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
 const OWNER_DEVICE_LOCK_FILE = path.join(OWNER_LOCK_DIR, 'owner_device_lock_v13.json');
 
-// V19.0 Owner-Only 50-Hand AI Texas Hold'em Review Archive (Pure strategy review, zero balance/account data)
+// V20.0 Owner-Only 50-Hand AI Texas Hold'em Review Archive (Pure strategy review, zero balance/account data)
 const OWNER_REVIEWS_FILE = path.join(OWNER_LOCK_DIR, 'owner_ai_reviews_v18.json');
-const OWNER_REVIEW_MAX_HANDS = 50;
+const OWNER_REVIEW_MAX_HANDS = 100;
 const OWNER_REVIEW_MAX_SESSIONS = 20;
 const OWNER_REVIEW_MAX_STARRED = 100;
 
@@ -2246,10 +2246,12 @@ class PokerRoom {
       let assignedPro = null;
       let botName = '';
       if (chosenTier === 'bracelet') {
-        assignedPro = pickUnusedBraceletPro([...usedNames, ...usedProIds]);
-        botName = assignedPro ? assignedPro.name : (AI_NAMES.find(n => !usedNames.has(n)) || `AI 选手${this.lobbyPlayers.length}`);
+        assignedPro = BRACELET_PROS[crypto.randomInt(0, BRACELET_PROS.length)];
+        botName = '金手链级别人机';
+      } else if (chosenTier === 'ev_gto') {
+        botName = 'GTO教科书人机';
       } else {
-        botName = AI_NAMES.find(n => !usedNames.has(n)) || `AI 选手${this.lobbyPlayers.length}`;
+        botName = '新手练习人机';
       }
       this.lobbyPlayers.push({
         clientId: `bot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2272,17 +2274,16 @@ class PokerRoom {
       if (!target) return;
       const prevTier = target.aiTier || this.aiDifficulty || 'bracelet';
       target.aiTier = msg.aiTier;
-      if (msg.aiTier === 'bracelet' && !target.proId) {
-        const used = this.lobbyPlayers.filter(p => p !== target).flatMap(p => [p.name, p.proId].filter(Boolean));
-        const pro = pickUnusedBraceletPro(used);
-        if (pro) {
-          target.proId = pro.id;
-          target.name = pro.name;
-        }
-      } else if (msg.aiTier !== 'bracelet' && (prevTier === 'bracelet' || target.proId)) {
+      if (msg.aiTier === 'bracelet') {
+        const pro = BRACELET_PROS[crypto.randomInt(0, BRACELET_PROS.length)];
+        target.proId = pro ? pro.id : null;
+        target.name = '金手链级别人机';
+      } else if (msg.aiTier === 'ev_gto') {
         target.proId = null;
-        const usedNames = new Set(this.lobbyPlayers.filter(p => p !== target).map(p => p.name));
-        target.name = AI_NAMES.find(n => !usedNames.has(n)) || `AI 选手${this.lobbyPlayers.indexOf(target)}`;
+        target.name = 'GTO教科书人机';
+      } else {
+        target.proId = null;
+        target.name = '新手练习人机';
       }
       this.broadcastLobbyState();
       return;
@@ -4003,7 +4004,7 @@ class PokerRoom {
     // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
     let mcEquity = strength;
     if (this.phase !== 'preflop' && this.community.length >= 3) {
-      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 1600);
+      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 2400);
       if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
       else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
       if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
@@ -4056,8 +4057,31 @@ class PokerRoom {
       // V13.0: 金手链级别 AI 直接接入升级训练后的 24 轮实时 CFR 混合频率求解器与 2GB 自博弈蓝图权重
       if (_tier === 'bracelet' && typeof solveTurnRiverCfrV8 === 'function') {
         try {
-          const cfrRes = solveTurnRiverCfrV8(_aiCtx, dec);
-          const f = cfrRes && (cfrRes.frequencies || cfrRes);
+          let f = null;
+          if ((!this.community || this.community.length === 0) && typeof lookupPreflopGtoV19 === 'function') {
+            const stBB = Math.round((p.chips + p.bet) / Math.max(1, this.bb || 2));
+            const spGuess = (this.preflopRaiseCount || 0) >= 2 ? 'vs3Bet' : (toCall > (this.bb || 2) ? 'vsOpen' : 'RFI');
+            const pfHit = lookupPreflopGtoV19(p.cards, _aiCtx.pos || 'BTN', stBB, spGuess);
+            if (pfHit && pfHit.mix) {
+              f = { ...pfHit.mix };
+              const mod = (p.proProfile && p.proProfile.styleMod) || {};
+              const aggShift = Math.round(((mod.bluffMod || 0) - (mod.openMod || 0)) * 120);
+              if (aggShift !== 0) {
+                f.raise = Math.max(0, Math.min(95, (f.raise || 0) + aggShift));
+                f.fold = Math.max(0, (f.fold || 0) - Math.max(0, aggShift));
+              }
+            }
+          }
+          if (!f) {
+            const cfrRes = solveTurnRiverCfrV8(_aiCtx, dec);
+            f = cfrRes && (cfrRes.frequencies || cfrRes);
+            if (f && this.community && this.community.length >= 3 && typeof analyzeBoardAndBlockersV19 === 'function') {
+              const bV19 = analyzeBoardAndBlockersV19(p.cards, this.community);
+              if (bV19 && bV19.hasNutFlushBlocker && f.raise > 0) {
+                f = { ...f, raise: Math.min(95, f.raise + 10), fold: Math.max(0, f.fold - 6) };
+              }
+            }
+          }
           if (f && typeof f.call === 'number') {
             const totalW = (toCall > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
             if (totalW > 0) {
@@ -4306,7 +4330,7 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   if (toCall === 0) { evs[0] = -99; }
   if (evRaise < -50) evs[2] = -99;
 
-  // V19.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
+  // V20.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
   const texBonus = (w.overbetPolarShift || 0) + (w.cbetFreqShift || 0) * 0.5;
   if (evs[2] > -50) evs[2] += texBonus;
   if (evs[1] > -50 && toCall > 0) evs[1] += (w.bluffCatchShift || 0);
@@ -4403,7 +4427,7 @@ function runAutonomousSelfPlayTickV8() {
 
 
 // =========================================================================
-// V19.0 DISK-BACKED AI ENGINES:
+// V20.0 DISK-BACKED AI ENGINES:
 // 1. 169 x 6 x 4 x 4 Preflop GTO Mixed-Frequency Matrix (/data/gto_preflop_matrix_v19.json.gz)
 // 2. Postflop Board Texture & Blocker Equity Analyzer
 // 3. Owner-Only Adaptive Exploit Profile (/data/owner_exploit_profile_v19.json)
@@ -4548,12 +4572,12 @@ function initPreflopMatrixV19() {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.matrix && Object.keys(parsed.matrix).length >= 15000) {
         gtoPreflopMatrixV19 = parsed.matrix;
-        console.log(`[V19.0] Loaded ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO matrix entries from ${PREFLOP_MATRIX_FILE_V19}`);
+        console.log(`[V20.0] Loaded ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO matrix entries from ${PREFLOP_MATRIX_FILE_V19}`);
         return;
       }
     }
   } catch (e) {
-    console.warn('[V19.0] Preflop matrix reload fallback:', e.message);
+    console.warn('[V20.0] Preflop matrix reload fallback:', e.message);
   }
   gtoPreflopMatrixV19 = buildPreflopMatrixV19();
   try {
@@ -4562,9 +4586,9 @@ function initPreflopMatrixV19() {
     const tmp = PREFLOP_MATRIX_FILE_V19 + '.tmp';
     fs.writeFileSync(tmp, gz);
     fs.renameSync(tmp, PREFLOP_MATRIX_FILE_V19);
-    console.log(`[V19.0] Generated & persisted ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO entries (${(gz.length / 1024).toFixed(1)} KB gz)`);
+    console.log(`[V20.0] Generated & persisted ${Object.keys(gtoPreflopMatrixV19).length} Preflop GTO entries (${(gz.length / 1024).toFixed(1)} KB gz)`);
   } catch (e) {
-    console.warn('[V19.0] Failed saving preflop matrix:', e.message);
+    console.warn('[V20.0] Failed saving preflop matrix:', e.message);
   }
 }
 
@@ -5253,7 +5277,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V19.0 Owner-Only 50-Hand AI Texas Hold'em Review Endpoints
+  // V20.0 Owner-Only 50-Hand AI Texas Hold'em Review Endpoints
   if (urlPath === '/api/owner/reviews' && req.method === 'GET') {
     const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
     if (!isAuthorizedOwnerDevice(hdrToken)) {
@@ -5339,7 +5363,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V19.0 Star / Unstar Permanent Favorite Hand (max 100, never overwritten by 50-hand FIFO)
+  // V20.0 Star / Unstar Permanent Favorite Hand (max 100, never overwritten by 50-hand FIFO)
   if (urlPath === '/api/owner/reviews/star' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; if (body.length > 32768) req.destroy(); });
@@ -5378,7 +5402,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V19.0 Owner Adaptive Exploit Profile APIs
+  // V20.0 Owner Adaptive Exploit Profile APIs
   if (urlPath === '/api/owner/exploit' && req.method === 'GET') {
     const tok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
     if (!isAuthorizedOwnerDevice(tok)) {
@@ -5448,7 +5472,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V19.0 Preflop 169x6x4 GTO Matrix Lookup API
+  // V20.0 Preflop 169x6x4 GTO Matrix Lookup API
   if (urlPath === '/api/gto/preflop' && req.method === 'GET') {
     const qs = new URL(req.url, 'http://localhost').searchParams;
     const hit = lookupPreflopGtoV19(qs.get('hand') || 'AKs', qs.get('pos') || 'BTN', Number(qs.get('stack') || 100), qs.get('spot') || 'RFI');
@@ -5457,7 +5481,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // V19.0 240-Puzzle GTO Trainer APIs
+  // V20.0 240-Puzzle GTO Trainer APIs
   if (urlPath === '/api/puzzles/list' && req.method === 'GET') {
     const qs = new URL(req.url, 'http://localhost').searchParams;
     const cat = qs.get('cat') || 'all';
@@ -5918,7 +5942,7 @@ wss.on('connection', (ws) => {
     }
 
     // === V8.5 MULTIPLAYER SIC BO HALL ===
-    // === V19.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
+    // === V20.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
     if (typeof msg.type === 'string' && (msg.type.startsWith('sicbo_') || msg.type.startsWith('bj_'))) {
       return;
     }
