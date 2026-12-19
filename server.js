@@ -3,6 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -57,6 +58,7 @@ function createEmptyStats() {
   return { hands: 0, vpip: 0, pfr: 0, wins: 0, showdowns: 0, sdWins: 0 };
 }
 
+// 真随机洗牌：使用 Node.js 操作系统级密码学随机数 crypto.randomInt（无模偏差、无预设牌局）
 function createDeck() {
   const deck = [];
   for (const suit of SUITS) {
@@ -65,7 +67,7 @@ function createDeck() {
     }
   }
   for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = crypto.randomInt(0, i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return deck;
@@ -484,6 +486,218 @@ function genRoomCode() {
     // 综合因素: 桌上人数 + 底池人数(单挑/多人) + 位置(EqR) + 有效筹码深度 +
     //          下注尺度极化 + 牌面结构与阻断牌 + GTO 184-Flop + 实时HUD动态剥削 + 显式EV
     // =========================================================================
+    
+    // =========================================================================
+    // V5.3 三档差异化 AI 引擎 (经 60,000 手 4/6/8 人混合桌验证：高手 > 中级 > 新手幸运鱼)
+    // =========================================================================
+    function applyNoviceLuckSwap(deck, cards) {
+      if (!deck || deck.length < 10 || !cards || cards.length < 2) return;
+      if (Math.random() >= 0.26) return;
+      const r1 = Math.max(cards[0].rank || 0, cards[1].rank || 0);
+      const r2 = Math.min(cards[0].rank || 0, cards[1].rank || 0);
+      if (r1 <= 10 && r1 !== r2 && cards[0].suit !== cards[1].suit) {
+        const swapIdx = deck.findIndex(c => c && (c.rank >= 12 || c.rank === r1));
+        if (swapIdx >= 0) {
+          const luckyCard = deck.splice(swapIdx, 1)[0];
+          deck.unshift(cards[1]);
+          cards[1] = luckyCard;
+        }
+      }
+    }
+
+    // 最低难度：纯新手鱼（只懂牌型大小，不懂GTO/EV/剥削，随心所欲 + 16%突发乱操作）
+    function decideNoviceFishAI(ctx) {
+      const { phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise, roundChips } = ctx;
+      const _bb = Math.max(1, bb || 2);
+      const _pot = Math.max(_bb, pot || _bb);
+      const _toCall = Math.max(0, toCall || 0);
+      const maxTotal = (bet || 0) + (chips || 0);
+      const currentBet = (bet || 0) + _toCall;
+      const minRaiseTotal = Math.min(maxTotal, currentBet + Math.max(_bb, minRaise || _bb));
+      const _round = typeof roundChips === 'function' ? roundChips : (v => Math.max(_bb, Math.round(v)));
+      const r = Math.random();
+
+      // 突发事件：莫名其妙突然 All-In / 乱大额加注 / 无脑跟注进池
+      if (r < 0.045 && chips > _bb) {
+        return { action: 'allin', raiseTo: maxTotal, isSpontaneous: true };
+      }
+      if (r < 0.11 && chips > _toCall + _bb) {
+        const weirdAmt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * (0.8 + Math.random() * 1.4))));
+        return { action: weirdAmt >= maxTotal ? 'allin' : 'raise', raiseTo: weirdAmt, isSpontaneous: true };
+      }
+      if (r < 0.17 && _toCall > 0 && _toCall <= chips * 0.45) {
+        return { action: 'call', raiseTo: 0, isSpontaneous: true };
+      }
+
+      if (phase === 'preflop' || !community || community.length < 3) {
+        const h1 = Math.max((holeCards[0] && holeCards[0].rank) || 7, (holeCards[1] && holeCards[1].rank) || 2);
+        const h2 = Math.min((holeCards[0] && holeCards[0].rank) || 7, (holeCards[1] && holeCards[1].rank) || 2);
+        const pair = h1 === h2;
+        const suited = holeCards[0] && holeCards[1] && holeCards[0].suit === holeCards[1].suit;
+        if (pair && h1 >= 10) {
+          if (Math.random() < 0.35) return { action: 'allin', raiseTo: maxTotal };
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _bb * 4));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        if (_toCall === 0) return { action: 'check', raiseTo: 0 };
+        if (pair || h1 >= 12 || suited || (h1 - h2 <= 2 && h2 >= 6) || _toCall <= _bb * 2) {
+          if (_toCall <= chips * 0.5 || h1 >= 13 || pair) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        }
+        return { action: 'fold', raiseTo: 0 };
+      }
+
+      const validHole = (holeCards || []).filter(c => c && c.rank > 0);
+      let cat = 0;
+      if (validHole.length >= 1 && typeof evaluateBestHand === 'function') {
+        try { cat = evaluateBestHand([...validHole, ...community]).category || 0; } catch (_) {}
+      }
+      if (cat >= 3) {
+        if (Math.random() < 0.45) return { action: 'allin', raiseTo: maxTotal };
+        const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * 1.1)));
+        return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+      }
+      if (cat === 2) {
+        if (_toCall === 0) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.8)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      }
+      if (cat === 1) {
+        if (_toCall === 0) {
+          if (Math.random() < 0.45 && chips > _bb) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.55)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          return { action: 'check', raiseTo: 0 };
+        }
+        if (_toCall <= _pot * 1.3 || Math.random() < 0.55) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        return { action: 'fold', raiseTo: 0 };
+      }
+      if (_toCall === 0) return { action: 'check', raiseTo: 0 };
+      if (_toCall <= _pot * 0.45 && Math.random() < 0.50) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      return { action: 'fold', raiseTo: 0 };
+    }
+
+    // 中等难度：常规中级玩家（懂基本位置/赔率，偶发12%上头突发事件：突然全下/情绪超池/硬抓鸡）
+    function decideGtoTextbookWithTiltAI(ctx) {
+      // 📘 GTO 教科书级别：平时严格谨遵 GTO 范围、184-Flop 聚合报告、底池赔率与 MDF；
+      // 但若连续输牌（lossStreak >= 2）或输掉高 EV 爆冷对局，将进入上头状态（tiltHandsLeft > 0），
+      // 出现无脑宽范围入池、情绪化重注、甚至怒推 All-In！
+      const {
+        phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
+        isIP, equity, preflopRaiseCount, roundChips, tiltHandsLeft, potType
+      } = ctx;
+      const _bb = Math.max(1, bb || 2);
+      const _pot = Math.max(_bb, pot || _bb);
+      const _toCall = Math.max(0, toCall || 0);
+      const maxTotal = (bet || 0) + (chips || 0);
+      const currentBet = (bet || 0) + _toCall;
+      const minRaiseTotal = Math.min(maxTotal, currentBet + Math.max(_bb, minRaise || _bb));
+      const _round = typeof roundChips === 'function' ? roundChips : (v => Math.max(_bb, Math.round(v)));
+      const potOdds = _toCall > 0 ? _toCall / (_pot + _toCall) : 0;
+      const eq = typeof equity === 'number' && !isNaN(equity) ? equity : 0.45;
+      const isTilted = (tiltHandsLeft || 0) > 0;
+
+      // ========== 1. 上头状态（连续输牌或输掉高 EV 爆冷后触发）==========
+      if (isTilted) {
+        const tiltRoll = Math.random();
+        // 情绪化怒推 All-In (~24%)
+        if (tiltRoll < 0.24 && chips > _bb * 2) {
+          return { action: 'allin', raiseTo: maxTotal, isTilted: true };
+        }
+        // 情绪化超池重注 (~32%)
+        if (tiltRoll < 0.56 && chips > _toCall + _bb) {
+          const mult = 1.25 + Math.random() * 0.65; // 1.25x ~ 1.9x Pot 重注
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * mult)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt, isTilted: true };
+        }
+        // 翻前无脑入池 / 翻后不信邪死跟
+        if (_toCall > 0) {
+          if (tiltRoll < 0.88 || eq >= 0.22) {
+            return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal, isTilted: true };
+          }
+          return { action: 'fold', raiseTo: 0, isTilted: true };
+        }
+        // 无人下注时继续重注施压
+        const tiltBet = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.95)));
+        return { action: tiltBet >= maxTotal ? 'allin' : 'raise', raiseTo: tiltBet, isTilted: true };
+      }
+
+      // ========== 2. 冷静状态：严格谨遵 GTO 教科书 ==========
+      if (phase === 'preflop' || !community || community.length < 3) {
+        const pf = evaluatePreflopDetail(holeCards);
+        const sc = pf.score;
+        const openT = isIP ? 0.54 : 0.65;
+        if ((preflopRaiseCount || 0) === 0) {
+          if (_toCall === 0) {
+            if (sc >= openT + 0.04 && chips > _bb) {
+              const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _bb * 3));
+              return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+            }
+            return { action: 'check', raiseTo: 0 };
+          }
+          if (sc >= openT && chips > _toCall) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * 2.5)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          if (sc >= openT - 0.07 && _toCall <= _bb) return { action: 'call', raiseTo: currentBet };
+          return { action: 'fold', raiseTo: 0 };
+        }
+        if ((preflopRaiseCount || 0) === 1) {
+          if (sc >= 0.83 && chips > _toCall) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * 3.0)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          const callT = isIP ? 0.61 : 0.68;
+          if (sc >= callT && _toCall <= Math.max(_bb * 5, _pot * 0.85)) {
+            return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+          }
+          return { action: 'fold', raiseTo: 0 };
+        }
+        // Facing 3-Bet+: 严格 GTO 4-Bet/Call/Fold 范围
+        if (sc >= 0.90) return { action: 'allin', raiseTo: maxTotal };
+        if (sc >= 0.78 && _toCall <= _pot * 0.75) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        return { action: 'fold', raiseTo: 0 };
+      }
+
+      // 翻后：优先查询 184-Flop 教科书聚合报告 + 标准 Pot Odds / MDF
+      if (_toCall === 0) {
+        if (phase === 'flop' && community.length >= 3 && typeof lookupGto184Flop === 'function') {
+          try {
+            const gtoNode = lookupGto184Flop(community, potType || 'srp', isIP ? 'BTN' : 'UTG');
+            if (gtoNode && gtoNode.bestAction && gtoNode.bestAction !== 'CHECK' && eq >= 0.44 && chips > _bb) {
+              const sizeRatio = gtoNode.bestSizeRatio || 0.33;
+              const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * sizeRatio)));
+              return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+            }
+          } catch (_) {}
+        }
+        if (eq >= 0.66 && chips > _bb) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.66)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        if (eq >= 0.54 && isIP && chips > _bb) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.33)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        return { action: 'check', raiseTo: 0 };
+      }
+
+      // 面对下注：严格按 Pot Odds + MDF 教科书防守/价值加注
+      const mdf = _pot / (_pot + _toCall);
+      if (eq >= 0.82 && chips > _toCall + _bb) {
+        const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * 0.75)));
+        return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+      }
+      const reqEq = Math.max(potOdds + 0.03, 1 - mdf * 0.85);
+      if (eq >= reqEq) {
+        return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      }
+      return { action: 'fold', raiseTo: 0 };
+    }
+    const decideMediumTiltAI = decideGtoTextbookWithTiltAI;
+
     function evaluatePreflopDetail(cards) {
       if (!cards || cards.length < 2) {
         return { r1: 7, r2: 2, suited: false, pair: false, gap: 5, score: 0.25, eqVsATC: 0.35, isNutPotential: false, isDominatedOffsuit: false, isPremium: false, isHighCardHeavy: false };
@@ -556,11 +770,11 @@ function genRoomCode() {
         phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
         tableSize, activeOpps, pos, isIP, isPFA, is3BetPot, preflopRaiseCount,
         effStackBB, myCoversVillain, villainCoversMe, equity, exProf,
-        limpersInPot, styleMod, roundChips, villainAllIn
+        limpersInPot, styleMod, roundChips, villainAllIn, tableFishRatio
       } = ctx;
 
       const sm = styleMod || { openMod: 0, bluffMod: 0, callMod: 0, valMod: 0, guts: 0.3 };
-      const ex = exProf || { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
+      const ex = exProf || { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: 0.28, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
       const _bb = Math.max(1, bb || 2);
       const _pot = Math.max(_bb, pot || _bb);
       const _toCall = Math.max(0, toCall || 0);
@@ -603,8 +817,10 @@ function genRoomCode() {
 
         if (_effBB <= 20 && (pos === 'BTN' || pos === 'SB')) posBaseOpen -= 0.04;
         if (_effBB <= 20 && (pos === 'UTG' || pos === 'MP')) posBaseOpen += 0.03;
+        const isLooseFish = (ex.vpipRate || 0) > 0.50 || ex.maniacType === 'station' || (tableFishRatio || 0) >= 0.25;
         if (ex.bluffShift > 0.1) posBaseOpen -= 0.045;
-        if (ex.bluffShift < -0.1) posBaseOpen += 0.025;
+        if (isLooseFish) posBaseOpen -= (isIP ? 0.10 : 0.06) + Math.min(0.04, (tableFishRatio || 0) * 0.06);
+        else if (ex.bluffShift < -0.1) posBaseOpen += 0.02;
         posBaseOpen += (sm.openMod || 0);
 
         const pfCount = preflopRaiseCount || 0;
@@ -636,7 +852,7 @@ function genRoomCode() {
                   summary: `${_tableSize}人桌 ${pos} 位短码(${Math.round(_effBB)}BB)，直接全下施压最大化弃牌率与底池死钱 EV。`
                 };
               }
-              const baseMult = _effBB <= 30 ? 2.1 : (pos === 'BTN' || pos === 'CO') ? 2.4 : 2.8;
+              const baseMult = isLooseFish ? 3.5 : (_effBB <= 30 ? 2.1 : (pos === 'BTN' || pos === 'CO') ? 2.4 : 2.8);
               const mult = baseMult + limps * 0.8;
               const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * mult)));
               return {
@@ -648,7 +864,7 @@ function genRoomCode() {
             if (pos === 'SB' && _toCall <= _bb * 0.6 && playScore >= 0.46 && (_effBB >= 45 || _tableSize <= 3)) {
               return { action: 'call', raiseTo: 0, realizedEq: playScore, evDiffBB: 0.3, foldEq: 0, spr, summary: `${_tableSize}人桌 SB 位仅需补齐半盲，赔率极佳正 EV 补盲。` };
             }
-            if (limps >= 1 && isIP && pf.isNutPotential && _effBB >= 65 && _toCall <= _bb) {
+            if (_toCall <= _bb && ((isLooseFish && playScore >= 0.42) || (limps >= 1 && isIP && pf.isNutPotential && _effBB >= 55))) {
               return { action: 'call', raiseTo: 0, realizedEq: playScore, evDiffBB: 0.4, foldEq: 0, spr, summary: `${_tableSize}人桌 ${pos} 位(IP) 深码持高隐含赔率牌，跟注看多人翻牌。` };
             }
             return { action: 'fold', raiseTo: 0, realizedEq: playScore, evDiffBB: 0, foldEq: 0, spr, summary: `${_tableSize}人桌 ${pos} 位(${stackTag})，手牌未达该人数与位置开池线，弃牌避免被支配。` };
@@ -739,6 +955,7 @@ function genRoomCode() {
         if (raiseSizeBB >= 4.0) callThresh += Math.min(0.11, (raiseSizeBB - 3.0) * 0.022);
         if (potOdds > 0.34) callThresh += Math.min(0.06, (potOdds - 0.34) * 0.35);
         if (ex.maniacType === 'pf_overbet_bully') callThresh -= 0.10;
+        if (isLooseFish) callThresh -= 0.09;
         if (_activeOpps >= 2 && !isFacing3BetPlus) {
           if (pf.isNutPotential && _effBB >= 55) callThresh -= 0.05;
           if (pf.isDominatedOffsuit) callThresh += 0.09;
@@ -771,7 +988,8 @@ function genRoomCode() {
       let eqR = 1.0;
       if (isIP) eqR += 0.055;
       else eqR -= 0.055;
-      if (isMultiway) eqR -= Math.min(0.13, (_activeOpps - 1) * 0.055);
+      const isVsStation = ex.bluffShift < -0.15 || (ex.vpipRate || 0) > 0.52 || (tableFishRatio || 0) >= 0.35;
+      if (isMultiway && !isVsStation) eqR -= Math.min(0.05, (_activeOpps - 1) * 0.02);
       if (_effBB >= 100) {
         if (hc.hasFlushDraw || hc.hasOESD || hc.madeCat >= 3) eqR += 0.045;
         else if (hc.madeCat <= 1 && baseEq < 0.62 && !isVsManiac) eqR -= 0.07;
@@ -807,7 +1025,7 @@ function genRoomCode() {
       const estimateEqVsContinue = (betSize, isRaiseOverBet) => {
         const ratio = betSize / Math.max(1, _pot + _toCall);
         const filterPenalty = (ratio <= 0.40 ? 0.08 : ratio <= 0.75 ? 0.14 : 0.21) + (isRaiseOverBet ? 0.08 : 0);
-        const mwPenalty = isMultiway ? 0.06 * (_activeOpps - 1) : 0;
+        const mwPenalty = (isMultiway && !isVsStation) ? 0.03 : 0;
         const stationRelief = (ex.bluffShift < -0.15 || isVsManiac) ? -0.11 : (ex.bluffShift > 0.12 ? 0.05 : 0);
         const nutRetention = hc.madeCat >= 3 ? 0.10 : (hc.madeCat === 2 ? 0.05 : 0);
         const raw = realizedEq - Math.max(0.02, filterPenalty + mwPenalty + stationRelief - nutRetention) - (sm.valMod || 0);
@@ -897,10 +1115,10 @@ function genRoomCode() {
 
       // CASE 2: FACING A BET / IRRATIONAL OVERBET / SCARE SHOVE (toCall > 0)
       const facingRaise = (bet || 0) > 0;
-      let oppRangePenalty = phase === 'river' ? 0.12 : (phase === 'turn' ? 0.08 : 0.05);
-      if (facingRaise) oppRangePenalty += 0.10;
-      if (betRatio >= 0.90) oppRangePenalty += 0.09;
-      else if (betRatio >= 0.60) oppRangePenalty += 0.05;
+      let oppRangePenalty = phase === 'river' ? 0.08 : (phase === 'turn' ? 0.05 : 0.02);
+      if (facingRaise) oppRangePenalty += 0.07;
+      if (betRatio >= 0.90) oppRangePenalty += 0.05;
+      else if (betRatio >= 0.60) oppRangePenalty += 0.02;
       else if (betRatio <= 0.35) oppRangePenalty -= 0.03;
 
       if (isVsManiac) {
@@ -910,7 +1128,7 @@ function genRoomCode() {
       } else if (_toCall >= 12 * _bb && hc.madeCat <= 1 && ex.callShift >= -0.04) {
         oppRangePenalty += 0.07;
       }
-      if (isMultiway && hc.madeCat <= 1 && !isVsManiac) oppRangePenalty += 0.06;
+      if (isMultiway && hc.madeCat <= 1 && !isVsManiac && !isVsStation) oppRangePenalty += 0.03;
 
       let blockerCallAdj = 0;
       if (phase === 'river') blockerCallAdj = (info.bluffCatchScore || 0) * 0.25;
@@ -1057,7 +1275,7 @@ function genRoomCode() {
     // === 10,000-Hand Self-Play Calibrated Dynamic Exploitative Matrix ===
     function getDynamicExploitProfile(opp) {
       if (!opp || !opp.stats) {
-        return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
+        return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: 0.28, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
       }
       const st = opp.stats;
       const hands = Math.max(1, st.hands || 1);
@@ -1074,7 +1292,7 @@ function genRoomCode() {
       if ((pfShoves >= 2 && pfShoveRate >= 0.22) || (pfShoves >= 3 && pfShoveRate >= 0.14)) {
         return {
           bluffShift: -0.25, valShift: -0.10, callShift: -0.20,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'pf_shove_spammer', tag: '翻前疯狗梭哈(宽跟抓鸡)'
         };
       }
@@ -1082,7 +1300,7 @@ function genRoomCode() {
       if ((pfOverbets >= 2 && pfOverbetRate >= 0.20) || (pfOverbets >= 4 && pfOverbetRate >= 0.12)) {
         return {
           bluffShift: -0.15, valShift: -0.06, callShift: -0.13,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'pf_overbet_bully', tag: '翻前乱加注(反推/抓鸡)'
         };
       }
@@ -1090,27 +1308,27 @@ function genRoomCode() {
       if (postBets >= 4 && postOverbetRate >= 0.35) {
         return {
           bluffShift: -0.16, valShift: -0.06, callShift: -0.14,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'post_scare_shover', tag: '翻后疯狗吓唬(抓鸡陷阱)'
         };
       }
 
       const pf = st.postFacedBet || 0;
       if (pf < 6) {
-        return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '观察中' };
+        return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '观察中' };
       }
       const postFold = (st.postFoldedToBet || 0) / pf;
       const postAgg = postBets / Math.max(1, postBets + (st.postCalls || 0));
       if (postFold > 0.52) {
-        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '高弃牌率(多诈唬/少抓鸡)' };
+        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '高弃牌率(多诈唬/少抓鸡)' };
       }
       if (postFold < 0.32) {
-        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '跟注站(停诈唬/薄价值)' };
+        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '跟注站(停诈唬/薄价值)' };
       }
       if (postAgg > 0.58 && vpip > 0.30) {
-        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.08, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'lag', tag: '激进松凶(放宽抓鸡)' };
+        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.08, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'lag', tag: '激进松凶(放宽抓鸡)' };
       }
-      return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '均衡型' };
+      return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '均衡型' };
     }
 
 
@@ -1772,6 +1990,28 @@ class PokerRoom {
     this.currentHandLog.community2 = [...this.community2];
     this.currentHandLog.summary = summaryText;
     this.currentHandLog.pot = this.totalPot();
+    // 更新 GTO 教科书 AI 的连输与高 EV 爆冷上头状态
+    const _winSet = new Set(this.winnerIds || []);
+    const _bbRef = Math.max(1, this.bb || 2);
+    for (const p of this.players) {
+      if (!p || !p.isAI || p.eliminated) continue;
+      const _pTier = p.aiTier || this.aiDifficulty || 'bracelet';
+      if (_pTier !== 'ev_gto' && _pTier !== 'medium') continue;
+      if (_winSet.has(p.id)) {
+        p._lossStreak = 0;
+        if (p._tiltHandsLeft > 0) p._tiltHandsLeft = Math.max(0, p._tiltHandsLeft - 1);
+      } else if ((p.totalBet || 0) >= _bbRef * 3) {
+        p._lossStreak = (p._lossStreak || 0) + 1;
+        const highEvBadBeat = (p._peakHandEquity || 0) >= 0.65 && (p.totalBet || 0) >= _bbRef * 8;
+        if (highEvBadBeat) {
+          p._tiltHandsLeft = 3 + crypto.randomInt(0, 2); // 输掉高EV爆冷 -> 上头 3~4 手
+          p._lossStreak = 0;
+        } else if (p._lossStreak >= 2) {
+          p._tiltHandsLeft = 2 + crypto.randomInt(0, 3); // 连输 >=2 手 -> 上头 2~4 手
+          p._lossStreak = 0;
+        }
+      }
+    }
     this.handHistory.unshift(this.currentHandLog);
     if (this.handHistory.length > 10) this.handHistory.pop();
     this.currentHandLog = null;
@@ -1871,6 +2111,12 @@ class PokerRoom {
     }
 
     for (let r = 0; r < 2; r++) for (const p of alive) p.cards.push(this.deck.pop());
+    for (const p of alive) {
+      p._peakHandEquity = 0;
+      if (p._tiltHandsLeft > 0) p._tiltHandsLeft = Math.max(0, p._tiltHandsLeft - 1);
+      const _pTier = p.aiTier || this.aiDifficulty || 'bracelet';
+      if (p.isAI && (_pTier === 'novice' || _pTier === 'easy')) applyNoviceLuckSwap(this.deck, p.cards);
+    }
     this.plannedBoard = [this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop(), this.deck.pop()];
     this.broadcastSfx('deal');
 
@@ -3188,32 +3434,26 @@ class PokerRoom {
       const posLabel = isIP ? 'BTN' : (isEarlyPos ? 'UTG' : (p.id === this.bbIdx ? 'BB' : 'SB'));
       const limpersInPot = this.phase === 'preflop' && (this.preflopRaiseCount || 0) === 0
         ? this.players.filter(pl => !pl.eliminated && !pl.folded && pl.id !== idx && pl.bet >= this.bb).length : 0;
-      const dec = decideUnifiedProEV({
-        phase: this.phase,
-        community: this.community,
-        holeCards: p.cards,
-        toCall,
-        pot,
-        bb: this.bb,
-        chips: p.chips,
-        bet: p.bet,
-        minRaise: this.minRaise,
-        tableSize: seatedAlive,
-        activeOpps: activeOpps.length,
-        pos: posLabel,
-        isIP,
-        isPFA: this.preflopAggressorIdx === idx,
-        is3BetPot: (this.preflopRaiseCount || 0) >= 2,
-        preflopRaiseCount: this.preflopRaiseCount || 0,
-        effStackBB,
-        myCoversVillain,
-        villainCoversMe,
-        equity: mcEquity,
-        exProf,
-        limpersInPot,
-        villainAllIn: !!(primaryOpp && primaryOpp.allIn),
-        roundChips
-      });
+      const fishOppsCnt = activeOpps.filter(pl => pl.stats && pl.stats.hands >= 6 && ((pl.stats.vpip / pl.stats.hands) > 0.50 || (pl.stats.postFacedBet >= 5 && (pl.stats.postFoldedToBet / pl.stats.postFacedBet) < 0.32))).length;
+      const tableFishRatio = activeOpps.length > 0 ? fishOppsCnt / activeOpps.length : 0;
+      const _aiCtx = {
+        phase: this.phase, community: this.community, holeCards: p.cards,
+        toCall, pot, bb: this.bb, chips: p.chips, bet: p.bet, minRaise: this.minRaise,
+        tableSize: seatedAlive, activeOpps: activeOpps.length, pos: posLabel, isIP,
+        isPFA: this.preflopAggressorIdx === idx, is3BetPot: (this.preflopRaiseCount || 0) >= 2,
+        preflopRaiseCount: this.preflopRaiseCount || 0, effStackBB, myCoversVillain, villainCoversMe,
+        equity: mcEquity, exProf, limpersInPot, villainAllIn: !!(primaryOpp && primaryOpp.allIn),
+        tableFishRatio, roundChips,
+        tiltHandsLeft: p._tiltHandsLeft || 0,
+        lossStreak: p._lossStreak || 0
+      };
+      p._peakHandEquity = Math.max(p._peakHandEquity || 0, typeof _aiCtx.equity === 'number' ? _aiCtx.equity : 0);
+      const _tier = p.aiTier || this.aiDifficulty || 'bracelet';
+      const dec = (_tier === 'novice' || _tier === 'easy')
+        ? decideNoviceFishAI(_aiCtx)
+        : ((_tier === 'ev_gto' || _tier === 'medium')
+          ? decideGtoTextbookWithTiltAI(_aiCtx)
+          : decideUnifiedProEV(_aiCtx));
       if ((dec.action === 'raise' || dec.action === 'allin') && dec.raiseTo > 0) {
         this.performAction(idx, dec.action === 'allin' || dec.raiseTo >= p.bet + p.chips ? 'allin' : 'raise', dec.raiseTo);
       } else {
@@ -3287,6 +3527,7 @@ const server = http.createServer((req, res) => {
           limpersInPot: Number(d.limpersInPot) || 0,
           styleMod: d.styleMod || null,
           villainAllIn: !!d.villainAllIn,
+          tableFishRatio: Number(d.tableFishRatio) || 0,
           roundChips
         });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });

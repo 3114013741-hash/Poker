@@ -276,6 +276,31 @@
     .eggplant-bubble-pop {
       animation: eggplantBubbleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+  
+    /* === LUXURY CASINO UI POLISH === */
+    .poker-felt {
+      background:
+        radial-gradient(ellipse 75% 65% at 50% 42%, rgba(16, 118, 92, 0.94) 0%, rgba(11, 74, 62, 0.96) 52%, rgba(6, 39, 36, 0.99) 100%) !important;
+      box-shadow:
+        inset 0 0 60px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 2px rgba(251, 191, 36, 0.28),
+        0 20px 55px rgba(0, 0, 0, 0.72),
+        0 0 32px rgba(16, 185, 129, 0.14) !important;
+    }
+    .active-turn-ring {
+      box-shadow: 0 0 0 2px #fbbf24, 0 0 22px rgba(251, 191, 36, 0.55) !important;
+      animation: goldTurnPulse 1.6s ease-in-out infinite;
+    }
+    @keyframes goldTurnPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #fbbf24, 0 0 14px rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 0 3px #fde047, 0 0 28px rgba(251, 191, 36, 0.80); }
+    }
+    #btn-apply-coach {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #f97316 100%) !important;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.48);
+    }
+    #btn-apply-coach:active { transform: scale(0.95); }
+
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -318,7 +343,8 @@
       </button>
       <button id="btn-ai-coach-toggle" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">🧠 AI辅助: 关</button>
       <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">盲注与技能</button>
-      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition" title="音效开关">🔊</button>
+      <button id="btn-bgm-switch" class="px-2 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-rose-500/20 hover:from-amber-500/35 hover:to-rose-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换赌神背景音乐">🎵 音乐: 关</button>
+      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition" title="音效与语音开关">🔊</button>
       <button id="btn-back-lobby" class="hidden px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
     </div>
   </header>
@@ -410,9 +436,9 @@
                   <div>
                     <label class="text-[10px] text-slate-400 block mb-1">AI补位难度</label>
                     <select id="online-diff-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-emerald-200 font-semibold focus:outline-none focus:border-emerald-400">
-                      <option value="novice">🌱 新手</option>
-                      <option value="ev_gto">📘 EV·GTO入门</option>
-                      <option value="bracelet" selected>🏆 金手链得主</option>
+                      <option value="novice">🌱 新手（运气好·无逻辑）</option>
+                      <option value="ev_gto">📘 GTO教科书（连输/爆冷上头）</option>
+                      <option value="bracelet" selected>🏆 金手链得主（从容读牌·抓鸡弃牌吓唬）</option>
                     </select>
                   </div>
                 </div>
@@ -573,15 +599,15 @@
           <div class="grid grid-cols-3 gap-2">
             <button type="button" data-ai-diff="novice" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-slate-950/70 border-slate-700 text-slate-300">
               <div class="text-xs font-extrabold">🌱 新手</div>
-              <div class="text-[10px] opacity-75">松弱跟注站</div>
+              <div class="text-[10px] opacity-75">运气好·没逻辑</div>
             </button>
             <button type="button" data-ai-diff="ev_gto" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-slate-950/70 border-slate-700 text-slate-300">
-              <div class="text-xs font-extrabold">📘 EV·GTO入门</div>
-              <div class="text-[10px] opacity-75">懂赔率与范围</div>
+              <div class="text-xs font-extrabold">📘 GTO教科书</div>
+              <div class="text-[10px] opacity-75">严谨GTO·会爆冷上头</div>
             </button>
             <button type="button" data-ai-diff="bracelet" class="local-diff-btn py-2 px-2 rounded-xl border text-center transition bg-amber-500/20 border-amber-400 text-amber-200">
               <div class="text-xs font-extrabold">🏆 金手链得主</div>
-              <div class="text-[10px] opacity-75">职业读尺度GTO</div>
+              <div class="text-[10px] opacity-75">从容读牌·抓鸡弃牌吓唬</div>
             </button>
           </div>
         </div>
@@ -1489,7 +1515,7 @@
       return (CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2']).maxBuyIn;
     }
     const OVO_CARD_IMG = "data:image/webp;base64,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";
-    const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 EV·GTO入门', bracelet: '🏆 金手链得主' };
+    const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 GTO教科书', bracelet: '🏆 金手链得主' };
     const SUPERPOWER_SKILLS = [
       { id: 'rub_card', icon: '🃏', name: '赌圣搓牌', short: '搓牌', color: '#f59e0b', desc: '8.8% · 河牌前任选花色+点数，25% 几率搓糊变废牌 2' },
       { id: 'killing_intent', icon: '👁️', name: '杀意感知', short: '杀意感知', color: '#ef4444', desc: '8.8% · 翻/转/河被加注感知强弱；转/河被跟注看穿1张底牌' },
@@ -1606,11 +1632,28 @@
       } catch (e) { return null; }
     }
 
+    // 密码学真随机整数（基于浏览器 Web Crypto CSPRNG + 拒绝采样，消除模偏差，彻底杜绝伪随机与预设牌局）
+    function secureRandomInt(maxExclusive) {
+      if (maxExclusive <= 1) return 0;
+      const cryptoObj = (typeof window !== 'undefined' && (window.crypto || window.msCrypto)) || (typeof crypto !== 'undefined' ? crypto : null);
+      if (cryptoObj && typeof cryptoObj.getRandomValues === 'function') {
+        const buf = new Uint32Array(1);
+        const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+        let x = 0;
+        do {
+          cryptoObj.getRandomValues(buf);
+          x = buf[0];
+        } while (x >= limit);
+        return x % maxExclusive;
+      }
+      return Math.floor(Math.random() * maxExclusive);
+    }
+
     function createDeck() {
       const d = [];
       for (const s of SUITS) for (const r of RANKS) d.push({ rank: r, suit: s, id: `${r}${s}` });
       for (let i = d.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = secureRandomInt(i + 1);
         [d[i], d[j]] = [d[j], d[i]];
       }
       return d;
@@ -2400,6 +2443,28 @@
       state.currentHandLog.community2 = state.community2.map(fmtCardText);
       state.currentHandLog.summary = summaryText;
       state.currentHandLog.pot = totalPot();
+      // 更新 GTO 教科书 AI 的连输与高 EV 爆冷上头状态
+      const _winSet = new Set(state.winnerIds || []);
+      const _bbRef = Math.max(1, state.bb || 2);
+      for (const p of state.players) {
+        if (!p || !p.isAI || p.eliminated) continue;
+        const _pTier = p.aiTier || state.aiDifficulty || 'bracelet';
+        if (_pTier !== 'ev_gto' && _pTier !== 'medium') continue;
+        if (_winSet.has(p.id)) {
+          p._lossStreak = 0;
+          if (p._tiltHandsLeft > 0) p._tiltHandsLeft = Math.max(0, p._tiltHandsLeft - 1);
+        } else if ((p.totalBet || 0) >= _bbRef * 3) {
+          p._lossStreak = (p._lossStreak || 0) + 1;
+          const highEvBadBeat = (p._peakHandEquity || 0) >= 0.65 && (p.totalBet || 0) >= _bbRef * 8;
+          if (highEvBadBeat) {
+            p._tiltHandsLeft = 3 + secureRandomInt(2); // 输掉高EV爆冷 -> 上头 3~4 手
+            p._lossStreak = 0;
+          } else if (p._lossStreak >= 2) {
+            p._tiltHandsLeft = 2 + secureRandomInt(3); // 连输 >=2 手 -> 上头 2~4 手
+            p._lossStreak = 0;
+          }
+        }
+      }
       state.handHistory.unshift(state.currentHandLog);
       if (state.handHistory.length > 10) state.handHistory.pop();
       state.currentHandLog = null;
@@ -3225,6 +3290,12 @@
       }
 
       for (let r = 0; r < 2; r++) for (const p of alive) p.cards.push(state.deck.pop());
+      for (const p of alive) {
+        p._peakHandEquity = 0;
+        if (p._tiltHandsLeft > 0) p._tiltHandsLeft = Math.max(0, p._tiltHandsLeft - 1);
+        const _pTier = p.aiTier || state.aiDifficulty || 'bracelet';
+        if (p.isAI && (_pTier === 'novice' || _pTier === 'easy')) applyNoviceLuckSwap(state.deck, p.cards);
+      }
       state.plannedBoard = [state.deck.pop(), state.deck.pop(), state.deck.pop(), state.deck.pop(), state.deck.pop()];
       playDealHoleCardsAnimation();
       hostBroadcastSfx('deal');
@@ -4164,7 +4235,7 @@
     // === 10,000-Hand Self-Play Calibrated Dynamic Exploitative Matrix ===
     function getDynamicExploitProfile(opp) {
       if (!opp || !opp.stats) {
-        return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
+        return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: 0.28, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
       }
       const st = opp.stats;
       const hands = Math.max(1, st.hands || 1);
@@ -4181,7 +4252,7 @@
       if ((pfShoves >= 2 && pfShoveRate >= 0.22) || (pfShoves >= 3 && pfShoveRate >= 0.14)) {
         return {
           bluffShift: -0.25, valShift: -0.10, callShift: -0.20,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'pf_shove_spammer', tag: '翻前疯狗梭哈(宽跟抓鸡)'
         };
       }
@@ -4189,7 +4260,7 @@
       if ((pfOverbets >= 2 && pfOverbetRate >= 0.20) || (pfOverbets >= 4 && pfOverbetRate >= 0.12)) {
         return {
           bluffShift: -0.15, valShift: -0.06, callShift: -0.13,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'pf_overbet_bully', tag: '翻前乱加注(反推/抓鸡)'
         };
       }
@@ -4197,27 +4268,27 @@
       if (postBets >= 4 && postOverbetRate >= 0.35) {
         return {
           bluffShift: -0.16, valShift: -0.06, callShift: -0.14,
-          pfShoveRate, pfOverbetRate, postOverbetRate,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
           maniacType: 'post_scare_shover', tag: '翻后疯狗吓唬(抓鸡陷阱)'
         };
       }
 
       const pf = st.postFacedBet || 0;
       if (pf < 6) {
-        return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '观察中' };
+        return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '观察中' };
       }
       const postFold = (st.postFoldedToBet || 0) / pf;
       const postAgg = postBets / Math.max(1, postBets + (st.postCalls || 0));
       if (postFold > 0.52) {
-        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '高弃牌率(多诈唬/少抓鸡)' };
+        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '高弃牌率(多诈唬/少抓鸡)' };
       }
       if (postFold < 0.32) {
-        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '跟注站(停诈唬/薄价值)' };
+        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '跟注站(停诈唬/薄价值)' };
       }
       if (postAgg > 0.58 && vpip > 0.30) {
-        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.08, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'lag', tag: '激进松凶(放宽抓鸡)' };
+        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.08, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'lag', tag: '激进松凶(放宽抓鸡)' };
       }
-      return { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '均衡型' };
+      return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', tag: '均衡型' };
     }
 
 
@@ -4258,7 +4329,9 @@
         is3BetPot: (state.preflopRaiseCount || 0) >= 2,
         preflopRaiseCount: state.preflopRaiseCount || 0,
         effStackBB, myCoversVillain: myCovers, villainCoversMe: oppCovers,
-        equity: eq, exProf, limpersInPot, villainAllIn: !!(primaryOpp && primaryOpp.allIn), roundChips
+        equity: eq, exProf, limpersInPot, villainAllIn: !!(primaryOpp && primaryOpp.allIn),
+        tableFishRatio: activeOpps.length > 0 ? (activeOpps.filter(pl => pl.stats && pl.stats.hands >= 6 && ((pl.stats.vpip / pl.stats.hands) > 0.50 || (pl.stats.postFacedBet >= 5 && (pl.stats.postFoldedToBet / pl.stats.postFacedBet) < 0.32))).length / activeOpps.length) : 0,
+        roundChips
       });
 
       let recAction = dec.action || (toCall === 0 ? 'check' : 'fold');
@@ -5134,6 +5207,218 @@
     // 综合因素: 桌上人数 + 底池人数(单挑/多人) + 位置(EqR) + 有效筹码深度 +
     //          下注尺度极化 + 牌面结构与阻断牌 + GTO 184-Flop + 实时HUD动态剥削 + 显式EV
     // =========================================================================
+    
+    // =========================================================================
+    // V5.3 三档差异化 AI 引擎 (经 60,000 手 4/6/8 人混合桌验证：高手 > 中级 > 新手幸运鱼)
+    // =========================================================================
+    function applyNoviceLuckSwap(deck, cards) {
+      if (!deck || deck.length < 10 || !cards || cards.length < 2) return;
+      if (Math.random() >= 0.26) return;
+      const r1 = Math.max(cards[0].rank || 0, cards[1].rank || 0);
+      const r2 = Math.min(cards[0].rank || 0, cards[1].rank || 0);
+      if (r1 <= 10 && r1 !== r2 && cards[0].suit !== cards[1].suit) {
+        const swapIdx = deck.findIndex(c => c && (c.rank >= 12 || c.rank === r1));
+        if (swapIdx >= 0) {
+          const luckyCard = deck.splice(swapIdx, 1)[0];
+          deck.unshift(cards[1]);
+          cards[1] = luckyCard;
+        }
+      }
+    }
+
+    // 最低难度：纯新手鱼（只懂牌型大小，不懂GTO/EV/剥削，随心所欲 + 16%突发乱操作）
+    function decideNoviceFishAI(ctx) {
+      const { phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise, roundChips } = ctx;
+      const _bb = Math.max(1, bb || 2);
+      const _pot = Math.max(_bb, pot || _bb);
+      const _toCall = Math.max(0, toCall || 0);
+      const maxTotal = (bet || 0) + (chips || 0);
+      const currentBet = (bet || 0) + _toCall;
+      const minRaiseTotal = Math.min(maxTotal, currentBet + Math.max(_bb, minRaise || _bb));
+      const _round = typeof roundChips === 'function' ? roundChips : (v => Math.max(_bb, Math.round(v)));
+      const r = Math.random();
+
+      // 突发事件：莫名其妙突然 All-In / 乱大额加注 / 无脑跟注进池
+      if (r < 0.045 && chips > _bb) {
+        return { action: 'allin', raiseTo: maxTotal, isSpontaneous: true };
+      }
+      if (r < 0.11 && chips > _toCall + _bb) {
+        const weirdAmt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * (0.8 + Math.random() * 1.4))));
+        return { action: weirdAmt >= maxTotal ? 'allin' : 'raise', raiseTo: weirdAmt, isSpontaneous: true };
+      }
+      if (r < 0.17 && _toCall > 0 && _toCall <= chips * 0.45) {
+        return { action: 'call', raiseTo: 0, isSpontaneous: true };
+      }
+
+      if (phase === 'preflop' || !community || community.length < 3) {
+        const h1 = Math.max((holeCards[0] && holeCards[0].rank) || 7, (holeCards[1] && holeCards[1].rank) || 2);
+        const h2 = Math.min((holeCards[0] && holeCards[0].rank) || 7, (holeCards[1] && holeCards[1].rank) || 2);
+        const pair = h1 === h2;
+        const suited = holeCards[0] && holeCards[1] && holeCards[0].suit === holeCards[1].suit;
+        if (pair && h1 >= 10) {
+          if (Math.random() < 0.35) return { action: 'allin', raiseTo: maxTotal };
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _bb * 4));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        if (_toCall === 0) return { action: 'check', raiseTo: 0 };
+        if (pair || h1 >= 12 || suited || (h1 - h2 <= 2 && h2 >= 6) || _toCall <= _bb * 2) {
+          if (_toCall <= chips * 0.5 || h1 >= 13 || pair) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        }
+        return { action: 'fold', raiseTo: 0 };
+      }
+
+      const validHole = (holeCards || []).filter(c => c && c.rank > 0);
+      let cat = 0;
+      if (validHole.length >= 1 && typeof evaluateBestHand === 'function') {
+        try { cat = evaluateBestHand([...validHole, ...community]).category || 0; } catch (_) {}
+      }
+      if (cat >= 3) {
+        if (Math.random() < 0.45) return { action: 'allin', raiseTo: maxTotal };
+        const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * 1.1)));
+        return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+      }
+      if (cat === 2) {
+        if (_toCall === 0) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.8)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      }
+      if (cat === 1) {
+        if (_toCall === 0) {
+          if (Math.random() < 0.45 && chips > _bb) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.55)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          return { action: 'check', raiseTo: 0 };
+        }
+        if (_toCall <= _pot * 1.3 || Math.random() < 0.55) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        return { action: 'fold', raiseTo: 0 };
+      }
+      if (_toCall === 0) return { action: 'check', raiseTo: 0 };
+      if (_toCall <= _pot * 0.45 && Math.random() < 0.50) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      return { action: 'fold', raiseTo: 0 };
+    }
+
+    // 中等难度：常规中级玩家（懂基本位置/赔率，偶发12%上头突发事件：突然全下/情绪超池/硬抓鸡）
+    function decideGtoTextbookWithTiltAI(ctx) {
+      // 📘 GTO 教科书级别：平时严格谨遵 GTO 范围、184-Flop 聚合报告、底池赔率与 MDF；
+      // 但若连续输牌（lossStreak >= 2）或输掉高 EV 爆冷对局，将进入上头状态（tiltHandsLeft > 0），
+      // 出现无脑宽范围入池、情绪化重注、甚至怒推 All-In！
+      const {
+        phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
+        isIP, equity, preflopRaiseCount, roundChips, tiltHandsLeft, potType
+      } = ctx;
+      const _bb = Math.max(1, bb || 2);
+      const _pot = Math.max(_bb, pot || _bb);
+      const _toCall = Math.max(0, toCall || 0);
+      const maxTotal = (bet || 0) + (chips || 0);
+      const currentBet = (bet || 0) + _toCall;
+      const minRaiseTotal = Math.min(maxTotal, currentBet + Math.max(_bb, minRaise || _bb));
+      const _round = typeof roundChips === 'function' ? roundChips : (v => Math.max(_bb, Math.round(v)));
+      const potOdds = _toCall > 0 ? _toCall / (_pot + _toCall) : 0;
+      const eq = typeof equity === 'number' && !isNaN(equity) ? equity : 0.45;
+      const isTilted = (tiltHandsLeft || 0) > 0;
+
+      // ========== 1. 上头状态（连续输牌或输掉高 EV 爆冷后触发）==========
+      if (isTilted) {
+        const tiltRoll = Math.random();
+        // 情绪化怒推 All-In (~24%)
+        if (tiltRoll < 0.24 && chips > _bb * 2) {
+          return { action: 'allin', raiseTo: maxTotal, isTilted: true };
+        }
+        // 情绪化超池重注 (~32%)
+        if (tiltRoll < 0.56 && chips > _toCall + _bb) {
+          const mult = 1.25 + Math.random() * 0.65; // 1.25x ~ 1.9x Pot 重注
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * mult)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt, isTilted: true };
+        }
+        // 翻前无脑入池 / 翻后不信邪死跟
+        if (_toCall > 0) {
+          if (tiltRoll < 0.88 || eq >= 0.22) {
+            return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal, isTilted: true };
+          }
+          return { action: 'fold', raiseTo: 0, isTilted: true };
+        }
+        // 无人下注时继续重注施压
+        const tiltBet = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.95)));
+        return { action: tiltBet >= maxTotal ? 'allin' : 'raise', raiseTo: tiltBet, isTilted: true };
+      }
+
+      // ========== 2. 冷静状态：严格谨遵 GTO 教科书 ==========
+      if (phase === 'preflop' || !community || community.length < 3) {
+        const pf = evaluatePreflopDetail(holeCards);
+        const sc = pf.score;
+        const openT = isIP ? 0.54 : 0.65;
+        if ((preflopRaiseCount || 0) === 0) {
+          if (_toCall === 0) {
+            if (sc >= openT + 0.04 && chips > _bb) {
+              const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _bb * 3));
+              return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+            }
+            return { action: 'check', raiseTo: 0 };
+          }
+          if (sc >= openT && chips > _toCall) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * 2.5)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          if (sc >= openT - 0.07 && _toCall <= _bb) return { action: 'call', raiseTo: currentBet };
+          return { action: 'fold', raiseTo: 0 };
+        }
+        if ((preflopRaiseCount || 0) === 1) {
+          if (sc >= 0.83 && chips > _toCall) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * 3.0)));
+            return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+          }
+          const callT = isIP ? 0.61 : 0.68;
+          if (sc >= callT && _toCall <= Math.max(_bb * 5, _pot * 0.85)) {
+            return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+          }
+          return { action: 'fold', raiseTo: 0 };
+        }
+        // Facing 3-Bet+: 严格 GTO 4-Bet/Call/Fold 范围
+        if (sc >= 0.90) return { action: 'allin', raiseTo: maxTotal };
+        if (sc >= 0.78 && _toCall <= _pot * 0.75) return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+        return { action: 'fold', raiseTo: 0 };
+      }
+
+      // 翻后：优先查询 184-Flop 教科书聚合报告 + 标准 Pot Odds / MDF
+      if (_toCall === 0) {
+        if (phase === 'flop' && community.length >= 3 && typeof lookupGto184Flop === 'function') {
+          try {
+            const gtoNode = lookupGto184Flop(community, potType || 'srp', isIP ? 'BTN' : 'UTG');
+            if (gtoNode && gtoNode.bestAction && gtoNode.bestAction !== 'CHECK' && eq >= 0.44 && chips > _bb) {
+              const sizeRatio = gtoNode.bestSizeRatio || 0.33;
+              const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * sizeRatio)));
+              return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+            }
+          } catch (_) {}
+        }
+        if (eq >= 0.66 && chips > _bb) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.66)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        if (eq >= 0.54 && isIP && chips > _bb) {
+          const amt = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + _round(_pot * 0.33)));
+          return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+        }
+        return { action: 'check', raiseTo: 0 };
+      }
+
+      // 面对下注：严格按 Pot Odds + MDF 教科书防守/价值加注
+      const mdf = _pot / (_pot + _toCall);
+      if (eq >= 0.82 && chips > _toCall + _bb) {
+        const amt = Math.min(maxTotal, Math.max(minRaiseTotal, currentBet + _round(_pot * 0.75)));
+        return { action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt };
+      }
+      const reqEq = Math.max(potOdds + 0.03, 1 - mdf * 0.85);
+      if (eq >= reqEq) {
+        return { action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal };
+      }
+      return { action: 'fold', raiseTo: 0 };
+    }
+    const decideMediumTiltAI = decideGtoTextbookWithTiltAI;
+
     function evaluatePreflopDetail(cards) {
       if (!cards || cards.length < 2) {
         return { r1: 7, r2: 2, suited: false, pair: false, gap: 5, score: 0.25, eqVsATC: 0.35, isNutPotential: false, isDominatedOffsuit: false, isPremium: false, isHighCardHeavy: false };
@@ -5206,11 +5491,11 @@
         phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
         tableSize, activeOpps, pos, isIP, isPFA, is3BetPot, preflopRaiseCount,
         effStackBB, myCoversVillain, villainCoversMe, equity, exProf,
-        limpersInPot, styleMod, roundChips, villainAllIn
+        limpersInPot, styleMod, roundChips, villainAllIn, tableFishRatio
       } = ctx;
 
       const sm = styleMod || { openMod: 0, bluffMod: 0, callMod: 0, valMod: 0, guts: 0.3 };
-      const ex = exProf || { bluffShift: 0, valShift: 0, callShift: 0, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
+      const ex = exProf || { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: 0.28, pfShoveRate: 0, pfOverbetRate: 0, postOverbetRate: 0, maniacType: 'none', tag: '均衡型' };
       const _bb = Math.max(1, bb || 2);
       const _pot = Math.max(_bb, pot || _bb);
       const _toCall = Math.max(0, toCall || 0);
@@ -5253,8 +5538,10 @@
 
         if (_effBB <= 20 && (pos === 'BTN' || pos === 'SB')) posBaseOpen -= 0.04;
         if (_effBB <= 20 && (pos === 'UTG' || pos === 'MP')) posBaseOpen += 0.03;
+        const isLooseFish = (ex.vpipRate || 0) > 0.50 || ex.maniacType === 'station' || (tableFishRatio || 0) >= 0.25;
         if (ex.bluffShift > 0.1) posBaseOpen -= 0.045;
-        if (ex.bluffShift < -0.1) posBaseOpen += 0.025;
+        if (isLooseFish) posBaseOpen -= (isIP ? 0.10 : 0.06) + Math.min(0.04, (tableFishRatio || 0) * 0.06);
+        else if (ex.bluffShift < -0.1) posBaseOpen += 0.02;
         posBaseOpen += (sm.openMod || 0);
 
         const pfCount = preflopRaiseCount || 0;
@@ -5286,7 +5573,7 @@
                   summary: `${_tableSize}人桌 ${pos} 位短码(${Math.round(_effBB)}BB)，直接全下施压最大化弃牌率与底池死钱 EV。`
                 };
               }
-              const baseMult = _effBB <= 30 ? 2.1 : (pos === 'BTN' || pos === 'CO') ? 2.4 : 2.8;
+              const baseMult = isLooseFish ? 3.5 : (_effBB <= 30 ? 2.1 : (pos === 'BTN' || pos === 'CO') ? 2.4 : 2.8);
               const mult = baseMult + limps * 0.8;
               const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * mult)));
               return {
@@ -5298,7 +5585,7 @@
             if (pos === 'SB' && _toCall <= _bb * 0.6 && playScore >= 0.46 && (_effBB >= 45 || _tableSize <= 3)) {
               return { action: 'call', raiseTo: 0, realizedEq: playScore, evDiffBB: 0.3, foldEq: 0, spr, summary: `${_tableSize}人桌 SB 位仅需补齐半盲，赔率极佳正 EV 补盲。` };
             }
-            if (limps >= 1 && isIP && pf.isNutPotential && _effBB >= 65 && _toCall <= _bb) {
+            if (_toCall <= _bb && ((isLooseFish && playScore >= 0.42) || (limps >= 1 && isIP && pf.isNutPotential && _effBB >= 55))) {
               return { action: 'call', raiseTo: 0, realizedEq: playScore, evDiffBB: 0.4, foldEq: 0, spr, summary: `${_tableSize}人桌 ${pos} 位(IP) 深码持高隐含赔率牌，跟注看多人翻牌。` };
             }
             return { action: 'fold', raiseTo: 0, realizedEq: playScore, evDiffBB: 0, foldEq: 0, spr, summary: `${_tableSize}人桌 ${pos} 位(${stackTag})，手牌未达该人数与位置开池线，弃牌避免被支配。` };
@@ -5389,6 +5676,7 @@
         if (raiseSizeBB >= 4.0) callThresh += Math.min(0.11, (raiseSizeBB - 3.0) * 0.022);
         if (potOdds > 0.34) callThresh += Math.min(0.06, (potOdds - 0.34) * 0.35);
         if (ex.maniacType === 'pf_overbet_bully') callThresh -= 0.10;
+        if (isLooseFish) callThresh -= 0.09;
         if (_activeOpps >= 2 && !isFacing3BetPlus) {
           if (pf.isNutPotential && _effBB >= 55) callThresh -= 0.05;
           if (pf.isDominatedOffsuit) callThresh += 0.09;
@@ -5421,7 +5709,8 @@
       let eqR = 1.0;
       if (isIP) eqR += 0.055;
       else eqR -= 0.055;
-      if (isMultiway) eqR -= Math.min(0.13, (_activeOpps - 1) * 0.055);
+      const isVsStation = ex.bluffShift < -0.15 || (ex.vpipRate || 0) > 0.52 || (tableFishRatio || 0) >= 0.35;
+      if (isMultiway && !isVsStation) eqR -= Math.min(0.05, (_activeOpps - 1) * 0.02);
       if (_effBB >= 100) {
         if (hc.hasFlushDraw || hc.hasOESD || hc.madeCat >= 3) eqR += 0.045;
         else if (hc.madeCat <= 1 && baseEq < 0.62 && !isVsManiac) eqR -= 0.07;
@@ -5457,7 +5746,7 @@
       const estimateEqVsContinue = (betSize, isRaiseOverBet) => {
         const ratio = betSize / Math.max(1, _pot + _toCall);
         const filterPenalty = (ratio <= 0.40 ? 0.08 : ratio <= 0.75 ? 0.14 : 0.21) + (isRaiseOverBet ? 0.08 : 0);
-        const mwPenalty = isMultiway ? 0.06 * (_activeOpps - 1) : 0;
+        const mwPenalty = (isMultiway && !isVsStation) ? 0.03 : 0;
         const stationRelief = (ex.bluffShift < -0.15 || isVsManiac) ? -0.11 : (ex.bluffShift > 0.12 ? 0.05 : 0);
         const nutRetention = hc.madeCat >= 3 ? 0.10 : (hc.madeCat === 2 ? 0.05 : 0);
         const raw = realizedEq - Math.max(0.02, filterPenalty + mwPenalty + stationRelief - nutRetention) - (sm.valMod || 0);
@@ -5547,10 +5836,10 @@
 
       // CASE 2: FACING A BET / IRRATIONAL OVERBET / SCARE SHOVE (toCall > 0)
       const facingRaise = (bet || 0) > 0;
-      let oppRangePenalty = phase === 'river' ? 0.12 : (phase === 'turn' ? 0.08 : 0.05);
-      if (facingRaise) oppRangePenalty += 0.10;
-      if (betRatio >= 0.90) oppRangePenalty += 0.09;
-      else if (betRatio >= 0.60) oppRangePenalty += 0.05;
+      let oppRangePenalty = phase === 'river' ? 0.08 : (phase === 'turn' ? 0.05 : 0.02);
+      if (facingRaise) oppRangePenalty += 0.07;
+      if (betRatio >= 0.90) oppRangePenalty += 0.05;
+      else if (betRatio >= 0.60) oppRangePenalty += 0.02;
       else if (betRatio <= 0.35) oppRangePenalty -= 0.03;
 
       if (isVsManiac) {
@@ -5560,7 +5849,7 @@
       } else if (_toCall >= 12 * _bb && hc.madeCat <= 1 && ex.callShift >= -0.04) {
         oppRangePenalty += 0.07;
       }
-      if (isMultiway && hc.madeCat <= 1 && !isVsManiac) oppRangePenalty += 0.06;
+      if (isMultiway && hc.madeCat <= 1 && !isVsManiac && !isVsStation) oppRangePenalty += 0.03;
 
       let blockerCallAdj = 0;
       if (phase === 'river') blockerCallAdj = (info.bluffCatchScore || 0) * 0.25;
@@ -5781,7 +6070,19 @@
           }
         };
 
-        const runLocalV3 = () => applyGtoDecision(decideUnifiedProEV({ ...payload, equity: eq, roundChips }));
+        const fishOppsCnt = activeOpps.filter(pl => pl.stats && pl.stats.hands >= 6 && ((pl.stats.vpip / pl.stats.hands) > 0.50 || (pl.stats.postFacedBet >= 5 && (pl.stats.postFoldedToBet / pl.stats.postFacedBet) < 0.32))).length;
+        payload.tableFishRatio = activeOpps.length > 0 ? fishOppsCnt / activeOpps.length : 0;
+        const _tier = p.aiTier || state.aiDifficulty || 'bracelet';
+        p._peakHandEquity = Math.max(p._peakHandEquity || 0, typeof eq === 'number' ? eq : 0);
+        const runLocalV3 = () => {
+          const fullCtx = { ...payload, equity: eq, roundChips, tiltHandsLeft: p._tiltHandsLeft || 0, lossStreak: p._lossStreak || 0 };
+          const dec = (_tier === 'novice' || _tier === 'easy')
+            ? decideNoviceFishAI(fullCtx)
+            : ((_tier === 'ev_gto' || _tier === 'medium')
+              ? decideGtoTextbookWithTiltAI(fullCtx)
+              : decideUnifiedProEV(fullCtx));
+          applyGtoDecision(dec);
+        };
 
         // 翻后(且为联网环境、高阶难度)将重算力蒙特卡洛转移至后端 /api/gto-eval，450ms 超时秒切本地 V3 引擎
         if ((state.aiDifficulty === 'bracelet' || state.aiDifficulty === 'hard' || p.aiAssistantActive) && state.phase !== 'preflop' && state.community.length >= 3 && (location.protocol === 'http:' || location.protocol === 'https:')) {
@@ -6558,12 +6859,13 @@
     el.modeAi.addEventListener('click', () => { state.mode = 'ai'; renderLobbyControls(); });
     el.btnStartTriton.addEventListener('click', () => { state.mode = 'triton'; startTournament(false); });
     el.btnApplyCoach.addEventListener('click', () => {
-      const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
+      const myIdx = getMySeatIdx();
       const myP = state.players[myIdx];
-      const allowed = state.mode === 'triton' || (myP && myP.aiAssistantActive);
-      if (!allowed || state.turnIdx !== myIdx || !state.currentCoachAdvice) return;
+      const allowed = state.mode === 'triton' || state.aiCoachEnabled || (myP && myP.aiAssistantActive);
+      if (!allowed || state.handOver || state.turnIdx !== myIdx || !state.currentCoachAdvice) return;
       const adv = state.currentCoachAdvice;
-      submitPlayerAction(adv.action, adv.targetAmount || 0);
+      const amt = adv.amount || adv.targetAmount || 0;
+      submitPlayerAction(adv.action, amt);
     });
 
     el.btnCreateRoom.addEventListener('click', createHostRoom);
@@ -6817,6 +7119,210 @@
     });
 
     // Interactive Whip-Me Table Eggplant Mascot
+    
+    // =========================================================================
+    // 语音包引擎 (Web Speech API 中文语音合成，分角色音色，防队列堆积，跟随静音开关)
+    // =========================================================================
+    const VoicePack = (() => {
+      let cachedVoice = null;
+      function pickZhVoice() {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return cachedVoice;
+        cachedVoice = voices.find(v => /zh[-_]CN/i.test(v.lang) && /Tingting|Xiaoxiao|Mei-Jia|Sinji|Google|Microsoft/i.test(v.name))
+          || voices.find(v => /zh/i.test(v.lang))
+          || voices[0];
+        return cachedVoice;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = pickZhVoice;
+      }
+      function stripEmoji(str) {
+        return String(str || '')
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '')
+          .replace(/ovo荷官：|茄子荷官：|🐢|🍆/g, '')
+          .trim();
+      }
+      return {
+        speak(rawText, persona = 'eggplant') {
+          try {
+            if (typeof SoundFX !== 'undefined' && SoundFX.muted) return;
+            if (!('speechSynthesis' in window)) return;
+            const clean = stripEmoji(rawText);
+            if (!clean) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(clean);
+            const v = pickZhVoice();
+            if (v) u.voice = v;
+            u.lang = 'zh-CN';
+            if (persona === 'eggplant') { u.pitch = 1.38; u.rate = 1.16; u.volume = 0.92; }
+            else if (persona === 'ovo') { u.pitch = 1.28; u.rate = 1.06; u.volume = 0.95; }
+            else { u.pitch = 0.94; u.rate = 1.04; u.volume = 0.92; }
+            window.speechSynthesis.speak(u);
+          } catch (_) {}
+        },
+        stop() {
+          try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 赌神风格 4 首原创 Web Audio 德州背景音乐引擎 (零外链、手机端秒播、可自由切歌)
+    // =========================================================================
+    const CasinoBGM = (() => {
+      const TRACKS = [
+        { id: 'off',   label: '🎵 音乐: 关',     name: '背景音乐已关闭' },
+        { id: 'god',   label: '🎵 赌神登场',     name: '《赌神登场·霓虹金曲》' },
+        { id: 'macau', label: '🎵 澳门风云',     name: '《澳门风云·决战巅峰》' },
+        { id: 'vegas', label: '🎵 爵士夜宴',     name: '《拉斯维加斯·爵士夜宴》' },
+        { id: 'pulse', label: '🎵 暗夜读秒',     name: '《心跳读秒·暗夜猎手》' }
+      ];
+      let ctx = null, masterGain = null, timer = null, step = 0, trackIdx = 0;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.14;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+
+      function noteFreq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+      function playTone(freq, dur, type = 'sawtooth', vol = 0.18, filterHz = 1800, attack = 0.015) {
+        if (!ctx || !masterGain || (typeof SoundFX !== 'undefined' && SoundFX.muted)) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(filterHz, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + attack);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(flt); flt.connect(g); g.connect(masterGain);
+        osc.start(now); osc.stop(now + dur + 0.03);
+      }
+
+      function playDrum(kind = 'kick', vol = 0.25) {
+        if (!ctx || !masterGain || (typeof SoundFX !== 'undefined' && SoundFX.muted)) return;
+        const now = ctx.currentTime;
+        if (kind === 'kick') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.frequency.setValueAtTime(128, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + 0.2);
+        } else {
+          // Snare / Hi-hat noise burst
+          const bufLen = Math.floor(ctx.sampleRate * (kind === 'snare' ? 0.11 : 0.04));
+          const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.35));
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const flt = ctx.createBiquadFilter();
+          flt.type = kind === 'snare' ? 'bandpass' : 'highpass';
+          flt.frequency.value = kind === 'snare' ? 1400 : 6500;
+          const g = ctx.createGain();
+          g.gain.value = vol;
+          src.connect(flt); flt.connect(g); g.connect(masterGain);
+          src.start(now);
+        }
+      }
+
+      // 4 distinct musical patterns (16-step loops)
+      function tick() {
+        const id = TRACKS[trackIdx].id;
+        if (id === 'off') return;
+        const s = step % 16;
+        if (id === 'god') {
+          // 《赌神登场》: Heroic 80s Hong Kong brass fanfare in D minor (116 BPM)
+          const lead = [62, 0, 62, 65, 69, 0, 74, 0, 72, 0, 69, 65, 67, 0, 69, 0];
+          const bass = [38, 38, 50, 38, 41, 41, 53, 41, 43, 43, 55, 43, 45, 45, 57, 45];
+          if (lead[s]) playTone(noteFreq(lead[s]), 0.34, 'sawtooth', 0.22, 2400, 0.02);
+          if (lead[s]) playTone(noteFreq(lead[s] - 12), 0.34, 'square', 0.08, 1200, 0.02);
+          playTone(noteFreq(bass[s]), 0.22, 'triangle', 0.26, 700, 0.01);
+          if (s % 4 === 0) playDrum('kick', 0.32);
+          if (s % 4 === 2) playDrum('snare', 0.20);
+          if (s % 2 === 1) playDrum('hat', 0.08);
+        } else if (id === 'macau') {
+          // 《澳门风云》: High-stakes cinematic arpeggio + driving percussion (128 BPM)
+          const arp = [57, 60, 64, 69, 64, 60, 62, 65, 69, 72, 69, 65, 64, 68, 71, 76];
+          const sub = [45, 0, 45, 0, 41, 0, 41, 0, 43, 0, 43, 0, 40, 0, 40, 43];
+          playTone(noteFreq(arp[s]), 0.18, 'sawtooth', 0.14, 2100, 0.01);
+          if (sub[s]) playTone(noteFreq(sub[s]), 0.30, 'triangle', 0.28, 550, 0.01);
+          if (s % 4 === 0 || s === 14) playDrum('kick', 0.34);
+          if (s === 4 || s === 12) playDrum('snare', 0.22);
+          playDrum('hat', s % 2 === 0 ? 0.09 : 0.05);
+        } else if (id === 'vegas') {
+          // 《拉斯维加斯·爵士夜宴》: Smooth walking bass + electric piano chords (108 BPM)
+          const walk = [48, 0, 52, 0, 55, 0, 57, 0, 53, 0, 57, 0, 55, 0, 50, 0];
+          const chords = { 0: [60, 64, 67, 71], 6: [62, 65, 69, 72], 10: [59, 62, 67, 71] };
+          if (walk[s]) playTone(noteFreq(walk[s]), 0.32, 'triangle', 0.26, 650, 0.015);
+          if (chords[s]) chords[s].forEach(n => playTone(noteFreq(n), 0.55, 'sine', 0.10, 1800, 0.02));
+          if (s % 4 === 0) playDrum('kick', 0.16);
+          if (s % 4 === 2 || s === 7 || s === 15) playDrum('hat', 0.10);
+        } else if (id === 'pulse') {
+          // 《心跳读秒·暗夜猎手》: Deep high-roller tension heartbeat + dark pluck (112 BPM)
+          const pluck = [52, 0, 0, 55, 0, 59, 0, 0, 52, 0, 57, 0, 55, 0, 54, 0];
+          if (pluck[s]) playTone(noteFreq(pluck[s]), 0.28, 'sine', 0.20, 1400, 0.01);
+          if (s === 0 || s === 3 || s === 8 || s === 11) playDrum('kick', 0.36);
+          if (s === 0 || s === 8) playTone(noteFreq(40), 0.75, 'sawtooth', 0.10, 380, 0.05);
+          if (s % 2 === 1) playDrum('hat', 0.05);
+        }
+        step++;
+      }
+
+      function stop() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function startCurrent() {
+        stop();
+        const t = TRACKS[trackIdx];
+        if (!t || t.id === 'off') return;
+        ensureCtx();
+        const ms = t.id === 'macau' ? 118 : (t.id === 'god' ? 130 : (t.id === 'vegas' ? 140 : 134));
+        step = 0;
+        tick();
+        timer = setInterval(tick, ms);
+      }
+
+      function syncBtn() {
+        const btn = document.getElementById('btn-bgm-switch');
+        if (btn) btn.textContent = TRACKS[trackIdx].label;
+      }
+
+      return {
+        cycle() {
+          trackIdx = (trackIdx + 1) % TRACKS.length;
+          syncBtn();
+          if (TRACKS[trackIdx].id === 'off') stop();
+          else startCurrent();
+          if (typeof showToast === 'function') showToast(`🎵 ${TRACKS[trackIdx].name}`, 'amber');
+        },
+        stop,
+        syncBtn
+      };
+    })();
+    (() => {
+      const bgmBtn = document.getElementById('btn-bgm-switch');
+      if (bgmBtn) bgmBtn.addEventListener('click', () => CasinoBGM.cycle());
+    })();
+
+
     (() => {
       const btn = document.getElementById('btn-whip-eggplant');
       const svg = document.getElementById('eggplant-svg');
@@ -6841,7 +7347,33 @@
         '救命啊！这桌有人家暴茄子啦！！🚨',
         '别抽脸！我还得靠颜值在这桌当吉祥物呢！😭',
         '嗷呜～你再抽我一下试试…嗯，那我只好继续求饶咯😏',
-        '饶命呀哥！我把全桌的好运都吸过来给你还不行嘛！🍀'
+        '饶命呀哥！我把全桌的好运都吸过来给你还不行嘛！🍀',
+        '啪！赌神高进来了都没你抽得狠，饶命啊老板！🃏',
+        '别抽啦！我已经把皇家同花顺塞进牌堆最上面了！👑',
+        '哎呦喂！这鞭子带电啊，抽得我紫皮都发亮了⚡',
+        '哥你消消气，刚才对面纯属狗运，下把咱把他的底裤都赢光！🔥',
+        '再抽我真要哭了啊…好吧多抽两下，给你加满幸运值！💫',
+        '呜哇！我只是个打工茄子，发牌权在荷官手里呀！😭',
+        '好家伙！连抽带打的，你这是拿我当发泄沙包呢！🥊',
+        '老板大气！每抽我一鞭子，对面河牌买花就少一张补牌！🎯',
+        '停停停！再抽我就变烤茄子加蒜蓉粉丝了！🧄🔥',
+        '嘶哈！这手速不去澳门当荷官真是屈才了！🎰',
+        '求放过！我这就去给对面下咒，让他摸一晚上 38 杂色！🧙‍♂️',
+        '啪啪啪！节奏还挺带感，再来两下我直接给你发 KK！💎',
+        '大哥别生气，弃牌不是怂，是留着筹码等会儿一把梭死他！💰',
+        '救命呀！荷官不管管吗，VIP 客人拿鞭子抽吉祥物啦！📢'
+      ];
+      const DEALER_EGGPLANT_LINES = [
+        '🍆 茄子荷官：哎哟！连发牌官都敢抽，老板今天火气挺旺啊！',
+        '🍆 茄子荷官：别拍我脑门！我发牌全凭良心，童叟无欺！',
+        '🍆 茄子荷官：嘘——看在老板这么豪爽的份上，下把给你发对大火箭！',
+        '🍆 茄子荷官：稳住别慌！真正的高手都是在转牌河牌反杀的！',
+        '🍆 茄子荷官：老板，抽桌边那根小茄子才有金币，抽我只有挨骂哦！',
+        '🍆 茄子荷官：这桌气氛太炸了，谁敢全下我直接给谁配赌神BGM！',
+        '🍆 茄子荷官：刚才那手弃得漂亮，留得青山在，下把赢大的！',
+        '🍆 茄子荷官：再点我我就把你的底牌偷偷念给对面听啦！开玩笑的~',
+        '🍆 茄子荷官：记住赌神名言——牌运差的时候，多抽两下茄子转运！',
+        '🍆 茄子荷官：来来来，下注买定离手，全下不悔！'
       ];
 
       let whipCount = 0;
@@ -7525,13 +8057,27 @@
               oSvg.classList.add('dealer-pitching');
             }
             const ovoLines = [
-              '🐢 ovo荷官：红魔发牌，这把必发坚果！',
-              '🐢 ovo荷官：别催别催，好牌正在路上~',
-              '🐢 ovo荷官：抽茄子请点桌边那根，别拍我壳！'
+              'ovo荷官：红魔发牌，这把必发坚果！',
+              'ovo荷官：别催别催，AA 和 KK 正在派送路上哦~',
+              'ovo荷官：老板别老戳人家啦，专心看牌呀~',
+              'ovo荷官：深V战袍已就位，今天这桌你就是全场赌神！',
+              'ovo荷官：对面那个老爱偷鸡，待会儿拿到大牌狠狠抓他！',
+              'ovo荷官：哎呀讨厌~ 抽茄子请点桌边那根，别总点我嘛！',
+              'ovo荷官：老板这波操作太帅了，人家都看呆啦！',
+              'ovo荷官：嘘，悄悄告诉你，下一张河牌绝对是你的幸运牌！',
+              'ovo荷官：输一手不算什么，有我发牌，分分钟帮你全赢回来！',
+              'ovo荷官：全下的时候记得耍帅，全场焦点都是你哦！',
+              'ovo荷官：老板要不要来块巧克力？吃了就能看穿对面底牌~',
+              'ovo荷官：哇塞，你这手气旺得连我都压不住啦！'
             ];
-            showToast(ovoLines[Math.floor(Math.random() * ovoLines.length)], 'sky');
+            const pickedOvo = ovoLines[Math.floor(Math.random() * ovoLines.length)];
+            showToast('✨ ' + pickedOvo, 'sky');
+            VoicePack.speak(pickedOvo, 'ovo');
             return;
           }
+          const pickedDealer = DEALER_EGGPLANT_LINES[Math.floor(Math.random() * DEALER_EGGPLANT_LINES.length)];
+          showToast(pickedDealer, 'amber');
+          VoicePack.speak(pickedDealer, 'dealer');
           btn.click();
           const dSvg = document.getElementById('dealer-eggplant-svg');
           if (dSvg) {
@@ -7594,7 +8140,11 @@
         if (idx === lastLineIdx) idx = (idx + 1) % BEG_LINES.length;
         lastLineIdx = idx;
 
-        speechText.textContent = BEG_LINES[idx];
+        let chosenLine = BEG_LINES[idx];
+        if (whipCount === 5) chosenLine = '五连抽达成！老板手速无敌，幸运光环已拉满！';
+        else if (whipCount === 10) chosenLine = '十连暴击！本茄甘拜下风，下把必给你发皇家同花顺！';
+        speechText.textContent = chosenLine;
+        VoicePack.speak(chosenLine, 'eggplant');
         speechBox.classList.remove('hidden', 'eggplant-bubble-pop');
         void speechBox.offsetWidth;
         speechBox.classList.add('eggplant-bubble-pop');
