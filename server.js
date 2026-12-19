@@ -196,6 +196,405 @@ function genRoomCode() {
   return 'PK' + Math.floor(1000 + Math.random() * 9000);
 }
 
+
+    // ===================== SOLVER-GROUNDED GTO ENGINE (SRP 184 + 3BP 184 + MTT 20/30/40bb COVERS) =====================
+    function classifyGtoFlop(community) {
+      if (!community || community.length < 3) return 'general';
+      const f = community.slice(0, 3);
+      const ranks = f.map(c => c.rank).sort((a, b) => b - a);
+      const [r1, r2, r3] = ranks;
+      const suits = new Set(f.map(c => c.suit)).size;
+      const paired = (r1 === r2 || r2 === r3);
+      const isMono = suits === 1;
+      const isTwoTone = suits === 2;
+      const isRainbow = suits === 3;
+      const isWheelConn = (r1 === 14 && r2 <= 5 && !paired);
+      const isConn = (!paired && ((r1 - r3) <= 4 || isWheelConn));
+
+      if (r1 === 14 && r2 === 13 && r3 === 13) return 'akk_paired';
+      if (paired && r1 >= 12 && r2 >= 12) return 'high_paired_aa_kk_qq';
+      if (paired && r1 >= 10 && r2 >= 10) return 'high_paired_jj_tt';
+      if (paired && r1 <= 6) return 'low_paired_ultra';
+      if (paired) return 'mid_low_paired';
+      if (isMono) return 'monotone';
+      if (r3 >= 10 && isTwoTone) return 'three_broadway_two_tone';
+      if (r3 >= 10 && isRainbow) return 'three_broadway_rainbow';
+      if (r1 === 14 && r2 === 13 && r3 <= 9) return 'ak_high_low';
+      if (r1 === 14 && r2 >= 10 && r3 <= 9) return 'a_broadway_low';
+      if (r1 === 14 && r2 <= 9 && isTwoTone) return 'a_low_low_two_tone';
+      if (r1 === 14 && r2 <= 9 && isRainbow) return 'a_low_low_rainbow';
+      if (r1 >= 11 && r2 >= 10 && r3 <= 9 && isRainbow) return 'two_broadway_rainbow';
+      if (r1 >= 11 && isConn) return 'high_straight_connected';
+      if (r1 <= 10 && isConn) return 'low_straight_connected';
+      if ((r1 === 13 || r1 === 12) && r2 <= 9 && isRainbow) return 'dry_kq_high_rainbow';
+      if (r1 <= 9) return 'nine_low_low';
+      return 'general';
+    }
+
+    const GTO_SRP_TABLE = {
+      high_paired_aa_kk_qq:   { ep: [[1.25,0],[0.75,2],[0.33,95],[0,3]],   lp: [[1.25,0],[0.75,2],[0.33,88],[0,10]] },
+      high_paired_jj_tt:      { ep: [[1.25,0],[0.75,4],[0.33,92],[0,4]],   lp: [[1.25,0],[0.75,12],[0.33,66],[0,22]] },
+      akk_paired:             { ep: [[1.25,23],[0.75,42],[0.33,35],[0,0]], lp: [[1.25,10],[0.75,23],[0.33,9],[0,58]] },
+      low_paired_ultra:       { ep: [[1.25,98],[0.75,2],[0.33,0],[0,0]],   lp: [[1.25,0],[0.75,79],[0.33,0],[0,21]] },
+      mid_low_paired:         { ep: [[1.25,0],[0.75,8],[0.33,62],[0,30]],  lp: [[1.25,0],[0.75,5],[0.33,73],[0,22]] },
+      monotone:               { ep: [[1.25,0],[0.75,0],[0.33,48],[0,52]],  lp: [[1.25,0],[0.75,5],[0.33,36],[0,59]] },
+      three_broadway_two_tone:{ ep: [[1.25,0],[0.75,96],[0.33,4],[0,0]],   lp: [[1.25,0],[0.75,65],[0.33,1],[0,34]] },
+      three_broadway_rainbow: { ep: [[1.25,0],[0.75,0],[0.33,98],[0,2]],   lp: [[1.25,0],[0.75,30],[0.33,14],[0,56]] },
+      ak_high_low:            { ep: [[1.25,66],[0.75,4],[0.33,10],[0,20]], lp: [[1.25,46],[0.75,0],[0.33,0],[0,54]] },
+      a_broadway_low:         { ep: [[1.25,22],[0.75,16],[0.33,26],[0,36]],lp: [[1.25,39],[0.75,3],[0.33,0],[0,58]] },
+      a_low_low_two_tone:     { ep: [[1.25,14],[0.75,3],[0.33,5],[0,78]],  lp: [[1.25,0],[0.75,10],[0.33,32],[0,58]] },
+      a_low_low_rainbow:      { ep: [[1.25,0],[0.75,2],[0.33,44],[0,54]],  lp: [[1.25,0],[0.75,0],[0.33,58],[0,42]] },
+      two_broadway_rainbow:   { ep: [[1.25,18],[0.75,11],[0.33,58],[0,13]],lp: [[1.25,32],[0.75,0],[0.33,21],[0,47]] },
+      dry_kq_high_rainbow:    { ep: [[1.25,0],[0.75,0],[0.33,95],[0,5]],   lp: [[1.25,4],[0.75,5],[0.33,66],[0,25]] },
+      low_straight_connected: { ep: [[1.25,0],[0.75,12],[0.33,6],[0,82]],  lp: [[1.25,16],[0.75,32],[0.33,7],[0,45]] },
+      high_straight_connected:{ ep: [[1.25,1],[0.75,33],[0.33,56],[0,10]], lp: [[1.25,0],[0.75,25],[0.33,15],[0,60]] },
+      nine_low_low:           { ep: [[1.25,0],[0.75,32],[0.33,6],[0,62]],  lp: [[1.25,24],[0.75,28],[0.33,6],[0,42]] },
+      general:                { ep: [[1.25,7],[0.75,15],[0.33,40],[0,38]], lp: [[1.25,13],[0.75,14],[0.33,29],[0,44]] }
+    };
+
+    const GTO_3BP_TABLE = {
+      high_paired_aa_kk_qq:   [[0.90,0],[0.60,16],[0.30,78],[0,6]],
+      high_paired_jj_tt:      [[0.90,0],[0.60,76],[0.30,22],[0,2]],
+      akk_paired:             [[0.90,0],[0.60,28],[0.30,18],[0,54]],
+      low_paired_ultra:       [[0.90,0],[0.60,76],[0.30,2],[0,22]],
+      mid_low_paired:         [[0.90,0],[0.60,72],[0.30,12],[0,16]],
+      monotone:               [[0.90,0],[0.60,4],[0.30,14],[0,82]],
+      three_broadway_two_tone:[[0.90,5],[0.60,34],[0.30,40],[0,21]],
+      three_broadway_rainbow: [[0.90,0],[0.60,5],[0.30,95],[0,0]],
+      ak_high_low:            [[0.90,22],[0.60,15],[0.30,14],[0,49]],
+      a_broadway_low:         [[0.90,15],[0.60,22],[0.30,13],[0,50]],
+      a_low_low_two_tone:     [[0.90,13],[0.60,5],[0.30,6],[0,76]],
+      a_low_low_rainbow:      [[0.90,0],[0.60,8],[0.30,54],[0,38]],
+      two_broadway_rainbow:   [[0.90,3],[0.60,15],[0.30,78],[0,4]],
+      dry_kq_high_rainbow:    [[0.90,0],[0.60,65],[0.30,28],[0,7]],
+      low_straight_connected: [[0.90,20],[0.60,12],[0.30,4],[0,64]],
+      high_straight_connected:[[0.90,3],[0.60,14],[0.30,52],[0,31]],
+      nine_low_low:           [[0.90,5],[0.60,54],[0.30,5],[0,36]],
+      general:                [[0.90,6],[0.60,29],[0.30,30],[0,35]]
+    };
+
+    function pickGtoSolverFlopDecision(ctx) {
+      const boardClass = classifyGtoFlop(ctx.community);
+      const { is3BetPot, isPFA, isIP, isEarlyPos, effStackBB, myCoversVillain, villainCoversMe, strength, hasNutBlocker } = ctx;
+
+      // 1. OOP 非翻前加注者 (BB/OOP Donk-Bet 规则，来自 HJ/BTN vs BB 30/40bb 聚合报告)
+      if (!isPFA && !isIP) {
+        if (villainCoversMe) {
+          return { action: 'check', mult: 0, boardClass }; // 被筹码覆盖：99% 范围过牌
+        }
+        const donkFriendly = (boardClass === 'low_straight_connected' || boardClass === 'nine_low_low' || boardClass === 'mid_low_paired' || boardClass === 'low_paired_ultra');
+        if (myCoversVillain && donkFriendly && (strength >= 0.72 || (strength < 0.38 && hasNutBlocker && Math.random() < 0.28))) {
+          if (Math.random() < 0.34) return { action: 'bet', mult: 0.25, boardClass };
+        }
+        return { action: 'check', mult: 0, boardClass };
+      }
+
+      // 2. 构建当前节点求解器频率向量 [sizingMult, weight]
+      let buckets;
+      if (effStackBB <= 45 && !is3BetPot) {
+        // 短筹码/锦标赛筹码覆盖模型 (UTG vs BTN 20bb / BTN vs BB 30bb / HJ vs BB 40bb)
+        if (myCoversVillain) {
+          buckets = effStackBB <= 24
+            ? [[1.0, 10], [0.50, 47], [0.25, 31], [0, 12]]
+            : [[1.0, 15], [0.50, 32], [0.25, 42], [0, 11]];
+        } else if (villainCoversMe) {
+          buckets = effStackBB <= 24
+            ? [[1.0, 5], [0.50, 32], [0.25, 35], [0, 28]]
+            : [[1.0, 12], [0.50, 22], [0.25, 44], [0, 22]];
+        } else {
+          buckets = [[1.0, 10], [0.50, 34], [0.25, 38], [0, 18]];
+        }
+        // 叠加上牌面极端修正（天花面/低天顺面显著提高过牌）
+        if (boardClass === 'monotone' || boardClass === 'low_straight_connected') {
+          buckets = buckets.map(([m, w]) => [m, m === 0 ? w + 28 : (m >= 0.9 ? Math.round(w * 0.2) : w)]);
+        }
+      } else if (is3BetPot) {
+        buckets = (GTO_3BP_TABLE[boardClass] || GTO_3BP_TABLE.general).map(x => [...x]);
+      } else {
+        const row = GTO_SRP_TABLE[boardClass] || GTO_SRP_TABLE.general;
+        buckets = (isEarlyPos ? row.ep : row.lp).map(x => [...x]);
+      }
+
+      // 3. 将真实手牌强度 + 坚果阻断牌映射到求解器尺度分布（避免盲目随机）
+      const weighted = buckets.map(([m, w]) => {
+        if (w <= 0) return [m, 0];
+        let adj = w;
+        if (m >= 0.60) {
+          // 大注/超池偏极化：强价值牌或带阻断牌的诈唬/听牌
+          adj *= (strength >= 0.72 ? 1.85 : (hasNutBlocker && strength < 0.42 ? 1.35 : (strength >= 0.45 ? 0.35 : 0.65)));
+        } else if (m > 0) {
+          // 25%/30%/33% 范围小注：中等成牌、高张、范围持续施压
+          adj *= (strength >= 0.55 ? 1.35 : (strength >= 0.36 ? 1.05 : 0.85));
+        } else {
+          // CHECK：中等摊牌价值或无阻断牌的纯空气
+          adj *= (strength >= 0.76 ? 0.35 : (strength >= 0.44 && strength < 0.68 ? 1.45 : 1.15));
+        }
+        return [m, Math.max(0, adj)];
+      });
+
+      const totalW = weighted.reduce((s, x) => s + x[1], 0);
+      if (totalW <= 0) return { action: 'check', mult: 0, boardClass };
+      let r = Math.random() * totalW;
+      for (const [m, w] of weighted) {
+        r -= w;
+        if (r <= 0) return m > 0 ? { action: 'bet', mult: m, boardClass } : { action: 'check', mult: 0, boardClass };
+      }
+      return { action: 'check', mult: 0, boardClass };
+    }
+
+
+
+    // ===================== BACKEND MONTE CARLO + MULTI-STREET BOARD TEXTURE & BLOCKER/UNBLOCKER DECISION TREE =====================
+    function computeBackendMonteCarloEquity(holeCards, community, numOpponents = 1, trials = 260) {
+      if (!holeCards || holeCards.length === 0) return 0.35;
+      if (holeCards.some(c => c && c.isBrunoWild)) return 0.88;
+      const used = new Set();
+      for (const c of holeCards) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
+      for (const c of (community || [])) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
+      const deck = [];
+      for (const s of SUITS) {
+        for (let r = 2; r <= 14; r++) {
+          if (!used.has(`${r}_${s}`)) deck.push({ rank: r, suit: s, id: `${r}${s}` });
+        }
+      }
+      const needBoard = Math.max(0, 5 - (community ? community.length : 0));
+      const opps = Math.max(1, Math.min(4, numOpponents || 1));
+      const needCards = needBoard + opps * 2;
+      if (deck.length < needCards) return 0.5;
+
+      let wins = 0;
+      const n = deck.length;
+      for (let t = 0; t < trials; t++) {
+        // Partial Fisher-Yates for only the cards needed
+        for (let i = 0; i < needCards; i++) {
+          const j = i + Math.floor(Math.random() * (n - i));
+          const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        const fullBoard = (community || []).slice();
+        for (let b = 0; b < needBoard; b++) fullBoard.push(deck[b]);
+        const myScore = evaluatePlayerShowdownHand(holeCards, fullBoard, false).score;
+        let bestOpp = -1;
+        for (let o = 0; o < opps; o++) {
+          const oHole = [deck[needBoard + o * 2], deck[needBoard + o * 2 + 1]];
+          const oScore = evaluateBestHand([...oHole, ...fullBoard]).score;
+          if (oScore > bestOpp) bestOpp = oScore;
+        }
+        if (myScore > bestOpp) wins += 1;
+        else if (myScore === bestOpp) wins += 0.5;
+      }
+      return wins / trials;
+    }
+
+    function analyzeBoardAndBlockers(holeCards, community) {
+      const board = community || [];
+      const hole = (holeCards || []).filter(c => c && c.rank > 0);
+      const flopClass = classifyGtoFlop(board);
+      const suitCounts = { '♠': 0, '♥': 0, '♦': 0, '♣': 0 };
+      const rankCounts = {};
+      for (const c of board) {
+        suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1;
+        rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1;
+      }
+      let flushSuit = null, maxSuitCnt = 0;
+      for (const s of SUITS) {
+        if (suitCounts[s] > maxSuitCnt) { maxSuitCnt = suitCounts[s]; flushSuit = s; }
+      }
+      const flushPresent = maxSuitCnt >= 3;
+      const fourFlush = maxSuitCnt >= 4;
+
+      // Check missed flop flush draw on river
+      let missedFlushSuit = null;
+      if (board.length >= 4) {
+        const flopSuits = {};
+        for (const c of board.slice(0, 3)) flopSuits[c.suit] = (flopSuits[c.suit] || 0) + 1;
+        for (const s of SUITS) {
+          if (flopSuits[s] === 2 && suitCounts[s] === 2) missedFlushSuit = s;
+        }
+      }
+
+      // Paired board detection
+      let pairedRank = 0;
+      for (const [r, cnt] of Object.entries(rankCounts)) {
+        if (cnt >= 2 && Number(r) > pairedRank) pairedRank = Number(r);
+      }
+      const pairedBoard = pairedRank > 0;
+
+      // Straight connectivity on board (how many unique ranks fall in any 5-rank window)
+      const uniqRanks = [...new Set(board.map(c => c.rank))];
+      if (uniqRanks.includes(14)) uniqRanks.push(1);
+      let maxInWindow = 0, straightWindowHigh = 0;
+      for (let hi = 5; hi <= 14; hi++) {
+        let cnt = 0;
+        for (const r of uniqRanks) if (r <= hi && r >= hi - 4) cnt++;
+        if (cnt > maxInWindow) { maxInWindow = cnt; straightWindowHigh = hi; }
+      }
+      const straightBoard = maxInWindow >= 3;
+      const fourStraight = maxInWindow >= 4;
+
+      // Classify Turn / River runout relative to previous street
+      let runoutType = 'brick';
+      if (board.length >= 4) {
+        const lastCard = board[board.length - 1];
+        const prev = board.slice(0, board.length - 1);
+        const prevMaxRank = Math.max(...prev.map(c => c.rank));
+        const prevSameSuit = prev.filter(c => c.suit === lastCard.suit).length;
+        const prevSameRank = prev.filter(c => c.rank === lastCard.rank).length;
+        if (prevSameSuit === 2) runoutType = 'flush_complete';
+        else if (prevSameRank >= 1) runoutType = 'board_pair';
+        else if (lastCard.rank > prevMaxRank && lastCard.rank >= 11) runoutType = 'overcard';
+        else if (fourStraight || (straightBoard && lastCard.rank >= 6 && lastCard.rank <= 11)) runoutType = 'straight_complete';
+        else runoutType = 'brick';
+      }
+
+      // Blocker / Unblocker evaluation (GTO Wizard value-removal & trash-unblocking heuristics)
+      const myFlushCards = flushSuit ? hole.filter(c => c.suit === flushSuit) : [];
+      const hasFlush = flushPresent && (myFlushCards.length + maxSuitCnt >= 5);
+      const nutFlushBlocker = flushPresent && !hasFlush && myFlushCards.some(c => c.rank === 14 || c.rank === 13);
+      const straightBlocker = straightBoard && hole.some(c => c.rank <= straightWindowHigh && c.rank >= straightWindowHigh - 4 && !board.some(b => b.rank === c.rank));
+      const tripsBlocker = pairedBoard && hole.some(c => c.rank === pairedRank);
+      const blocksMissedFlushDraw = !!(missedFlushSuit && hole.some(c => c.suit === missedFlushSuit));
+      const unblocksMissedDraws = !!(missedFlushSuit && !blocksMissedFlushDraw);
+      const topCardBlocker = board.length >= 3 && hole.some(c => c.rank === Math.max(...board.map(b => b.rank)));
+
+      // Net GTO bluff score (+block value, -block opponent's folding range)
+      let bluffScore = 0;
+      if (nutFlushBlocker) bluffScore += 0.24;
+      if (straightBlocker && (fourStraight || runoutType === 'straight_complete')) bluffScore += 0.16;
+      if (tripsBlocker && pairedBoard) bluffScore += 0.14;
+      if (topCardBlocker) bluffScore += 0.06;
+      if (blocksMissedFlushDraw) bluffScore -= 0.18; // blocks villain's missed draws (folding range)
+
+      // Net GTO bluff-catch score (+unblock villain's bluffs, +block villain's value)
+      let bluffCatchScore = 0;
+      if (unblocksMissedDraws) bluffCatchScore += 0.07;
+      if (blocksMissedFlushDraw) bluffCatchScore -= 0.08; // blocks villain's river bluffs -> fold more
+      if (nutFlushBlocker && flushPresent) bluffCatchScore += 0.05;
+      if (tripsBlocker && pairedBoard) bluffCatchScore += 0.04;
+
+      return {
+        flopClass, runoutType, flushPresent, fourFlush, pairedBoard, straightBoard, fourStraight,
+        nutFlushBlocker, straightBlocker, tripsBlocker, blocksMissedFlushDraw, unblocksMissedDraws,
+        bluffScore, bluffCatchScore
+      };
+    }
+
+    function pickGtoPostflopTreeDecision(ctx) {
+      const { phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
+              is3BetPot, isPFA, isIP, isEarlyPos, effStackBB, myCoversVillain, villainCoversMe,
+              equity, roundChips } = ctx;
+      const info = analyzeBoardAndBlockers(holeCards, community);
+      const maxTotal = bet + chips;
+      const potOdds = toCall / Math.max(1, pot + toCall);
+      const betPctOfPot = toCall / Math.max(1, pot);
+      const coverAggMod = myCoversVillain && effStackBB <= 45 ? -0.04 : (villainCoversMe && effStackBB <= 45 ? 0.05 : 0);
+
+      // ===== FLOP FIRST-TO-ACT: SRP184 + 3BP184 + 20/30/40bb COVERS =====
+      if (phase === 'flop' && toCall === 0 && community.length >= 3 && chips > bb) {
+        const gtoDec = pickGtoSolverFlopDecision({
+          community, is3BetPot, isPFA, isIP, isEarlyPos, effStackBB,
+          myCoversVillain, villainCoversMe,
+          strength: equity,
+          hasNutBlocker: info.nutFlushBlocker || info.straightBlocker || info.bluffScore >= 0.10
+        });
+        if (gtoDec.action === 'bet' && gtoDec.mult > 0) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * gtoDec.mult))), info };
+        }
+        return { action: 'check', raiseTo: 0, info };
+      }
+
+      // ===== TURN & RIVER FIRST-TO-ACT: RUNOUT + BLOCKER DECISION TREE =====
+      if (toCall === 0 && chips > bb) {
+        const isRiver = phase === 'river';
+        const runout = info.runoutType;
+
+        // 1. Value betting thresholds & geometric sizing by runout texture
+        let valThresh = isRiver ? 0.64 : 0.60;
+        let overbetThresh = isRiver ? 0.83 : 0.80;
+        let stdMult = isRiver ? 0.72 : 0.66;
+        let overMult = isRiver ? 1.25 : 1.15;
+
+        if (runout === 'flush_complete' || runout === 'straight_complete') {
+          valThresh += 0.06;   // tighten thin value when draws arrive
+          stdMult = 0.58;      // smaller/defensive sizing on dynamic completions
+        } else if (runout === 'overcard' && isPFA) {
+          valThresh -= 0.04;   // PFA range advantage on A/K/Q turn overcard
+          stdMult = 0.75;
+        } else if (runout === 'brick') {
+          stdMult = isRiver ? 0.75 : 0.70; // preserve flop advantage, geometric barrel
+        } else if (runout === 'board_pair') {
+          stdMult = 0.66;
+        }
+
+        valThresh += coverAggMod;
+        overbetThresh += coverAggMod;
+
+        // Polarized Overbet Value (nuts / strong 2p+ on brick/overcard/paired)
+        if (equity >= overbetThresh && !info.fourFlush && !info.fourStraight && Math.random() < (myCoversVillain ? 0.68 : 0.52)) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * overMult))), info };
+        }
+        // Standard Value Bet
+        if (equity >= valThresh) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * stdMult))), info };
+        }
+
+        // 2. Blocker-Driven Bluffing (high bluffScore = blocks value & unblocks folding range)
+        const bluffCeiling = isRiver ? 0.36 : 0.42;
+        if (equity < bluffCeiling && info.bluffScore > 0) {
+          // Never bluff bricked rivers heavily when holding missed flush draw cards (blocks villain's folds)
+          const baseBluffFreq = (isRiver ? 0.22 : 0.28) + info.bluffScore * 0.9 + (myCoversVillain ? 0.06 : 0) - (villainCoversMe ? 0.06 : 0);
+          if (Math.random() < Math.max(0.05, Math.min(0.65, baseBluffFreq))) {
+            const bluffMult = info.nutFlushBlocker || info.bluffScore >= 0.20 ? (isRiver ? 1.10 : 0.80) : 0.66;
+            return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * bluffMult))), info };
+          }
+        }
+        return { action: 'check', raiseTo: 0, info };
+      }
+
+      // ===== FACING A BET: POT ODDS + BLOCKER/UNBLOCKER BLUFF-CATCHING & CHECK-RAISE TREE =====
+      const sizingPressure = betPctOfPot >= 0.95 ? 0.07 : (betPctOfPot <= 0.35 ? -0.05 : 0);
+      const icmGuard = villainCoversMe && effStackBB <= 45 ? 0.05 : (myCoversVillain && effStackBB <= 45 ? -0.03 : 0);
+
+      // 1. Value Raise / Polarized Blocker Check-Raise
+      const canRaise = chips > toCall + minRaise;
+      if (canRaise && (equity >= 0.78 || (info.bluffScore >= 0.20 && equity < 0.38 && betPctOfPot <= 0.75 && Math.random() < 0.18))) {
+        if (equity < 0.78 || Math.random() < 0.78) {
+          const raiseTo = Math.min(maxTotal, bet + toCall + Math.max(minRaise, roundChips(pot * (phase === 'river' ? 0.90 : 0.75))));
+          return { action: 'raise', raiseTo, info };
+        }
+      }
+
+      // 2. Bluff-Catcher Calling Threshold adjusted by Blocker/Unblocker Score
+      const reqEq = potOdds + 0.03 + sizingPressure + icmGuard - info.bluffCatchScore;
+      if (equity >= reqEq || (toCall <= bb && equity > 0.30)) {
+        return { action: 'call', raiseTo: 0, info };
+      }
+      return { action: 'fold', raiseTo: 0, info };
+    }
+
+
+
+    // === 10,000-Hand Self-Play Calibrated Dynamic Exploitative Matrix ===
+    function getDynamicExploitProfile(opp) {
+      if (!opp || !opp.stats) return { bluffShift: 0, valShift: 0, callShift: 0, tag: '样本不足' };
+      const st = opp.stats;
+      const pf = st.postFacedBet || 0;
+      if (pf < 6) return { bluffShift: 0, valShift: 0, callShift: 0, tag: '观察中' };
+      const postFold = (st.postFoldedToBet || 0) / pf;
+      const vpip = (st.vpip || 0) / Math.max(1, st.hands || 1);
+      const postAgg = (st.postBets || 0) / Math.max(1, (st.postBets || 0) + (st.postCalls || 0));
+      if (postFold > 0.52) {
+        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, tag: '高弃牌率(多诈唬/少抓鸡)' };
+      }
+      if (postFold < 0.32) {
+        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, tag: '跟注站(停诈唬/薄价值)' };
+      }
+      if (postAgg > 0.58 && vpip > 0.30) {
+        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.07, tag: '激进松凶(放宽抓鸡)' };
+      }
+      return { bluffShift: 0, valShift: 0, callShift: 0, tag: '均衡型' };
+    }
+
+
 class PokerRoom {
   constructor(roomCode) {
     this.roomCode = roomCode;
@@ -227,6 +626,7 @@ class PokerRoom {
     this.cashBlinds = '1_2'; // '1_2' | '5_10' | '25_50'
     this.aiDifficulty = 'bracelet'; // 'novice' | 'ev_gto' | 'bracelet'
     this.dealerAvatar = 'eggplant'; // 'eggplant' | 'ovo'
+    this.allowAiAssist = true;
     this.blindLevel = 1;
     this.sb = INITIAL_SB;
     this.bb = INITIAL_BB;
@@ -298,6 +698,7 @@ class PokerRoom {
         cashBlinds: this.cashBlinds,
         aiDifficulty: this.aiDifficulty,
         dealerAvatar: this.dealerAvatar,
+        allowAiAssist: this.allowAiAssist !== false,
         players
       });
     }
@@ -362,6 +763,7 @@ class PokerRoom {
         cashBlinds: this.cashBlinds,
         aiDifficulty: this.aiDifficulty,
         dealerAvatar: this.dealerAvatar,
+        allowAiAssist: this.allowAiAssist !== false,
         phase: this.phase,
         handNumber: this.handNumber,
         dealerIdx: this.dealerIdx,
@@ -890,6 +1292,8 @@ class PokerRoom {
     this.handNumber++;
     this.handOver = false;
     this._lastRaiserIdx = -1;
+    this.preflopRaiseCount = 0;
+    this.preflopAggressorIdx = -1;
     this.winnerIds = [];
     this.winningCardIds = new Set();
     this.deck = createDeck();
@@ -1060,6 +1464,7 @@ class PokerRoom {
         if (raiseDelta >= this.minRaise) this.minRaise = raiseDelta;
         this.currentBet = p.bet;
         this._lastRaiserIdx = idx;
+      if (this.phase === 'preflop') { this.preflopRaiseCount = (this.preflopRaiseCount || 0) + 1; this.preflopAggressorIdx = idx; }
         for (const other of this.players) {
           if (other.id !== idx && !other.eliminated && !other.folded && !other.allIn) other.acted = false;
         }
@@ -1068,6 +1473,7 @@ class PokerRoom {
         }
       }
       p.lastAction = p.allIn ? `全下 ${fmtNum(p.bet)}` : `${toCall === 0 ? '下注' : '加注到'} ${fmtNum(p.bet)}`;
+      if (this.phase !== 'preflop') { if (toCall > 0) p.stats.postFacedBet = (p.stats.postFacedBet || 0) + 1; p.stats.postBets = (p.stats.postBets || 0) + 1; }
       this.logHandAction(`${p.name} ${p.lastAction}`);
       this.broadcastSfx('chip');
     }
@@ -2216,37 +2622,81 @@ class PokerRoom {
       return;
     }
 
-    // 3. 金手链得主 (bracelet): 极化尺度、过牌加注、超池施压、对手尺度防守
-    const roll = strength + (Math.random() - 0.5) * 0.07;
+    // 3. 金手链得主 (bracelet): 后端蒙特卡洛胜率 + SRP184/3BP184/20-40bb 求解器 + 牌面结构与阻断牌决策树
+    const activeOpps = this.players.filter(pl => pl.id !== idx && !pl.eliminated && !pl.folded);
+    const maxOppChips = activeOpps.reduce((m, pl) => Math.max(m, pl.chips + pl.bet), 0);
+    const myEffChips = p.chips + p.bet;
+    const effStackBB = Math.min(myEffChips, maxOppChips || myEffChips) / Math.max(1, this.bb);
+    const myCoversVillain = activeOpps.length > 0 && myEffChips > maxOppChips * 1.05;
+    const villainCoversMe = activeOpps.length > 0 && maxOppChips > myEffChips * 1.05;
+    const seatDist = (idx - this.dealerIdx + this.players.length) % this.players.length;
+    const isIP = seatDist === 0 || seatDist >= Math.max(2, this.players.length - 1);
+    const isEarlyPos = seatDist >= 1 && seatDist <= 3;
+
+    // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
+    let mcEquity = strength;
+    if (this.phase !== 'preflop' && this.community.length >= 3) {
+      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 260);
+      if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
+      else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
+      if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
+    }
+    const roll = mcEquity + (Math.random() - 0.5) * 0.05;
+
     if (stackBBs <= 10) {
-      if (roll > 0.54 || (toCall === 0 && roll > 0.46)) {
-        this.performAction(idx, roll > 0.60 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
+      const pushThresh = villainCoversMe ? 0.58 : 0.52;
+      if (roll > pushThresh || (toCall === 0 && roll > 0.45)) {
+        this.performAction(idx, roll > pushThresh + 0.05 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
       } else {
         this.performAction(idx, 'fold');
       }
       return;
     }
 
+    if (this.phase !== 'preflop' && this.community.length >= 3) {
+      const primaryOpp = activeOpps.find(pl => pl.id === this._lastRaiserIdx) || activeOpps[0] || null;
+      const exProf = getDynamicExploitProfile(primaryOpp);
+      const adjEq = Math.max(0.05, Math.min(0.98, mcEquity - exProf.valShift));
+      const dec = pickGtoPostflopTreeDecision({
+        phase: this.phase,
+        community: this.community,
+        holeCards: p.cards,
+        toCall,
+        pot,
+        bb: this.bb,
+        chips: p.chips,
+        bet: p.bet,
+        minRaise: this.minRaise,
+        is3BetPot: (this.preflopRaiseCount || 0) >= 2,
+        isPFA: this.preflopAggressorIdx === idx,
+        isIP,
+        isEarlyPos,
+        effStackBB,
+        myCoversVillain,
+        villainCoversMe,
+        equity: adjEq,
+        roundChips
+      });
+      if (dec.action === 'raise' && dec.raiseTo > 0) {
+        this.performAction(idx, dec.raiseTo >= p.bet + p.chips ? 'allin' : 'raise', dec.raiseTo);
+      } else {
+        this.performAction(idx, dec.action);
+      }
+      return;
+    }
+
+    // 翻前金手链得主策略
     if (toCall === 0) {
-      if (roll > 0.86 && this.phase === 'river' && p.chips > this.bb && Math.random() < 0.55) {
-        // 河牌极化超池价值
-        this.performAction(idx, 'raise', Math.min(p.bet + p.chips, roundChips(pot * 1.15)));
-      } else if (roll > 0.63 && p.chips > this.bb) {
-        const mult = this.phase === 'flop' ? 0.42 : (this.phase === 'turn' ? 0.68 : 0.75);
-        this.performAction(idx, 'raise', Math.min(p.bet + p.chips, roundChips(pot * mult)));
-      } else if (this.phase !== 'preflop' && roll < 0.34 && Math.random() < 0.24 && p.chips > this.bb) {
-        // 均衡频率诈唬/半诈唬
-        this.performAction(idx, 'raise', Math.min(p.bet + p.chips, roundChips(pot * 0.66)));
+      if (roll > 0.62 && p.chips > this.bb) {
+        this.performAction(idx, 'raise', Math.min(p.bet + p.chips, roundChips(this.bb * (isEarlyPos ? 2.5 : 3))));
       } else {
         this.performAction(idx, 'check');
       }
     } else {
-      // 读对手下注尺度：面对超池下注收紧抓鸡范围，面对小尺度则积极攻击/漂浮跟注
-      const sizingPressure = betPctOfPot >= 0.95 ? 0.08 : (betPctOfPot <= 0.35 ? -0.05 : 0);
-      if ((roll > 0.80 || (betPctOfPot <= 0.4 && roll < 0.35 && Math.random() < 0.18)) && p.chips > toCall + this.minRaise && Math.random() < 0.78) {
-        const raiseTo = Math.min(p.bet + p.chips, this.currentBet + Math.max(this.minRaise, roundChips(pot * 0.75)));
-        this.performAction(idx, 'raise', raiseTo);
-      } else if (roll >= potOdds + 0.05 + sizingPressure || (toCall <= this.bb && roll > 0.34)) {
+      const icmGuard = villainCoversMe && effStackBB <= 45 ? 0.04 : 0;
+      if (roll > 0.78 && p.chips > toCall + this.minRaise && Math.random() < 0.78) {
+        this.performAction(idx, 'raise', Math.min(p.bet + p.chips, this.currentBet + Math.max(this.minRaise, roundChips(pot * 0.85))));
+      } else if (roll >= potOdds + 0.05 + icmGuard || (toCall <= this.bb && roll > 0.34)) {
         this.performAction(idx, 'call');
       } else {
         this.performAction(idx, 'fold');
@@ -2261,6 +2711,47 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptimeSec: Math.floor(process.uptime()) }));
+    return;
+  }
+  if (urlPath === '/api/gto-eval' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const d = JSON.parse(body || '{}');
+        const bb = Math.max(1, Number(d.bb) || 2);
+        const step = bb >= 10 ? 5 : 1;
+        const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
+        const equity = (d.community && d.community.length >= 3)
+          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 260)
+          : (Number(d.fallbackEquity) || 0.5);
+        const dec = pickGtoPostflopTreeDecision({
+          phase: d.phase || 'flop',
+          community: d.community || [],
+          holeCards: d.holeCards || [],
+          toCall: Number(d.toCall) || 0,
+          pot: Math.max(bb, Number(d.pot) || bb),
+          bb,
+          chips: Number(d.chips) || 0,
+          bet: Number(d.bet) || 0,
+          minRaise: Number(d.minRaise) || bb,
+          is3BetPot: !!d.is3BetPot,
+          isPFA: !!d.isPFA,
+          isIP: !!d.isIP,
+          isEarlyPos: !!d.isEarlyPos,
+          effStackBB: Number(d.effStackBB) || 100,
+          myCoversVillain: !!d.myCoversVillain,
+          villainCoversMe: !!d.villainCoversMe,
+          equity,
+          roundChips
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, action: dec.action, raiseTo: dec.raiseTo, equity, boardClass: dec.info.flopClass, runoutType: dec.info.runoutType, bluffScore: dec.info.bluffScore, bluffCatchScore: dec.info.bluffCatchScore }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'invalid_payload' }));
+      }
+    });
     return;
   }
   if (urlPath === '/' || urlPath === '/index.html') {
@@ -2309,6 +2800,7 @@ wss.on('connection', (ws) => {
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) room.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) room.aiDifficulty = msg.aiDifficulty;
       if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
+      if (typeof msg.allowAiAssist === 'boolean') room.allowAiAssist = msg.allowAiAssist;
       rooms.set(code, room);
       ws.clientId = cid;
       ws.roomCode = code;

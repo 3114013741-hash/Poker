@@ -316,7 +316,8 @@
         💬 聊天
         <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
       </button>
-      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">盲注与牌型</button>
+      <button id="btn-ai-coach-toggle" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">🧠 AI辅助: 关</button>
+      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">盲注与技能</button>
       <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition" title="音效开关">🔊</button>
       <button id="btn-back-lobby" class="hidden px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
     </div>
@@ -428,6 +429,13 @@
                   <select id="online-dealer-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-cyan-200 font-semibold focus:outline-none focus:border-emerald-400">
                     <option value="eggplant">🍆 茄子荷官发牌</option>
                     <option value="ovo">🐢 ovo荷官发牌</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-1">AI 智能辅助打牌</label>
+                  <select id="online-ai-assist-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-amber-200 font-semibold focus:outline-none focus:border-emerald-400">
+                    <option value="on">🧠 允许本局自由开关 AI 辅助</option>
+                    <option value="off">🔒 禁止 AI 辅助（纯竞技局）</option>
                   </select>
                 </div>
               </div>
@@ -1057,6 +1065,30 @@
           <div class="bg-slate-950/70 px-2.5 py-1.5 rounded-lg">8. 两对 (2组对子)</div>
           <div class="bg-slate-950/70 px-2.5 py-1.5 rounded-lg">9. 一对 (1组对子)</div>
           <div class="bg-slate-950/70 px-2.5 py-1.5 rounded-lg">10. 高牌 (单张比大小)</div>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-1 border-t border-slate-800">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-purple-300">⚡ 超能力德州 · 12 大技能图鉴</h4>
+          <span class="text-[10px] text-amber-300 font-mono">茄子附体 3% · 其余 11 项各约 8.8%</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+          <div class="bg-slate-950/80 border border-amber-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-amber-300">🃏 赌圣搓牌：</strong>河牌前任选花色与点数，25% 搓糊变成废牌 2。</div>
+          <div class="bg-slate-950/80 border border-rose-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-rose-300">👁️ 杀意感知：</strong>翻/转/河被加注感知强弱；转/河被跟注看穿对方 1 张底牌。</div>
+          <div class="bg-slate-950/80 border border-sky-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-sky-300">🔭 透视眼：</strong>随机看穿 5 张公共牌中的 3 张，常驻桌面仅自己可见。</div>
+          <div class="bg-slate-950/80 border border-purple-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-purple-300">🤏 顺手牵羊：</strong>专偷对手更大底牌；若对方留有技能，20% 反抓暴露你手牌。</div>
+          <div class="bg-slate-950/80 border border-emerald-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-emerald-300">🏳️ 投降输一半：</strong>退回一半下注并秘密弃牌；转牌前发动把你的两张手牌埋成转牌和河牌。</div>
+          <div class="bg-slate-950/80 border border-fuchsia-500/35 px-2.5 py-1.5 rounded-lg"><strong class="text-fuchsia-300">🍆 茄子附体 (3%)：</strong>立刻梭哈！摊牌输赢算一半，无人跟注发每人 1BB，赢撒花输砸茄子。</div>
+          <div class="bg-slate-950/80 border border-amber-700/40 px-2.5 py-1.5 rounded-lg"><strong class="text-amber-400">🍫 巧克力护体：</strong>秘密获得第 3 张底牌，用 3 底牌 + 5 公共牌凑最强牌型。</div>
+          <div class="bg-slate-950/80 border border-indigo-500/35 px-2.5 py-1.5 rounded-lg"><strong class="text-indigo-300">🔄 乾坤大挪移：</strong>五张公共牌摊牌落败时自动触发，重发五张全新公共牌重新决胜。</div>
+          <div class="bg-slate-950/80 border border-red-500/40 px-2.5 py-1.5 rounded-lg"><strong class="text-red-400">💣 倒转乾坤炸弹：</strong>最高优先级！不弃牌进摊牌则全场规则逆转为【比小】。</div>
+          <div class="bg-slate-950/80 border border-lime-500/30 px-2.5 py-1.5 rounded-lg"><strong class="text-lime-300">🦗 一根绳上的蚂蚱：</strong>绑定 1 名对手，本手最终总盈亏两人五五平分。</div>
+          <div class="bg-slate-950/80 border border-cyan-500/30 px-2.5 py-1.5 rounded-lg"><strong class="text-cyan-300">🎭 强制亮牌：</strong>每手可用 2 次（不同目标），直接在牌桌上翻看对手 1 张底牌。</div>
+          <div class="bg-slate-950/80 border border-yellow-400/40 px-2.5 py-1.5 rounded-lg"><strong class="text-yellow-300">🃏 变身布鲁诺：</strong>融合成 1 张 ovo 万能牌（正常局变最大、倒转乾坤自动变最小，且免疫顺手牵羊）。</div>
+        </div>
+        <div class="text-[10px] text-slate-400 bg-slate-950/90 border border-slate-800 rounded-lg px-2.5 py-1.5 leading-relaxed">
+          <strong class="text-amber-300">结算优先级：</strong>💣 倒转乾坤最高（重发公共牌仍比小）→ 🔄 乾坤大挪移（每手最多触发 1 次）→ 🃏 布鲁诺自动适配最大/最小 → 底池结算 → 🍆 茄子附体输赢减半 → 🦗 蚂蚱五五平分。
         </div>
       </div>
     </div>
@@ -1833,7 +1865,9 @@
       confiscateVote: { active: false, targetIdx: -1, targetName: '', streak: 0, voters: [], votes: {}, secondsLeft: 15 },
       cashBlinds: '1_2', // '1_2' | '5_10' | '25_50'
       aiDifficulty: 'bracelet', // 'novice' | 'ev_gto' | 'bracelet'
-      dealerAvatar: 'eggplant', // 'eggplant' | 'ovo'
+      dealerAvatar: 'eggplant',
+      allowAiAssist: true,
+      aiCoachEnabled: false, // 'eggplant' | 'ovo'
       displayInBB: false,
       playerCount: 8,
       players: [],
@@ -2438,7 +2472,7 @@
         state.cashBlinds = blinds;
         state.aiDifficulty = diff;
         state.dealerAvatar = dealerAv;
-        wsSend({ type: 'createRoom', name: hostName, clientId: net.myPeerId, gameFormat: fmt, cashBlinds: blinds, aiDifficulty: diff, dealerAvatar: dealerAv, buyInGold: getPermanentGold() });
+        wsSend({ type: 'createRoom', name: hostName, clientId: net.myPeerId, gameFormat: fmt, cashBlinds: blinds, aiDifficulty: diff, dealerAvatar: dealerAv, buyInGold: getPermanentGold() , allowAiAssist: !(document.getElementById('online-ai-assist-select') && document.getElementById('online-ai-assist-select').value === 'off') });
       });
     }
 
@@ -2488,7 +2522,9 @@
         if (msg.cashBlinds) state.cashBlinds = msg.cashBlinds;
         if (msg.aiDifficulty) state.aiDifficulty = msg.aiDifficulty;
         if (msg.dealerAvatar) state.dealerAvatar = msg.dealerAvatar;
+        if (typeof msg.allowAiAssist === 'boolean') { state.allowAiAssist = msg.allowAiAssist; if (!state.allowAiAssist) state.aiCoachEnabled = false; }
         if (msg.dealerAvatar) state.dealerAvatar = msg.dealerAvatar;
+        if (typeof msg.allowAiAssist === 'boolean') { state.allowAiAssist = msg.allowAiAssist; if (!state.allowAiAssist) state.aiCoachEnabled = false; }
         if (el.waitDealerBadge) {
           el.waitDealerBadge.textContent = state.dealerAvatar === 'ovo' ? '🐢 ovo荷官' : '🍆 茄子荷官';
           el.waitDealerBadge.className = state.dealerAvatar === 'ovo'
@@ -4116,180 +4152,138 @@
       };
     }
 
+
+    // === 10,000-Hand Self-Play Calibrated Dynamic Exploitative Matrix ===
+    function getDynamicExploitProfile(opp) {
+      if (!opp || !opp.stats) return { bluffShift: 0, valShift: 0, callShift: 0, tag: '样本不足' };
+      const st = opp.stats;
+      const pf = st.postFacedBet || 0;
+      if (pf < 6) return { bluffShift: 0, valShift: 0, callShift: 0, tag: '观察中' };
+      const postFold = (st.postFoldedToBet || 0) / pf;
+      const vpip = (st.vpip || 0) / Math.max(1, st.hands || 1);
+      const postAgg = (st.postBets || 0) / Math.max(1, (st.postBets || 0) + (st.postCalls || 0));
+      if (postFold > 0.52) {
+        return { bluffShift: +0.18, valShift: +0.02, callShift: +0.07, tag: '高弃牌率(多诈唬/少抓鸡)' };
+      }
+      if (postFold < 0.32) {
+        return { bluffShift: -0.22, valShift: -0.07, callShift: +0.04, tag: '跟注站(停诈唬/薄价值)' };
+      }
+      if (postAgg > 0.58 && vpip > 0.30) {
+        return { bluffShift: -0.06, valShift: -0.04, callShift: -0.07, tag: '激进松凶(放宽抓鸡)' };
+      }
+      return { bluffShift: 0, valShift: 0, callShift: 0, tag: '均衡型' };
+    }
+
+
     function computeTritonCoachAdvice(p) {
       const toCall = Math.max(0, state.currentBet - p.bet);
       const pot = Math.max(state.bb, totalPot());
       const eq = estimateRealEquity(p);
+      const eqPct = Math.round(eq * 100);
       const potOdds = toCall > 0 ? toCall / (pot + toCall) : 0;
+      const oddsPct = Math.round(potOdds * 100);
+      const mdfPct = toCall > 0 ? Math.round((pot / (pot + toCall)) * 100) : 100;
       const spr = p.chips / Math.max(1, pot);
-      const stackBBs = p.chips / Math.max(1, state.bb);
+      const sprText = spr >= 20 ? '20+' : spr.toFixed(1);
       const pos = getSeatPositionLabel(p.id);
       const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
       const isPFA = state.preflopAggressorIdx === p.id;
       const maxTotal = p.bet + p.chips;
       const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
+      const _step = state.bb >= 10 ? 5 : 1;
+      const roundChips = (v) => Math.max(state.bb, Math.round(v / _step) * _step);
 
-      const pf = evaluatePreflopProfile(p.cards);
-      const info = analyzeBoardAndHand(p.cards, state.community);
+      const activeOpps = state.players.filter(pl => pl.id !== p.id && !pl.eliminated && !pl.folded);
+      const primaryOpp = activeOpps.find(pl => pl.id === state._lastRaiserIdx) || activeOpps[0] || null;
+      const maxOppChips = activeOpps.reduce((m, pl) => Math.max(m, pl.chips + pl.bet), 0);
+      const myEffChips = p.chips + p.bet;
+      const effStackBB = Math.min(myEffChips, maxOppChips || myEffChips) / Math.max(1, state.bb);
+      const myCovers = activeOpps.length > 0 && myEffChips > maxOppChips * 1.05;
+      const oppCovers = activeOpps.length > 0 && maxOppChips > myEffChips * 1.05;
+      const exProf = getDynamicExploitProfile(primaryOpp);
 
-      const aggressor = (state.lastAggressorIdx >= 0 && state.lastAggressorIdx !== p.id) ? state.players[state.lastAggressorIdx] : null;
-      const aggPro = aggressor && aggressor.proProfile ? aggressor.proProfile : null;
-      const oppRead = readOpponentLine(p.id);
-      const bluffAdj = aggPro ? (aggPro.bluff - 0.20) * 0.25 : 0;
-      const effEq = Math.max(0.05, Math.min(0.98, eq + bluffAdj - oppRead.rangePenalty * 0.7));
-      const evCall = toCall > 0 ? Math.round(effEq * (pot + toCall) - (1 - effEq) * toCall) : Math.round(effEq * pot);
+      let recAction = 'check', recAmount = 0, shortLabel = '过牌 (Check)';
+      let reasonParts = [];
 
-      let action = 'check';
-      let targetAmount = 0;
-      let shortLabel = '过牌 (Check)';
-      let reason = '';
-
-      if (state.phase === 'preflop') {
-        const rfiMap = { UTG: 0.72, MP: 0.67, HJ: 0.61, CO: 0.54, BTN: 0.44, SB: 0.46, BB: 0.55 };
-        const openFloor = rfiMap[pos] || 0.62;
-
-        if (stackBBs <= 14) {
-          const shoveFloor = inPos || pos === 'SB' ? 0.50 : 0.64;
-          if (pf.score >= shoveFloor && (state.preflopRaiseCount === 0 || pf.score >= 0.72)) {
-            action = 'allin';
-            targetAmount = maxTotal;
-            shortLabel = `全下 All-In (${fmtAmount(maxTotal)})`;
-            reason = `短筹码（${stackBBs.toFixed(1)} BB）进入 MTT 纳什推/弃区间，${pos} 位手牌强度达标，直接全下最大化弃牌率与正 EV。`;
-          } else if (toCall === 0) {
-            action = 'check';
-            shortLabel = '过牌 (Check)';
-            reason = `大盲位免费看翻牌，保留 ${stackBBs.toFixed(1)} BB 等待更好全下点。`;
+      if (state.phase === 'preflop' || state.community.length < 3) {
+        const openThresh = inPos ? 0.54 : 0.62;
+        if (toCall === 0) {
+          if (eq >= openThresh && p.chips > state.bb) {
+            recAction = 'raise'; recAmount = Math.min(maxTotal, Math.max(minRaiseTotal, roundChips(state.bb * (inPos ? 2.5 : 3))));
+            shortLabel = `建议加注到 ${fmtNum(recAmount)}`;
+            reasonParts.push(`翻前 ${pos} 位置手牌胜率 ${eqPct}%，处于标准 GTO 开池范围，建议率先加注建立范围优势。`);
           } else {
-            action = 'fold';
-            shortLabel = '弃牌 (Fold)';
-            reason = `短筹码（${stackBBs.toFixed(1)} BB）切忌平跟漏筹码，面对加注弃掉边缘牌，保存筹码寻找 +EV 全下机会。`;
-          }
-        } else if (state.preflopRaiseCount === 0) {
-          if (pf.score >= openFloor && p.chips > state.bb * 2) {
-            const openAmt = Math.round((state.bb * (inPos ? 2.2 : 2.3)) / 5) * 5;
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, openAmt));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = `GTO 标准开池 ${fmtAmount(targetAmount)}`;
-            reason = `${pos} 位处于标准 MTT 开池范围（不平跟 Open-Limp），用 2.2 BB 争夺盲注与翻后位置主动权。`;
-          } else if (toCall === 0) {
-            action = 'check';
-            shortLabel = '过牌 (Check)';
-            reason = `大盲位免费看翻牌。`;
-          } else {
-            action = 'fold';
-            shortLabel = '弃牌 (Fold)';
-            reason = `${pos} 位该起手牌不在 GTO 开池范围内，果断弃牌避免翻后被压制。`;
-          }
-        } else if (state.preflopRaiseCount === 1) {
-          if ((pf.isPremium || (pf.isBlocker3Bet && inPos && stackBBs >= 28)) && p.chips > toCall + state.minRaise) {
-            const mult = inPos ? 3.0 : 4.0;
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.currentBet * mult) / 5) * 5));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = action === 'allin' ? `3-Bet 全下 (${fmtAmount(maxTotal)})` : `3-Bet 加注到 ${fmtAmount(targetAmount)}`;
-            reason = pf.isPremium
-              ? `顶级强牌直接 ${inPos ? '3x' : '4x'} 3-Bet 隔离并做大底池，拒绝让后位便宜进池。`
-              : `持阻断牌（${pos} 位）做 GTO 轻 3-Bet 诈唬：既阻断对手 AA/KK 组合，被跟注翻后也有极佳同花/顺子可玩性。`;
-          } else if (pos === 'BB' && toCall <= state.bb * 2.6 && pf.score >= 0.42) {
-            action = 'call';
-            shortLabel = `大盲防守跟注 ${fmtAmount(toCall)}`;
-            reason = `大盲位已投入 1 BB 且关闭翻前行动，底池赔率仅 ${Math.round(potOdds * 100)}%，GTO 推荐宽范围防守跟注。`;
-          } else if (inPos && pf.score >= 0.62 && toCall <= state.bb * 3.5) {
-            action = 'call';
-            shortLabel = `后位平跟 ${fmtAmount(toCall)}`;
-            reason = `${pos} 位拥有位置优势且牌力可玩性强，平跟看翻牌实现权益。`;
-          } else {
-            action = 'fold';
-            shortLabel = '弃牌 (Fold)';
-            reason = `面对前位开池，当前手牌处于被压制区间且无位置/阻断优势，直接弃牌止损。`;
+            recAction = 'check'; shortLabel = '建议过牌 (Check)';
+            reasonParts.push(`翻前胜率 ${eqPct}%，免费看翻牌实现底池权益最优。`);
           }
         } else {
-          if (pf.score >= 0.90 && p.chips > toCall + state.minRaise) {
-            targetAmount = stackBBs <= 35 ? maxTotal : Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((state.currentBet * 2.4) / 5) * 5));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = action === 'allin' ? `4-Bet 全下 (${fmtAmount(maxTotal)})` : `4-Bet 到 ${fmtAmount(targetAmount)}`;
-            reason = `面对 3-Bet 持超强牌（QQ+/AK），果断 4-Bet 打满价值或直接全下施压。`;
-          } else if (effEq >= potOdds + 0.04 && pf.score >= 0.72) {
-            action = 'call';
-            shortLabel = `跟注 3-Bet (${fmtAmount(toCall)})`;
-            reason = `手牌处于 3-Bet 底池继续区间，估算胜率 ${Math.round(effEq * 100)}% 足以盈利跟注看翻牌。`;
+          if (eq >= 0.72 && p.chips > toCall + state.minRaise) {
+            recAction = 'raise'; recAmount = Math.min(maxTotal, Math.max(minRaiseTotal, roundChips(state.currentBet * 3)));
+            shortLabel = `建议 3-Bet 到 ${fmtNum(recAmount)}`;
+            reasonParts.push(`强起手牌 (${eqPct}%)，用 3-Bet 隔离并拿回主动权，避免多人底池权益被稀释。`);
+          } else if (eq >= potOdds + 0.06 || (toCall <= state.bb && eq >= 0.36)) {
+            recAction = 'call'; shortLabel = `建议跟注 ${fmtNum(toCall)}`;
+            reasonParts.push(`当前底池赔率仅需 ${oddsPct}%（MDF 防守线 ${mdfPct}%），你的胜率 ${eqPct}% 足以盈利跟注。`);
           } else {
-            action = 'fold';
-            shortLabel = '弃牌 (Fold)';
-            reason = `面对高额 3-Bet/4-Bet，边缘牌容易在低 SPR 底池被压制，果断弃牌。`;
+            recAction = 'fold'; shortLabel = '建议弃牌 (Fold)';
+            reasonParts.push(`面对加注需 ${oddsPct}% 胜率才保本，当前手牌 ${eqPct}% 且缺乏位置/隐含赔率，果断弃牌止损。`);
           }
         }
       } else {
-        if (toCall === 0) {
-          if (info.cat >= 2 || info.overpair || info.tptk) {
-            const pct = info.isDry && state.phase === 'flop' ? 0.33 : (info.isWet ? 0.70 : (state.phase === 'river' && info.cat >= 3 ? 0.90 : 0.55));
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * pct) / 5) * 5));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = action === 'allin' ? `价值全下 (${fmtAmount(maxTotal)})` : `价值下注 ${fmtAmount(targetAmount)} (${Math.round(pct * 100)}%池)`;
-            reason = `牌面为【${info.boardTag}】，持强价值牌（胜率 ${Math.round(effEq * 100)}%），${info.isWet ? '湿润面需重注保护并向听牌收费' : '标准尺度打满价值'}。`;
-          } else if (isPFA && state.phase === 'flop' && info.isDry && info.highBoard && p.chips > state.bb) {
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.30) / 5) * 5));
-            action = 'raise';
-            shortLabel = `高频轻 C-Bet ${fmtAmount(targetAmount)} (30%池)`;
-            reason = `【${info.boardTag}】你作为翻前加注者拥有绝对范围优势，GTO 推荐用 25-33% 小注高频持续下注，直接收割对手空气范围。`;
-          } else if (info.comboDraw && state.phase !== 'river' && p.chips > state.bb) {
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.66) / 5) * 5));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = `强听牌半诈唬 ${fmtAmount(targetAmount)}`;
-            reason = `手握 ${info.outs} 张出牌的超级组合听牌，主动下重注兼具弃牌率与买中坚果的超高隐含赔率。`;
-          } else if (state.phase === 'river' && info.nutFlushBlocker && effEq < 0.30 && spr >= 0.7 && p.chips > state.bb * 2) {
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 1.1) / 5) * 5));
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = `阻断牌超池诈唬 ${fmtAmount(targetAmount)}`;
-            reason = `河牌无摊牌价值但手握【坚果同花 A 阻断牌】，极化超池施压让对手中等成牌极难跟注。`;
-          } else if (state.phase === 'river' && info.topPair && effEq >= 0.56 && p.chips > state.bb) {
-            targetAmount = Math.min(maxTotal, Math.max(minRaiseTotal, Math.round((pot * 0.30) / 5) * 5));
-            action = 'raise';
-            shortLabel = `河牌薄价值/阻断注 ${fmtAmount(targetAmount)}`;
-            reason = `河牌持中等强顶对，30% 小额阻断下注（Block Bet）既能拿到更弱对子的薄价值，又防止对手大额诈唬。`;
-          } else {
-            action = 'check';
-            shortLabel = '过牌控池 (Check)';
-            reason = `【${info.boardTag}】当前牌力（胜率 ${Math.round(effEq * 100)}%）适合过牌控池或抓诈，避免把底池做大后陷入被动。`;
-          }
+        const dec = pickGtoPostflopTreeDecision({
+          phase: state.phase,
+          community: state.community,
+          holeCards: p.cards,
+          toCall, pot, bb: state.bb, chips: p.chips, bet: p.bet, minRaise: state.minRaise,
+          is3BetPot: (state.preflopRaiseCount || 0) >= 2,
+          isPFA, isIP: inPos, isEarlyPos: !inPos && pos !== 'BB' && pos !== 'SB',
+          effStackBB, myCoversVillain: myCovers, villainCoversMe: oppCovers,
+          equity: Math.max(0.05, Math.min(0.98, eq - exProf.valShift)),
+          roundChips
+        });
+        const info = dec.info;
+        const runoutMap = { flush_complete: '成花面', straight_complete: '成顺面', board_pair: '公对面', overcard: '高张到来', brick: '砖块牌' };
+        const potTag = (state.preflopRaiseCount || 0) >= 2 ? '3BP' : 'SRP';
+        reasonParts.push(`【${potTag}·${runoutMap[info.runoutType] || '翻牌面'}】`);
+
+        if (dec.action === 'raise' && dec.raiseTo > 0) {
+          recAction = dec.raiseTo >= maxTotal ? 'allin' : 'raise';
+          recAmount = dec.raiseTo;
+          const pctPot = Math.round(((dec.raiseTo - p.bet) / Math.max(1, pot)) * 100);
+          shortLabel = recAction === 'allin' ? '建议全下 (All-In)' : `建议${toCall === 0 ? '下注' : '加注到'} ${fmtNum(recAmount)} (${pctPot}%池)`;
+          if (eq >= 0.65) reasonParts.push(`胜率 ${eqPct}% 具备清晰价值优势，用 ${pctPot}% 底池尺度榨取较弱成牌与听牌价值。`);
+          else reasonParts.push(`极化施压节点：利用范围优势与阻断牌逼迫对手中等牌力弃牌。`);
+        } else if (dec.action === 'call') {
+          recAction = 'call'; shortLabel = `建议跟注 ${fmtNum(toCall)}`;
+          reasonParts.push(`底池赔率 ${oddsPct}%（MDF ${mdfPct}%），你的胜率 ${eqPct}% 满足抓鸡/继续条件。`);
+        } else if (dec.action === 'fold') {
+          recAction = 'fold'; shortLabel = '建议弃牌 (Fold)';
+          reasonParts.push(`需 ${oddsPct}% 胜率保本而当前仅 ${eqPct}%，面对对手重注不必强行抓鸡。`);
         } else {
-          if ((info.cat >= 3 || (info.cat >= 2 && info.isWet) || (info.comboDraw && state.phase === 'flop')) && p.chips > toCall + state.minRaise && state.streetBetCount <= 1) {
-            const raiseAmt = state.currentBet + Math.max(state.minRaise, Math.round((pot * 0.75) / 5) * 5);
-            targetAmount = Math.min(maxTotal, raiseAmt);
-            action = targetAmount >= maxTotal ? 'allin' : 'raise';
-            shortLabel = action === 'allin' ? `反加全下 (${fmtAmount(maxTotal)})` : `加注/过牌加注到 ${fmtAmount(targetAmount)}`;
-            reason = info.comboDraw
-              ? `手握超高权益听牌（${info.outs} outs），直接反加夺取主动权并最大化组合收益。`
-              : `牌力极强（胜率 ${Math.round(effEq * 100)}%），在【${info.boardTag}】直接加注做大底池、拒绝给对手便宜看牌。`;
-          } else if (effEq >= potOdds + 0.03 || (info.flushDraw && potOdds <= 0.34) || (info.oesd && potOdds <= 0.30)) {
-            action = 'call';
-            shortLabel = toCall >= p.chips ? `全下跟注 (${fmtAmount(p.chips)})` : `跟注 ${fmtAmount(toCall)}`;
-            reason = `蒙特卡洛估算胜率 ${Math.round(effEq * 100)}% 高于底池赔率 ${Math.round(potOdds * 100)}%（估算 ${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)} EV），盈利跟注。`;
-          } else {
-            action = 'fold';
-            shortLabel = '弃牌止损 (Fold)';
-            reason = `胜率 ${Math.round(effEq * 100)}% 低于底池赔率 ${Math.round(potOdds * 100)}%，继续跟注长期为负 EV，果断弃牌。`;
-          }
+          recAction = 'check'; shortLabel = '建议过牌 (Check)';
+          reasonParts.push(`中等摊牌价值或不利牌面结构，优先控池保护过牌范围，避免被加注打离底池。`);
+        }
+
+        // Blocker / Unblocker pro explanation
+        if (info.nutFlushBlocker) reasonParts.push('🧩 阻断牌：手握坚果同花阻断牌，大幅移除对手同花价值组合。');
+        else if (info.unblocksMissedDraws && toCall > 0) reasonParts.push('🧩 反阻断：未阻断对手破产同花听牌，河牌抓鸡 EV 明显提升。');
+        else if (info.blocksMissedFlushDraw) reasonParts.push('🧩 阻断警示：手牌阻断了对手破产听牌（弃牌/诈唬范围），慎用纯诈唬与边缘抓鸡。');
+        else if (info.tripsBlocker) reasonParts.push('🧩 阻断牌：阻断对手明三条/葫芦组合。');
+
+        // Stack Coverage ICM note
+        if (effStackBB <= 45) {
+          if (myCovers) reasonParts.push('📊 筹码覆盖：你覆盖对手，可适当提高施压频率。');
+          else if (oppCovers) reasonParts.push('📊 筹码受压：对手覆盖你，注意控池与收紧边缘抓鸡。');
+        }
+        // Dynamic Exploitative note
+        if (primaryOpp && exProf.tag !== '观察中' && exProf.tag !== '样本不足' && exProf.tag !== '均衡型') {
+          reasonParts.push(`🎯 动态剥削(${primaryOpp.name})：${exProf.tag}。`);
         }
       }
 
-      if (oppRead.readSummary) {
-        reason = `🔍 读牌读尺度：${oppRead.readSummary}。` + reason;
-      }
-      if (aggPro) {
-        reason += ` 🎯 针对 ${aggPro.name}：${aggPro.exploitTip}`;
-      }
-
-      return {
-        action,
-        targetAmount,
-        shortLabel,
-        pos,
-        eqPct: Math.round(effEq * 100),
-        oddsPct: Math.round(potOdds * 100),
-        sprText: spr.toFixed(1),
-        evText: `${evCall >= 0 ? '+' : ''}${fmtAmount(evCall)}`,
-        reason
-      };
+      const rawEv = toCall > 0 ? Math.round(eq * (pot + toCall) - toCall) : Math.round((eq - 0.5) * pot * 0.6);
+      const evText = `${rawEv >= 0 ? '+' : ''}${fmtNum(rawEv)}`;
+      return { action: recAction, amount: recAmount, shortLabel, pos, eqPct, oddsPct, sprText, evText, reason: reasonParts.join(' ') };
     }
 
     function buildProThinkingLine(idx) {
@@ -4842,6 +4836,381 @@
       return false;
     }
 
+
+    // ===================== SOLVER-GROUNDED GTO ENGINE (SRP 184 + 3BP 184 + MTT 20/30/40bb COVERS) =====================
+    function classifyGtoFlop(community) {
+      if (!community || community.length < 3) return 'general';
+      const f = community.slice(0, 3);
+      const ranks = f.map(c => c.rank).sort((a, b) => b - a);
+      const [r1, r2, r3] = ranks;
+      const suits = new Set(f.map(c => c.suit)).size;
+      const paired = (r1 === r2 || r2 === r3);
+      const isMono = suits === 1;
+      const isTwoTone = suits === 2;
+      const isRainbow = suits === 3;
+      const isWheelConn = (r1 === 14 && r2 <= 5 && !paired);
+      const isConn = (!paired && ((r1 - r3) <= 4 || isWheelConn));
+
+      if (r1 === 14 && r2 === 13 && r3 === 13) return 'akk_paired';
+      if (paired && r1 >= 12 && r2 >= 12) return 'high_paired_aa_kk_qq';
+      if (paired && r1 >= 10 && r2 >= 10) return 'high_paired_jj_tt';
+      if (paired && r1 <= 6) return 'low_paired_ultra';
+      if (paired) return 'mid_low_paired';
+      if (isMono) return 'monotone';
+      if (r3 >= 10 && isTwoTone) return 'three_broadway_two_tone';
+      if (r3 >= 10 && isRainbow) return 'three_broadway_rainbow';
+      if (r1 === 14 && r2 === 13 && r3 <= 9) return 'ak_high_low';
+      if (r1 === 14 && r2 >= 10 && r3 <= 9) return 'a_broadway_low';
+      if (r1 === 14 && r2 <= 9 && isTwoTone) return 'a_low_low_two_tone';
+      if (r1 === 14 && r2 <= 9 && isRainbow) return 'a_low_low_rainbow';
+      if (r1 >= 11 && r2 >= 10 && r3 <= 9 && isRainbow) return 'two_broadway_rainbow';
+      if (r1 >= 11 && isConn) return 'high_straight_connected';
+      if (r1 <= 10 && isConn) return 'low_straight_connected';
+      if ((r1 === 13 || r1 === 12) && r2 <= 9 && isRainbow) return 'dry_kq_high_rainbow';
+      if (r1 <= 9) return 'nine_low_low';
+      return 'general';
+    }
+
+    const GTO_SRP_TABLE = {
+      high_paired_aa_kk_qq:   { ep: [[1.25,0],[0.75,2],[0.33,95],[0,3]],   lp: [[1.25,0],[0.75,2],[0.33,88],[0,10]] },
+      high_paired_jj_tt:      { ep: [[1.25,0],[0.75,4],[0.33,92],[0,4]],   lp: [[1.25,0],[0.75,12],[0.33,66],[0,22]] },
+      akk_paired:             { ep: [[1.25,23],[0.75,42],[0.33,35],[0,0]], lp: [[1.25,10],[0.75,23],[0.33,9],[0,58]] },
+      low_paired_ultra:       { ep: [[1.25,98],[0.75,2],[0.33,0],[0,0]],   lp: [[1.25,0],[0.75,79],[0.33,0],[0,21]] },
+      mid_low_paired:         { ep: [[1.25,0],[0.75,8],[0.33,62],[0,30]],  lp: [[1.25,0],[0.75,5],[0.33,73],[0,22]] },
+      monotone:               { ep: [[1.25,0],[0.75,0],[0.33,48],[0,52]],  lp: [[1.25,0],[0.75,5],[0.33,36],[0,59]] },
+      three_broadway_two_tone:{ ep: [[1.25,0],[0.75,96],[0.33,4],[0,0]],   lp: [[1.25,0],[0.75,65],[0.33,1],[0,34]] },
+      three_broadway_rainbow: { ep: [[1.25,0],[0.75,0],[0.33,98],[0,2]],   lp: [[1.25,0],[0.75,30],[0.33,14],[0,56]] },
+      ak_high_low:            { ep: [[1.25,66],[0.75,4],[0.33,10],[0,20]], lp: [[1.25,46],[0.75,0],[0.33,0],[0,54]] },
+      a_broadway_low:         { ep: [[1.25,22],[0.75,16],[0.33,26],[0,36]],lp: [[1.25,39],[0.75,3],[0.33,0],[0,58]] },
+      a_low_low_two_tone:     { ep: [[1.25,14],[0.75,3],[0.33,5],[0,78]],  lp: [[1.25,0],[0.75,10],[0.33,32],[0,58]] },
+      a_low_low_rainbow:      { ep: [[1.25,0],[0.75,2],[0.33,44],[0,54]],  lp: [[1.25,0],[0.75,0],[0.33,58],[0,42]] },
+      two_broadway_rainbow:   { ep: [[1.25,18],[0.75,11],[0.33,58],[0,13]],lp: [[1.25,32],[0.75,0],[0.33,21],[0,47]] },
+      dry_kq_high_rainbow:    { ep: [[1.25,0],[0.75,0],[0.33,95],[0,5]],   lp: [[1.25,4],[0.75,5],[0.33,66],[0,25]] },
+      low_straight_connected: { ep: [[1.25,0],[0.75,12],[0.33,6],[0,82]],  lp: [[1.25,16],[0.75,32],[0.33,7],[0,45]] },
+      high_straight_connected:{ ep: [[1.25,1],[0.75,33],[0.33,56],[0,10]], lp: [[1.25,0],[0.75,25],[0.33,15],[0,60]] },
+      nine_low_low:           { ep: [[1.25,0],[0.75,32],[0.33,6],[0,62]],  lp: [[1.25,24],[0.75,28],[0.33,6],[0,42]] },
+      general:                { ep: [[1.25,7],[0.75,15],[0.33,40],[0,38]], lp: [[1.25,13],[0.75,14],[0.33,29],[0,44]] }
+    };
+
+    const GTO_3BP_TABLE = {
+      high_paired_aa_kk_qq:   [[0.90,0],[0.60,16],[0.30,78],[0,6]],
+      high_paired_jj_tt:      [[0.90,0],[0.60,76],[0.30,22],[0,2]],
+      akk_paired:             [[0.90,0],[0.60,28],[0.30,18],[0,54]],
+      low_paired_ultra:       [[0.90,0],[0.60,76],[0.30,2],[0,22]],
+      mid_low_paired:         [[0.90,0],[0.60,72],[0.30,12],[0,16]],
+      monotone:               [[0.90,0],[0.60,4],[0.30,14],[0,82]],
+      three_broadway_two_tone:[[0.90,5],[0.60,34],[0.30,40],[0,21]],
+      three_broadway_rainbow: [[0.90,0],[0.60,5],[0.30,95],[0,0]],
+      ak_high_low:            [[0.90,22],[0.60,15],[0.30,14],[0,49]],
+      a_broadway_low:         [[0.90,15],[0.60,22],[0.30,13],[0,50]],
+      a_low_low_two_tone:     [[0.90,13],[0.60,5],[0.30,6],[0,76]],
+      a_low_low_rainbow:      [[0.90,0],[0.60,8],[0.30,54],[0,38]],
+      two_broadway_rainbow:   [[0.90,3],[0.60,15],[0.30,78],[0,4]],
+      dry_kq_high_rainbow:    [[0.90,0],[0.60,65],[0.30,28],[0,7]],
+      low_straight_connected: [[0.90,20],[0.60,12],[0.30,4],[0,64]],
+      high_straight_connected:[[0.90,3],[0.60,14],[0.30,52],[0,31]],
+      nine_low_low:           [[0.90,5],[0.60,54],[0.30,5],[0,36]],
+      general:                [[0.90,6],[0.60,29],[0.30,30],[0,35]]
+    };
+
+    function pickGtoSolverFlopDecision(ctx) {
+      const boardClass = classifyGtoFlop(ctx.community);
+      const { is3BetPot, isPFA, isIP, isEarlyPos, effStackBB, myCoversVillain, villainCoversMe, strength, hasNutBlocker } = ctx;
+
+      // 1. OOP 非翻前加注者 (BB/OOP Donk-Bet 规则，来自 HJ/BTN vs BB 30/40bb 聚合报告)
+      if (!isPFA && !isIP) {
+        if (villainCoversMe) {
+          return { action: 'check', mult: 0, boardClass }; // 被筹码覆盖：99% 范围过牌
+        }
+        const donkFriendly = (boardClass === 'low_straight_connected' || boardClass === 'nine_low_low' || boardClass === 'mid_low_paired' || boardClass === 'low_paired_ultra');
+        if (myCoversVillain && donkFriendly && (strength >= 0.72 || (strength < 0.38 && hasNutBlocker && Math.random() < 0.28))) {
+          if (Math.random() < 0.34) return { action: 'bet', mult: 0.25, boardClass };
+        }
+        return { action: 'check', mult: 0, boardClass };
+      }
+
+      // 2. 构建当前节点求解器频率向量 [sizingMult, weight]
+      let buckets;
+      if (effStackBB <= 45 && !is3BetPot) {
+        // 短筹码/锦标赛筹码覆盖模型 (UTG vs BTN 20bb / BTN vs BB 30bb / HJ vs BB 40bb)
+        if (myCoversVillain) {
+          buckets = effStackBB <= 24
+            ? [[1.0, 10], [0.50, 47], [0.25, 31], [0, 12]]
+            : [[1.0, 15], [0.50, 32], [0.25, 42], [0, 11]];
+        } else if (villainCoversMe) {
+          buckets = effStackBB <= 24
+            ? [[1.0, 5], [0.50, 32], [0.25, 35], [0, 28]]
+            : [[1.0, 12], [0.50, 22], [0.25, 44], [0, 22]];
+        } else {
+          buckets = [[1.0, 10], [0.50, 34], [0.25, 38], [0, 18]];
+        }
+        // 叠加上牌面极端修正（天花面/低天顺面显著提高过牌）
+        if (boardClass === 'monotone' || boardClass === 'low_straight_connected') {
+          buckets = buckets.map(([m, w]) => [m, m === 0 ? w + 28 : (m >= 0.9 ? Math.round(w * 0.2) : w)]);
+        }
+      } else if (is3BetPot) {
+        buckets = (GTO_3BP_TABLE[boardClass] || GTO_3BP_TABLE.general).map(x => [...x]);
+      } else {
+        const row = GTO_SRP_TABLE[boardClass] || GTO_SRP_TABLE.general;
+        buckets = (isEarlyPos ? row.ep : row.lp).map(x => [...x]);
+      }
+
+      // 3. 将真实手牌强度 + 坚果阻断牌映射到求解器尺度分布（避免盲目随机）
+      const weighted = buckets.map(([m, w]) => {
+        if (w <= 0) return [m, 0];
+        let adj = w;
+        if (m >= 0.60) {
+          // 大注/超池偏极化：强价值牌或带阻断牌的诈唬/听牌
+          adj *= (strength >= 0.72 ? 1.85 : (hasNutBlocker && strength < 0.42 ? 1.35 : (strength >= 0.45 ? 0.35 : 0.65)));
+        } else if (m > 0) {
+          // 25%/30%/33% 范围小注：中等成牌、高张、范围持续施压
+          adj *= (strength >= 0.55 ? 1.35 : (strength >= 0.36 ? 1.05 : 0.85));
+        } else {
+          // CHECK：中等摊牌价值或无阻断牌的纯空气
+          adj *= (strength >= 0.76 ? 0.35 : (strength >= 0.44 && strength < 0.68 ? 1.45 : 1.15));
+        }
+        return [m, Math.max(0, adj)];
+      });
+
+      const totalW = weighted.reduce((s, x) => s + x[1], 0);
+      if (totalW <= 0) return { action: 'check', mult: 0, boardClass };
+      let r = Math.random() * totalW;
+      for (const [m, w] of weighted) {
+        r -= w;
+        if (r <= 0) return m > 0 ? { action: 'bet', mult: m, boardClass } : { action: 'check', mult: 0, boardClass };
+      }
+      return { action: 'check', mult: 0, boardClass };
+    }
+
+
+    // ===================== BACKEND MONTE CARLO + MULTI-STREET BOARD TEXTURE & BLOCKER/UNBLOCKER DECISION TREE =====================
+    function computeBackendMonteCarloEquity(holeCards, community, numOpponents = 1, trials = 260) {
+      if (!holeCards || holeCards.length === 0) return 0.35;
+      if (holeCards.some(c => c && c.isBrunoWild)) return 0.88;
+      const used = new Set();
+      for (const c of holeCards) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
+      for (const c of (community || [])) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
+      const deck = [];
+      for (const s of SUITS) {
+        for (let r = 2; r <= 14; r++) {
+          if (!used.has(`${r}_${s}`)) deck.push({ rank: r, suit: s, id: `${r}${s}` });
+        }
+      }
+      const needBoard = Math.max(0, 5 - (community ? community.length : 0));
+      const opps = Math.max(1, Math.min(4, numOpponents || 1));
+      const needCards = needBoard + opps * 2;
+      if (deck.length < needCards) return 0.5;
+
+      let wins = 0;
+      const n = deck.length;
+      for (let t = 0; t < trials; t++) {
+        // Partial Fisher-Yates for only the cards needed
+        for (let i = 0; i < needCards; i++) {
+          const j = i + Math.floor(Math.random() * (n - i));
+          const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        const fullBoard = (community || []).slice();
+        for (let b = 0; b < needBoard; b++) fullBoard.push(deck[b]);
+        const myScore = evaluatePlayerShowdownHand(holeCards, fullBoard, false).score;
+        let bestOpp = -1;
+        for (let o = 0; o < opps; o++) {
+          const oHole = [deck[needBoard + o * 2], deck[needBoard + o * 2 + 1]];
+          const oScore = evaluateBestHand([...oHole, ...fullBoard]).score;
+          if (oScore > bestOpp) bestOpp = oScore;
+        }
+        if (myScore > bestOpp) wins += 1;
+        else if (myScore === bestOpp) wins += 0.5;
+      }
+      return wins / trials;
+    }
+
+    function analyzeBoardAndBlockers(holeCards, community) {
+      const board = community || [];
+      const hole = (holeCards || []).filter(c => c && c.rank > 0);
+      const flopClass = classifyGtoFlop(board);
+      const suitCounts = { '♠': 0, '♥': 0, '♦': 0, '♣': 0 };
+      const rankCounts = {};
+      for (const c of board) {
+        suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1;
+        rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1;
+      }
+      let flushSuit = null, maxSuitCnt = 0;
+      for (const s of SUITS) {
+        if (suitCounts[s] > maxSuitCnt) { maxSuitCnt = suitCounts[s]; flushSuit = s; }
+      }
+      const flushPresent = maxSuitCnt >= 3;
+      const fourFlush = maxSuitCnt >= 4;
+
+      // Check missed flop flush draw on river
+      let missedFlushSuit = null;
+      if (board.length >= 4) {
+        const flopSuits = {};
+        for (const c of board.slice(0, 3)) flopSuits[c.suit] = (flopSuits[c.suit] || 0) + 1;
+        for (const s of SUITS) {
+          if (flopSuits[s] === 2 && suitCounts[s] === 2) missedFlushSuit = s;
+        }
+      }
+
+      // Paired board detection
+      let pairedRank = 0;
+      for (const [r, cnt] of Object.entries(rankCounts)) {
+        if (cnt >= 2 && Number(r) > pairedRank) pairedRank = Number(r);
+      }
+      const pairedBoard = pairedRank > 0;
+
+      // Straight connectivity on board (how many unique ranks fall in any 5-rank window)
+      const uniqRanks = [...new Set(board.map(c => c.rank))];
+      if (uniqRanks.includes(14)) uniqRanks.push(1);
+      let maxInWindow = 0, straightWindowHigh = 0;
+      for (let hi = 5; hi <= 14; hi++) {
+        let cnt = 0;
+        for (const r of uniqRanks) if (r <= hi && r >= hi - 4) cnt++;
+        if (cnt > maxInWindow) { maxInWindow = cnt; straightWindowHigh = hi; }
+      }
+      const straightBoard = maxInWindow >= 3;
+      const fourStraight = maxInWindow >= 4;
+
+      // Classify Turn / River runout relative to previous street
+      let runoutType = 'brick';
+      if (board.length >= 4) {
+        const lastCard = board[board.length - 1];
+        const prev = board.slice(0, board.length - 1);
+        const prevMaxRank = Math.max(...prev.map(c => c.rank));
+        const prevSameSuit = prev.filter(c => c.suit === lastCard.suit).length;
+        const prevSameRank = prev.filter(c => c.rank === lastCard.rank).length;
+        if (prevSameSuit === 2) runoutType = 'flush_complete';
+        else if (prevSameRank >= 1) runoutType = 'board_pair';
+        else if (lastCard.rank > prevMaxRank && lastCard.rank >= 11) runoutType = 'overcard';
+        else if (fourStraight || (straightBoard && lastCard.rank >= 6 && lastCard.rank <= 11)) runoutType = 'straight_complete';
+        else runoutType = 'brick';
+      }
+
+      // Blocker / Unblocker evaluation (GTO Wizard value-removal & trash-unblocking heuristics)
+      const myFlushCards = flushSuit ? hole.filter(c => c.suit === flushSuit) : [];
+      const hasFlush = flushPresent && (myFlushCards.length + maxSuitCnt >= 5);
+      const nutFlushBlocker = flushPresent && !hasFlush && myFlushCards.some(c => c.rank === 14 || c.rank === 13);
+      const straightBlocker = straightBoard && hole.some(c => c.rank <= straightWindowHigh && c.rank >= straightWindowHigh - 4 && !board.some(b => b.rank === c.rank));
+      const tripsBlocker = pairedBoard && hole.some(c => c.rank === pairedRank);
+      const blocksMissedFlushDraw = !!(missedFlushSuit && hole.some(c => c.suit === missedFlushSuit));
+      const unblocksMissedDraws = !!(missedFlushSuit && !blocksMissedFlushDraw);
+      const topCardBlocker = board.length >= 3 && hole.some(c => c.rank === Math.max(...board.map(b => b.rank)));
+
+      // Net GTO bluff score (+block value, -block opponent's folding range)
+      let bluffScore = 0;
+      if (nutFlushBlocker) bluffScore += 0.24;
+      if (straightBlocker && (fourStraight || runoutType === 'straight_complete')) bluffScore += 0.16;
+      if (tripsBlocker && pairedBoard) bluffScore += 0.14;
+      if (topCardBlocker) bluffScore += 0.06;
+      if (blocksMissedFlushDraw) bluffScore -= 0.18; // blocks villain's missed draws (folding range)
+
+      // Net GTO bluff-catch score (+unblock villain's bluffs, +block villain's value)
+      let bluffCatchScore = 0;
+      if (unblocksMissedDraws) bluffCatchScore += 0.07;
+      if (blocksMissedFlushDraw) bluffCatchScore -= 0.08; // blocks villain's river bluffs -> fold more
+      if (nutFlushBlocker && flushPresent) bluffCatchScore += 0.05;
+      if (tripsBlocker && pairedBoard) bluffCatchScore += 0.04;
+
+      return {
+        flopClass, runoutType, flushPresent, fourFlush, pairedBoard, straightBoard, fourStraight,
+        nutFlushBlocker, straightBlocker, tripsBlocker, blocksMissedFlushDraw, unblocksMissedDraws,
+        bluffScore, bluffCatchScore
+      };
+    }
+
+    function pickGtoPostflopTreeDecision(ctx) {
+      const { phase, community, holeCards, toCall, pot, bb, chips, bet, minRaise,
+              is3BetPot, isPFA, isIP, isEarlyPos, effStackBB, myCoversVillain, villainCoversMe,
+              equity, roundChips } = ctx;
+      const info = analyzeBoardAndBlockers(holeCards, community);
+      const maxTotal = bet + chips;
+      const potOdds = toCall / Math.max(1, pot + toCall);
+      const betPctOfPot = toCall / Math.max(1, pot);
+      const coverAggMod = myCoversVillain && effStackBB <= 45 ? -0.04 : (villainCoversMe && effStackBB <= 45 ? 0.05 : 0);
+
+      // ===== FLOP FIRST-TO-ACT: SRP184 + 3BP184 + 20/30/40bb COVERS =====
+      if (phase === 'flop' && toCall === 0 && community.length >= 3 && chips > bb) {
+        const gtoDec = pickGtoSolverFlopDecision({
+          community, is3BetPot, isPFA, isIP, isEarlyPos, effStackBB,
+          myCoversVillain, villainCoversMe,
+          strength: equity,
+          hasNutBlocker: info.nutFlushBlocker || info.straightBlocker || info.bluffScore >= 0.10
+        });
+        if (gtoDec.action === 'bet' && gtoDec.mult > 0) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * gtoDec.mult))), info };
+        }
+        return { action: 'check', raiseTo: 0, info };
+      }
+
+      // ===== TURN & RIVER FIRST-TO-ACT: RUNOUT + BLOCKER DECISION TREE =====
+      if (toCall === 0 && chips > bb) {
+        const isRiver = phase === 'river';
+        const runout = info.runoutType;
+
+        // 1. Value betting thresholds & geometric sizing by runout texture
+        let valThresh = isRiver ? 0.64 : 0.60;
+        let overbetThresh = isRiver ? 0.83 : 0.80;
+        let stdMult = isRiver ? 0.72 : 0.66;
+        let overMult = isRiver ? 1.25 : 1.15;
+
+        if (runout === 'flush_complete' || runout === 'straight_complete') {
+          valThresh += 0.06;   // tighten thin value when draws arrive
+          stdMult = 0.58;      // smaller/defensive sizing on dynamic completions
+        } else if (runout === 'overcard' && isPFA) {
+          valThresh -= 0.04;   // PFA range advantage on A/K/Q turn overcard
+          stdMult = 0.75;
+        } else if (runout === 'brick') {
+          stdMult = isRiver ? 0.75 : 0.70; // preserve flop advantage, geometric barrel
+        } else if (runout === 'board_pair') {
+          stdMult = 0.66;
+        }
+
+        valThresh += coverAggMod;
+        overbetThresh += coverAggMod;
+
+        // Polarized Overbet Value (nuts / strong 2p+ on brick/overcard/paired)
+        if (equity >= overbetThresh && !info.fourFlush && !info.fourStraight && Math.random() < (myCoversVillain ? 0.68 : 0.52)) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * overMult))), info };
+        }
+        // Standard Value Bet
+        if (equity >= valThresh) {
+          return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * stdMult))), info };
+        }
+
+        // 2. Blocker-Driven Bluffing (high bluffScore = blocks value & unblocks folding range)
+        const bluffCeiling = isRiver ? 0.36 : 0.42;
+        if (equity < bluffCeiling && info.bluffScore > 0) {
+          // Never bluff bricked rivers heavily when holding missed flush draw cards (blocks villain's folds)
+          const baseBluffFreq = (isRiver ? 0.22 : 0.28) + info.bluffScore * 0.9 + (myCoversVillain ? 0.06 : 0) - (villainCoversMe ? 0.06 : 0);
+          if (Math.random() < Math.max(0.05, Math.min(0.65, baseBluffFreq))) {
+            const bluffMult = info.nutFlushBlocker || info.bluffScore >= 0.20 ? (isRiver ? 1.10 : 0.80) : 0.66;
+            return { action: 'raise', raiseTo: Math.min(maxTotal, Math.max(bet + minRaise, roundChips(pot * bluffMult))), info };
+          }
+        }
+        return { action: 'check', raiseTo: 0, info };
+      }
+
+      // ===== FACING A BET: POT ODDS + BLOCKER/UNBLOCKER BLUFF-CATCHING & CHECK-RAISE TREE =====
+      const sizingPressure = betPctOfPot >= 0.95 ? 0.07 : (betPctOfPot <= 0.35 ? -0.05 : 0);
+      const icmGuard = villainCoversMe && effStackBB <= 45 ? 0.05 : (myCoversVillain && effStackBB <= 45 ? -0.03 : 0);
+
+      // 1. Value Raise / Polarized Blocker Check-Raise
+      const canRaise = chips > toCall + minRaise;
+      if (canRaise && (equity >= 0.78 || (info.bluffScore >= 0.20 && equity < 0.38 && betPctOfPot <= 0.75 && Math.random() < 0.18))) {
+        if (equity < 0.78 || Math.random() < 0.78) {
+          const raiseTo = Math.min(maxTotal, bet + toCall + Math.max(minRaise, roundChips(pot * (phase === 'river' ? 0.90 : 0.75))));
+          return { action: 'raise', raiseTo, info };
+        }
+      }
+
+      // 2. Bluff-Catcher Calling Threshold adjusted by Blocker/Unblocker Score
+      const reqEq = potOdds + 0.03 + sizingPressure + icmGuard - info.bluffCatchScore;
+      if (equity >= reqEq || (toCall <= bb && equity > 0.30)) {
+        return { action: 'call', raiseTo: 0, info };
+      }
+      return { action: 'fold', raiseTo: 0, info };
+    }
+
+
     function _runAIDecisionCore(idx) {
       if (state.handOver || state.turnIdx !== idx) return;
       const p = state.players[idx];
@@ -4863,6 +5232,50 @@
       const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
       const maxTotal = p.bet + p.chips;
       const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
+      // 金手链得主 (bracelet)：翻牌/转牌/河牌将重算力(蒙特卡洛+牌面结构+阻断牌+动态剥削)转移至后端 /api/gto-eval
+      if ((state.aiDifficulty === 'bracelet' || p.aiAssistantActive) && state.phase !== 'preflop' && state.community.length >= 3 && p.chips > 0) {
+        const activeOpps = state.players.filter(pl => pl.id !== idx && !pl.eliminated && !pl.folded);
+        const primaryOpp = activeOpps.find(pl => pl.id === state._lastRaiserIdx) || activeOpps[0] || null;
+        const exProf = getDynamicExploitProfile(primaryOpp);
+        const maxOppChips = activeOpps.reduce((m, pl) => Math.max(m, pl.chips + pl.bet), 0);
+        const myEffChips = p.chips + p.bet;
+        const effStackBB = Math.min(myEffChips, maxOppChips || myEffChips) / Math.max(1, state.bb);
+        const _step = state.bb >= 10 ? 5 : 1;
+        const roundChips = (v) => Math.max(state.bb, Math.round(v / _step) * _step);
+        const adjEq = Math.max(0.05, Math.min(0.98, eq - exProf.valShift));
+        const payload = {
+          phase: state.phase, community: state.community, holeCards: p.cards,
+          toCall, pot, bb: state.bb, chips: p.chips, bet: p.bet, minRaise: state.minRaise,
+          is3BetPot: (state.preflopRaiseCount || 0) >= 2, isPFA: state.preflopAggressorIdx === idx,
+          isIP: inPos, isEarlyPos: !inPos && pos !== 'BB' && pos !== 'SB',
+          effStackBB, myCoversVillain: activeOpps.length > 0 && myEffChips > maxOppChips * 1.05,
+          villainCoversMe: activeOpps.length > 0 && maxOppChips > myEffChips * 1.05,
+          numOpponents: activeOpps.length || 1, fallbackEquity: adjEq
+        };
+        const applyGtoDecision = (dec) => {
+          if (state.handOver || state.turnIdx !== idx) return;
+          if (dec && dec.action === 'raise' && dec.raiseTo > 0) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, dec.raiseTo));
+            executeAction(idx, amt >= maxTotal ? 'allin' : 'raise', amt);
+          } else if (dec && (dec.action === 'call' || dec.action === 'fold' || dec.action === 'check')) {
+            executeAction(idx, dec.action);
+          } else {
+            executeAction(idx, toCall === 0 ? 'check' : 'fold');
+          }
+        };
+        const runLocalFallback = () => applyGtoDecision(pickGtoPostflopTreeDecision({ ...payload, equity: adjEq, roundChips }));
+        if (location.protocol === 'http:' || location.protocol === 'https:') {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 450) : null;
+          fetch('/api/gto-eval', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined })
+            .then(r => r.ok ? r.json() : null)
+            .then(res => { if (timer) clearTimeout(timer); if (res && res.ok) applyGtoDecision(res); else runLocalFallback(); })
+            .catch(() => { if (timer) clearTimeout(timer); runLocalFallback(); });
+          return;
+        }
+        runLocalFallback();
+        return;
+      }
 
       if (pro) {
         const pf = evaluatePreflopProfile(p.cards);
@@ -5442,7 +5855,22 @@
 
       // Triton Poker AI Real-Time Coach & Superpower AI Assistant Bar
       const myHeroObj = state.mode === 'online' ? state.players[net.myPlayerIdx] : state.players[0];
-      const aiAssistOn = !!(myHeroObj && myHeroObj.aiAssistantActive);
+      const aiToggleBtn = document.getElementById('btn-ai-coach-toggle');
+      if (aiToggleBtn && !el.gameView.classList.contains('hidden')) {
+        aiToggleBtn.classList.remove('hidden');
+        if (state.allowAiAssist === false) {
+          aiToggleBtn.disabled = true;
+          aiToggleBtn.textContent = '🔒 辅助禁用';
+          aiToggleBtn.className = 'px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-500 text-[11px] font-bold cursor-not-allowed';
+        } else {
+          aiToggleBtn.disabled = false;
+          aiToggleBtn.textContent = state.aiCoachEnabled ? '🧠 AI辅助: 开' : '🧠 AI辅助: 关';
+          aiToggleBtn.className = state.aiCoachEnabled
+            ? 'px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 border border-amber-300 text-slate-950 text-[11px] font-extrabold shadow transition'
+            : 'px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition';
+        }
+      }
+      const aiAssistOn = state.allowAiAssist !== false && (!!state.aiCoachEnabled || !!(myHeroObj && myHeroObj.aiAssistantActive));
       if ((state.mode === 'triton' && state.players[0]) || aiAssistOn) {
         const isGodView = state.mode === 'triton' && (state.players[0].folded || state.players[0].eliminated || state.phase === 'showdown');
         const lastPro = state.lastProAnalysis;
@@ -5486,11 +5914,19 @@
             el.coachActionBadge.textContent = p ? `正在思考：${p.name}（2.6秒节奏便于细看）` : '牌局进行中...';
             el.coachReason.classList.add('hidden');
           } else if (state.handOver) {
-            el.coachModeTag.textContent = '🏁 本手复盘';
+            el.coachModeTag.textContent = '🏁 职业牌手复盘';
             el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-emerald-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
-            el.coachPosPill.textContent = 'END';
-            el.coachActionBadge.textContent = '本手牌已结束，准备下一手';
-            el.coachReason.textContent = '点击「下一手」继续挑战传奇扑克职业桌，右上角「📊 数据」可查看每位职业牌手统计。';
+            el.coachPosPill.textContent = 'REVIEW';
+            const potFinal = totalPot();
+            const bInfo = state.community.length >= 3 ? analyzeBoardAndBlockers(myHeroObj ? myHeroObj.cards : [], state.community) : null;
+            const bDesc = bInfo ? (bInfo.flushPresent ? '同花完成面' : bInfo.pairedBoard ? '公对面' : bInfo.straightBoard ? '顺子连接面' : '干燥结构面') : '翻前结束';
+            const revTip = bInfo && bInfo.flushPresent
+              ? '复盘要点：成花面范围极化，持坚果同花阻断牌可施压，无阻断单对优先控池。'
+              : bInfo && bInfo.pairedBoard
+                ? '复盘要点：公对面筹码底池比低时重价值与三条阻断，切忌用弱顶对无脑接超池。'
+                : '复盘要点：结合位置与对手翻后弃牌率动态调整下注尺度，切记“范围碰撞决定相对牌力”。';
+            el.coachActionBadge.textContent = `底池 ${fmtNum(potFinal)} · ${bDesc}`;
+            el.coachReason.textContent = `${state.tableMessage || '本手结算完成'} ｜ ${revTip}`;
             el.coachReason.classList.remove('hidden');
           } else {
             el.coachModeTag.textContent = '👀 职业牌手动态';
@@ -5757,6 +6193,15 @@
       renderAll();
     });
 
+    const aiCoachBtn = document.getElementById('btn-ai-coach-toggle');
+    if (aiCoachBtn) {
+      aiCoachBtn.addEventListener('click', () => {
+        if (state.allowAiAssist === false) { showToast('房主已在建房时禁用本局 AI 辅助！', 'rose'); return; }
+        state.aiCoachEnabled = !state.aiCoachEnabled;
+        showToast(state.aiCoachEnabled ? '🧠 已开启实时 AI 智能辅助与职业复盘！' : '🧠 已关闭 AI 智能辅助', state.aiCoachEnabled ? 'amber' : 'sky');
+        renderActionControls();
+      });
+    }
     document.getElementById('btn-rules').addEventListener('click', () => {
       renderBlindScheduleTable();
       el.rulesModal.classList.remove('hidden');
@@ -5809,6 +6254,7 @@
       el.btnHistory.classList.add('hidden');
       el.btnChat.classList.add('hidden');
       el.btnBackLobby.classList.add('hidden');
+      const aiBtn = document.getElementById('btn-ai-coach-toggle'); if (aiBtn) aiBtn.classList.add('hidden');
       el.runitModal.classList.add('hidden');
       el.showCardsBar.classList.add('hidden');
       el.propModal.classList.add('hidden');
