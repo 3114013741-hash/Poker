@@ -6,6 +6,85 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
+const OWNER_HOST_KEY = (process.env.OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
+const OWNER_RESET_CODE = (process.env.OWNER_RESET_CODE || '').trim();
+const OWNER_LOCK_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
+const OWNER_DEVICE_LOCK_FILE = path.join(OWNER_LOCK_DIR, 'owner_device_lock_v13.json');
+const OWNER_AUDIT_LOG_FILE = path.join(OWNER_LOCK_DIR, 'owner_audit_log_v13.json');
+const OWNER_MASTER_SWITCH_FILE = path.join(OWNER_LOCK_DIR, 'owner_master_switch_v14.json');
+function isEnvMasterSwitchForcedOff() {
+  const v = String(process.env.ONLINE_MASTER_SWITCH || '').trim().toLowerCase();
+  return v === '0' || v === 'false' || v === 'off';
+}
+function loadMasterSwitchState() {
+  if (isEnvMasterSwitchForcedOff()) return false;
+  try {
+    if (fs.existsSync(OWNER_MASTER_SWITCH_FILE)) {
+      const obj = JSON.parse(fs.readFileSync(OWNER_MASTER_SWITCH_FILE, 'utf8'));
+      if (typeof obj.enabled === 'boolean') return obj.enabled;
+    }
+  } catch (_) {}
+  return true;
+}
+function saveMasterSwitchState(enabled) {
+  try {
+    fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    fs.writeFileSync(OWNER_MASTER_SWITCH_FILE, JSON.stringify({ enabled: Boolean(enabled), updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+  } catch (e) { console.error('[V14 MasterSwitch] save error:', e.message); }
+}
+
+
+function sha256Hex(s) {
+  return crypto.createHash('sha256').update(String(s || '')).digest('hex');
+}
+function loadOwnerDeviceLock() {
+  try {
+    if (fs.existsSync(OWNER_DEVICE_LOCK_FILE)) {
+      const obj = JSON.parse(fs.readFileSync(OWNER_DEVICE_LOCK_FILE, 'utf8'));
+      if (obj && obj.tokenHash) return obj;
+    }
+  } catch (_) {}
+  return null;
+}
+function saveOwnerDeviceLock(obj) {
+  try {
+    fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    fs.writeFileSync(OWNER_DEVICE_LOCK_FILE, JSON.stringify(obj, null, 2), 'utf8');
+  } catch (e) { console.error('[V13 DeviceLock] save error:', e.message); }
+}
+function deleteOwnerDeviceLock() {
+  try { if (fs.existsSync(OWNER_DEVICE_LOCK_FILE)) fs.unlinkSync(OWNER_DEVICE_LOCK_FILE); } catch (_) {}
+}
+function appendOwnerAuditLog(entry) {
+  try {
+    fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    let arr = [];
+    if (fs.existsSync(OWNER_AUDIT_LOG_FILE)) {
+      arr = JSON.parse(fs.readFileSync(OWNER_AUDIT_LOG_FILE, 'utf8')) || [];
+    }
+    arr.push({ ts: new Date().toISOString(), ...entry });
+    if (arr.length > 500) arr = arr.slice(-500);
+    fs.writeFileSync(OWNER_AUDIT_LOG_FILE, JSON.stringify(arr, null, 2), 'utf8');
+  } catch (_) {}
+}
+function parseCookieToken(req) {
+  const raw = (req && req.headers && req.headers.cookie) || '';
+  const m = raw.match(/(?:^|;\s*)poker_owner_dev=([a-f0-9]{64})/);
+  return m ? m[1] : '';
+}
+function isAuthorizedOwnerDevice(token) {
+  const lock = loadOwnerDeviceLock();
+  if (!lock || !lock.tokenHash) return false;
+  const t = String(token || '').trim();
+  if (!t || t.length < 32) return false;
+  const h = sha256Hex(t);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(lock.tokenHash, 'hex'));
+  } catch (_) {
+    return false;
+  }
+}
+
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX_PATH = path.join(__dirname, 'index.html');
 
@@ -51,13 +130,13 @@ const PHASE_NAMES = { preflop: '翻牌前 (Pre-Flop)', flop: '翻牌 (Flop)', tu
 const HAND_NAMES = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺', '皇家同花顺'];
 const AI_NAMES = ['AI 凯文', 'AI 索菲亚', 'AI 杰克', 'AI 艾米', 'AI 瑞克', 'AI 露西', 'AI 迈克'];
 const BRACELET_PROS = [
-  { id: 'tom_dwan', name: 'Tom Dwan', tag: '高额直播传奇 · 超池三枪极化压迫', styleMod: { openMod: -0.02, bluffMod: 0.06, callMod: -0.015, valMod: -0.01, guts: 0.50 } },
-  { id: 'tan_xuan', name: '谭轩', tag: '传奇豪客常客 · 精密数学与深筹重炮', styleMod: { openMod: -0.01, bluffMod: 0.035, callMod: 0, valMod: -0.015, guts: 0.42 } },
-  { id: 'tony_lin', name: 'Tony Lin', tag: '亚洲 GPI 榜首 · 高频 3-Bet 凶悍压制', styleMod: { openMod: -0.02, bluffMod: 0.045, callMod: 0.005, valMod: -0.02, guts: 0.45 } },
-  { id: 'wang_ye', name: '王烨', tag: 'KPC 高额常规积分桌狠人 · 强硬抵抗与深池缠斗', styleMod: { openMod: -0.015, bluffMod: 0.03, callMod: -0.035, valMod: 0, guts: 0.48 } },
-  { id: 'elton_tsang', name: 'Elton Tsang', tag: '千万美元豪客冠军 · 冷静读牌与精准设套', styleMod: { openMod: 0.01, bluffMod: -0.01, callMod: -0.02, valMod: 0.01, guts: 0.36 } },
-  { id: 'peter_wang', name: 'Peter Wang', tag: 'HCL 历史最大赢家 · 极松凶多街高压', styleMod: { openMod: -0.035, bluffMod: 0.07, callMod: -0.03, valMod: -0.02, guts: 0.55 } },
-  { id: 'aaron_zang', name: '臧书奴', tag: '传奇百万豪客冠军 · 强硬全下与反偷专家', styleMod: { openMod: -0.01, bluffMod: 0.04, callMod: -0.015, valMod: -0.015, guts: 0.46 } }
+  { id: 'tom_dwan', name: '超池三枪', tag: '超池三枪 · 极化压迫型', styleMod: { openMod: -0.02, bluffMod: 0.06, callMod: -0.015, valMod: -0.01, guts: 0.50 } },
+  { id: 'tan_xuan', name: '精密深炮', tag: '精密深炮 · 数学重炮型', styleMod: { openMod: -0.01, bluffMod: 0.035, callMod: 0, valMod: -0.015, guts: 0.42 } },
+  { id: 'tony_lin', name: '高频3B压', tag: '高频3B压 · 侵略挤压型', styleMod: { openMod: -0.02, bluffMod: 0.045, callMod: 0.005, valMod: -0.02, guts: 0.45 } },
+  { id: 'wang_ye', name: '深池缠斗', tag: '深池缠斗 · 强硬抓鸡型', styleMod: { openMod: -0.015, bluffMod: 0.03, callMod: -0.035, valMod: 0, guts: 0.48 } },
+  { id: 'elton_tsang', name: '冷静设套', tag: '冷静设套 · 读牌陷阱型', styleMod: { openMod: 0.01, bluffMod: -0.01, callMod: -0.02, valMod: 0.01, guts: 0.36 } },
+  { id: 'peter_wang', name: '极松多街', tag: '极松多街 · 松凶高压型', styleMod: { openMod: -0.035, bluffMod: 0.07, callMod: -0.03, valMod: -0.02, guts: 0.55 } },
+  { id: 'aaron_zang', name: '全下反偷', tag: '全下反偷 · 范围反击型', styleMod: { openMod: -0.01, bluffMod: 0.04, callMod: -0.015, valMod: -0.015, guts: 0.46 } }
 ];
 function pickUnusedBraceletPro(usedNamesOrIds) {
   const used = new Set(usedNamesOrIds || []);
@@ -3885,7 +3964,7 @@ class PokerRoom {
     // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
     let mcEquity = strength;
     if (this.phase !== 'preflop' && this.community.length >= 3) {
-      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 900);
+      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 1200);
       if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
       else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
       if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
@@ -3930,11 +4009,40 @@ class PokerRoom {
       };
       p._peakHandEquity = Math.max(p._peakHandEquity || 0, typeof _aiCtx.equity === 'number' ? _aiCtx.equity : 0);
       const _tier = p.aiTier || this.aiDifficulty || 'bracelet';
-      const dec = (_tier === 'novice' || _tier === 'easy')
+      let dec = (_tier === 'novice' || _tier === 'easy')
         ? decideNoviceFishAI(_aiCtx)
         : ((_tier === 'ev_gto' || _tier === 'medium')
           ? decideGtoTextbookWithTiltAI(_aiCtx)
           : decideUnifiedProEV(_aiCtx));
+      // V13.0: 金手链级别 AI 直接接入升级训练后的 24 轮实时 CFR 混合频率求解器与 2GB 自博弈蓝图权重
+      if (_tier === 'bracelet' && typeof solveTurnRiverCfrV8 === 'function') {
+        try {
+          const cfrRes = solveTurnRiverCfrV8(_aiCtx, dec);
+          if (cfrRes && cfrRes.frequencies) {
+            const f = cfrRes.frequencies;
+            const totalW = (toCall > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
+            if (totalW > 0) {
+              let r = (crypto.randomInt(0, 10000) / 10000) * totalW;
+              let picked = dec.action;
+              if (toCall > 0 && r < (f.fold || 0)) picked = 'fold';
+              else if ((r -= (toCall > 0 ? (f.fold || 0) : 0)) < (f.call || 0)) picked = toCall === 0 ? 'check' : 'call';
+              else if ((r -= (f.call || 0)) < (f.raise || 0)) picked = 'raise';
+              else picked = 'allin';
+              const minLegalRaise = this.currentBet + Math.max(this.minRaise, this.bb);
+              const fallbackRaise = Math.min(p.bet + p.chips, Math.max(minLegalRaise, roundChips(this.currentBet + pot * 0.66)));
+              if (picked === 'raise' && p.chips > toCall + this.minRaise * 0.5) {
+                dec = { ...dec, action: 'raise', raiseTo: dec.raiseTo > 0 ? dec.raiseTo : fallbackRaise };
+              } else if (picked === 'allin' && p.chips > 0) {
+                dec = { ...dec, action: 'allin', raiseTo: p.bet + p.chips };
+              } else if (picked === 'fold' && toCall > 0) {
+                dec = { ...dec, action: 'fold', raiseTo: 0 };
+              } else {
+                dec = { ...dec, action: toCall === 0 ? 'check' : 'call', raiseTo: 0 };
+              }
+            }
+          }
+        } catch (_) {}
+      }
       if ((dec.action === 'raise' || dec.action === 'allin') && dec.raiseTo > 0) {
         this.performAction(idx, dec.action === 'allin' || dec.raiseTo >= p.bet + p.chips ? 'allin' : 'raise', dec.raiseTo);
       } else {
@@ -4630,6 +4738,151 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (urlPath === '/api/owner/status' && req.method === 'GET') {
+    const lock = loadOwnerDeviceLock();
+    const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+    const isThisDevice = isAuthorizedOwnerDevice(hdrToken);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      bound: Boolean(lock),
+      isThisDevice,
+      boundAt: lock ? lock.boundAt : null,
+      deviceLabel: lock ? lock.deviceLabel : null,
+      masterSwitchOn: loadMasterSwitchState(),
+      envForcedOff: isEnvMasterSwitchForcedOff(),
+      activeOnlineRooms: rooms.size + bjRooms.size,
+      maxOnlineRooms: 1
+    }));
+    return;
+  }
+  if (urlPath === '/api/owner/master-switch' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '仅限已绑定的开发者专属手机可操作联机总电闸' }));
+          return;
+        }
+        if (isEnvMasterSwitchForcedOff()) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Render 环境变量 ONLINE_MASTER_SWITCH 已强制关闭联机总电闸' }));
+          return;
+        }
+        const nextVal = Boolean(data.enabled);
+        saveMasterSwitchState(nextVal);
+        appendOwnerAuditLog({ event: 'master_switch_toggle', enabled: nextVal });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, masterSwitchOn: nextVal }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+  if (urlPath === '/api/owner/bind' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const key = String(data.key || '').trim();
+        const resetCode = String(data.resetCode || '').trim();
+        if (key !== OWNER_HOST_KEY) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '开发者初始密钥不正确' }));
+          return;
+        }
+        const existing = loadOwnerDeviceLock();
+        const existingToken = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (existing) {
+          if (isAuthorizedOwnerDevice(existingToken)) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, alreadyBoundThisDevice: true, boundAt: existing.boundAt, deviceLabel: existing.deviceLabel }));
+            return;
+          }
+          // Allow reset ONLY if developer explicitly set OWNER_RESET_CODE in Render env vars and supplies it
+          if (!(OWNER_RESET_CODE && resetCode && resetCode === OWNER_RESET_CODE)) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              ok: false,
+              lockedToOtherDevice: true,
+              error: '开发者建房权限已唯一锁定至开发者专属手机，即使输入密码，其他任何设备也无法绑定或创建联机房间！'
+            }));
+            return;
+          }
+        }
+        const deviceToken = crypto.randomBytes(32).toString('hex');
+        const deviceLabel = String(data.deviceLabel || '开发者专属手机').slice(0, 40);
+        const lockObj = {
+          tokenHash: sha256Hex(deviceToken),
+          boundAt: new Date().toISOString(),
+          deviceLabel,
+          uaHash: sha256Hex(req.headers['user-agent'] || '').slice(0, 16)
+        };
+        saveOwnerDeviceLock(lockObj);
+        appendOwnerAuditLog({ event: 'device_bound', deviceLabel });
+        const isHttps = req.headers['x-forwarded-proto'] === 'https';
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Set-Cookie': `poker_owner_dev=${deviceToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000${isHttps ? '; Secure' : ''}`
+        });
+        res.end(JSON.stringify({ ok: true, deviceToken, boundAt: lockObj.boundAt, deviceLabel }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+  if (urlPath === '/api/owner/unbind' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        const resetCode = String(data.resetCode || '').trim();
+        const allowed = isAuthorizedOwnerDevice(tok) || (OWNER_RESET_CODE && resetCode && resetCode === OWNER_RESET_CODE);
+        if (!allowed) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '仅限已绑定的开发者本机可解绑' }));
+          return;
+        }
+        deleteOwnerDeviceLock();
+        appendOwnerAuditLog({ event: 'device_unbound' });
+        res.writeHead(200, {
+          'Content-Type': 'application/json',
+          'Set-Cookie': 'poker_owner_dev=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'
+        });
+        res.end(JSON.stringify({ ok: true }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+  if (urlPath === '/api/owner/verify' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const ok = String(data.key || '').trim() === OWNER_HOST_KEY;
+        res.writeHead(ok ? 200 : 403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(ok ? { ok: true } : { ok: false, error: '房主密钥不正确' }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
   if (urlPath === '/api/auth/register' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 8192) req.destroy(); });
@@ -4880,6 +5133,20 @@ wss.on('connection', (ws) => {
 
     // === V8.5 MULTIPLAYER 3-PLAYER BLACKJACK ROOMS ===
     if (msg.type === 'bj_create') {
+      const devTok = String(msg.ownerDeviceToken || ws._ownerCookieToken || '').trim();
+      if (!isAuthorizedOwnerDevice(devTok)) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'bj_error', reason: '仅限开发者本人已绑定的专属手机可创建 21 点联机房，其他用户请游玩单机 21 点' }));
+        return;
+      }
+      if (!loadMasterSwitchState()) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'bj_error', reason: '联机总电闸当前已关闭，全站仅开放单机 21 点模式' }));
+        return;
+      }
+      if (rooms.size + bjRooms.size >= 1) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'bj_error', reason: '全服同时仅允许存在 1 间联机切磋房，请先结束当前房间后再新建' }));
+        return;
+      }
+      appendOwnerAuditLog({ event: 'create_bj_room' });
       const code = genRoomCode();
       const cid = String(msg.clientId || `bj_${Date.now()}_${crypto.randomInt(100, 999)}`);
       const room = new BlackjackRoomV85(code);
@@ -4938,6 +5205,20 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'createRoom') {
+      const devTok = String(msg.ownerDeviceToken || ws._ownerCookieToken || '').trim();
+      if (!isAuthorizedOwnerDevice(devTok)) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '仅限开发者本人已绑定的专属手机可创建联机房间，其他用户仅可自主游玩单机模式或受邀加入亲友切磋房' }));
+        return;
+      }
+      if (!loadMasterSwitchState()) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '联机总电闸当前已关闭，全站仅开放单机模式' }));
+        return;
+      }
+      if (rooms.size + bjRooms.size >= 1) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '全服同时仅允许存在 1 间联机切磋房，请先结束当前房间后再新建' }));
+        return;
+      }
+      appendOwnerAuditLog({ event: 'create_poker_room', format: msg.gameFormat || 'cash' });
       const cid = String(msg.clientId || `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
       const code = genRoomCode();
       const room = new PokerRoom(code);
