@@ -327,7 +327,7 @@
       box-shadow: inset 0 0 0 4px rgba(127, 29, 29, 0.35), 0 0 18px rgba(217, 170, 78, 0.14) !important;
     }
     .felt-table::before {
-      content: 'GOLDEN CREST ARENA';
+      content: 'MIND SPORTS ARENA';
       position: absolute;
       top: 18%;
       left: 50%;
@@ -397,7 +397,7 @@
     #game-view {
       background:
         radial-gradient(ellipse at 50% 42%, rgba(8, 12, 18, 0.22) 0%, rgba(5, 7, 12, 0.72) 72%, rgba(3, 4, 8, 0.92) 100%),
-        url('/art/bg-vip-hall.webp') center center / cover no-repeat fixed !important;
+        linear-gradient(160deg, #0b111b 0%, #111927 52%, #090e16 100%) !important;
       max-width: 100% !important;
       width: 100% !important;
       position: relative;
@@ -660,6 +660,127 @@
     }
 
   </style>
+
+  <style id="v21-clean-theme">
+    /* === V21.1 Unified Minimalist Slate-Teal Theme (No Rainbow Button Soup, No Casino Backgrounds) === */
+    body {
+      background: linear-gradient(165deg, #0a0f18 0%, #101826 55%, #090d14 100%) !important;
+      color: #e2e8f0;
+    }
+    #lobby-view {
+      background: linear-gradient(165deg, #0a0f18 0%, #101826 55%, #090d14 100%) !important;
+    }
+    /* Clean Mind-Sports Strategy Table (Deep Ocean-Slate instead of bright casino felt) */
+    .felt-table, .poker-felt {
+      background: radial-gradient(ellipse at 50% 42%, #1b3847 0%, #132835 55%, #0c1a24 100%) !important;
+      border: 10px solid #1e293b !important;
+      box-shadow:
+        inset 0 0 0 1.5px rgba(148, 163, 184, 0.28),
+        inset 0 0 55px rgba(0, 0, 0, 0.55),
+        0 20px 55px rgba(0, 0, 0, 0.72) !important;
+    }
+    .felt-inner-ring {
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      box-shadow: none !important;
+    }
+
+    /* Unified Calm Top Header Buttons — ONE cohesive slate style instead of 7 different colors */
+    header button,
+    #btn-v9-home-eggplant, #btn-v9-home-review, #btn-v12-owner-auth, #btn-v9-home-account,
+    #btn-ingame-sicbo, #btn-v18-review, #btn-v19-puzzle, #btn-v19-exploit-toggle,
+    #btn-stats, #btn-history, #btn-chat, #btn-online-resync, #btn-rules, #btn-bgm-switch, #btn-mute {
+      background: rgba(20, 27, 38, 0.92) !important;
+      background-image: none !important;
+      border: 1px solid rgba(148, 163, 184, 0.26) !important;
+      color: #e2e8f0 !important;
+      box-shadow: none !important;
+    }
+    header button:hover,
+    #btn-v9-home-eggplant:hover, #btn-v9-home-review:hover, #btn-v12-owner-auth:hover, #btn-v9-home-account:hover {
+      background: rgba(34, 45, 62, 0.96) !important;
+      border-color: rgba(148, 163, 184, 0.5) !important;
+      color: #ffffff !important;
+    }
+    /* Destructive header button (结束本局) keeps subtle muted rose */
+    #btn-back-lobby {
+      background: rgba(69, 18, 28, 0.85) !important;
+      border: 1px solid rgba(244, 63, 94, 0.4) !important;
+      color: #fecdd3 !important;
+    }
+
+    /* Unified Home Mode Cards — Clean Minimalist Dark Cards (No Casino Art, No Rainbow CTAs) */
+    .v9-mode-card {
+      min-height: 158px !important;
+      background: linear-gradient(155deg, #131c2b 0%, #0e1522 100%) !important;
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+    }
+    @media (min-width: 640px) {
+      .v9-mode-card { min-height: 176px !important; }
+    }
+    .v9-mode-card:hover {
+      border-color: rgba(56, 189, 248, 0.65) !important;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5) !important;
+    }
+    .v9-card-scrim {
+      background: none !important;
+    }
+    .v9-card-badge {
+      background: rgba(30, 41, 59, 0.9) !important;
+      border: 1px solid rgba(148, 163, 184, 0.25) !important;
+      color: #cbd5e1 !important;
+    }
+    .v9-card-cta {
+      background: #1e293b !important;
+      background-image: none !important;
+      border: 1px solid rgba(148, 163, 184, 0.32) !important;
+      color: #f8fafc !important;
+      box-shadow: none !important;
+    }
+    .v9-mode-card:hover .v9-card-cta {
+      background: #0f766e !important;
+      border-color: #14b8a6 !important;
+      color: #ffffff !important;
+    }
+
+    /* Unified Corner Docks inside Game View */
+    .v9-corner-dock {
+      background: rgba(15, 23, 36, 0.9) !important;
+      border: 1px solid rgba(148, 163, 184, 0.28) !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    /* === STANDARDIZED LARGE TOP-RIGHT CLOSE BUTTONS ON EVERY MODAL === */
+    #btn-close-prop, #btn-close-sicbo, #btn-close-bj, #btn-close-account,
+    #btn-close-career, #btn-close-chat, #btn-close-history, #btn-close-stats,
+    #btn-close-rules, #btn-close-wallet, #btn-close-skill,
+    #btn-close-v19-puzzle, #btn-close-v19-replay, #btn-v18-close, #btn-v12-owner-close {
+      min-width: 40px !important;
+      height: 40px !important;
+      padding: 0 12px !important;
+      border-radius: 12px !important;
+      background: #1e293b !important;
+      background-image: none !important;
+      border: 1.5px solid #64748b !important;
+      color: #f8fafc !important;
+      font-size: 15px !important;
+      font-weight: 800 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      flex-shrink: 0 !important;
+      cursor: pointer !important;
+      transition: background 0.15s ease, border-color 0.15s ease !important;
+    }
+    #btn-close-prop:hover, #btn-close-sicbo:hover, #btn-close-bj:hover, #btn-close-account:hover,
+    #btn-close-career:hover, #btn-close-chat:hover, #btn-close-history:hover, #btn-close-stats:hover,
+    #btn-close-rules:hover, #btn-close-wallet:hover, #btn-close-skill:hover,
+    #btn-close-v19-puzzle:hover, #btn-close-v19-replay:hover, #btn-v18-close:hover, #btn-v12-owner-close:hover {
+      background: #be123c !important;
+      border-color: #fb7185 !important;
+      color: #ffffff !important;
+    }
+  </style>
 </head>
 <body class="flex flex-col min-h-screen">
 
@@ -736,7 +857,7 @@
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
+                <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">德州策略训练馆</span>
                 <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V20.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
@@ -768,7 +889,7 @@
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
           <!-- 1. 德州模式 (正常德州常规积分桌) -->
           <button type="button" class="v9-mode-card" data-v9-mode="cash">
-            <img class="v9-card-art" src="/art/card-cash.webp" alt="德州模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-emerald-950/85 text-emerald-200">常规积分桌 · 随时上下桌</span>
             <div class="v9-card-body">
@@ -780,7 +901,7 @@
 
           <!-- 2. 锦标赛模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="tournament">
-            <img class="v9-card-art" src="/art/card-tourney.webp" alt="锦标赛模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-red-950/85 text-amber-200">金麟杯 · 升盲争冠</span>
             <div class="v9-card-body">
@@ -792,7 +913,7 @@
 
           <!-- 3. 传奇职业赛模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="triton">
-            <img class="v9-card-art" src="/art/card-triton.webp" alt="传奇职业赛模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-amber-950/90 text-amber-300">1v7 金手链 AI</span>
             <div class="v9-card-body">
@@ -804,7 +925,7 @@
 
           <!-- 4. 单机模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="solo">
-            <img class="v9-card-art" src="/art/card-solo.webp" alt="单机模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-sky-950/85 text-sky-200">零延迟 · 自由配局</span>
             <div class="v9-card-body">
@@ -816,7 +937,7 @@
 
           <!-- 5. 猜大小模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="sicbo">
-            <img class="v9-card-art" src="/art/card-sicbo.webp" alt="猜大小模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-rose-950/85 text-rose-200">单机极速 · 1赔30围骰</span>
             <div class="v9-card-body">
@@ -828,7 +949,7 @@
 
           <!-- 6. 21点模式 -->
           <button type="button" class="v9-mode-card" data-v9-mode="blackjack">
-            <img class="v9-card-art" src="/art/card-bj.webp" alt="21点模式" loading="eager" />
+            
             <div class="v9-card-scrim"></div>
             <span class="v9-card-badge bg-indigo-950/85 text-amber-200">1v1 单机 · AI记牌</span>
             <div class="v9-card-body">
@@ -1217,9 +1338,11 @@
                 </div>
                 <div>
                   <label class="text-[10px] text-slate-400 block mb-1">发牌荷官形象</label>
-                  <select id="online-dealer-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-cyan-200 font-semibold focus:outline-none focus:border-emerald-400">
+                  <select id="online-dealer-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 font-semibold focus:outline-none focus:border-emerald-400">
                     <option value="eggplant" selected>🍆 茄子荷官发牌</option>
                     <option value="ovo">🐢 ovo荷官发牌</option>
+                    <option value="jerry">🎩 荷官 jerry 发牌</option>
+                    <option value="yuanting">🦜 荷官远听发牌</option>
                   </select>
                 </div>
                 <div>
@@ -1460,7 +1583,7 @@
         <div class="felt-inner-ring"></div>
         <!-- Subtle Pokerist Felt Watermark -->
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-[0.14] select-none">
-          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">GOLDEN CREST VIP</span>
+          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">STRATEGY ARENA</span>
           <span class="text-[10px] sm:text-xs font-bold tracking-[0.34em] text-amber-100/90 mt-0.5">MIND SPORTS ARENA · TEXAS HOLD'EM</span>
         </div>
 
@@ -1910,7 +2033,7 @@
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-600 text-slate-950 flex items-center justify-center font-black text-base shadow-lg border border-amber-200/80">21</div>
           <div>
-            <div class="text-[10px] font-bold tracking-[0.18em] text-amber-300/85 uppercase">GOLDEN CREST VIP · 1v1 BLACKJACK</div>
+            <div class="text-[10px] font-bold tracking-[0.18em] text-amber-300/85 uppercase">STRATEGY ARENA · 1v1 BLACKJACK</div>
             <h3 class="text-base sm:text-xl font-black text-white tracking-tight">金麟 1v1 经典 21 点</h3>
           </div>
         </div>
@@ -3669,7 +3792,7 @@
         const fmt = el.onlineFormatSelect ? el.onlineFormatSelect.value : 'tournament';
         const blinds = el.onlineBlindsSelect ? el.onlineBlindsSelect.value : '1_2';
         const diff = el.onlineDiffSelect ? el.onlineDiffSelect.value : 'bracelet';
-        const dealerAv = el.onlineDealerSelect ? el.onlineDealerSelect.value : 'eggplant';
+        const dealerAv = (el.onlineDealerSelect && el.onlineDealerSelect.value) || window._v21ChosenDealer || 'eggplant';
         state.gameFormat = fmt;
         state.cashBlinds = blinds;
         state.aiDifficulty = diff;
@@ -3726,6 +3849,7 @@
         if (msg.gameFormat) state.gameFormat = msg.gameFormat;
         if (msg.cashBlinds) state.cashBlinds = msg.cashBlinds;
         if (msg.aiDifficulty) state.aiDifficulty = msg.aiDifficulty;
+        if (msg.dealerAvatar) state.dealerAvatar = msg.dealerAvatar;
         if (msg.dealerAvatar) state.dealerAvatar = msg.dealerAvatar;
         if (typeof msg.allowAiAssist === 'boolean') { state.allowAiAssist = msg.allowAiAssist; if (!state.allowAiAssist) state.aiCoachEnabled = false; }
         if (msg.dealerAvatar) state.dealerAvatar = msg.dealerAvatar;
@@ -11310,6 +11434,7 @@
         if (fmtSel) { fmtSel.value = fmt; fmtSel.dispatchEvent(new Event('change')); }
         const blSel = document.getElementById('online-blinds-select');
         if (blSel && blinds) blSel.value = blinds;
+        window._v21ChosenDealer = dealer || 'eggplant';
         const dlSel = document.getElementById('online-dealer-select');
         if (dlSel && dealer) dlSel.value = dealer;
         const aiSel = document.getElementById('online-ai-assist-select');
@@ -13449,6 +13574,29 @@
       } else {
         applyHostUrlVisibility();
       }
+    })();
+  </script>
+
+  <script>
+    (function () {
+      const closeIds = [
+        'btn-close-prop', 'btn-close-sicbo', 'btn-close-bj', 'btn-close-account',
+        'btn-close-career', 'btn-close-chat', 'btn-close-history', 'btn-close-stats',
+        'btn-close-rules', 'btn-close-wallet', 'btn-close-skill',
+        'btn-close-v19-puzzle', 'btn-close-v19-replay', 'btn-v18-close', 'btn-v12-owner-close'
+      ];
+      function normalizeCloseButtons() {
+        closeIds.forEach(id => {
+          const b = document.getElementById(id);
+          if (b) {
+            b.textContent = '✕';
+            b.setAttribute('aria-label', '关闭');
+            b.setAttribute('title', '关闭');
+          }
+        });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', normalizeCloseButtons);
+      else normalizeCloseButtons();
     })();
   </script>
 </body>
