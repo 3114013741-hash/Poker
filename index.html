@@ -1082,7 +1082,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="btn-v9-home-eggplant" type="button" class="px-2.5 py-1.5 rounded-xl bg-purple-900/80 hover:bg-purple-800 border border-purple-400/50 text-purple-100 text-[11px] font-extrabold shadow transition active:scale-95">抽茄子 +100</button>
+            <button id="btn-v9-home-eggplant" type="button" class="px-2.5 py-1.5 rounded-xl bg-purple-900/80 hover:bg-purple-800 border border-purple-400/50 text-purple-100 text-[11px] font-extrabold shadow transition active:scale-95">抽茄子 +1000</button>
             <button id="btn-v9-home-review" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/40 text-amber-200 text-[11px] font-extrabold shadow transition active:scale-95">复盘库</button>
             <button id="btn-v12-owner-auth" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-400/50 text-amber-200 text-[11px] font-extrabold shadow transition active:scale-95">🔑 房主验证</button>
             <button id="btn-v9-home-account" type="button" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 text-[11px] font-black shadow transition active:scale-95">云账户</button>
@@ -1456,7 +1456,7 @@
         <p class="text-xs sm:text-sm text-slate-400">支持锦标赛 & 1/2 · 5/10 · 25/50 正常德州 · 三档人机难度 · 抽茄子永久赚金币</p>
       </div>
 
-      <!-- Permanent Gold Wallet + Lobby Whip Eggplant (+100 Gold per whip) -->
+      <!-- Permanent Gold Wallet + Lobby Whip Eggplant (+1000 Gold per whip) -->
       <div class="relative rounded-2xl bg-gradient-to-r from-purple-950/80 via-slate-950/90 to-amber-950/60 border border-purple-500/40 p-3 sm:p-3.5 flex items-center justify-between gap-3 shadow-lg">
         <div class="min-w-0 space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
@@ -1466,7 +1466,7 @@
             <span class="text-xl sm:text-2xl font-black text-amber-400 font-mono" id="lobby-gold-display">500</span>
             <span class="text-xs text-amber-200/80 font-semibold">金币</span>
           </div>
-          <div id="lobby-eggplant-speech" class="text-[11px] text-purple-200/90 truncate">点右边茄子抽一鞭子，每次永久获得 +100 金币！</div>
+          <div id="lobby-eggplant-speech" class="text-[11px] text-purple-200/90 truncate">点右边茄子抽一鞭子，每次永久获得 +1000 金币！</div>
         </div>
         <button id="btn-lobby-whip-eggplant" type="button"
           class="relative shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-purple-900/80 hover:bg-purple-800/90 border border-purple-400/50 shadow-md transition active:scale-95 cursor-pointer">
@@ -1478,7 +1478,7 @@
           </svg>
           <div class="text-left leading-tight">
             <div class="text-xs font-extrabold text-amber-300">抽茄子</div>
-            <div class="text-[10px] font-bold text-emerald-300">+100 金币</div>
+            <div class="text-[10px] font-bold text-emerald-300">+1000 金币</div>
           </div>
           <div id="lobby-gold-pop-anchor" class="absolute -top-2 left-1/2 pointer-events-none"></div>
         </button>
@@ -1780,8 +1780,8 @@
         <span>横屏全屏体验更佳 · 点此切换</span>
       </button>
 
-      <!-- V9.0 Top-Right Floating Live Eggplant Draw (Real-Time +100 Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +100 🪙积分，非锦标赛实时带入当前牌桌）">
+      <!-- V9.0 Top-Right Floating Live Eggplant Draw (Real-Time +1000 Chip Bring-In Except Tournament) -->
+      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +1000 🪙积分，非锦标赛实时带入当前牌桌）">
         <div class="relative w-8 h-8 rounded-lg bg-gradient-to-br from-purple-900 to-indigo-950 border border-purple-400/60 flex items-center justify-center shrink-0 shadow">
           <svg id="v9-corner-eggplant-svg" viewBox="0 0 120 120" class="w-7 h-7 drop-shadow" aria-hidden="true">
             <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
@@ -1791,7 +1791,7 @@
         </div>
         <div class="text-left leading-tight">
           <div class="text-[11px] sm:text-xs font-black text-purple-200">实时抽茄子</div>
-          <div id="v9-eggplant-bringin-tag" class="text-[9px] font-bold text-amber-300">+100 实时带入</div>
+          <div id="v9-eggplant-bringin-tag" class="text-[9px] font-bold text-amber-300">+1000 实时带入</div>
         </div>
       </button>
       <!-- Pokerist-Style Steel-Blue Oval Texas Hold'em Table -->
@@ -9558,13 +9558,13 @@
       let fxTimer = null;
       let resetComboTimer = null;
 
-      // === Lobby Permanent Gold Whip-Eggplant (+100 Gold / click) ===
+      // === Lobby Permanent Gold Whip-Eggplant (+1000 Gold / click) ===
       updateLobbyGoldUI();
       const lobbyWhipBtn = document.getElementById('btn-lobby-whip-eggplant');
       if (lobbyWhipBtn) {
         lobbyWhipBtn.addEventListener('click', () => {
           SoundFX.whip();
-          const newGold = addPermanentGold(100);
+          const newGold = addPermanentGold(1000);
           const svg = document.getElementById('lobby-eggplant-svg');
           if (svg) {
             svg.classList.remove('eggplant-whipped');
@@ -9574,13 +9574,13 @@
           const speech = document.getElementById('lobby-eggplant-speech');
           if (speech) {
             const line = EGGPLANT_BEG_LINES[Math.floor(Math.random() * EGGPLANT_BEG_LINES.length)];
-            speech.textContent = `🍆：“${line}” (+100 金币，当前 ${fmtNum(newGold)})`;
+            speech.textContent = `🍆：“${line}” (+1000 金币，当前 ${fmtNum(newGold)})`;
           }
           const anchor = document.getElementById('lobby-gold-pop-anchor');
           if (anchor) {
             const pop = document.createElement('span');
             pop.className = 'gold-float-pop absolute left-0 top-0 text-sm font-black text-amber-300 whitespace-nowrap drop-shadow';
-            pop.textContent = '+100 💰';
+            pop.textContent = '+1000 💰';
             anchor.appendChild(pop);
             setTimeout(() => pop.remove(), 900);
           }
@@ -10286,11 +10286,11 @@
           } else {
             const cap = getCashMaxBuyIn();
             const roomLeft = Math.max(0, cap - meNow.chips);
-            const toTable = Math.min(100, roomLeft);
-            const toWallet = 100 - toTable;
+            const toTable = Math.min(1000, roomLeft);
+            const toWallet = 1000 - toTable;
             if (toTable > 0) meNow.chips += toTable;
             if (toWallet > 0) addPermanentGold(toWallet);
-            showToast(toWallet > 0 ? `🍆 弃牌抽茄子！+${toTable} 🪙积分上桌，溢出 +${toWallet} 存入钱包！` : '🍆 弃牌抽茄子！+100 🪙积分直接到账！', 'amber');
+            showToast(toWallet > 0 ? `🍆 弃牌抽茄子！+${toTable} 🪙积分上桌，溢出 +${toWallet} 存入钱包！` : '🍆 弃牌抽茄子！+1000 🪙积分直接到账！', 'amber');
             renderAll();
           }
         }
@@ -11421,7 +11421,7 @@
           sbTag.className = isTourney ? 'text-[9px] font-bold text-amber-300/80' : 'text-[9px] font-bold text-emerald-300';
         }
         if (egTag) {
-          egTag.textContent = isTourney ? '锦标赛仅娱乐' : '+100 实时带入';
+          egTag.textContent = isTourney ? '锦标赛仅娱乐' : '+1000 实时带入';
           egTag.className = isTourney ? 'text-[9px] font-bold text-stone-400' : 'text-[9px] font-bold text-amber-300';
         }
       }
@@ -11494,7 +11494,7 @@
         });
       }
 
-      // Top-Right Corner Live Eggplant Draw Button (+100 real-time bring-in except tournament)
+      // Top-Right Corner Live Eggplant Draw Button (+1000 real-time bring-in except tournament)
       const cornerEggplant = document.getElementById('v9-corner-eggplant');
       if (cornerEggplant) {
         cornerEggplant.addEventListener('click', () => {
@@ -11510,25 +11510,25 @@
           if (origEggBtn) origEggBtn.click();
 
           const isTourney = isTournamentActive();
-          if (typeof addPermanentGold === 'function') addPermanentGold(100);
+          if (typeof addPermanentGold === 'function') addPermanentGold(1000);
           syncV9HomeHeader();
 
           const anchor = document.getElementById('v9-eggplant-pop-anchor');
           if (anchor) {
             const pop = document.createElement('span');
             pop.className = 'gold-float-pop absolute left-0 top-0 text-xs font-black text-amber-300 whitespace-nowrap drop-shadow';
-            pop.textContent = isTourney ? '+100 钱包' : '+100 带入牌桌';
+            pop.textContent = isTourney ? '+1000 钱包' : '+1000 带入牌桌';
             anchor.appendChild(pop);
             setTimeout(() => pop.remove(), 900);
           }
 
           if (!isTourney) {
-            const ok = bringInChipsToActiveTable(100, 'eggplant');
+            const ok = bringInChipsToActiveTable(1000, 'eggplant');
             if (ok && typeof showToast === 'function') {
-              showToast('抽茄子暴击！+100 🪙积分已实时带入当前牌桌', 'emerald');
+              showToast('抽茄子暴击！+1000 🪙积分已实时带入当前牌桌', 'emerald');
             }
           } else if (typeof showToast === 'function') {
-            showToast('抽茄子 +100 已存入钱包（锦标赛不可带入局内）', 'amber');
+            showToast('抽茄子 +1000 已存入钱包（锦标赛不可带入局内）', 'amber');
           }
         });
       }

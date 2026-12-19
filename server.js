@@ -2363,13 +2363,13 @@ class PokerRoom {
       const cap = (CASH_BLIND_PRESETS[this.cashBlinds] || CASH_BLIND_PRESETS['1_2']).maxBuyIn;
       const ws = this.sockets.get(clientId);
       if (p.chips < cap) {
-        const add = Math.min(100, cap - p.chips);
+        const add = Math.min(1000, cap - p.chips);
         p.chips += add;
-        const overflow = 100 - add;
+        const overflow = 1000 - add;
         if (overflow > 0) this.sendTo(ws, { type: 'walletTransferAck', direction: 'withdraw', amount: overflow, newTableChips: p.chips });
         this.broadcastGameState();
       } else {
-        this.sendTo(ws, { type: 'walletTransferAck', direction: 'withdraw', amount: 100, newTableChips: p.chips });
+        this.sendTo(ws, { type: 'walletTransferAck', direction: 'withdraw', amount: 1000, newTableChips: p.chips });
       }
       return;
     }
