@@ -8,6 +8,7 @@ const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 
 const OWNER_HOST_KEY = (process.env.OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
+const HOST_URL_SECRET = (process.env.HOST_URL_SECRET || OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
 const OWNER_RESET_CODE = (process.env.OWNER_RESET_CODE || '').trim();
 const OWNER_LOCK_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
 const OWNER_DEVICE_LOCK_FILE = path.join(OWNER_LOCK_DIR, 'owner_device_lock_v13.json');
@@ -2317,7 +2318,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.broadcastLobbyState();
       return;
     }
@@ -2336,7 +2337,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.startTournament();
       return;
     }
@@ -6088,9 +6089,13 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'createRoom') {
-      // V20.3: Room creation lock unlocked — anyone can create rooms freely (cap 20 rooms to protect RAM)
+      // V21.0: Stateless hidden-URL host secret check (?host=...) — zero localStorage/device-lock bugs, never blocks join/start/reconnect
+      const hostSec = String(msg.hostSecret || '').trim();
+      if (HOST_URL_SECRET && hostSec !== HOST_URL_SECRET) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '请通过开发者专属开房链接进入后创建房间（好友直接输入房间号即可加入）' }));
+        return;
+      }
       if (rooms.size >= 20) {
-        // Evict oldest empty room if any
         for (const [oldCode, oldRoom] of rooms.entries()) {
           if (oldRoom.sockets.size === 0) { oldRoom.clearAllTimers(); rooms.delete(oldCode); break; }
         }
@@ -6105,8 +6110,9 @@ wss.on('connection', (ws) => {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) room.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) room.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) room.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
-      if (typeof msg.allowAiAssist === 'boolean') room.allowAiAssist = msg.allowAiAssist;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
+      // V21.0: Online multiplayer always disables AI Coach (hand-strength meter remains enabled)
+      room.allowAiAssist = false;
       rooms.set(code, room);
       ws.clientId = cid;
       ws.roomCode = code;
@@ -6237,8 +6243,8 @@ function restoreActiveRoomsSnapshotV204() {
       if (['tournament', 'cash', 'superpower'].includes(item.gameFormat)) room.gameFormat = item.gameFormat;
       if (CASH_BLIND_PRESETS[item.cashBlinds]) room.cashBlinds = item.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(item.aiDifficulty)) room.aiDifficulty = item.aiDifficulty;
-      if (['eggplant', 'ovo'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
-      if (typeof item.allowAiAssist === 'boolean') room.allowAiAssist = item.allowAiAssist;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
+      room.allowAiAssist = false;
       if (Array.isArray(item.lobbyPlayers)) room.lobbyPlayers = item.lobbyPlayers;
       rooms.set(item.roomCode, room);
       restored++;
