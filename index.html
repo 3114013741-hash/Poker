@@ -687,6 +687,7 @@
       </div>
       <div class="flex items-center gap-1 flex-wrap">
         <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
+        <button id="btn-online-resync" class="hidden px-2 py-1 rounded-lg bg-sky-950/85 hover:bg-sky-900 border border-sky-500/50 text-sky-200 text-[11px] font-bold transition" title="手动重连并同步最新牌局">🔄 重连</button>
         <button id="btn-rules" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
         <button id="btn-bgm-switch" class="px-2 py-1 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
         <button id="btn-mute" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
@@ -2915,6 +2916,14 @@
       net.lobbyPlayers = [];
     }
 
+    function forceReconnectOnline(showNotice = false) {
+      if (net.manualClose || !net.roomCode || state.mode !== 'online') return;
+      if (showNotice && typeof showToast === 'function') showToast('🔄 正在重新同步牌桌连接...', 'sky');
+      openCloudSocket(() => {
+        wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
+      });
+    }
+
     function openCloudSocket(onOpenAction) {
       if (net.reconnectTimer) { clearTimeout(net.reconnectTimer); net.reconnectTimer = null; }
       if (net.pingTimer) { clearInterval(net.pingTimer); net.pingTimer = null; }
@@ -2923,18 +2932,36 @@
         net.ws = null;
       }
       net.manualClose = false;
+      net.lastMsgAt = Date.now();
       const ws = new WebSocket(getWsUrl());
       net.ws = ws;
 
       ws.onopen = () => {
+        net.lastMsgAt = Date.now();
+        net.reconnectAttempts = 0;
         if (net.pingTimer) clearInterval(net.pingTimer);
+        // V20.3: 8s heartbeat + 16s zombie-socket watchdog for mobile LTE/WeChat stability
         net.pingTimer = setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) wsSend({ type: 'ping' });
-        }, 20000);
+          if (net.ws !== ws) { clearInterval(net.pingTimer); return; }
+          if (ws.readyState === WebSocket.OPEN) {
+            if (Date.now() - (net.lastMsgAt || 0) > 16000) {
+              if (!net.manualClose && net.roomCode && state.mode === 'online') {
+                forceReconnectOnline(true);
+              }
+              return;
+            }
+            wsSend({ type: 'ping' });
+          } else if (ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+            if (!net.manualClose && net.roomCode && state.mode === 'online') {
+              forceReconnectOnline(false);
+            }
+          }
+        }, 8000);
         if (typeof onOpenAction === 'function') onOpenAction();
       };
 
       ws.onmessage = (ev) => {
+        net.lastMsgAt = Date.now();
         let msg;
         try { msg = JSON.parse(ev.data); } catch (e) { return; }
         if (!msg || msg.type === 'pong') return;
@@ -2942,16 +2969,17 @@
       };
 
       ws.onclose = () => {
+        if (net.ws !== ws) return;
         if (net.pingTimer) { clearInterval(net.pingTimer); net.pingTimer = null; }
         if (!net.manualClose && net.roomCode && state.mode === 'online') {
           if (net.reconnectTimer) clearTimeout(net.reconnectTimer);
+          net.reconnectAttempts = (net.reconnectAttempts || 0) + 1;
+          const delay = Math.min(3500, 1000 + net.reconnectAttempts * 500);
           net.reconnectTimer = setTimeout(() => {
             if (!net.manualClose && net.roomCode && (!net.ws || net.ws.readyState !== WebSocket.OPEN)) {
-              openCloudSocket(() => {
-                wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
-              });
+              forceReconnectOnline(false);
             }
-          }, 1500);
+          }, delay);
         }
       };
 
@@ -3648,10 +3676,12 @@
     function handleCloudReceive(msg) {
       if (!msg || typeof msg !== 'object') return;
 
-      if (msg.type === 'rejected') {
+      if (msg.type === 'rejected' || msg.type === 'error') {
         el.btnCreateRoom.disabled = false;
         el.btnJoinRoom.disabled = false;
-        setOnlineStatus(msg.reason || '无法加入该房间', 'rose');
+        const errText = msg.reason || msg.message || '无法连接房间';
+        setOnlineStatus(errText, 'rose');
+        if (typeof showToast === 'function') showToast(errText, 'rose');
         resetNetwork(false);
       } else if (msg.type === 'lobbyState') {
         net.joinedOnce = true;
@@ -3770,6 +3800,8 @@
           syncCashGoldFromTable();
         }
 
+        const _resyncEl = document.getElementById('btn-online-resync');
+        if (_resyncEl) _resyncEl.classList.remove('hidden');
         if (!el.lobbyView.classList.contains('hidden')) {
           if (isCashLikeFormat()) {
             const meOnline = state.players[net.myPlayerIdx];
@@ -8698,6 +8730,14 @@
         renderActionControls();
       });
     }
+    const _btnResync = document.getElementById('btn-online-resync');
+    if (_btnResync) {
+      _btnResync.addEventListener('click', () => {
+        if (state.mode === 'online' && net.roomCode) {
+          forceReconnectOnline(true);
+        }
+      });
+    }
     document.getElementById('btn-rules').addEventListener('click', () => {
       renderBlindScheduleTable();
       el.rulesModal.classList.remove('hidden');
@@ -8765,19 +8805,28 @@
       el.onlineWaitingBox.classList.add('hidden');
       el.onlineSetupBox.classList.remove('hidden');
       el.onlineStatusBar.classList.add('hidden');
+      const _resyncEl2 = document.getElementById('btn-online-resync');
+      if (_resyncEl2) _resyncEl2.classList.add('hidden');
       el.lobbyView.classList.remove('hidden');
       checkReconnectBanner();
     }
 
-    // Auto-resume Cloud WebSocket when returning from WeChat on iOS/Android
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && state.mode === 'online' && net.roomCode && !net.manualClose) {
-        if (!net.ws || net.ws.readyState !== WebSocket.OPEN) {
-          openCloudSocket(() => {
-            wsSend({ type: 'joinRoom', roomCode: net.roomCode, name: net.myName, clientId: net.myPeerId, buyInGold: getPermanentGold() });
-          });
-        }
+    // Auto-resume Cloud WebSocket when returning from WeChat/background or network switch on iOS/Android
+    function checkAndResumeOnlineSocket() {
+      if (state.mode !== 'online' || !net.roomCode || net.manualClose) return;
+      const stale = !net.ws || net.ws.readyState !== WebSocket.OPEN || (Date.now() - (net.lastMsgAt || 0) > 6000);
+      if (stale) {
+        forceReconnectOnline(false);
+      } else {
+        wsSend({ type: 'ping' });
       }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkAndResumeOnlineSocket();
+    });
+    window.addEventListener('pageshow', checkAndResumeOnlineSocket);
+    window.addEventListener('online', () => {
+      if (state.mode === 'online' && net.roomCode && !net.manualClose) forceReconnectOnline(true);
     });
 
     // Interactive Whip-Me Table Eggplant Mascot
@@ -11576,11 +11625,11 @@
 
         const txCreateBtn = document.getElementById('btn-v10-tx-create');
         if (txCreateBtn) {
-          txCreateBtn.textContent = isO ? '创建房间并进入等候室（可添加人机）' : '🔒 仅限房主创建联机房（点此验证房主密钥）';
+          txCreateBtn.textContent = '创建房间并进入等候室（可添加人机）';
         }
         const trnCreateBtn = document.getElementById('btn-v10-trn-create');
         if (trnCreateBtn) {
-          trnCreateBtn.textContent = isO ? '创建锦标赛房间' : '🔒 仅限房主创建（点此验证）';
+          trnCreateBtn.textContent = '创建锦标赛房间';
         }
         const bjCreateBtn = document.getElementById('btn-v12-bj-create-online');
         if (bjCreateBtn) {
@@ -11760,11 +11809,11 @@
         }
 
         const txBtn = document.getElementById('btn-v10-tx-create');
-        if (txBtn) txBtn.textContent = isBoundThisDevice ? '创建亲友切磋房间（开发者本机）' : '🔒 仅限开发者专属手机建房（他人请玩单机）';
+        if (txBtn) txBtn.textContent = '创建房间并进入等候室（可添加人机）';
         const trnBtn = document.getElementById('btn-v10-trn-create');
-        if (trnBtn) trnBtn.textContent = isBoundThisDevice ? '创建锦标赛切磋房（开发者本机）' : '🔒 仅限开发者专属手机建房';
+        if (trnBtn) trnBtn.textContent = '创建锦标赛房间';
         const bjBtn = document.getElementById('btn-v12-bj-create-online');
-        if (bjBtn) bjBtn.textContent = isBoundThisDevice ? '创建 21 点切磋房（开发者本机）' : '🔒 仅限开发者专属手机建房';
+        if (bjBtn) bjBtn.textContent = '创建 21 点房间';
       }
 
       async function syncOwnerStatusFromServer() {
@@ -11857,26 +11906,7 @@
         }, true);
       }
 
-      // Re-enforce capture guards using isBoundThisDevice
-      ['btn-v10-tx-create', 'btn-v10-trn-create', 'btn-create-room', 'btn-bj-create-room', 'btn-v12-bj-create-online'].forEach(id => {
-        const elBtn = document.getElementById(id);
-        if (elBtn) {
-          elBtn.addEventListener('click', (e) => {
-            if (!isBoundThisDevice) {
-              e.stopImmediatePropagation();
-              e.preventDefault();
-              if (typeof showToast === 'function') {
-                showToast(serverBound ? '仅限开发者专属绑定手机可创建联机房，其他用户请自主游玩单机模式！' : '请先在开发者本人手机完成唯一设备绑定！', 'amber');
-              }
-              if (modal) {
-                if (errEl) errEl.classList.add('hidden');
-                updateV13LockUI();
-                modal.classList.remove('hidden');
-              }
-            }
-          }, true);
-        }
-      });
+      // V20.3: Room creation lock unlocked — anyone can create rooms directly without device binding popup
 
       syncOwnerStatusFromServer();
     })();

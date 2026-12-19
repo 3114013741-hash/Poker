@@ -2087,10 +2087,15 @@ class PokerRoom {
 
     // 1. Mid-game reconnect or spectate
     if (this.started) {
-      // Match by clientId first; only fallback to nickname if that seat is actually disconnected AND not a generic default name
       const isGenericName = /^玩家\d*$|^房主$/.test(cleanName);
-      const seat = this.players.find(p => !p.isAI && p.peerId === clientId)
-        || (!isGenericName ? this.players.find(p => !p.isAI && p.disconnected && p.name === cleanName) : null);
+      let seat = this.players.find(p => !p.isAI && p.peerId === clientId)
+        || this.players.find(p => !p.isAI && p.disconnected && p.name === cleanName);
+      if (!seat && isGenericName) {
+        const disconnectedHumans = this.players.filter(p => !p.isAI && !p.eliminated && p.disconnected);
+        if (disconnectedHumans.length === 1) {
+          seat = disconnectedHumans[0];
+        }
+      }
       if (seat) {
         if (seat.peerId && seat.peerId !== clientId) {
           this.sockets.delete(seat.peerId);
@@ -2497,6 +2502,7 @@ class PokerRoom {
   startMasterTimer() {
     if (this.masterTimerId) clearInterval(this.masterTimerId);
     this.masterTimerId = setInterval(() => {
+      try {
       if (this.tournamentOver || !this.started) return;
 
       // 1. Blind timer (Tournament only; Cash Game uses fixed blinds)
@@ -2550,6 +2556,7 @@ class PokerRoom {
         turnSecondsLeft: this.turnSecondsLeft,
         runItSecondsLeft: this.runItPrompt.active ? this.runItPrompt.secondsLeft : undefined
       });
+      } catch (err) { console.error('[PokerRoom] masterTimer error:', err); }
     }, 1000);
   }
 
@@ -3916,7 +3923,18 @@ class PokerRoom {
     // Note: if a human player is temporarily in background (disconnected), we do NOT fold them in 0.8s!
     // They get the full 60s shot clock to switch back from WeChat and act.
     if (p.isAI) {
-      this.aiTimerId = setTimeout(() => this.runAIDecision(p.id), 620);
+      this.aiTimerId = setTimeout(() => {
+        try { this.runAIDecision(p.id); } catch (err) {
+          console.error('[PokerRoom] runAIDecision error, fallback check/fold:', err);
+          try {
+            const cur = this.players[p.id];
+            if (cur && !this.handOver && this.turnIdx === p.id) {
+              const toCall = Math.max(0, this.currentBet - cur.bet);
+              this.performAction(p.id, toCall === 0 ? 'check' : 'fold');
+            }
+          } catch (_) {}
+        }
+      }, 620);
     }
   }
 
@@ -5927,18 +5945,21 @@ const wss = new WebSocketServer({ server });
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
+  ws.missedPings = 0;
   ws.clientId = null;
   ws.roomCode = null;
 
-  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('pong', () => { ws.isAlive = true; ws.missedPings = 0; });
 
   ws.on('message', (raw) => {
+    ws.isAlive = true;
+    ws.missedPings = 0;
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!msg || typeof msg !== 'object') return;
 
     if (msg.type === 'ping') {
-      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pong' }));
+      if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
       return;
     }
 
@@ -6051,20 +6072,17 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'createRoom') {
-      const devTok = String(msg.ownerDeviceToken || ws._ownerCookieToken || '').trim();
-      if (!isAuthorizedOwnerDevice(devTok)) {
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '仅限开发者本人已绑定的专属手机可创建联机房间，其他用户仅可自主游玩单机模式或受邀加入亲友切磋房' }));
+      // V20.3: Room creation lock unlocked — anyone can create rooms freely (cap 20 rooms to protect RAM)
+      if (rooms.size >= 20) {
+        // Evict oldest empty room if any
+        for (const [oldCode, oldRoom] of rooms.entries()) {
+          if (oldRoom.sockets.size === 0) { oldRoom.clearAllTimers(); rooms.delete(oldCode); break; }
+        }
+      }
+      if (rooms.size >= 20) {
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '当前在线房间数已达上限（20间），请稍后再试' }));
         return;
       }
-      if (!loadMasterSwitchState()) {
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '联机总电闸当前已关闭，全站仅开放单机模式' }));
-        return;
-      }
-      if (rooms.size + bjRooms.size >= 1) {
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: '全服同时仅允许存在 1 间联机切磋房，请先结束当前房间后再新建' }));
-        return;
-      }
-      appendOwnerAuditLog({ event: 'create_poker_room', format: msg.gameFormat || 'cash' });
       const cid = String(msg.clientId || `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
       const code = genRoomCode();
       const room = new PokerRoom(code);
@@ -6118,7 +6136,12 @@ wss.on('connection', (ws) => {
 // Keepalive ping + cleanup idle empty rooms (>6 hours with 0 sockets)
 const heartbeatInterval = setInterval(() => {
   wss.clients.forEach((ws) => {
-    if (ws.isAlive === false) return ws.terminate();
+    if (ws.isAlive === false) {
+      ws.missedPings = (ws.missedPings || 0) + 1;
+      if (ws.missedPings >= 3) return ws.terminate();
+    } else {
+      ws.missedPings = 0;
+    }
     ws.isAlive = false;
     try { ws.ping(); } catch (e) {}
   });
