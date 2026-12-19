@@ -2318,7 +2318,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.broadcastLobbyState();
       return;
     }
@@ -2337,7 +2337,7 @@ class PokerRoom {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) this.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) this.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) this.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(msg.dealerAvatar)) this.dealerAvatar = msg.dealerAvatar;
       this.startTournament();
       return;
     }
@@ -6110,7 +6110,7 @@ wss.on('connection', (ws) => {
       if (['tournament', 'cash', 'superpower'].includes(msg.gameFormat)) room.gameFormat = msg.gameFormat;
       if (CASH_BLIND_PRESETS[msg.cashBlinds]) room.cashBlinds = msg.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(msg.aiDifficulty)) room.aiDifficulty = msg.aiDifficulty;
-      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(msg.dealerAvatar)) room.dealerAvatar = msg.dealerAvatar;
       // V21.0: Online multiplayer always disables AI Coach (hand-strength meter remains enabled)
       room.allowAiAssist = false;
       rooms.set(code, room);
@@ -6243,7 +6243,7 @@ function restoreActiveRoomsSnapshotV204() {
       if (['tournament', 'cash', 'superpower'].includes(item.gameFormat)) room.gameFormat = item.gameFormat;
       if (CASH_BLIND_PRESETS[item.cashBlinds]) room.cashBlinds = item.cashBlinds;
       if (['novice', 'ev_gto', 'bracelet'].includes(item.aiDifficulty)) room.aiDifficulty = item.aiDifficulty;
-      if (['eggplant', 'ovo', 'jerry', 'yuanting'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
+      if (['eggplant', 'ovo', 'jerry', 'yuanting', 'dishen'].includes(item.dealerAvatar)) room.dealerAvatar = item.dealerAvatar;
       room.allowAiAssist = false;
       if (Array.isArray(item.lobbyPlayers)) room.lobbyPlayers = item.lobbyPlayers;
       rooms.set(item.roomCode, room);
