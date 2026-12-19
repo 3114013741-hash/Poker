@@ -626,7 +626,7 @@
     }
 
   
-    /* === V17.0: Pure Solo 猜大小 & Pure 1v1 Solo 21点 (Zero Multiplayer UI) === */
+    /* === V18.0: Pure Solo 猜大小 & Pure 1v1 Solo 21点 (Zero Multiplayer UI) === */
     #btn-sb-mode-online,
     #sb-online-status,
     #sb-online-totals,
@@ -712,7 +712,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
-                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V17.0</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V18.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
                 <span>🪙虚拟积分钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
@@ -1816,7 +1816,7 @@
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌围骰: <strong id="sb-tot-triple" class="text-amber-300">0</strong></div>
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押大: <strong id="sb-tot-big" class="text-rose-300">0</strong></div>
       </div>
-      <!-- 3 Dice Display Arena (V17.0 3D Ivory SVG Die Faces) -->
+      <!-- 3 Dice Display Arena (V18.0 3D Ivory SVG Die Faces) -->
       <div class="rounded-2xl p-4 flex flex-col items-center gap-3 border border-amber-400/45 shadow-inner" style="background: radial-gradient(ellipse at 50% 40%, #154d39 0%, #0b2d21 65%, #061812 100%);">
         <div id="sb-dice-row" class="flex items-center justify-center gap-4 sm:gap-5 py-1">
           <div id="sb-die-0" class="w-16 h-16 flex items-center justify-center select-none"><svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md" aria-label="骰子1点"><defs><linearGradient id="dieIvory1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="55%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#ded4be"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="13" fill="url(#dieIvory1)" stroke="#d4af37" stroke-width="2.5"/><rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/><circle cx="32" cy="32" r="8.2" fill="#dc2626" /></svg></div>
@@ -1866,7 +1866,7 @@
     </div>
   </div>
 
-  <!-- V17.0 LUXURY EMERALD-GOLD 1v1 BLACKJACK MODAL -->
+  <!-- V18.0 LUXURY EMERALD-GOLD 1v1 BLACKJACK MODAL -->
   <div id="blackjack-modal" class="hidden fixed inset-0 z-50 bg-black/88 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
     <div class="w-full max-w-2xl rounded-3xl p-4 sm:p-6 shadow-[0_24px_70px_rgba(0,0,0,0.85)] border-2 border-amber-400/65 space-y-4 my-auto relative overflow-hidden" style="background: radial-gradient(ellipse at 50% 25%, #165942 0%, #0d3a2a 55%, #061c14 100%);">
       <!-- Subtle Gold Felt Rim Inner Accent -->
@@ -1996,17 +1996,50 @@
     </div>
   </div>
 
-  <!-- V8.0 CAREER STATS & AI REVIEW ROOM MODAL (Reads /api/stats from /data Disk) -->
-  <div id="career-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="w-full max-w-2xl bg-stone-950 border border-amber-400/55 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
-      <div class="flex items-center justify-between border-b border-amber-500/25 pb-2">
-        <div>
-          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">/DATA PERSISTENT VAULT · 1C-2G CFR ENGINE</div>
-          <h3 class="text-base font-extrabold text-white">生涯战绩与 AI 复盘室</h3>
+  <!-- V18.0 Per-Hand Compact AI Summary Floating Toast Banner (Owner AI Tables Only) -->
+  <div id="v18-hand-summary-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 w-[94vw] max-w-xl pointer-events-auto">
+    <div class="rounded-2xl bg-slate-950/95 border border-amber-400/65 px-3.5 py-2.5 shadow-[0_12px_36px_rgba(0,0,0,0.85)] backdrop-blur-md flex items-center gap-3">
+      <div id="v18-hs-grade" class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 font-black text-base flex items-center justify-center shrink-0 shadow">A</div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 text-[11px] font-bold">
+          <span id="v18-hs-title" class="text-amber-300 truncate">AI 单手缩略总结</span>
+          <span id="v18-hs-net" class="font-mono shrink-0 text-emerald-300">+0.0BB</span>
         </div>
-        <button id="btn-close-career" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">关闭</button>
+        <div id="v18-hs-text" class="text-xs text-slate-200 leading-snug line-clamp-2 mt-0.5"></div>
       </div>
-      <div id="career-body" class="overflow-y-auto space-y-3 text-xs text-stone-200 pr-1">加载中...</div>
+      <div class="flex flex-col gap-1 shrink-0">
+        <button id="btn-v18-hs-open" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 text-[11px] font-bold">复盘</button>
+        <button id="btn-v18-hs-close" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px]">收起</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V18.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW CENTER MODAL -->
+  <div id="career-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="w-full max-w-3xl rounded-3xl border-2 border-amber-400/60 p-4 sm:p-5 shadow-[0_24px_70px_rgba(0,0,0,0.9)] space-y-3 max-h-[88vh] flex flex-col" style="background: linear-gradient(180deg, #0c261d 0%, #091612 45%, #070b0f 100%);">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-3">
+        <div>
+          <div class="text-[10px] font-bold tracking-[0.16em] text-amber-300/85 uppercase">OWNER EXCLUSIVE · 50-HAND AI HOLD'EM REVIEW VAULT</div>
+          <h3 class="text-base sm:text-lg font-black text-white flex items-center gap-2">
+            <span>🧠 开发者专属 · 德州人机 AI 复盘室</span>
+            <span id="v18-review-count-pill" class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-200 font-mono text-[11px]">0/50手</span>
+          </h3>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-v18-sync-reviews" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/45 text-emerald-200 text-xs font-bold transition">刷新</button>
+          <button id="btn-v18-clear-reviews" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/45 text-rose-200 text-xs font-bold transition">清空</button>
+          <button id="btn-close-career" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold transition">关闭</button>
+        </div>
+      </div>
+
+      <!-- 3-Tier Navigation Tabs -->
+      <div id="v18-review-tabs" class="grid grid-cols-3 gap-2">
+        <button type="button" data-v18-tab="hands" class="v18-tab-btn py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow transition">📝 单手缩略 (50手)</button>
+        <button type="button" data-v18-tab="sessions" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm hover:border-amber-400/40 transition">📋 每盘详细总结</button>
+        <button type="button" data-v18-tab="multi" class="v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm hover:border-amber-400/40 transition">📊 多盘综合分析</button>
+      </div>
+
+      <div id="career-body" class="flex-1 overflow-y-auto space-y-3 text-xs text-stone-200 pr-1">加载中...</div>
     </div>
   </div>
 
@@ -3500,9 +3533,15 @@
           }
         }
       }
-      state.handHistory.unshift(state.currentHandLog);
+      const _completedHandSnap = state.currentHandLog;
+      state.handHistory.unshift(_completedHandSnap);
       if (state.handHistory.length > 10) state.handHistory.pop();
       state.currentHandLog = null;
+      try {
+        if (typeof window.v18OnHandFinished === 'function') {
+          window.v18OnHandFinished(_completedHandSnap, summaryText);
+        }
+      } catch (_) {}
     }
 
     function renderHandHistoryModal() {
@@ -4071,6 +4110,11 @@
 
     function startTournament(fromOnlineHost = false) {
       clearAllTimers();
+      try {
+        if (!fromOnlineHost && typeof window.v18StartAiSession === 'function') {
+          window.v18StartAiSession();
+        }
+      } catch (_) {}
       if (!fromOnlineHost && (state.mode === 'triton' || state.gameFormat === 'tournament')) {
         if (!state._userPickedDealerForSolo) state.dealerAvatar = 'eggplant';
       }
@@ -5061,6 +5105,11 @@
 
     function finishTournament(champion) {
       state.tournamentOver = true;
+      try {
+        if (typeof window.v18FinishAiSession === 'function') {
+          window.v18FinishAiSession(champion ? ('终局冠军: ' + champion.name) : '本盘结束', true);
+        }
+      } catch (_) {}
       clearAllTimers();
       el.btnNextHand.classList.add('hidden');
       const standings = [champion, ...[...state.eliminationOrder].reverse()].filter(Boolean);
@@ -8661,6 +8710,11 @@
     });
 
     function returnToLobby() {
+      try {
+        if ((state.mode === 'ai' || state.mode === 'triton') && typeof window.v18FinishAiSession === 'function') {
+          window.v18FinishAiSession('主动结束本盘', true);
+        }
+      } catch (_) {}
       returnTableChipsToWallet();
       net._buyInDeducted = false;
       lastWheelHandNum = -1;
@@ -10247,7 +10301,7 @@
       const btnCareer = document.getElementById('btn-career-review');
       const btnCloseCareer = document.getElementById('btn-close-career');
       if (btnCloseCareer) btnCloseCareer.addEventListener('click', () => careerModal.classList.add('hidden'));
-      if (btnCareer) btnCareer.addEventListener('click', () => {
+      if (false && btnCareer) btnCareer.addEventListener('click', () => {
         careerModal.classList.remove('hidden');
         const body = document.getElementById('career-body');
         body.innerHTML = '<div class="text-center py-6 text-amber-300">正在读取 /data 持久盘战绩与自主训练状态...</div>';
@@ -10411,7 +10465,7 @@
 
       // Enhance Career Review Modal to display logged-in user's personal 20-hand reviews prominently
       const careerBtn = document.getElementById('btn-career-review');
-      if (careerBtn) {
+      if (false && careerBtn) {
         careerBtn.addEventListener('click', () => {
           setTimeout(async () => {
             await fetchAccountMe();
@@ -11892,7 +11946,7 @@
   </script>
 
 
-  <!-- V17.0 Direct 1v1 Solo 21点 & Solo 猜大小 Enforcer -->
+  <!-- V18.0 Direct 1v1 Solo 21点 & Solo 猜大小 Enforcer -->
   <script>
     (function () {
       // Force Home Screen 21点 card to open 1v1 Solo Blackjack directly (capture before V12)
@@ -11936,6 +11990,819 @@
         });
         bjObs.observe(bjModal, { attributes: true, attributeFilter: ['class'] });
       }
+    })();
+  </script>
+
+
+  <!-- V18.0 OWNER-ONLY 50-HAND TEXAS AI REVIEW SYSTEM (Per-Hand Compact + Per-Session Detailed + Multi-Session Analysis) -->
+  <script>
+    (function initV18OwnerAiReviewSystem() {
+      const LS_KEY = 'poker_v18_owner_ai_reviews';
+      const MAX_HANDS = 50;
+      const MAX_SESSIONS = 20;
+
+      let store = { hands: [], sessions: [] };
+      let currentSession = null;
+      let activeTab = 'hands';
+      let modeFilter = 'all';
+      let bannerTimer = null;
+
+      function isBoundOwner() {
+        try { return typeof window.v12IsOwner === 'function' && window.v12IsOwner() === true; } catch (_) { return false; }
+      }
+      function getOwnerToken() {
+        try { return typeof window.v13GetDeviceToken === 'function' ? window.v13GetDeviceToken() : ''; } catch (_) { return ''; }
+      }
+      function isAiHoldemTable() {
+        try { return typeof state !== 'undefined' && (state.mode === 'ai' || state.mode === 'triton'); } catch (_) { return false; }
+      }
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function loadLocalStore() {
+        if (!isBoundOwner()) return { hands: [], sessions: [] };
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            return {
+              hands: Array.isArray(p.hands) ? p.hands.slice(0, MAX_HANDS) : [],
+              sessions: Array.isArray(p.sessions) ? p.sessions.slice(0, MAX_SESSIONS) : []
+            };
+          }
+        } catch (_) {}
+        return { hands: [], sessions: [] };
+      }
+      function saveLocalStore() {
+        if (!isBoundOwner()) return;
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify({
+            hands: store.hands.slice(0, MAX_HANDS),
+            sessions: store.sessions.slice(0, MAX_SESSIONS)
+          }));
+        } catch (_) {}
+      }
+
+      async function syncFromServer() {
+        if (!isBoundOwner()) {
+          store = { hands: [], sessions: [] };
+          updateCountPill();
+          return false;
+        }
+        store = loadLocalStore();
+        const tok = getOwnerToken();
+        if (!tok) { updateCountPill(); return true; }
+        try {
+          const resp = await fetch('/api/owner/reviews', { headers: { 'X-Owner-Device-Token': tok } });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.ok) {
+              // Merge server + local by id, preserving newest 50 hands / 20 sessions
+              const handMap = new Map();
+              [...(data.hands || []), ...store.hands].forEach(h => { if (h && h.id && !handMap.has(h.id)) handMap.set(h.id, h); });
+              store.hands = Array.from(handMap.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, MAX_HANDS);
+              const sesMap = new Map();
+              [...(data.sessions || []), ...store.sessions].forEach(s => { if (s && s.sessionId && !sesMap.has(s.sessionId)) sesMap.set(s.sessionId, s); });
+              store.sessions = Array.from(sesMap.values()).sort((a, b) => (b.endedAt || b.startedAt || 0) - (a.endedAt || a.startedAt || 0)).slice(0, MAX_SESSIONS);
+              saveLocalStore();
+            }
+          }
+        } catch (_) {}
+        updateCountPill();
+        return true;
+      }
+
+      function updateCountPill() {
+        const pill = document.getElementById('v18-review-count-pill');
+        if (pill) pill.textContent = isBoundOwner() ? `${store.hands.length}/${MAX_HANDS}手` : '🔒 仅限房主';
+      }
+
+      function getModeMeta() {
+        if (typeof state === 'undefined') return { modeKey: 'ai', modeLabel: '单机人机桌' };
+        if (state.mode === 'triton') return { modeKey: 'triton', modeLabel: '挑战金手链' };
+        if (state.gameFormat === 'tournament') return { modeKey: 'ai_trn', modeLabel: '单机锦标赛' };
+        if (state.gameFormat === 'superpower') return { modeKey: 'ai_sp', modeLabel: '单机超能力' };
+        return { modeKey: 'ai_cash', modeLabel: '单机常规桌' };
+      }
+
+      function computeHeroPosition(heroIdx) {
+        try {
+          const alive = state.players.map((p, idx) => ({ p, idx })).filter(x => x.p && !x.p.eliminated);
+          const n = alive.length;
+          if (n <= 1) return 'BTN';
+          const dPos = alive.findIndex(x => x.idx === state.dealerIdx);
+          const hPos = alive.findIndex(x => x.idx === heroIdx);
+          if (dPos < 0 || hPos < 0) return 'MP';
+          const rel = (hPos - dPos + n) % n;
+          if (rel === 0) return 'BTN';
+          if (n === 2) return 'BB';
+          if (rel === 1) return 'SB';
+          if (rel === 2) return 'BB';
+          if (rel === n - 1) return 'CO';
+          if (rel === 3) return 'UTG';
+          return 'MP';
+        } catch (_) { return 'MP'; }
+      }
+
+      function classifyPreflopCards(cards) {
+        if (!Array.isArray(cards) || cards.length < 2) return { tier: '未知', score: 50 };
+        const r1 = cards[0].rank || 0, r2 = cards[1].rank || 0;
+        const hi = Math.max(r1, r2), lo = Math.min(r1, r2);
+        const suited = cards[0].suit === cards[1].suit;
+        const pair = hi === lo;
+        if ((pair && hi >= 11) || (hi === 14 && lo === 13)) return { tier: '超强牌', score: 95 };
+        if ((pair && hi >= 8) || (hi === 14 && lo >= 11) || (hi === 13 && lo === 12 && suited)) return { tier: '强牌', score: 82 };
+        if (pair || (hi === 14 && suited) || (suited && hi - lo <= 2 && lo >= 6) || (hi >= 12 && lo >= 10)) return { tier: '中等牌', score: 64 };
+        if (suited || (hi - lo <= 1 && lo >= 5) || hi === 14) return { tier: '投机牌', score: 45 };
+        return { tier: '弱牌', score: 25 };
+      }
+
+      function analyzeSingleHandAI(rec) {
+        const { handTier, position, vpip, pfr, postAggr, postPass, folded, wentToShowdown, wonShowdown, netBB, potBB, finalStreet } = rec;
+        let score = 76;
+        const tags = [];
+        let leakKey = 'balanced';
+        let shortSummary = '';
+
+        const latePos = (position === 'BTN' || position === 'CO');
+        const earlyPos = (position === 'UTG' || position === 'MP');
+
+        if (!vpip && folded) {
+          if (handTier === '弱牌' || (earlyPos && handTier === '投机牌')) {
+            score = 88;
+            tags.push('翻前纪律');
+            leakKey = 'good_discipline';
+            shortSummary = `${position}位持 ${rec.holeText}（${handTier}）果断弃牌避开逆位置缠斗，翻前范围控制精准。`;
+          } else if (handTier === '超强牌' || handTier === '强牌') {
+            score = 60;
+            tags.push('过于保守');
+            leakKey = 'too_tight';
+            shortSummary = `${position}位持 ${rec.holeText}（${handTier}）未入池略偏保守，建议在合适位置主动加注争取底池主动权。`;
+          } else {
+            score = 80;
+            tags.push('稳健弃牌');
+            leakKey = 'good_discipline';
+            shortSummary = `${position}位持 ${rec.holeText} 选择稳健弃牌，有效保存了积分深度。`;
+          }
+        } else {
+          // Voluntarily played hand
+          if (earlyPos && handTier === '弱牌' && vpip) {
+            score -= 16;
+            tags.push('前位偏松');
+            leakKey = 'preflop_loose';
+          }
+          if (vpip && !pfr && (handTier === '超强牌' || handTier === '强牌')) {
+            score -= 10;
+            tags.push('平跟偏被动');
+            leakKey = 'passive_play';
+          }
+          if (pfr && latePos) {
+            score += 8;
+            tags.push('位置施压');
+          }
+          if (postAggr && netBB > 0) {
+            score += 10;
+            tags.push('主动价值线');
+            if (leakKey === 'balanced') leakKey = 'strong_aggression';
+          } else if (postPass && !postAggr && netBB <= -6) {
+            score -= 14;
+            tags.push('被动跟注失血');
+            leakKey = 'overcall_leak';
+          }
+          if (wentToShowdown && !wonShowdown && netBB <= -10) {
+            score -= 10;
+            tags.push('大池摊牌失利');
+            if (leakKey === 'balanced') leakKey = 'overcall_leak';
+          }
+          if (netBB >= 12) score += 8;
+          else if (netBB <= -15 && handTier === '弱牌') score -= 12;
+
+          // Build specific 1-2 sentence AI compact summary
+          if (netBB > 0) {
+            if (wentToShowdown && wonShowdown) {
+              shortSummary = `${position}位持 ${rec.holeText}（${handTier}）战至摊牌拿下 +${netBB}BB（底池 ${potBB}BB），${postAggr ? '翻后持续施加价值压力，打法果断高效' : '控池节奏稳健，成功兑现摊牌胜率'}。`;
+            } else {
+              shortSummary = `${position}位持 ${rec.holeText} 在${finalStreet}收下 +${netBB}BB，${pfr || postAggr ? '凭借主动进攻线成功拿下无摊牌底池' : '时机把握得当，低风险拿下底池'}。`;
+            }
+          } else if (netBB === 0) {
+            shortSummary = `${position}位持 ${rec.holeText} 平分/保本结束本手，整体风险控制平稳。`;
+          } else {
+            if (leakKey === 'preflop_loose') {
+              shortSummary = `${position}位持 ${rec.holeText}（弱牌）在前位入池并损失 ${netBB}BB，建议收紧前位起手范围，减少边缘牌逆位置投入。`;
+            } else if (leakKey === 'overcall_leak') {
+              shortSummary = `${position}位持 ${rec.holeText} 在${finalStreet}偏向被动跟注，本手回撤 ${netBB}BB；面对多街重注时需对照底池赔率果断止损或反加夺权。`;
+            } else if (wentToShowdown) {
+              shortSummary = `${position}位持 ${rec.holeText} 摊牌惜败 ${netBB}BB（底池 ${potBB}BB）；${handTier === '超强牌' || handTier === '强牌' ? '牌力与底池比例基本合理，属正常波动' : '河牌抓诈频率可适度收敛，避免给对手支付过多价值'}。`;
+            } else {
+              shortSummary = `${position}位持 ${rec.holeText} 在${finalStreet}弃牌止损（${netBB}BB），${Math.abs(netBB) <= 4 ? '及时止损避免了更大损失' : '前序街投入偏高，建议提前规划好弃牌线'}。`;
+            }
+          }
+        }
+
+        score = Math.max(40, Math.min(99, Math.round(score)));
+        const grade = score >= 90 ? 'S' : (score >= 80 ? 'A' : (score >= 70 ? 'B' : (score >= 58 ? 'C' : 'D')));
+        if (!tags.length) tags.push(netBB >= 0 ? '稳健收益' : '常规波动');
+        return { score, grade, tags: tags.slice(0, 2), leakKey, shortSummary };
+      }
+
+      function buildSessionDetailedReport(sesHands, meta) {
+        const n = sesHands.length;
+        const netBB = Number(sesHands.reduce((s, h) => s + (h.netBB || 0), 0).toFixed(1));
+        const bbPer100 = n ? Number(((netBB / n) * 100).toFixed(1)) : 0;
+        const wins = sesHands.filter(h => (h.netBB || 0) > 0).length;
+        const vpipCnt = sesHands.filter(h => h.vpip).length;
+        const pfrCnt = sesHands.filter(h => h.pfr).length;
+        const aggrCnt = sesHands.filter(h => h.postAggr).length;
+        const passCnt = sesHands.filter(h => h.postPass).length;
+        const wtsdCnt = sesHands.filter(h => h.wentToShowdown).length;
+        const wsdCnt = sesHands.filter(h => h.wonShowdown).length;
+        const sawFlopCnt = sesHands.filter(h => h.finalStreet !== '翻前').length;
+
+        const vpipPct = n ? Math.round((vpipCnt / n) * 100) : 0;
+        const pfrPct = n ? Math.round((pfrCnt / n) * 100) : 0;
+        const af = passCnt > 0 ? Number((aggrCnt / passCnt).toFixed(2)) : (aggrCnt > 0 ? 3.5 : 1.0);
+        const wtsdPct = sawFlopCnt ? Math.round((wtsdCnt / sawFlopCnt) * 100) : 0;
+        const wsdPct = wtsdCnt ? Math.round((wsdCnt / wtsdCnt) * 100) : 0;
+        const avgScore = n ? Math.round(sesHands.reduce((s, h) => s + (h.aiScore || 75), 0) / n) : 75;
+        const grade = avgScore >= 88 ? 'S' : (avgScore >= 79 ? 'A' : (avgScore >= 70 ? 'B' : (avgScore >= 60 ? 'C' : 'D')));
+
+        let styleLabel = '紧凶平衡型 (TAG)';
+        if (vpipPct >= 38 && pfrPct >= 22) styleLabel = '松凶压迫型 (LAG)';
+        else if (vpipPct >= 38 && pfrPct < 22) styleLabel = '偏松被动型 (跟注倾向)';
+        else if (vpipPct <= 18) styleLabel = '紧弱保守型 (Nit)';
+        else if (pfrPct < Math.max(8, vpipPct * 0.45)) styleLabel = '翻前偏被动型';
+
+        const preflopDiag = vpipPct > 36
+          ? `翻前入池率 ${vpipPct}% 偏高（GTO 参考 20%~28%），PFR ${pfrPct}%，存在较多边缘牌平跟入池；建议前位收紧范围，优先以加注代替溜入。`
+          : (vpipPct < 16
+            ? `翻前入池率 ${vpipPct}% 偏紧，虽稳健但容易错失按钮位/关煞位偷盲机会；可适度拓宽后位开池范围。`
+            : `翻前入池率 ${vpipPct}% / 加注率 ${pfrPct}% 结构健康，开池与位置纪律较接近现代 GTO 基准。`);
+
+        const postflopDiag = af < 1.3
+          ? `翻后激进度 AF=${af} 偏低，偏向被动过牌/跟注，容易把底池主动权让给高阶 AI；强听牌与顶对建议提高持续下注与半诈唬频率。`
+          : (af > 4.0
+            ? `翻后激进度 AF=${af} 极高，压迫感强但在对抗金手链级跟注站/陷阱型 AI 时需注意控池，避免中等牌力过度膨胀底池。`
+            : `翻后激进度 AF=${af} 处于理想攻击区间，价值下注与控池切换较为流畅。`);
+
+        const showdownDiag = wtsdCnt === 0
+          ? `本盘多在翻前或翻后非摊牌阶段分出胜负，摊牌样本较少。`
+          : (wsdPct >= 55
+            ? `摊牌率 ${wtsdPct}%，摊牌胜率高达 ${wsdPct}%，说明进入河牌摊牌的牌力筛选扎实，价值兑现出色。`
+            : `摊牌率 ${wtsdPct}% 但摊牌胜率仅 ${wsdPct}%，存在河牌过度抓诈或支付对手超池价值的倾向，面对河牌重注建议更果断弃掉抓诈边缘牌。`);
+
+        const sortedByNet = [...sesHands].sort((a, b) => (b.netBB || 0) - (a.netBB || 0));
+        const bestHand = sortedByNet[0] || null;
+        const worstHand = sortedByNet[sortedByNet.length - 1] || null;
+
+        const adviceList = [];
+        if (vpipPct > 35) adviceList.push('前位（UTG/MP）严格剔除无同花连张支撑的弱牌，把 VPIP 稳定在 22%~30%。');
+        if (pfrPct < vpipPct * 0.55) adviceList.push('减少无意义平跟（Limp/Cold Call），强牌与可玩牌优先通过 2.5~3BB 加注争取主动权。');
+        if (af < 1.5) adviceList.push('翻牌圈有利牌面（如 A高/K高干燥面）提高 C-Bet 频率，把听牌转化为半诈唬进攻。');
+        if (wtsdCnt > 0 && wsdPct < 48) adviceList.push('河牌圈面对 75%+ 重注时重新核对对手价值组合数，减少“好奇心跟注”。');
+        if (adviceList.length < 3) adviceList.push('在 BTN / CO 后位保持主动偷盲与隔离加注，最大化位置红利。');
+        if (adviceList.length < 3) adviceList.push('大底池转牌与河牌优先计算底池赔率与阻断牌，避免情绪化全下。');
+
+        return {
+          sessionId: meta.sessionId,
+          modeKey: meta.modeKey,
+          modeLabel: meta.modeLabel,
+          startedAt: meta.startedAt,
+          endedAt: Date.now(),
+          endReason: meta.endReason || '本盘结束',
+          handsCount: n,
+          wins,
+          winRatePct: n ? Math.round((wins / n) * 100) : 0,
+          netBB,
+          bbPer100,
+          vpipPct,
+          pfrPct,
+          af,
+          wtsdPct,
+          wsdPct,
+          avgScore,
+          grade,
+          styleLabel,
+          preflopDiag,
+          postflopDiag,
+          showdownDiag,
+          bestHand: bestHand ? { handNumber: bestHand.handNumber, holeText: bestHand.holeText, position: bestHand.position, netBB: bestHand.netBB, shortSummary: bestHand.shortSummary } : null,
+          worstHand: (worstHand && worstHand !== bestHand) ? { handNumber: worstHand.handNumber, holeText: worstHand.holeText, position: worstHand.position, netBB: worstHand.netBB, shortSummary: worstHand.shortSummary } : null,
+          adviceList: adviceList.slice(0, 3)
+        };
+      }
+
+      function showHandSummaryBanner(rec) {
+        const banner = document.getElementById('v18-hand-summary-banner');
+        if (!banner) return;
+        const gEl = document.getElementById('v18-hs-grade');
+        const tEl = document.getElementById('v18-hs-title');
+        const nEl = document.getElementById('v18-hs-net');
+        const txtEl = document.getElementById('v18-hs-text');
+        const gradeColors = {
+          S: 'bg-gradient-to-br from-amber-300 to-yellow-500 text-slate-950',
+          A: 'bg-emerald-400 text-slate-950',
+          B: 'bg-sky-400 text-slate-950',
+          C: 'bg-orange-400 text-slate-950',
+          D: 'bg-rose-500 text-white'
+        };
+        if (gEl) {
+          gEl.textContent = rec.grade;
+          gEl.className = `w-9 h-9 rounded-xl font-black text-base flex items-center justify-center shrink-0 shadow ${gradeColors[rec.grade] || gradeColors.B}`;
+        }
+        if (tEl) tEl.textContent = `第${rec.handNumber}手 · ${rec.modeLabel} · ${rec.position} ${rec.holeText}`;
+        if (nEl) {
+          nEl.textContent = `${rec.netBB >= 0 ? '+' : ''}${rec.netBB}BB`;
+          nEl.className = `font-mono font-black shrink-0 ${rec.netBB > 0 ? 'text-emerald-300' : (rec.netBB < 0 ? 'text-rose-300' : 'text-slate-300')}`;
+        }
+        if (txtEl) txtEl.textContent = rec.shortSummary;
+        banner.classList.remove('hidden');
+        if (bannerTimer) clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => banner.classList.add('hidden'), 6500);
+      }
+
+      // Public Lifecycle Hooks
+      window.v18StartAiSession = function () {
+        if (!isBoundOwner() || !isAiHoldemTable()) { currentSession = null; return; }
+        const mm = getModeMeta();
+        currentSession = {
+          sessionId: 'ses_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          modeKey: mm.modeKey,
+          modeLabel: mm.modeLabel,
+          startedAt: Date.now(),
+          hands: []
+        };
+      };
+
+      window.v18OnHandFinished = function (handLog, summaryText) {
+        if (!isBoundOwner() || !isAiHoldemTable()) return;
+        const heroIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
+        const hero = state.players && state.players[heroIdx];
+        if (!hero || hero.isAI) return;
+
+        if (!currentSession) window.v18StartAiSession();
+        const mm = getModeMeta();
+        const bb = Math.max(1, Number(handLog.bb || state.bb || 2));
+        const startChips = Number(hero._handStartChips != null ? hero._handStartChips : hero.chips);
+        const netChips = Number(hero.chips) - startChips;
+        const netBB = Number((netChips / bb).toFixed(1));
+        const potBB = Number(((handLog.pot || 0) / bb).toFixed(1));
+        const holeCards = Array.isArray(hero.cards) ? hero.cards : [];
+        const holeText = holeCards.length ? holeCards.map(c => (typeof fmtCardText === 'function' ? fmtCardText(c) : '')).join(' ') : '--';
+        const pfClass = classifyPreflopCards(holeCards);
+        const pos = computeHeroPosition(heroIdx);
+
+        const evs = Array.isArray(handLog.events) ? handLog.events : [];
+        const heroName = hero.name || '你';
+        let street = '翻前';
+        let vpip = false, pfr = false, postAggr = false, postPass = false;
+        for (const e of evs) {
+          if (e.includes('翻牌') || e.includes('Flop')) street = '翻牌';
+          else if (e.includes('转牌') || e.includes('Turn')) street = '转牌';
+          else if (e.includes('河牌') || e.includes('River')) street = '河牌';
+          if (e.includes(heroName)) {
+            if (street === '翻前') {
+              if (/加注|全下|All-in|下注/.test(e)) { vpip = true; pfr = true; }
+              else if (/跟注/.test(e)) { vpip = true; }
+            } else {
+              if (/加注|全下|All-in|下注/.test(e)) postAggr = true;
+              else if (/跟注/.test(e)) postPass = true;
+            }
+          }
+        }
+        const comm = Array.isArray(handLog.community) ? handLog.community : [];
+        const finalStreet = (!hero.folded && state.phase === 'showdown' && comm.length >= 5)
+          ? '摊牌'
+          : (comm.length >= 5 ? '河牌' : (comm.length === 4 ? '转牌' : (comm.length === 3 ? '翻牌' : '翻前')));
+        const wentToShowdown = (!hero.folded && state.phase === 'showdown' && (state.players.filter(x => x && !x.eliminated && !x.folded).length > 1));
+        const wonShowdown = wentToShowdown && netBB > 0;
+
+        const baseRec = {
+          id: 'h_' + Date.now() + '_' + (handLog.handNumber || 0),
+          sessionId: currentSession ? currentSession.sessionId : 'ses_solo',
+          ts: Date.now(),
+          handNumber: handLog.handNumber || state.handNumber || 1,
+          modeKey: mm.modeKey,
+          modeLabel: mm.modeLabel,
+          blinds: `${handLog.sb || state.sb}/${bb}`,
+          position: pos,
+          holeText,
+          handTier: pfClass.tier,
+          community: comm,
+          potBB,
+          netBB,
+          vpip,
+          pfr,
+          postAggr,
+          postPass,
+          folded: Boolean(hero.folded),
+          wentToShowdown,
+          wonShowdown,
+          finalStreet,
+          events: evs.slice(-16),
+          resultSummary: summaryText || ''
+        };
+
+        const ai = analyzeSingleHandAI(baseRec);
+        const fullRec = { ...baseRec, aiScore: ai.score, grade: ai.grade, tags: ai.tags, leakKey: ai.leakKey, shortSummary: ai.shortSummary };
+
+        store.hands = [fullRec, ...store.hands.filter(h => h.id !== fullRec.id)].slice(0, MAX_HANDS);
+        if (currentSession) currentSession.hands.push(fullRec);
+        saveLocalStore();
+        updateCountPill();
+        showHandSummaryBanner(fullRec);
+
+        const tok = getOwnerToken();
+        if (tok) {
+          fetch('/api/owner/reviews/hand', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Owner-Device-Token': tok },
+            body: JSON.stringify({ deviceToken: tok, hand: fullRec })
+          }).catch(() => {});
+        }
+      };
+
+      window.v18FinishAiSession = function (endReason, autoOpenModal) {
+        if (!isBoundOwner() || !currentSession || !currentSession.hands.length) return;
+        const report = buildSessionDetailedReport(currentSession.hands, {
+          sessionId: currentSession.sessionId,
+          modeKey: currentSession.modeKey,
+          modeLabel: currentSession.modeLabel,
+          startedAt: currentSession.startedAt,
+          endReason: endReason || '本盘结束'
+        });
+        store.sessions = [report, ...store.sessions.filter(s => s.sessionId !== report.sessionId)].slice(0, MAX_SESSIONS);
+        saveLocalStore();
+
+        const tok = getOwnerToken();
+        if (tok) {
+          fetch('/api/owner/reviews/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Owner-Device-Token': tok },
+            body: JSON.stringify({ deviceToken: tok, session: report })
+          }).catch(() => {});
+        }
+        currentSession = null;
+        if (autoOpenModal) {
+          activeTab = 'sessions';
+          openReviewModal();
+        }
+      };
+
+      function gradeBadgeHtml(grade) {
+        const cls = {
+          S: 'bg-amber-400 text-slate-950 border-amber-200',
+          A: 'bg-emerald-500/25 text-emerald-300 border-emerald-400/60',
+          B: 'bg-sky-500/25 text-sky-300 border-sky-400/60',
+          C: 'bg-orange-500/25 text-orange-300 border-orange-400/60',
+          D: 'bg-rose-500/25 text-rose-300 border-rose-400/60'
+        }[grade] || 'bg-slate-700 text-slate-200 border-slate-500';
+        return `<span class="px-2 py-0.5 rounded-full border font-black text-xs ${cls}">AI ${grade}级</span>`;
+      }
+
+      function renderHandsTab() {
+        const filtered = store.hands.filter(h => {
+          if (modeFilter === 'triton') return h.modeKey === 'triton';
+          if (modeFilter === 'ai') return h.modeKey !== 'triton';
+          return true;
+        });
+        const filterBar = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-v18-filter="all" class="v18-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold ${modeFilter === 'all' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">全部 (${store.hands.length})</button>
+              <button type="button" data-v18-filter="triton" class="v18-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold ${modeFilter === 'triton' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">挑战金手链</button>
+              <button type="button" data-v18-filter="ai" class="v18-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold ${modeFilter === 'ai' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">单机人机桌</button>
+            </div>
+            <span class="text-[11px] text-emerald-300/80">自动保留最近 ${MAX_HANDS} 手德州人机牌局</span>
+          </div>`;
+
+        if (!filtered.length) {
+          return filterBar + `<div class="rounded-2xl bg-black/30 border border-dashed border-amber-400/30 p-8 text-center space-y-1.5">
+            <div class="text-2xl">🃏</div>
+            <div class="text-sm font-bold text-amber-200">暂无该分类下的人机复盘记录</div>
+            <div class="text-xs text-slate-400">进入任意德州人机桌（挑战金手链 / 单机私人房）打完一手牌，AI 将自动生成缩略总结并保存至本机及云端专属档案。</div>
+          </div>`;
+        }
+
+        return filterBar + filtered.map((h, i) => `
+          <details class="group rounded-2xl bg-slate-950/80 border border-amber-400/25 hover:border-amber-400/50 p-3 space-y-2 transition" ${i === 0 ? 'open' : ''}>
+            <summary class="list-none cursor-pointer flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold">#${i + 1}</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/40 text-emerald-200 text-[10px] font-bold">${esc(h.modeLabel)}</span>
+                <span class="font-black text-sm text-white font-mono">${esc(h.holeText)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 text-[10px] font-bold">${esc(h.position)}</span>
+                <span class="text-[11px] text-slate-400">底池 ${h.potBB}BB</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-black text-sm ${h.netBB > 0 ? 'text-emerald-400' : (h.netBB < 0 ? 'text-rose-400' : 'text-slate-300')}">${h.netBB >= 0 ? '+' : ''}${h.netBB}BB</span>
+                ${gradeBadgeHtml(h.grade)}
+              </div>
+            </summary>
+            <div class="rounded-xl bg-emerald-950/45 border border-emerald-500/25 px-3 py-2 text-xs text-amber-100 leading-relaxed">
+              <strong class="text-amber-300">AI 缩略总结：</strong>${esc(h.shortSummary)}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1">
+              <div>${h.community && h.community.length ? `公共牌：<span class="font-mono font-bold text-white">${esc(h.community.join(' '))}</span>` : '翻前结束'} · 盲注 ${esc(h.blinds)}</div>
+              <div class="flex items-center gap-1">${(h.tags || []).map(t => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200/90 text-[10px]">${esc(t)}</span>`).join('')}</div>
+            </div>
+            ${h.events && h.events.length ? `<div class="text-[11px] text-slate-400 bg-black/35 rounded-lg p-2 leading-relaxed border border-slate-800/80">${h.events.map(e => esc(e)).join(' → ')}</div>` : ''}
+          </details>
+        `).join('');
+      }
+
+      function renderSessionsTab() {
+        const list = [...store.sessions];
+        // Include live ongoing session preview at top if hands played > 0
+        let liveBanner = '';
+        if (currentSession && currentSession.hands.length > 0) {
+          const liveRep = buildSessionDetailedReport(currentSession.hands, {
+            sessionId: currentSession.sessionId,
+            modeKey: currentSession.modeKey,
+            modeLabel: currentSession.modeLabel,
+            startedAt: currentSession.startedAt,
+            endReason: '进行中（实时预览）'
+          });
+          liveBanner = `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/45">
+            <span class="text-xs font-bold text-amber-200">⚡ 当前正在进行的牌局已打 ${currentSession.hands.length} 手，结束后将自动生成完整详细总结</span>
+            <button id="btn-v18-finalize-now" type="button" class="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-black text-[11px] shrink-0">立即归档本盘</button>
+          </div>`;
+          list.unshift(liveRep);
+        }
+
+        if (!list.length) {
+          return `<div class="rounded-2xl bg-black/30 border border-dashed border-amber-400/30 p-8 text-center space-y-1.5">
+            <div class="text-2xl">📋</div>
+            <div class="text-sm font-bold text-amber-200">暂无单盘详细总结</div>
+            <div class="text-xs text-slate-400">完成一整盘德州人机局（夺冠/淘汰或点击「结束本局」）后，系统会自动弹出并归档该盘的详细复盘报告。</div>
+          </div>`;
+        }
+
+        return liveBanner + list.map((s, idx) => `
+          <div class="rounded-2xl bg-slate-950/85 border ${idx === 0 ? 'border-amber-400/60' : 'border-slate-800'} p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-500/50 text-emerald-200 text-[11px] font-bold">${esc(s.modeLabel)}</span>
+                  <span class="text-sm font-black text-white">${esc(s.styleLabel)}</span>
+                  <span class="text-[11px] text-slate-400">${esc(s.endReason)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${new Date(s.endedAt || s.startedAt || Date.now()).toLocaleString('zh-CN')} · 共 ${s.handsCount} 手 · 胜率 ${s.winRatePct}%</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-black text-base ${s.netBB >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${s.netBB >= 0 ? '+' : ''}${s.netBB}BB</span>
+                ${gradeBadgeHtml(s.grade)}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 font-mono text-center">
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">BB/100</div><div class="font-black text-sm ${s.bbPer100 >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${s.bbPer100 >= 0 ? '+' : ''}${s.bbPer100}</div></div>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">VPIP入池</div><div class="font-black text-sm text-amber-200">${s.vpipPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">PFR加注</div><div class="font-black text-sm text-sky-300">${s.pfrPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">AF激进度</div><div class="font-black text-sm text-purple-300">${s.af}</div></div>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">WTSD摊牌</div><div class="font-black text-sm text-slate-200">${s.wtsdPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/40 border border-white/10"><div class="text-[10px] text-slate-400">W$SD胜率</div><div class="font-black text-sm text-emerald-300">${s.wsdPct}%</div></div>
+            </div>
+
+            <div class="space-y-1.5 text-xs leading-relaxed">
+              <div class="p-2.5 rounded-xl bg-black/35 border border-white/5"><strong class="text-amber-300">① 翻前诊断：</strong>${esc(s.preflopDiag)}</div>
+              <div class="p-2.5 rounded-xl bg-black/35 border border-white/5"><strong class="text-sky-300">② 翻后诊断：</strong>${esc(s.postflopDiag)}</div>
+              <div class="p-2.5 rounded-xl bg-black/35 border border-white/5"><strong class="text-emerald-300">③ 摊牌诊断：</strong>${esc(s.showdownDiag)}</div>
+            </div>
+
+            ${(s.bestHand || s.worstHand) ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              ${s.bestHand ? `<div class="p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/30"><div class="font-black text-emerald-300 mb-0.5">🏆 本盘代表盈利手 · 第${s.bestHand.handNumber}手 (${esc(s.bestHand.position)} ${esc(s.bestHand.holeText)}) ${s.bestHand.netBB >= 0 ? '+' : ''}${s.bestHand.netBB}BB</div><div class="text-slate-300">${esc(s.bestHand.shortSummary)}</div></div>` : ''}
+              ${s.worstHand ? `<div class="p-2.5 rounded-xl bg-rose-950/35 border border-rose-500/30"><div class="font-black text-rose-300 mb-0.5">⚠️ 本盘重点复盘手 · 第${s.worstHand.handNumber}手 (${esc(s.worstHand.position)} ${esc(s.worstHand.holeText)}) ${s.worstHand.netBB >= 0 ? '+' : ''}${s.worstHand.netBB}BB</div><div class="text-slate-300">${esc(s.worstHand.shortSummary)}</div></div>` : ''}
+            </div>` : ''}
+
+            <div class="rounded-xl bg-amber-950/25 border border-amber-400/30 p-3 space-y-1">
+              <div class="font-black text-amber-300 text-xs">🎯 本盘改进建议</div>
+              ${(s.adviceList || []).map((a, k) => `<div class="text-xs text-amber-100/90">${k + 1}. ${esc(a)}</div>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderMultiSessionTab() {
+        const hands = store.hands;
+        if (!hands.length) {
+          return `<div class="rounded-2xl bg-black/30 border border-dashed border-amber-400/30 p-8 text-center space-y-1.5">
+            <div class="text-2xl">📊</div>
+            <div class="text-sm font-bold text-amber-200">样本不足，暂无多盘综合分析</div>
+            <div class="text-xs text-slate-400">在德州人机桌完成多手/多盘对局后，这里将自动汇总你的长期牌风画像、分位置胜率、各模式战绩与跨盘高频漏洞。</div>
+          </div>`;
+        }
+
+        const overall = buildSessionDetailedReport(hands, { sessionId: 'all', modeKey: 'all', modeLabel: '全部人机桌', startedAt: Date.now(), endReason: '多盘综合' });
+        const totalSessions = store.sessions.length + (currentSession && currentSession.hands.length ? 1 : 0);
+
+        // Mode breakdown
+        const tritonHands = hands.filter(h => h.modeKey === 'triton');
+        const soloHands = hands.filter(h => h.modeKey !== 'triton');
+        const fmtModeRow = (label, arr) => {
+          const net = Number(arr.reduce((s, h) => s + (h.netBB || 0), 0).toFixed(1));
+          const wr = arr.length ? Math.round((arr.filter(h => (h.netBB || 0) > 0).length / arr.length) * 100) : 0;
+          return `<div class="p-3 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between">
+            <div><div class="font-black text-amber-200 text-xs">${label}</div><div class="text-[11px] text-slate-400">${arr.length} 手 · 胜率 ${wr}%</div></div>
+            <div class="font-mono font-black text-sm ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${net >= 0 ? '+' : ''}${net}BB</div>
+          </div>`;
+        };
+
+        // Position breakdown
+        const posOrder = ['BTN', 'CO', 'MP', 'UTG', 'SB', 'BB'];
+        const posRows = posOrder.map(pos => {
+          const arr = hands.filter(h => h.position === pos);
+          const net = Number(arr.reduce((s, h) => s + (h.netBB || 0), 0).toFixed(1));
+          return { pos, count: arr.length, net };
+        });
+
+        // Multi-session trend bars
+        const sesChrono = [...store.sessions].slice(0, 10).reverse();
+        const maxAbs = Math.max(10, ...sesChrono.map(s => Math.abs(s.netBB || 0)));
+
+        // Persistent leak ranking
+        const leakNames = {
+          preflop_loose: '前位起手范围偏松（UTG/MP 边缘牌入池过多）',
+          passive_play: '强牌/中等牌翻前平跟偏被动，错失主动权',
+          overcall_leak: '翻后/河牌被动跟注偏多，面对重注止损不够果断',
+          too_tight: '部分有利位置过于保守，错失偷盲与隔离机会'
+        };
+        const leakCounts = {};
+        for (const h of hands) {
+          if (leakNames[h.leakKey]) leakCounts[h.leakKey] = (leakCounts[h.leakKey] || 0) + 1;
+        }
+        const topLeaks = Object.entries(leakCounts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+
+        return `
+          <div class="rounded-2xl bg-slate-950/85 border border-amber-400/50 p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold tracking-widest text-amber-300/80 uppercase">MULTI-SESSION COMPREHENSIVE PROFILE</div>
+                <div class="text-base sm:text-lg font-black text-white">长期牌风画像：${esc(overall.styleLabel)}</div>
+                <div class="text-[11px] text-slate-400">综合统计 ${totalSessions} 盘 · 最近 ${hands.length}/${MAX_HANDS} 手德州人机样本</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono font-black text-lg ${overall.netBB >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${overall.netBB >= 0 ? '+' : ''}${overall.netBB}BB</span>
+                ${gradeBadgeHtml(overall.grade)}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 font-mono text-center">
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">综合BB/100</div><div class="font-black text-sm ${overall.bbPer100 >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${overall.bbPer100 >= 0 ? '+' : ''}${overall.bbPer100}</div></div>
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">VPIP (20-28)</div><div class="font-black text-sm text-amber-200">${overall.vpipPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">PFR (16-23)</div><div class="font-black text-sm text-sky-300">${overall.pfrPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">AF (1.8-3.5)</div><div class="font-black text-sm text-purple-300">${overall.af}</div></div>
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">WTSD摊牌</div><div class="font-black text-sm text-slate-200">${overall.wtsdPct}%</div></div>
+              <div class="p-2 rounded-xl bg-black/45 border border-white/10"><div class="text-[10px] text-slate-400">W$SD胜率</div><div class="font-black text-sm text-emerald-300">${overall.wsdPct}%</div></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${fmtModeRow('🏆 挑战金手链大师桌', tritonHands)}
+            ${fmtModeRow('🤖 单机私人人机桌', soloHands)}
+          </div>
+
+          <!-- Position Breakdown -->
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3.5 space-y-2">
+            <div class="font-black text-amber-300 text-xs">📍 分位置盈亏表现（BTN / CO / MP / UTG / SB / BB）</div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center font-mono">
+              ${posRows.map(r => `
+                <div class="p-2 rounded-xl bg-black/40 border border-white/10">
+                  <div class="text-xs font-black text-white">${r.pos}</div>
+                  <div class="text-[10px] text-slate-400">${r.count}手</div>
+                  <div class="text-xs font-black mt-0.5 ${r.net > 0 ? 'text-emerald-400' : (r.net < 0 ? 'text-rose-400' : 'text-slate-400')}">${r.net >= 0 ? '+' : ''}${r.net}BB</div>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <!-- Multi-Session BB Trend -->
+          ${sesChrono.length ? `
+          <div class="rounded-2xl bg-slate-950/80 border border-white/10 p-3.5 space-y-2">
+            <div class="font-black text-amber-300 text-xs">📈 最近 ${sesChrono.length} 盘盈亏走势（单位：BB）</div>
+            <div class="space-y-1.5">
+              ${sesChrono.map((s, idx) => {
+                const w = Math.max(8, Math.round((Math.abs(s.netBB || 0) / maxAbs) * 100));
+                const pos = (s.netBB || 0) >= 0;
+                return `<div class="flex items-center gap-2 text-[11px] font-mono">
+                  <span class="w-16 shrink-0 text-slate-400 truncate">第${idx + 1}盘·${s.handsCount}手</span>
+                  <div class="flex-1 h-4 rounded-full bg-black/50 overflow-hidden border border-white/5">
+                    <div class="h-full rounded-full ${pos ? 'bg-gradient-to-r from-emerald-600 to-emerald-400' : 'bg-gradient-to-r from-rose-700 to-rose-400'}" style="width:${w}%"></div>
+                  </div>
+                  <span class="w-16 text-right font-black ${pos ? 'text-emerald-300' : 'text-rose-300'}">${pos ? '+' : ''}${s.netBB}BB</span>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>` : ''}
+
+          <!-- Top Persistent Leaks & Training Roadmap -->
+          <div class="rounded-2xl bg-amber-950/25 border border-amber-400/35 p-3.5 space-y-2">
+            <div class="font-black text-amber-300 text-xs">🔍 跨盘高频漏洞与下阶段 AI 训练建议</div>
+            ${topLeaks.length
+              ? topLeaks.map(([k, cnt], i) => `<div class="text-xs text-rose-200">• 漏洞 ${i + 1}（出现 ${cnt} 手）：${esc(leakNames[k])}</div>`).join('')
+              : `<div class="text-xs text-emerald-300">• 目前跨盘整体纪律稳定，未检测到显著重复性漏水习惯！</div>`}
+            <div class="pt-1 border-t border-amber-400/20 space-y-1">
+              ${overall.adviceList.map((a, i) => `<div class="text-xs text-amber-100/90">${i + 1}. ${esc(a)}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderReviewBody() {
+        const body = document.getElementById('career-body');
+        if (!body) return;
+        updateCountPill();
+
+        // Update active tab styling
+        document.querySelectorAll('.v18-tab-btn').forEach(btn => {
+          const isAct = btn.dataset.v18Tab === activeTab;
+          btn.className = isAct
+            ? 'v18-tab-btn py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm shadow transition'
+            : 'v18-tab-btn py-2 px-2 rounded-xl bg-slate-900/85 text-slate-300 border border-slate-700 font-bold text-xs sm:text-sm hover:border-amber-400/40 transition';
+        });
+
+        if (!isBoundOwner()) {
+          body.innerHTML = `
+            <div class="rounded-2xl bg-slate-950/90 border border-amber-400/40 p-8 text-center space-y-3 my-4">
+              <div class="text-4xl">🔒</div>
+              <div class="text-base font-black text-amber-300">仅限唯一开房者（开发者已绑定设备）使用</div>
+              <div class="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
+                个人 50 手德州人机 AI 复盘档案（含每手缩略总结、每盘详细诊断与多盘综合分析）严格绑定唯一开房者设备。<br/>
+                其他访客游玩单机人机桌不会被记录，也无法查看开发者个人复盘数据。
+              </div>
+            </div>`;
+          return;
+        }
+
+        if (activeTab === 'hands') body.innerHTML = renderHandsTab();
+        else if (activeTab === 'sessions') body.innerHTML = renderSessionsTab();
+        else body.innerHTML = renderMultiSessionTab();
+
+        // Bind dynamic filter / finalize buttons
+        body.querySelectorAll('.v18-filter-btn').forEach(b => {
+          b.addEventListener('click', () => { modeFilter = b.dataset.v18Filter || 'all'; renderReviewBody(); });
+        });
+        const finBtn = document.getElementById('btn-v18-finalize-now');
+        if (finBtn) {
+          finBtn.addEventListener('click', () => {
+            window.v18FinishAiSession('手动归档本盘', false);
+            renderReviewBody();
+          });
+        }
+      }
+
+      async function openReviewModal() {
+        const modal = document.getElementById('career-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        const body = document.getElementById('career-body');
+        if (body) body.innerHTML = '<div class="text-center py-8 text-amber-300 font-bold">正在验证设备权限并同步 50 手 AI 复盘档案...</div>';
+        await syncFromServer();
+        renderReviewBody();
+      }
+
+      // Wire buttons
+      const btnCareer = document.getElementById('btn-career-review');
+      if (btnCareer) btnCareer.addEventListener('click', openReviewModal);
+
+      const btnSync = document.getElementById('btn-v18-sync-reviews');
+      if (btnSync) btnSync.addEventListener('click', async () => { await syncFromServer(); renderReviewBody(); });
+
+      const btnClear = document.getElementById('btn-v18-clear-reviews');
+      if (btnClear) btnClear.addEventListener('click', async () => {
+        if (!isBoundOwner()) return;
+        if (!confirm('确认清空全部 50 手人机复盘与单盘总结档案吗？此操作不可撤销。')) return;
+        store = { hands: [], sessions: [] };
+        currentSession = null;
+        saveLocalStore();
+        const tok = getOwnerToken();
+        if (tok) {
+          try { await fetch('/api/owner/reviews', { method: 'DELETE', headers: { 'X-Owner-Device-Token': tok } }); } catch (_) {}
+        }
+        renderReviewBody();
+      });
+
+      document.querySelectorAll('.v18-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.v18Tab || 'hands';
+          renderReviewBody();
+        });
+      });
+
+      const hsOpen = document.getElementById('btn-v18-hs-open');
+      if (hsOpen) hsOpen.addEventListener('click', () => {
+        const b = document.getElementById('v18-hand-summary-banner');
+        if (b) b.classList.add('hidden');
+        activeTab = 'hands';
+        openReviewModal();
+      });
+      const hsClose = document.getElementById('btn-v18-hs-close');
+      if (hsClose) hsClose.addEventListener('click', () => {
+        const b = document.getElementById('v18-hand-summary-banner');
+        if (b) b.classList.add('hidden');
+      });
+
+      // Sync once shortly after page boot (after V13 owner status resolves)
+      setTimeout(() => { syncFromServer(); }, 1200);
     })();
   </script>
 

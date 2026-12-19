@@ -10,6 +10,41 @@ const OWNER_HOST_KEY = (process.env.OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
 const OWNER_RESET_CODE = (process.env.OWNER_RESET_CODE || '').trim();
 const OWNER_LOCK_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
 const OWNER_DEVICE_LOCK_FILE = path.join(OWNER_LOCK_DIR, 'owner_device_lock_v13.json');
+
+// V18.0 Owner-Only 50-Hand AI Texas Hold'em Review Archive (Pure strategy review, zero balance/account data)
+const OWNER_REVIEWS_FILE = path.join(OWNER_LOCK_DIR, 'owner_ai_reviews_v18.json');
+const OWNER_REVIEW_MAX_HANDS = 50;
+const OWNER_REVIEW_MAX_SESSIONS = 20;
+
+function loadOwnerReviewsV18() {
+  try {
+    if (fs.existsSync(OWNER_REVIEWS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(OWNER_REVIEWS_FILE, 'utf8'));
+      return {
+        hands: Array.isArray(parsed.hands) ? parsed.hands.slice(0, OWNER_REVIEW_MAX_HANDS) : [],
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : []
+      };
+    }
+  } catch (_) {}
+  return { hands: [], sessions: [] };
+}
+
+function saveOwnerReviewsV18(store) {
+  try {
+    if (!fs.existsSync(OWNER_LOCK_DIR)) fs.mkdirSync(OWNER_LOCK_DIR, { recursive: true });
+    const clean = {
+      updatedAt: new Date().toISOString(),
+      hands: Array.isArray(store.hands) ? store.hands.slice(0, OWNER_REVIEW_MAX_HANDS) : [],
+      sessions: Array.isArray(store.sessions) ? store.sessions.slice(0, OWNER_REVIEW_MAX_SESSIONS) : []
+    };
+    const tmp = OWNER_REVIEWS_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(clean), 'utf8');
+    fs.renameSync(tmp, OWNER_REVIEWS_FILE);
+  } catch (e) {
+    console.warn('[V18] Failed to save owner reviews:', e.message);
+  }
+}
+
 const OWNER_AUDIT_LOG_FILE = path.join(OWNER_LOCK_DIR, 'owner_audit_log_v13.json');
 const OWNER_MASTER_SWITCH_FILE = path.join(OWNER_LOCK_DIR, 'owner_master_switch_v14.json');
 function isEnvMasterSwitchForcedOff() {
@@ -4216,7 +4251,7 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   if (toCall === 0) { evs[0] = -99; }
   if (evRaise < -50) evs[2] = -99;
 
-  // V17.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
+  // V18.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
   const texBonus = (w.overbetPolarShift || 0) + (w.cbetFreqShift || 0) * 0.5;
   if (evs[2] > -50) evs[2] += texBonus;
   if (evs[1] > -50 && toCall > 0) evs[1] += (w.bluffCatchShift || 0);
@@ -4756,6 +4791,92 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // V18.0 Owner-Only 50-Hand AI Texas Hold'em Review Endpoints
+  if (urlPath === '/api/owner/reviews' && req.method === 'GET') {
+    const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+    if (!isAuthorizedOwnerDevice(hdrToken)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: '仅限已绑定的唯一开房者设备访问个人 50 手复盘档案' }));
+      return;
+    }
+    const store = loadOwnerReviewsV18();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, maxHands: OWNER_REVIEW_MAX_HANDS, hands: store.hands, sessions: store.sessions }));
+    return;
+  }
+  if (urlPath === '/api/owner/reviews' && req.method === 'DELETE') {
+    const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+    if (!isAuthorizedOwnerDevice(hdrToken)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: '仅限已绑定的唯一开房者设备清空复盘档案' }));
+      return;
+    }
+    saveOwnerReviewsV18({ hands: [], sessions: [] });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+  if (urlPath === '/api/owner/reviews/hand' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 32768) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '仅限唯一开房者设备写入复盘' }));
+          return;
+        }
+        const hand = data.hand;
+        if (!hand || typeof hand !== 'object' || !hand.id) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '无效的手牌复盘数据' }));
+          return;
+        }
+        const store = loadOwnerReviewsV18();
+        store.hands = [hand, ...store.hands.filter(h => h && h.id !== hand.id)].slice(0, OWNER_REVIEW_MAX_HANDS);
+        saveOwnerReviewsV18(store);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, count: store.hands.length, maxHands: OWNER_REVIEW_MAX_HANDS }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+  if (urlPath === '/api/owner/reviews/session' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const tok = String(data.deviceToken || req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+        if (!isAuthorizedOwnerDevice(tok)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '仅限唯一开房者设备写入单盘总结' }));
+          return;
+        }
+        const session = data.session;
+        if (!session || typeof session !== 'object' || !session.sessionId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: '无效的单盘复盘数据' }));
+          return;
+        }
+        const store = loadOwnerReviewsV18();
+        store.sessions = [session, ...store.sessions.filter(s => s && s.sessionId !== session.sessionId)].slice(0, OWNER_REVIEW_MAX_SESSIONS);
+        saveOwnerReviewsV18(store);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, sessionCount: store.sessions.length }));
+      } catch (_) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: '请求格式错误' }));
+      }
+    });
+    return;
+  }
+
   if (urlPath === '/api/owner/status' && req.method === 'GET') {
     const lock = loadOwnerDeviceLock();
     const hdrToken = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
@@ -5119,7 +5240,7 @@ wss.on('connection', (ws) => {
     }
 
     // === V8.5 MULTIPLAYER SIC BO HALL ===
-    // === V17.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
+    // === V18.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
     if (typeof msg.type === 'string' && (msg.type.startsWith('sicbo_') || msg.type.startsWith('bj_'))) {
       return;
     }
