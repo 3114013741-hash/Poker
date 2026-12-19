@@ -1885,11 +1885,11 @@
         <!-- Community Cards (Board 1 & optional Board 2 for Run It Twice) -->
         <div id="community-wrap" class="z-10 flex flex-col items-center gap-1.5">
           <div class="flex items-center gap-1.5">
-            <span id="board1-label" class="hidden text-[10px] font-bold text-amber-300 bg-black/40 px-1.5 py-0.5 rounded">1st</span>
+            <span id="board1-label" class="hidden text-[10px] font-black text-amber-200 bg-amber-950/85 border border-amber-400/50 px-1.5 py-0.5 rounded">第1次</span>
             <div id="community-cards" class="flex items-center justify-center gap-1 sm:gap-2 min-h-[56px] sm:min-h-[72px]"></div>
           </div>
           <div id="board2-row" class="hidden items-center gap-1.5">
-            <span class="text-[10px] font-bold text-sky-300 bg-black/40 px-1.5 py-0.5 rounded">2nd</span>
+            <span class="text-[10px] font-black text-sky-200 bg-sky-950/85 border border-sky-400/50 px-1.5 py-0.5 rounded">第2次</span>
             <div id="community-cards-2" class="flex items-center justify-center gap-1 sm:gap-2"></div>
           </div>
         </div>
@@ -2566,7 +2566,7 @@
           <div class="bg-slate-950/80 border border-rose-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-rose-300">👁️ 杀意感知：</strong>翻/转/河被加注感知强弱；转/河被跟注看穿对方 1 张底牌。</div>
           <div class="bg-slate-950/80 border border-sky-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-sky-300">🔭 透视眼：</strong>随机看穿 5 张公共牌中的 3 张，常驻桌面仅自己可见。</div>
           <div class="bg-slate-950/80 border border-purple-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-purple-300">🤏 顺手牵羊：</strong>专偷对手更大底牌；若对方留有技能，20% 反抓暴露你手牌。</div>
-          <div class="bg-slate-950/80 border border-emerald-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-emerald-300">🏳️ 投降输一半：</strong>退回一半下注并秘密弃牌；转牌前发动把你的两张手牌埋成转牌和河牌。</div>
+          <div class="bg-slate-950/80 border border-emerald-500/25 px-2.5 py-1.5 rounded-lg"><strong class="text-emerald-300">🏳️ 投降输一半（被动）：</strong>无需手动发动，直接点击弃牌即自动退回一半下注；转牌前弃牌还将两张手牌秘密埋成转牌和河牌。</div>
           <div class="bg-slate-950/80 border border-fuchsia-500/35 px-2.5 py-1.5 rounded-lg"><strong class="text-fuchsia-300">🍆 茄子附体 (3%)：</strong>立刻梭哈！摊牌输赢算一半，无人跟注发每人 1BB，赢撒花输砸茄子。</div>
           <div class="bg-slate-950/80 border border-amber-700/40 px-2.5 py-1.5 rounded-lg"><strong class="text-amber-400">🍫 巧克力护体：</strong>秘密获得第 3 张底牌，用 3 底牌 + 5 公共牌凑最强牌型。</div>
           <div class="bg-slate-950/80 border border-indigo-500/35 px-2.5 py-1.5 rounded-lg"><strong class="text-indigo-300">🔄 乾坤大挪移：</strong>五张公共牌摊牌落败时自动触发，重发五张全新公共牌重新决胜。</div>
@@ -2636,7 +2636,7 @@
         </button>
       </div>
       <div id="wallet-cap-hint" class="text-[11px] text-amber-300/90 text-center font-bold bg-amber-950/40 border border-amber-500/30 rounded-lg py-1 px-2">当前盲注桌上带入上限：1,000</div>
-      <p class="text-[10px] text-slate-400 text-center">提示：存回钱包的金币永久安全保存；转牌前连续两把 All-In（含补码）将触发全桌公投！</p>
+      <p class="text-[10px] text-slate-400 text-center">提示：存回钱包的金币永久安全保存，随时可带入或存回。</p>
     </div>
   </div>
 
@@ -2747,10 +2747,10 @@
       <!-- 5. 投降输一半 -->
       <div data-skill-card="surrender_half" class="rounded-xl bg-slate-950/90 border border-emerald-500/35 p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
-          <div class="text-xs font-extrabold text-emerald-300">🏳️ 投降输一半（埋雷转河）</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">秘密弃牌并退回已下注额一半；若在转牌前投降，你的两张手牌将直接变成转牌和河牌！</div>
+          <div class="text-xs font-extrabold text-emerald-300">🏳️ 投降输一半（被动技能）</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">无需主动触发：本手直接点击【弃牌】即自动退回已下注额一半；转牌前弃牌还会将你的两张手牌秘密埋成转牌和河牌！</div>
         </div>
-        <button id="btn-skill-surrender" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow">投降</button>
+        <button id="btn-skill-surrender" type="button" disabled class="shrink-0 px-3 py-2 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] cursor-default">被动生效</button>
       </div>
 
       <!-- 6. 茄子附体 -->
@@ -2983,7 +2983,7 @@
       { id: 'killing_intent', icon: '👁️', name: '杀意感知', short: '杀意感知', color: '#ef4444', desc: '8.8% · 翻/转/河被加注感知强弱；转/河被跟注看穿1张底牌' },
       { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', color: '#0ea5e9', desc: '8.8% · 随机看穿 5 张公共牌中的任意 3 张并常驻桌面' },
       { id: 'steal_swap', icon: '🤏', name: '顺手牵羊', short: '顺手牵羊', color: '#a855f7', desc: '8.8% · 专偷对手更大的底牌，若对手有技能 20% 被反抓' },
-      { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降一半', color: '#10b981', desc: '8.8% · 退一半下注弃牌；转牌前投降将手牌埋入转牌和河牌' },
+      { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降一半', color: '#10b981', desc: '8.8% · 被动技能：直接弃牌即自动退一半下注；转牌前弃牌还将手牌埋成转河牌' },
       { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', color: '#d946ef', desc: '3% · 立刻梭哈！输赢算一半，无人跟注发1BB，赢撒花输砸茄子' },
       { id: 'chocolate_shield', icon: '🍫', name: '巧克力护体', short: '巧克力', color: '#b45309', desc: '8.8% · 秘密获得第 3 张底牌，用 3+5 凑最强牌型' },
       { id: 'heaven_shift', icon: '🔄', name: '乾坤大挪移', short: '大挪移', color: '#6366f1', desc: '8.8% · 五张公共牌摊牌落败时自动重发五张新公共牌重比' },
@@ -4154,6 +4154,7 @@
         updateHeaderStats();
         updateTurnTimerUI();
       } else if (msg.type === 'gameState') {
+        if (net._pendingActionTimer) { clearTimeout(net._pendingActionTimer); net._pendingActionTimer = null; }
         net.joinedOnce = true;
         el.btnCreateRoom.disabled = false;
         el.btnJoinRoom.disabled = false;
@@ -4372,6 +4373,7 @@
       }
       return Math.floor(Math.random() * max);
     }
+    window.getCryptoRandInt = getCryptoRandInt;
     function pickUnusedLocalPro(usedSet) {
       const avail = TRITON_PROS.filter(pr => !usedSet.has(pr.name) && !usedSet.has(pr.id));
       if (avail.length === 0) return null;
@@ -4988,9 +4990,29 @@
 
     function submitPlayerAction(type, targetTotalBet = 0) {
       if (state.mode === 'online') {
-        if (!wsSend({ type: 'action', actionType: type, amount: targetTotalBet })) {
-          showToast('正在重连服务器，请稍后再点击操作...', 'amber');
+        const sent = wsSend({
+          type: 'action',
+          actionType: type,
+          amount: targetTotalBet,
+          handNumber: state.handNumber,
+          phase: state.phase
+        });
+        if (!sent) {
+          showToast('连接已断开，正在自动重连服务器...', 'amber');
+          forceReconnectOnline(true);
+          return;
         }
+        if (net._pendingActionTimer) clearTimeout(net._pendingActionTimer);
+        const snapHand = state.handNumber;
+        const snapPhase = state.phase;
+        const snapTurn = state.turnIdx;
+        net._pendingActionTimer = setTimeout(() => {
+          net._pendingActionTimer = null;
+          if (state.mode === 'online' && !state.handOver && state.handNumber === snapHand && state.phase === snapPhase && state.turnIdx === snapTurn && state.turnIdx === net.myPlayerIdx) {
+            showToast('⚡ 操作响应超时，正在自动重连并同步当前回合...', 'amber');
+            forceReconnectOnline(true);
+          }
+        }, 2200);
         return;
       }
       if (state.mode === 'triton' && state.turnIdx === 0 && state.currentCoachAdvice) {
@@ -5022,7 +5044,7 @@
       }
 
       if (type === 'fold') {
-        if (state.gameFormat === 'superpower' && p.isAI && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
+        if (state.gameFormat === 'superpower' && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
           executeLocalAISurrenderHalf(idx);
           return;
         }
@@ -5217,11 +5239,37 @@
         hostBroadcastToast('⚡ 双方达成协议：发两次牌（Run It Twice）！底池平分两半结算', 'amber');
         logHandAction('协议发两次牌 (Run It Twice)');
         const baseBoard = [...state.community];
-        const needed = 5 - baseBoard.length;
+        const startIdx = baseBoard.length;
+        const needed = Math.max(0, 5 - startIdx);
+        const usedKeys = new Set();
+        for (const pl of state.players) {
+          for (const c of (pl.cards || [])) if (c && !c.isBrunoWild) usedKeys.add(`${c.rank}${c.suit}`);
+        }
+        for (const c of baseBoard) if (c) usedKeys.add(`${c.rank}${c.suit}`);
+        const popFresh = () => {
+          while (state.deck.length > 0) {
+            const c = state.deck.pop();
+            if (c && !usedKeys.has(`${c.rank}${c.suit}`)) {
+              usedKeys.add(`${c.rank}${c.suit}`);
+              return c;
+            }
+          }
+          const fallback = createDeck().find(c => !usedKeys.has(`${c.rank}${c.suit}`));
+          if (fallback) usedKeys.add(`${fallback.rank}${fallback.suit}`);
+          return fallback;
+        };
         const board1 = [...baseBoard];
+        for (let i = 0; i < needed; i++) {
+          const planned = state.plannedBoard[startIdx + i];
+          if (planned && !usedKeys.has(`${planned.rank}${planned.suit}`)) {
+            usedKeys.add(`${planned.rank}${planned.suit}`);
+            board1.push(planned);
+          } else {
+            board1.push(popFresh());
+          }
+        }
         const board2 = [...baseBoard];
-        for (let i = 0; i < needed; i++) board1.push(state.deck.pop());
-        for (let i = 0; i < needed; i++) board2.push(state.deck.pop());
+        for (let i = 0; i < needed; i++) board2.push(popFresh());
         state.community = board1;
         state.community2 = board2;
         hostBroadcastSfx('deal');
@@ -5408,20 +5456,18 @@
         const startC = typeof ep._handStartChips === 'number' ? ep._handStartChips : ep.chips;
         const net = ep.chips - startC;
         if (net > 0) {
-          const giveBack = Math.floor(net / 2);
-          if (giveBack > 0) {
-            const losers = state.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) < 0);
-            const totalLoss = losers.reduce((s, pl) => s + ((pl._handStartChips ?? pl.chips) - pl.chips), 0);
-            if (totalLoss > 0) {
-              let rem = giveBack;
-              ep.chips -= giveBack;
-              losers.forEach((l, li) => {
-                const share = li === losers.length - 1 ? rem : Math.floor((giveBack * ((l._handStartChips ?? l.chips) - l.chips)) / totalLoss);
-                l.chips += share;
-                rem -= share;
-              });
-              winMsgs.push(`🍆${ep.name}茄子附体盈利减半(退回${fmtNum(giveBack)})`);
-            }
+          const losers = state.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) < 0);
+          const totalLoss = losers.reduce((s, pl) => s + ((pl._handStartChips ?? pl.chips) - pl.chips), 0);
+          const giveBack = Math.min(Math.floor(net / 2), totalLoss, ep.chips);
+          if (giveBack > 0 && losers.length > 0) {
+            let rem = giveBack;
+            ep.chips -= giveBack;
+            losers.forEach((l, li) => {
+              const share = li === losers.length - 1 ? rem : Math.floor((giveBack * ((l._handStartChips ?? l.chips) - l.chips)) / totalLoss);
+              l.chips += share;
+              rem -= share;
+            });
+            winMsgs.push(`🍆${ep.name}茄子附体盈利减半(退回${fmtNum(giveBack)})`);
           }
           launchEggplantConfetti(ep.name);
         } else if (net < 0) {
@@ -5507,10 +5553,8 @@
         hostBroadcastToast(`${bustedNames.join('、')} 🪙积分归零，惨遭淘汰！`, 'rose');
       }
 
-      if (confiscateTarget) {
-        startLocalConfiscateVote(confiscateTarget);
-        return;
-      }
+      // V22.1: Confiscate vote disabled per user request
+      confiscateTarget = null;
 
       const survivors = state.players.filter(p => !p.eliminated && p.chips > 0);
       if (!isCashLikeFormat() && survivors.length <= 1) {
@@ -6386,6 +6430,10 @@
       p.lastAction = '弃牌';
       logHandAction(`${p.name} 弃牌`);
       SoundFX.play('fold');
+      if (!p.isAI && typeof openSkillResultModal === 'function') {
+        const extraPlant = (beforeTurn && p.cards.length >= 2) ? ` 你的两张手牌【${fmtCardText(p.cards[0])}、${fmtCardText(p.cards[1])}】已自动埋入转牌与河牌！` : '';
+        openSkillResultModal('🏳️ 投降输一半（被动生效）', `你弃牌时被动触发了「投降输一半」，已自动退回 ${fmtNum(refund)} 🪙积分！${extraPlant}`);
+      }
 
       const remaining = state.players.filter(pl => !pl.eliminated && !pl.folded);
       if (remaining.length === 1) {
@@ -9018,6 +9066,7 @@
     el.btnCheckCall.addEventListener('click', () => {
       const idx = state.mode === 'online' ? net.myPlayerIdx : state.turnIdx;
       const p = state.players[idx];
+      if (!p) return;
       const toCall = Math.max(0, state.currentBet - p.bet);
       submitPlayerAction(toCall === 0 ? 'check' : 'call');
     });
@@ -10077,10 +10126,9 @@
       window.renderConfiscateModal = function() {
         const cv = state.confiscateVote;
         const modal = document.getElementById('confiscate-modal');
-        if (!cv || !cv.active) {
-          modal.classList.add('hidden');
-          return;
-        }
+        // V22.1: Confiscate vote removed — always keep modal hidden
+        modal.classList.add('hidden');
+        return;
         const myIdx = state.mode === 'online' ? net.myPlayerIdx : 0;
         const isVoter = cv.voters.includes(myIdx);
         const myVote = cv.votes[myIdx];
@@ -10510,7 +10558,16 @@
           if (isTriple) window._sbStats.triple++; else if (sum >= 11) window._sbStats.big++; else window._sbStats.small++;
           const st = window._sbStats;
           const wr = ((st.wins / st.rolls) * 100).toFixed(1);
-          document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()}` : `本局 ${net.toLocaleString()}`} （本轮 ${st.rolls} 局 · 胜率 ${wr}% · 大${st.big}/小${st.small}/围${st.triple}）`;
+          window._sbStats.hist = window._sbStats.hist || [];
+          window._sbStats.hist.unshift(isTriple ? '围' : (sum >= 11 ? '大' : '小'));
+          if (window._sbStats.hist.length > 12) window._sbStats.hist.pop();
+          let streak = 1;
+          for (let si = 1; si < window._sbStats.hist.length; si++) {
+            if (window._sbStats.hist[si] === window._sbStats.hist[0]) streak++; else break;
+          }
+          const histStr = window._sbStats.hist.join(' ');
+          const streakStr = streak >= 2 ? ` · 当前${streak}连${window._sbStats.hist[0]}` : '';
+          document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()}` : `本局 ${net.toLocaleString()}`} （${st.rolls}局 胜率${wr}% · 大${st.big}/小${st.small}/围${st.triple}${streakStr} ｜ 近12局: ${histStr}）`;
           sbBets = { small: 0, triple: 0, big: 0 };
           sbRolling = false;
           refreshSicboUI();

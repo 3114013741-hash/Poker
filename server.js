@@ -2377,8 +2377,16 @@ class PokerRoom {
     if (msg.type === 'action') {
       if (!this.started) return;
       const idx = this.players.findIndex(p => p.peerId === clientId);
-      if (idx !== -1 && idx === this.turnIdx) {
-        this.performAction(idx, msg.actionType, Number(msg.amount) || 0);
+      if (idx !== -1 && idx === this.turnIdx && !this.handOver && !this.runItPrompt.active) {
+        const curP = this.players[idx];
+        let actType = msg.actionType;
+        const toCall = Math.max(0, this.currentBet - curP.bet);
+        if (actType === 'call' && toCall === 0) actType = 'check';
+        if (actType === 'check' && toCall > 0) actType = 'call';
+        this.performAction(idx, actType, Number(msg.amount) || 0);
+      } else {
+        // Client state was out of sync — immediately push fresh gameState so buttons snap back in sync
+        this.broadcastGameState();
       }
       return;
     }
@@ -2396,10 +2404,7 @@ class PokerRoom {
     }
 
     if (msg.type === 'castConfiscateVote') {
-      if (!this.started || !this.confiscateVote.active) return;
-      const idx = this.players.findIndex(p => p.peerId === clientId);
-      if (idx !== -1) this.recordConfiscateVote(idx, msg.choice === 'yes' ? 'yes' : 'no');
-      return;
+      return; // V22.1: Confiscate vote removed
     }
 
     if (msg.type === 'chat') {
@@ -2734,6 +2739,11 @@ class PokerRoom {
     this.turnIdx = this.nextActorIdx(this.bbIdx);
     this.tableMessage = `第 ${this.handNumber} 手开始 · 盲注 ${fmtNum(this.sb)} / ${fmtNum(this.bb)}`;
 
+    if (this.turnIdx === -1 || this.isBettingRoundComplete()) {
+      this.broadcastGameState();
+      this.advancePhase();
+      return;
+    }
     this.broadcastGameState();
     this.advanceTurnFlow();
   }
@@ -2762,14 +2772,25 @@ class PokerRoom {
       const slice = lvl - prev;
       let amount = 0;
       const eligible = [];
+      const contribIds = [];
       for (const p of contributors) {
         if (p.totalContributed >= lvl) {
           amount += slice;
+          contribIds.push(p.id);
           if (!p.folded) eligible.push(p.id);
         }
       }
       if (amount > 0) {
-        if (pots.length > 0 && JSON.stringify(pots[pots.length - 1].eligible) === JSON.stringify(eligible)) {
+        if (eligible.length === 0 && contribIds.length > 0) {
+          // Refund uncalled dead slice contributed only by folded players so zero chips vanish
+          const per = Math.floor(amount / contribIds.length);
+          let rem = amount - per * contribIds.length;
+          for (const cid of contribIds) {
+            const extra = rem > 0 ? 1 : 0;
+            if (rem > 0) rem--;
+            this.players[cid].chips += per + extra;
+          }
+        } else if (pots.length > 0 && JSON.stringify(pots[pots.length - 1].eligible) === JSON.stringify(eligible)) {
           pots[pots.length - 1].amount += amount;
         } else {
           pots.push({ amount, eligible });
@@ -2796,8 +2817,8 @@ class PokerRoom {
     recordPlayerLineAndHudV73(p, this.phase, type, toCall, this.totalPot(), Math.max(0, (targetTotalBet || 0) - p.bet));
 
     if (type === 'fold') {
-      if (this.gameFormat === 'superpower' && p.isAI && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
-        this.executeAISurrenderHalf(idx);
+      if (this.gameFormat === 'superpower' && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
+        this.executePassiveSurrenderHalf(idx);
         return;
       }
       p.folded = true; p.acted = true; p.lastAction = '弃牌';
@@ -2940,11 +2961,39 @@ class PokerRoom {
       this.broadcastToast('⚡ 双方达成协议：发两次牌（Run It Twice）！底池平分两半结算', 'amber');
       this.logHandAction('协议发两次牌 (Run It Twice)');
       const baseBoard = [...this.community];
-      const needed = 5 - baseBoard.length;
+      const startIdx = baseBoard.length;
+      const needed = Math.max(0, 5 - startIdx);
+      const usedKeys = new Set();
+      for (const pl of this.players) {
+        for (const c of (pl.cards || [])) if (c && !c.isBrunoWild) usedKeys.add(`${c.rank}${c.suit}`);
+      }
+      for (const c of baseBoard) if (c) usedKeys.add(`${c.rank}${c.suit}`);
+      const popFresh = () => {
+        while (this.deck.length > 0) {
+          const c = this.deck.pop();
+          if (c && !usedKeys.has(`${c.rank}${c.suit}`)) {
+            usedKeys.add(`${c.rank}${c.suit}`);
+            return c;
+          }
+        }
+        const fallback = createDeck().find(c => !usedKeys.has(`${c.rank}${c.suit}`));
+        if (fallback) usedKeys.add(`${fallback.rank}${fallback.suit}`);
+        return fallback;
+      };
       const board1 = [...baseBoard];
+      for (let i = 0; i < needed; i++) {
+        const planned = this.plannedBoard[startIdx + i];
+        if (planned && !usedKeys.has(`${planned.rank}${planned.suit}`)) {
+          usedKeys.add(`${planned.rank}${planned.suit}`);
+          board1.push(planned);
+        } else {
+          board1.push(popFresh());
+        }
+      }
       const board2 = [...baseBoard];
-      for (let i = 0; i < needed; i++) board1.push(this.deck.pop());
-      for (let i = 0; i < needed; i++) board2.push(this.deck.pop());
+      for (let i = 0; i < needed; i++) {
+        board2.push(popFresh());
+      }
       this.community = board1;
       this.community2 = board2;
       this.broadcastSfx('deal');
@@ -2972,12 +3021,18 @@ class PokerRoom {
       const netB = target.chips - startB;
       const combined = netA + netB;
       const halfA = Math.trunc(combined / 2);
-      const halfB = combined - halfA;
-      const deltaA = halfA - netA;
-      const deltaB = halfB - netB;
-      p.chips = Math.max(0, p.chips + deltaA);
-      target.chips = Math.max(0, target.chips + deltaB);
-      if (winMsgs) winMsgs.push(`🦗${p.name}与${target.name}共享本手盈亏`);
+      const transferToA = halfA - netA; // >0: B pays A; <0: A pays B
+      if (transferToA > 0) {
+        const actual = Math.min(target.chips, transferToA);
+        target.chips -= actual;
+        p.chips += actual;
+        if (winMsgs && actual > 0) winMsgs.push(`🦗命运共同体：${target.name}→${p.name} ${fmtNum(actual)}`);
+      } else if (transferToA < 0) {
+        const actual = Math.min(p.chips, -transferToA);
+        p.chips -= actual;
+        target.chips += actual;
+        if (winMsgs && actual > 0) winMsgs.push(`🦗命运共同体：${p.name}→${target.name} ${fmtNum(actual)}`);
+      }
     }
   }
 
@@ -3074,9 +3129,14 @@ class PokerRoom {
         for (const c of this.community) if (c) usedIds.add(`${c.rank}${c.suit}`);
         const freshPool = createDeck().filter(c => !usedIds.has(`${c.rank}${c.suit}`));
         this.community = freshPool.slice(0, 5);
-        this.community2 = [];
-        isTwice = false;
-        winMsgs.push('🔄乾坤大挪移触发！重发五张全新公共牌');
+        if (isTwice && this.community2.length === 5) {
+          this.community2 = freshPool.slice(5, 10);
+          winMsgs.push('🔄乾坤大挪移触发！双牌面全部重发');
+        } else {
+          this.community2 = [];
+          isTwice = false;
+          winMsgs.push('🔄乾坤大挪移触发！重发五张全新公共牌');
+        }
         this.broadcastToast('🔄 乾坤大挪移自动触发！有人落败逆天改命，五张公共牌全部重发！', 'amber');
         this.broadcastSfx('deal');
       }
@@ -3139,38 +3199,38 @@ class PokerRoom {
       const startC = typeof ep._handStartChips === 'number' ? ep._handStartChips : ep.chips;
       const net = ep.chips - startC;
       if (net > 0) {
-        const giveBack = Math.floor(net / 2);
-        if (giveBack > 0) {
-          const losers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) < 0);
-          const totalLoss = losers.reduce((s, pl) => s + ((pl._handStartChips ?? pl.chips) - pl.chips), 0);
-          if (totalLoss > 0) {
-            let rem = giveBack;
-            ep.chips -= giveBack;
-            losers.forEach((l, li) => {
-              const share = li === losers.length - 1 ? rem : Math.floor((giveBack * ((l._handStartChips ?? l.chips) - l.chips)) / totalLoss);
-              l.chips += share;
-              rem -= share;
-            });
-            winMsgs.push(`🍆${ep.name}茄子附体盈利减半(退回${fmtNum(giveBack)})`);
-          }
+        const losers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) < 0);
+        const totalLoss = losers.reduce((s, pl) => s + ((pl._handStartChips ?? pl.chips) - pl.chips), 0);
+        const giveBack = Math.min(Math.floor(net / 2), totalLoss, ep.chips);
+        if (giveBack > 0 && losers.length > 0) {
+          let rem = giveBack;
+          ep.chips -= giveBack;
+          losers.forEach((l, li) => {
+            const share = li === losers.length - 1 ? rem : Math.floor((giveBack * ((l._handStartChips ?? l.chips) - l.chips)) / totalLoss);
+            l.chips += share;
+            rem -= share;
+          });
+          winMsgs.push(`🍆${ep.name}茄子附体盈利减半(退回${fmtNum(giveBack)})`);
         }
         this.broadcastAll({ type: 'eggplantWinFx', winnerName: ep.name });
       } else if (net < 0) {
-        const refund = Math.floor((-net) / 2);
-        if (refund > 0) {
-          const gainers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) > 0);
-          const totalGain = gainers.reduce((s, pl) => s + (pl.chips - (pl._handStartChips ?? pl.chips)), 0);
-          if (totalGain > 0) {
-            const actualRefund = Math.min(refund, totalGain);
-            let rem = actualRefund;
-            gainers.forEach((g, gi) => {
-              const gNet = g.chips - (g._handStartChips ?? g.chips);
-              const take = gi === gainers.length - 1 ? Math.min(g.chips, rem) : Math.min(g.chips, Math.floor((actualRefund * gNet) / totalGain));
-              g.chips -= take;
-              ep.chips += take;
-              rem -= take;
-            });
-            winMsgs.push(`🍆${ep.name}茄子附体仅输一半(返还${fmtNum(actualRefund)})`);
+        const gainers = this.players.filter(pl => pl.id !== ep.id && (pl.chips - (pl._handStartChips ?? pl.chips)) > 0);
+        const totalGain = gainers.reduce((s, pl) => s + (pl.chips - (pl._handStartChips ?? pl.chips)), 0);
+        const targetRefund = Math.min(Math.floor((-net) / 2), totalGain);
+        if (targetRefund > 0 && gainers.length > 0) {
+          let rem = targetRefund;
+          let actualTransferred = 0;
+          gainers.forEach((g, gi) => {
+            const gNet = g.chips - (g._handStartChips ?? g.chips);
+            const desired = gi === gainers.length - 1 ? rem : Math.floor((targetRefund * gNet) / totalGain);
+            const take = Math.max(0, Math.min(g.chips, gNet, rem, desired));
+            g.chips -= take;
+            ep.chips += take;
+            rem -= take;
+            actualTransferred += take;
+          });
+          if (actualTransferred > 0) {
+            winMsgs.push(`🍆${ep.name}茄子附体仅输一半(返还${fmtNum(actualTransferred)})`);
           }
         }
         const firstWinnerId = [...winnersSet][0];
@@ -3219,10 +3279,8 @@ class PokerRoom {
       this.broadcastToast(`${bustedNames.join('、')} 🪙积分归零，惨遭淘汰！`, 'rose');
     }
 
-    if (confiscateTarget) {
-      this.startConfiscateVote(confiscateTarget);
-      return;
-    }
+    // V22.1: Confiscate vote disabled per user request
+    confiscateTarget = null;
 
     const survivors = this.players.filter(p => !p.eliminated && p.chips > 0);
     if (!isCashLike && survivors.length <= 1) {
@@ -3236,7 +3294,7 @@ class PokerRoom {
       this.finishTimerId = setTimeout(() => this.finishTournament(survivors[0]), 1600);
     } else {
       this.broadcastGameState();
-      const delayMs = this.showCardOffer.active ? 8000 : 5500;
+      const delayMs = this.showCardOffer.active ? 8000 : (this.community2.length > 0 ? 8500 : 5500);
       this.autoNextHandId = setTimeout(() => {
         if (this.handOver && !this.tournamentOver && !this.confiscateVote.active) this.startNewHand();
       }, delayMs);
@@ -3540,8 +3598,12 @@ class PokerRoom {
       return;
     }
 
-    // 5. 🏳️ 投降输一半：退回一半🪙积分并弃牌；转牌前发动把自己的两张手牌变成转牌和河牌
+    // 5. 🏳️ 投降输一半（V22.1 已改为被动技能：正常点击弃牌即自动生效）
     if (skillId === 'surrender_half') {
+      this.sendTo(ws, { type: 'toast', msg: '🏳️ 「投降输一半」已改为被动技能：直接点击【弃牌】即可自动退回一半下注并埋牌！', tone: 'emerald' });
+      return;
+    }
+    if (false) {
       const beforeTurn = this.community.length < 4;
       const refund = Math.floor((p.totalContributed || 0) / 2);
       if (refund > 0) {
@@ -3617,7 +3679,11 @@ class PokerRoom {
           p.lastAction = `全下 ${fmtNum(p.bet)}`;
           this.broadcastSfx('chip');
         }
-        this.broadcastGameState();
+        if (this.isBettingRoundComplete()) {
+          this.advancePhase();
+        } else {
+          this.broadcastGameState();
+        }
       }
       return;
     }
@@ -3758,7 +3824,7 @@ class PokerRoom {
     this.broadcastChampion(champion, standings);
   }
 
-  executeAISurrenderHalf(idx) {
+  executePassiveSurrenderHalf(idx) {
     const p = this.players[idx];
     if (!p || p.eliminated || p.folded || p.skillUsedThisHand) return;
     const beforeTurn = this.community.length < 4;
@@ -3768,9 +3834,11 @@ class PokerRoom {
       p.totalContributed -= refund;
       p.bet = Math.max(0, p.bet - refund);
     }
+    let plantMsg = '';
     if (beforeTurn && p.cards.length >= 2 && !p.cards[0].isBrunoWild && !p.cards[1].isBrunoWild) {
       this.plannedBoard[3] = { ...p.cards[0], id: `${p.cards[0].rank}${p.cards[0].suit}_turnplant_${Date.now()}` };
       this.plannedBoard[4] = { ...p.cards[1], id: `${p.cards[1].rank}${p.cards[1].suit}_riverplant_${Date.now()}` };
+      plantMsg = ` 且你的两张手牌【${fmtCardText(p.cards[0])}、${fmtCardText(p.cards[1])}】已秘密埋入牌堆，将成为本手转牌与河牌！`;
     }
     p.folded = true;
     p.acted = true;
@@ -3778,6 +3846,17 @@ class PokerRoom {
     p.lastAction = '弃牌';
     this.logHandAction(`${p.name} 弃牌`);
     this.broadcastSfx('fold');
+    if (!p.isAI) {
+      const pWs = this.sockets.get(p.peerId);
+      if (pWs) {
+        this.sendTo(pWs, {
+          type: 'skillResult',
+          skillId: 'surrender_half',
+          title: '🏳️ 投降输一半（被动生效）',
+          text: `你弃牌时被动触发了「投降输一半」，已自动退回 ${fmtNum(refund)} 🪙积分！${plantMsg}`
+        });
+      }
+    }
 
     const remaining = this.players.filter(pl => !pl.eliminated && !pl.folded);
     if (remaining.length === 1) {
