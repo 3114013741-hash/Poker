@@ -7,9 +7,9 @@
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="红龙德州" />
+  <meta name="apple-mobile-web-app-title" content="金麟德州" />
   <meta name="theme-color" content="#7f1d1d" />
-  <title>德州扑克锦标赛 · 专业赛事联机版</title>
+  <title>金麟德州 · AI 策略竞技训练平台（纯虚拟积分）</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <!-- Native WebSocket to Render Cloud Server -->
@@ -308,7 +308,7 @@
     #btn-apply-coach:active { transform: scale(0.95); }
 
   
-    /* === V8.0 济州岛红龙杯旗舰黑金绯红主题 === */
+    /* === V8.0 金麟德州策略训练馆黑金绯红主题 === */
     body {
       background:
         radial-gradient(ellipse 80% 50% at 50% 0%, rgba(153, 27, 27, 0.28) 0%, transparent 65%),
@@ -332,7 +332,7 @@
       box-shadow: inset 0 0 0 4px rgba(127, 29, 29, 0.35), 0 0 18px rgba(217, 170, 78, 0.14) !important;
     }
     .felt-table::before {
-      content: 'JEJU RED DRAGON CUP';
+      content: 'GOLDEN CREST ARENA';
       position: absolute;
       top: 18%;
       left: 50%;
@@ -378,7 +378,7 @@
     .cfr-bar-seg { transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
 
   
-    /* === V8.5 陶瓷筹码飞入底池/赢家轨迹动画 === */
+    /* === V8.5 陶瓷🪙积分飞入底池/赢家轨迹动画 === */
     .flying-ceramic-chip {
       position: fixed;
       width: 24px;
@@ -587,6 +587,41 @@
       #poker-table { height: 225px !important; width: 82% !important; }
     }
 
+  
+    /* === V10.0 BUGFIXES & COMPLIANCE === */
+    html, body {
+      max-width: 100vw !important;
+      overflow-x: hidden !important;
+    }
+    header {
+      max-width: 100vw !important;
+      overflow-x: hidden !important;
+    }
+    /* Bulletproof Suit Colors (prevents body #f1f5f9 white text inheritance on red cards!) */
+    .playing-card.card-suit-red,
+    .playing-card.card-suit-red * {
+      color: #dc2626 !important;
+    }
+    .playing-card.card-suit-black,
+    .playing-card.card-suit-black * {
+      color: #0f172a !important;
+    }
+    .v10-compliance-bar {
+      width: 100%;
+      border-radius: 0.75rem;
+      background: rgba(12, 16, 24, 0.86);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      padding: 0.5rem 0.75rem;
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.5;
+      color: #94a3b8;
+    }
+    .v10-compliance-bar strong {
+      color: #34d399;
+      font-weight: 800;
+    }
+
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -619,22 +654,27 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap">
-      <button id="btn-unit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition" title="切换筹码/BB显示"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>筹码</span></button>
-      <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开骰宝机"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>骰宝</span></button>
-      <button id="btn-account-status" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（筹码与20手复盘永久存硬盘）"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">登录存筹码</span></button>
-      <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
-      <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
-      <button id="btn-history" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">记录</button>
-      <button id="btn-chat" class="hidden relative inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天</span>
-        <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
-      </button>
-      <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
-      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
-      <button id="btn-bgm-switch" class="px-2 py-1.5 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
-      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
-      <button id="btn-back-lobby" class="hidden px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
+    <!-- V10.0 Two-Row Compact Header Bar (Row 1 ends at 聊天, Row 2 wraps cleanly below) -->
+    <div class="w-full flex flex-col gap-1.5 pt-0.5">
+      <div class="flex items-center gap-1 flex-wrap">
+        <button id="btn-unit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition" title="切换🪙积分/BB显示"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>🪙积分</span></button>
+        <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开骰宝机"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>骰宝</span></button>
+        <button id="btn-account-status" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（🪙虚拟积分与20手复盘永久存硬盘）"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">🪙登录存积分</span></button>
+        <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
+        <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
+        <button id="btn-history" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">记录</button>
+        <button id="btn-chat" class="hidden relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天</span>
+          <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
+        </button>
+      </div>
+      <div class="flex items-center gap-1 flex-wrap">
+        <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
+        <button id="btn-rules" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
+        <button id="btn-bgm-switch" class="px-2 py-1 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
+        <button id="btn-mute" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
+        <button id="btn-back-lobby" class="hidden px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
+      </div>
     </div>
   </header>
 
@@ -656,11 +696,11 @@
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">红龙 VIP 德州俱乐部</span>
-                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V9.0</span>
+                <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">金麟 VIP 德州策略训练馆</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V11.0</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
-                <span>筹码钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
+                <span>🪙虚拟积分钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
                 <span class="text-stone-600">|</span>
                 <span id="v9-home-user-label" class="text-emerald-300 truncate">游客模式</span>
               </div>
@@ -673,13 +713,23 @@
           </div>
         </div>
 
+        <!-- V10.0 Global Nickname Bar (Set Name Once on Home Screen) -->
+        <div class="rounded-2xl bg-slate-950/85 border border-amber-500/30 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow">
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-extrabold text-amber-200">玩家昵称</span>
+            <span class="text-[10px] text-slate-400 hidden sm:inline">（全模式通用，进房免重复填写）</span>
+          </div>
+          <input id="v10-global-name" type="text" maxlength="10" value="玩家" placeholder="输入你的昵称..."
+            class="flex-1 max-w-[200px] px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-400/45 text-xs font-bold text-white focus:outline-none focus:border-amber-300" />
+        </div>
+
         <!-- 6 Illustrated Mode Cards Grid (2x3 Portrait on Mobile, 3x2 on Desktop) -->
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-          <!-- 1. 德州模式 (正常德州现金桌) -->
+          <!-- 1. 德州模式 (正常德州常规积分桌) -->
           <button type="button" class="v9-mode-card" data-v9-mode="cash">
             <img class="v9-card-art" src="/art/card-cash.webp" alt="德州模式" loading="eager" />
             <div class="v9-card-scrim"></div>
-            <span class="v9-card-badge bg-emerald-950/85 text-emerald-200">现金桌 · 随时上下桌</span>
+            <span class="v9-card-badge bg-emerald-950/85 text-emerald-200">常规积分桌 · 随时上下桌</span>
             <div class="v9-card-body">
               <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">德州模式</div>
               <div class="text-[11px] text-emerald-200/90 leading-snug">正常德州 1/2 · 5/10 · 25/50 · 联机/超能力</div>
@@ -691,7 +741,7 @@
           <button type="button" class="v9-mode-card" data-v9-mode="tournament">
             <img class="v9-card-art" src="/art/card-tourney.webp" alt="锦标赛模式" loading="eager" />
             <div class="v9-card-scrim"></div>
-            <span class="v9-card-badge bg-red-950/85 text-amber-200">红龙杯 · 升盲争冠</span>
+            <span class="v9-card-badge bg-red-950/85 text-amber-200">金麟杯 · 升盲争冠</span>
             <div class="v9-card-body">
               <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">锦标赛模式</div>
               <div class="text-[11px] text-amber-200/90 leading-snug">定时涨盲 · 淘汰晋级 · 争夺冠军奖杯</div>
@@ -730,7 +780,7 @@
             <span class="v9-card-badge bg-rose-950/85 text-rose-200">联机同屏 · 1赔30围骰</span>
             <div class="v9-card-body">
               <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">骰宝模式</div>
-              <div class="text-[11px] text-rose-200/90 leading-snug">三骰摇晃猜大小/围骰 · 50/500/5000筹码</div>
+              <div class="text-[11px] text-rose-200/90 leading-snug">三骰摇晃猜大小/围骰 · 🪙50/500/5000积分</div>
               <div class="v9-card-cta bg-gradient-to-r from-rose-500 to-orange-400 text-white">进入骰宝厅</div>
             </div>
           </button>
@@ -747,6 +797,210 @@
             </div>
           </button>
         </div>
+              <div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div>
+      </section>
+
+      <!-- ============================================================
+           V10.0 DEDICATED SUB-PAGE 1: 德州模式（创建房间 / 加入房间）
+           ============================================================ -->
+      <section id="v10-page-texas" class="hidden w-full max-w-2xl mx-auto bg-slate-900/95 border border-emerald-500/45 rounded-2xl shadow-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-emerald-500/25">
+          <button type="button" class="v10-back-home inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-amber-500/45 text-amber-200 text-xs font-extrabold transition active:scale-95">← 返回主大厅</button>
+          <span class="text-sm sm:text-base font-black text-emerald-200">德州模式 · 联机选桌</span>
+          <span class="text-[10px] font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/35 px-2 py-0.5 rounded-full">常规积分桌 / 超能力</span>
+        </div>
+
+        <!-- 2 Tabs: 创建房间 vs 加入房间 -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-950/85 p-1.5 rounded-xl border border-slate-700/80">
+          <button id="v10-tx-tab-create" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-black bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 shadow transition">创建房间</button>
+          <button id="v10-tx-tab-join" type="button" class="py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition">加入房间</button>
+        </div>
+
+        <!-- Create Room Panel -->
+        <div id="v10-tx-create-box" class="space-y-4">
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300 block">1. 选择德州玩法</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" data-tx-fmt="cash" class="v10-tx-fmt-btn p-3 rounded-xl border-2 border-emerald-400 bg-emerald-950/60 text-left transition">
+                <div class="text-sm font-black text-emerald-200">正常德州</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">经典无限注常规积分桌，随时带入与结算</div>
+              </button>
+              <button type="button" data-tx-fmt="superpower" class="v10-tx-fmt-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 text-left transition hover:border-purple-400">
+                <div class="text-sm font-black text-purple-200">超能力德州</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">12 种专属技能卡，策略与爆冷拉满</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300 block">2. 大小盲注水平</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-tx-blind="1_2" class="v10-tx-blind-btn py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-xs font-black transition">1 / 2 低额桌</button>
+              <button type="button" data-tx-blind="5_10" class="v10-tx-blind-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold transition">5 / 10 中额桌</button>
+              <button type="button" data-tx-blind="25_50" class="v10-tx-blind-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold transition">25 / 50 高额桌</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">3. 选择荷官</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-tx-dealer="eggplant" class="v10-tx-dealer-btn py-2 rounded-xl border-2 border-purple-400 bg-purple-950/50 text-purple-200 text-xs font-black">茄子荷官</button>
+                <button type="button" data-tx-dealer="ovo" class="v10-tx-dealer-btn py-2 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold">ovo 荷官</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-xs font-bold text-slate-300 block">4. 是否支持 AI 辅助</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" data-tx-ai="1" class="v10-tx-ai-btn py-2 rounded-xl border-2 border-emerald-400 bg-emerald-950/50 text-emerald-200 text-xs font-black">允许 AI 辅助</button>
+                <button type="button" data-tx-ai="0" class="v10-tx-ai-btn py-2 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold">禁止 AI 辅助</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-v10-tx-create" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg transition active:scale-[0.99]">
+            创建房间并进入等候室（可添加人机）
+          </button>
+        </div>
+
+        <!-- Join Room Panel (Room Code Only!) -->
+        <div id="v10-tx-join-box" class="hidden space-y-4">
+          <div class="rounded-xl bg-slate-950/80 border border-sky-500/35 p-4 space-y-3">
+            <div class="text-xs text-slate-300">当前使用主界面昵称：<strong class="v10-mirror-name text-amber-300">玩家</strong></div>
+            <div>
+              <label class="text-xs font-bold text-sky-200 block mb-1.5">输入好友分享的房间号</label>
+              <input id="v10-tx-room-code" type="text" maxlength="12" placeholder="例如：PKR-8821"
+                class="w-full px-3.5 py-3 rounded-xl bg-slate-900 border border-sky-400/50 text-sm font-mono font-bold text-white uppercase tracking-wider focus:outline-none focus:border-sky-300" />
+            </div>
+            <button id="btn-v10-tx-join" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-black text-sm shadow-lg transition">
+              立即加入房间
+            </button>
+          </div>
+        </div>
+
+        <div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div>
+      </section>
+
+      <!-- ============================================================
+           V10.0 DEDICATED SUB-PAGE 2: 锦标赛模式（创建 / 加入 · 默认禁 AI）
+           ============================================================ -->
+      <section id="v10-page-tourney" class="hidden w-full max-w-2xl mx-auto bg-slate-900/95 border border-red-500/45 rounded-2xl shadow-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-red-500/25">
+          <button type="button" class="v10-back-home inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-amber-500/45 text-amber-200 text-xs font-extrabold transition active:scale-95">← 返回主大厅</button>
+          <span class="text-sm sm:text-base font-black text-amber-200">金麟锦标赛 · 赛事大厅</span>
+          <span class="text-[10px] font-bold text-rose-200 bg-rose-950/80 border border-rose-500/40 px-2 py-0.5 rounded-full">默认禁用 AI 辅助</span>
+        </div>
+
+        <div class="rounded-xl bg-red-950/35 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-100/90 leading-relaxed">
+          锦标赛采用标准升盲淘汰赛制，起始同等🪙积分，为保证公平竞技<strong>默认禁用 AI 辅助</strong>，且不可从局外带入虚拟积分。进入房间后可实时查看已入座好友并添加人机补位。
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Create Tournament Room -->
+          <div class="rounded-xl bg-slate-950/85 border border-amber-500/40 p-4 flex flex-col justify-between space-y-3">
+            <div class="space-y-2.5">
+              <div class="text-sm font-black text-amber-300">创建锦标赛房间</div>
+              <div class="text-[11px] text-slate-400">当前房主昵称：<strong class="v10-mirror-name text-amber-200">玩家</strong></div>
+              <div>
+                <label class="text-[11px] text-slate-300 block mb-1">荷官形象</label>
+                <select id="v10-trn-dealer" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-100 font-bold">
+                  <option value="eggplant">茄子荷官发牌</option>
+                  <option value="ovo">ovo 荷官发牌</option>
+                </select>
+              </div>
+              <div class="text-[11px] text-rose-300 font-semibold">AI 辅助状态：默认关闭（公平竞赛）</div>
+            </div>
+            <button id="btn-v10-trn-create" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-xs sm:text-sm shadow-lg transition">
+              创建锦标赛房间
+            </button>
+          </div>
+
+          <!-- Join Tournament Room -->
+          <div class="rounded-xl bg-slate-950/85 border border-sky-500/35 p-4 flex flex-col justify-between space-y-3">
+            <div class="space-y-2.5">
+              <div class="text-sm font-black text-sky-300">加入锦标赛房间</div>
+              <div class="text-[11px] text-slate-400">仅需输入房主分享的房间号即可入座。</div>
+              <div>
+                <label class="text-[11px] text-slate-300 block mb-1">房间号</label>
+                <input id="v10-trn-room-code" type="text" maxlength="12" placeholder="输入房间号，如 PKR-1234"
+                  class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-sky-400/50 text-xs font-mono font-bold text-white uppercase focus:outline-none focus:border-sky-300" />
+              </div>
+            </div>
+            <button id="btn-v10-trn-join" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 hover:from-sky-400 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+              加入房间
+            </button>
+          </div>
+        </div>
+
+        <div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div>
+      </section>
+
+      <!-- ============================================================
+           V10.0 DEDICATED SUB-PAGE 3: 单机模式（默认建房 · 空位点选加人机）
+           ============================================================ -->
+      <section id="v10-page-solo-room" class="hidden w-full max-w-2xl mx-auto bg-slate-900/95 border border-sky-500/45 rounded-2xl shadow-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-sky-500/25">
+          <button type="button" class="v10-back-home inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-amber-500/45 text-amber-200 text-xs font-extrabold transition active:scale-95">← 返回主大厅</button>
+          <span class="text-sm sm:text-base font-black text-sky-200">单机私人房间 · 空位加人机</span>
+          <span class="text-[10px] font-mono font-bold text-amber-300 bg-stone-950 border border-amber-500/35 px-2 py-0.5 rounded-full">SOLO-VIP</span>
+        </div>
+
+        <!-- Quick Table Config Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-950/80 border border-slate-700/80 rounded-xl p-3">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">玩法模式</label>
+            <select id="v10-solo-format" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-200 font-bold">
+              <option value="cash">正常德州</option>
+              <option value="tournament">单机锦标赛</option>
+              <option value="superpower">超能力德州</option>
+            </select>
+          </div>
+          <div id="v10-solo-blinds-wrap">
+            <label class="text-[10px] text-slate-400 block mb-1">大小盲注</label>
+            <select id="v10-solo-blinds" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-emerald-200 font-bold">
+              <option value="1_2">1 / 2 低额桌</option>
+              <option value="5_10">5 / 10 中额桌</option>
+              <option value="25_50">25 / 50 高额桌</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="text-[10px] text-slate-400 block mb-1">荷官形象</label>
+            <select id="v10-solo-dealer" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-purple-200 font-bold">
+              <option value="eggplant">茄子荷官</option>
+              <option value="ovo">ovo 荷官</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 8 Visual Seats Grid -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-200">房间座位（点击空位添加人机，点击已入座人机可切换难度）</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-v10-solo-fill" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/50 text-sky-200 text-[11px] font-bold transition">一键加满</button>
+              <button id="btn-v10-solo-clear" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-300 text-[11px] font-bold transition">清空人机</button>
+            </div>
+          </div>
+          <div id="v10-solo-seats-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <button id="btn-v10-solo-start" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm shadow-lg transition">
+          开始发牌
+        </button>
+
+        <div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div>
       </section>
 
       <!-- V9.0 Mode Sub-Page Container (Wraps all existing room/config options intact) -->
@@ -759,7 +1013,7 @@
           <span class="text-[10px] font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/35 px-2 py-0.5 rounded-full">已开放选项</span>
         </div>
       <div class="text-center space-y-1.5">
-        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">锦标赛 + 正常德州现金桌 · 专属云服务器联机 · 最多 8 人</span>
+        <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">锦标赛 + 正常德州常规积分桌 · 专属云服务器联机 · 最多 8 人</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克俱乐部大厅</h2>
         <p class="text-xs sm:text-sm text-slate-400">支持锦标赛 & 1/2 · 5/10 · 25/50 正常德州 · 三档人机难度 · 抽茄子永久赚金币</p>
       </div>
@@ -792,13 +1046,13 @@
         </button>
       </div>
 
-      <!-- Mode Selector (5 Modes: Online / Triton / AI / Sic Bo / Blackjack) -->
+      <!-- Mode Selector (5 Modes: Online / 传奇大师 / AI / Sic Bo / Blackjack) -->
       <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 bg-stone-950/85 p-1.5 rounded-xl border border-amber-500/30 shadow-inner">
         <button id="mode-online" class="py-2 px-2 rounded-lg text-xs font-bold transition bg-gradient-to-r from-red-800 to-red-700 text-amber-100 shadow border border-amber-400/30 flex items-center justify-center gap-1">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>多人开房</span>
         </button>
         <button id="mode-triton" class="py-2 px-2 rounded-lg text-xs font-bold transition text-amber-300 hover:text-white flex items-center justify-center gap-1">
-          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>红龙传奇</span>
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>传奇大师</span>
         </button>
         <button id="mode-ai" class="py-2 px-2 rounded-lg text-xs font-bold transition text-stone-300 hover:text-white flex items-center justify-center gap-1">
           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg><span>单机人机</span>
@@ -852,7 +1106,7 @@
                   </div>
                 </div>
                 <div id="online-cash-blinds-wrap" class="hidden">
-                  <label class="text-[10px] text-slate-400 block mb-1">现金桌/超能力大小盲（带入个人永久金币）</label>
+                  <label class="text-[10px] text-slate-400 block mb-1">常规积分桌/超能力大小盲（带入个人永久金币）</label>
                   <select id="online-blinds-select" class="w-full px-2 py-1.5 rounded-lg bg-slate-900 border border-amber-500/40 text-[11px] text-amber-300 font-bold focus:outline-none">
                     <option value="1_2">1 / 2 盲注（低额桌）</option>
                     <option value="5_10">5 / 10 盲注（中额桌）</option>
@@ -949,12 +1203,12 @@
         </div>
       </div>
 
-      <!-- TRITON POKER AI TRAINING PANEL -->
+      <!-- LEGEND POKER AI TRAINING PANEL -->
       <div id="panel-triton" class="hidden space-y-3.5">
         <div class="rounded-xl bg-gradient-to-br from-amber-950/60 via-slate-950/90 to-slate-900 border border-amber-500/40 p-3.5 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">TRITON POKER · 传奇扑克职业桌模拟</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400">LEGEND POKER · 传奇扑克职业桌模拟</div>
               <h3 class="text-sm sm:text-base font-extrabold text-white mt-0.5">挑战 7 位直播间顶级职业牌手 · 每步 AI 最优 EV 教练</h3>
             </div>
             <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold">GTO + 剥削实战</span>
@@ -1045,7 +1299,7 @@
       <!-- Tournament Rules Summary -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center pt-1">
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-          <div class="text-[11px] text-slate-400">初始筹码</div>
+          <div class="text-[11px] text-slate-400">初始🪙积分</div>
           <div class="text-sm font-bold text-amber-400 mt-0.5">10,000</div>
         </div>
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
@@ -1070,7 +1324,7 @@
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
       <!-- V9.0 Top-Left Floating Live Sic Bo Machine (Real-Time Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时骰宝机（非锦标赛赢取筹码实时带入牌桌）">
+      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时骰宝机（非锦标赛赢取🪙积分实时带入牌桌）">
         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-700 to-rose-950 border border-amber-400/60 flex items-center justify-center shrink-0 shadow">
           <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
         </div>
@@ -1086,7 +1340,7 @@
       </button>
 
       <!-- V9.0 Top-Right Floating Live Eggplant Draw (Real-Time +100 Chip Bring-In Except Tournament) -->
-      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +100 筹码，非锦标赛实时带入当前牌桌）">
+      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +100 🪙积分，非锦标赛实时带入当前牌桌）">
         <div class="relative w-8 h-8 rounded-lg bg-gradient-to-br from-purple-900 to-indigo-950 border border-purple-400/60 flex items-center justify-center shrink-0 shadow">
           <svg id="v9-corner-eggplant-svg" viewBox="0 0 120 120" class="w-7 h-7 drop-shadow" aria-hidden="true">
             <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
@@ -1104,8 +1358,8 @@
         <div class="felt-inner-ring"></div>
         <!-- Subtle Pokerist Felt Watermark -->
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-[0.14] select-none">
-          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">RED DRAGON VIP</span>
-          <span class="text-[10px] sm:text-xs font-bold tracking-[0.34em] text-amber-100/90 mt-0.5">MACAU HIGH ROLLER · TEXAS HOLD'EM</span>
+          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">GOLDEN CREST VIP</span>
+          <span class="text-[10px] sm:text-xs font-bold tracking-[0.34em] text-amber-100/90 mt-0.5">MIND SPORTS ARENA · TEXAS HOLD'EM</span>
         </div>
 
         <!-- Seated Full-Character Eggplant Casino Dealer behind Top-Center Rail -->
@@ -1392,6 +1646,10 @@
         </div>
       </div>
     </div>
+      <div class="w-full max-w-4xl mx-auto px-1 pb-1"><div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div></div>
   </main>
 
   <!-- RUN IT ONCE / TWICE MODAL -->
@@ -1463,11 +1721,11 @@
     <div class="w-full max-w-lg bg-gradient-to-b from-stone-900 via-red-950/35 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
         <div>
-          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">MACAU VIP SIC BO</div>
-          <h3 class="text-base sm:text-lg font-extrabold text-white">红龙尊享骰宝机</h3>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">ARENA VIP SIC BO</div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟尊享骰宝机</h3>
         </div>
         <div class="flex items-center gap-2">
-          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">筹码: <strong id="sb-balance">0</strong></span>
+          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">🪙积分: <strong id="sb-balance">0</strong></span>
           <button id="btn-close-sicbo" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">关闭</button>
         </div>
       </div>
@@ -1492,12 +1750,16 @@
           <div id="sb-die-1" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-50 to-stone-200 text-stone-950 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-amber-400/70">2</div>
           <div id="sb-die-2" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-50 to-stone-200 text-stone-950 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-amber-400/70">3</div>
         </div>
-        <div id="sb-result-text" class="text-xs sm:text-sm font-bold text-amber-200 text-center">选择筹码并点击下方押注区，点击「摇骰开奖」</div>
+        <div id="sb-result-text" class="text-xs sm:text-sm font-bold text-amber-200 text-center">选择🪙积分并点击下方押注区，点击「摇骰开奖」</div>
+      <div class="mt-2"><div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div></div>
       </div>
 
       <!-- Chip Selector (50 / 500 / 5000) -->
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs text-stone-400 font-semibold">下注筹码：</span>
+        <span class="text-xs text-stone-400 font-semibold">下注🪙积分：</span>
         <div class="flex items-center gap-2">
           <button type="button" data-sb-chip="50" class="sb-chip-btn px-3 py-1.5 rounded-full bg-amber-500 text-stone-950 font-black text-xs shadow border border-amber-200">50</button>
           <button type="button" data-sb-chip="500" class="sb-chip-btn px-3 py-1.5 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40">500</button>
@@ -1537,8 +1799,8 @@
     <div class="w-full max-w-3xl bg-gradient-to-b from-stone-900 via-red-950/30 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3 my-auto">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2.5">
         <div>
-          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">RED DRAGON VIP BLACKJACK · 6-DECK SHOE</div>
-          <h3 class="text-base sm:text-lg font-extrabold text-white">红龙杯 21 点（最多 3 人同桌）</h3>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">GOLDEN CREST VIP BLACKJACK · 6-DECK SHOE</div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">金麟杯 21 点（最多 3 人同桌）</h3>
         </div>
         <div class="flex items-center gap-2">
           <select id="bj-seat-count" class="px-2 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs text-amber-200 font-bold">
@@ -1546,9 +1808,14 @@
             <option value="2">2 人同桌</option>
             <option value="3" selected>3 人同桌</option>
           </select>
-          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">筹码: <strong id="bj-balance">0</strong></span>
+          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">🪙积分: <strong id="bj-balance">0</strong></span>
           <button id="btn-close-bj" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">返回大厅</button>
-        </div>
+        
+      <div class="mt-3"><div class="v10-compliance-bar">
+          <strong>绿色竞技 · 严禁赌博</strong> ｜ 本应用仅供棋牌逻辑训练与好友休闲娱乐，所有🪙虚拟积分与金币均为虚拟积分，不支持任何形式的真钱充值、提现、交易或兑奖。<br/>
+          健康游戏忠告：抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。（未满18周岁请勿游玩）
+        </div></div>
+    </div>
       </div>
 
       <!-- V8.5 Blackjack Online 3P Room Switch -->
@@ -1575,7 +1842,7 @@
 
       <!-- Blackjack AI Live Advisor -->
       <div id="bj-ai-bar" class="rounded-xl bg-gradient-to-r from-stone-950 via-amber-950/35 to-stone-950 border border-amber-400/45 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="font-extrabold text-amber-300" id="bj-ai-advice">AI 记牌提示：请先选择筹码下注并开始发牌</span>
+        <span class="font-extrabold text-amber-300" id="bj-ai-advice">AI 记牌提示：请先选择🪙积分下注并开始发牌</span>
         <span class="font-mono text-[11px] text-emerald-300" id="bj-ai-odds">剩余牌靴: 312张</span>
       </div>
 
@@ -1586,7 +1853,7 @@
       <div id="bj-bet-controls" class="bg-stone-900/90 border border-stone-800 rounded-xl p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs text-stone-400 font-semibold">主注筹码：</span>
+            <span class="text-xs text-stone-400 font-semibold">主注🪙积分：</span>
             <button type="button" data-bj-chip="100" class="bj-chip-btn px-2.5 py-1 rounded-full bg-amber-500 text-stone-950 font-black text-xs">100</button>
             <button type="button" data-bj-chip="1000" class="bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40">1000</button>
             <button type="button" data-bj-chip="5000" class="bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-rose-300 font-black text-xs border border-rose-500/40">5000</button>
@@ -1617,13 +1884,13 @@
     <div class="w-full max-w-sm bg-gradient-to-b from-stone-900 to-stone-950 border border-amber-400/60 rounded-2xl p-5 shadow-2xl space-y-4">
       <div class="flex items-center justify-between border-b border-amber-500/25 pb-2">
         <div>
-          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">RED DRAGON CLOUD ACCOUNT</div>
-          <h3 class="text-base font-extrabold text-white">红龙云端账户（硬盘永久存储）</h3>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">GOLDEN CREST CLOUD ACCOUNT</div>
+          <h3 class="text-base font-extrabold text-white">金麟云端账户（硬盘永久存储）</h3>
         </div>
         <button id="btn-close-account" type="button" class="px-2 py-1 rounded-lg bg-stone-800 text-stone-300 text-xs font-bold">关闭</button>
       </div>
       <div id="acc-logged-out-view" class="space-y-3">
-        <p class="text-xs text-stone-400">注册或登录后，你的筹码余额、最近 20 手德州牌局复盘与战绩将实时保存在服务器硬盘，刷新或换手机都不会丢失。</p>
+        <p class="text-xs text-stone-400">注册或登录后，你的🪙积分余额、最近 20 手德州牌局复盘与战绩将实时保存在服务器硬盘，刷新或换手机都不会丢失。</p>
         <input id="acc-username" type="text" maxlength="16" placeholder="输入用户名 (2-16位)" class="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-sm text-white focus:outline-none focus:border-amber-400" />
         <input id="acc-password" type="password" maxlength="24" placeholder="输入密码 (4-24位)" class="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-sm text-white focus:outline-none focus:border-amber-400" />
         <div id="acc-err-msg" class="hidden text-xs text-rose-400 font-bold"></div>
@@ -1631,11 +1898,14 @@
           <button id="btn-acc-login" type="button" class="py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 font-black text-sm shadow">登录</button>
           <button id="btn-acc-register" type="button" class="py-2.5 rounded-xl bg-red-800 hover:bg-red-700 text-amber-100 font-extrabold text-sm border border-amber-400/40">注册新账号</button>
         </div>
+        <div id="v11-privacy-note" class="mt-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/30 px-3 py-2 text-[10px] text-emerald-200/90 leading-relaxed">
+          <strong>隐私与数据最小化承诺：</strong>本云端账户仅保存您的昵称、加盐加密密码哈希及虚拟积分/复盘数据，<strong>绝不收集</strong>手机号、身份证号或任何支付/银行卡信息。虚拟积分仅供免费娱乐训练，不可充值、提现或交易。
+        </div>
       </div>
       <div id="acc-logged-in-view" class="hidden space-y-3">
         <div class="p-3 rounded-xl bg-stone-950 border border-amber-500/35 space-y-1.5 text-xs">
           <div class="flex justify-between"><span class="text-stone-400">当前账户</span><strong id="acc-info-name" class="text-amber-200"></strong></div>
-          <div class="flex justify-between"><span class="text-stone-400">硬盘永久筹码</span><strong id="acc-info-chips" class="text-emerald-400 font-mono"></strong></div>
+          <div class="flex justify-between"><span class="text-stone-400">硬盘永久🪙积分</span><strong id="acc-info-chips" class="text-emerald-400 font-mono"></strong></div>
           <div class="flex justify-between"><span class="text-stone-400">已保存复盘</span><strong id="acc-info-revs" class="text-sky-300 font-mono">0 / 20 手</strong></div>
         </div>
         <button id="btn-acc-open-reviews" type="button" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-xs">查看我的 20 手牌复盘</button>
@@ -1706,7 +1976,7 @@
           <thead class="bg-slate-950 text-slate-400">
             <tr>
               <th class="px-3 py-2">排名/玩家</th>
-              <th class="px-3 py-2">筹码 (BB)</th>
+              <th class="px-3 py-2">🪙积分 (BB)</th>
               <th class="px-3 py-2">手数</th>
               <th class="px-3 py-2">入局率 VPIP</th>
               <th class="px-3 py-2">加注率 PFR</th>
@@ -1809,7 +2079,7 @@
       <div class="space-y-1">
         <div class="text-xs font-bold uppercase tracking-widest text-amber-400">锦标赛总冠军</div>
         <h3 id="champion-name" class="text-2xl font-extrabold text-white">玩家 1</h3>
-        <p id="champion-stats" class="text-xs text-slate-400">总筹码 80,000 · 共进行 12 手牌</p>
+        <p id="champion-stats" class="text-xs text-slate-400">总🪙积分 80,000 · 共进行 12 手牌</p>
       </div>
       <div id="standings-list" class="bg-slate-950/80 rounded-xl border border-slate-800 p-3 text-left text-xs space-y-1.5 max-h-48 overflow-y-auto"></div>
       <button id="btn-play-again" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">
@@ -1832,7 +2102,7 @@
           <div id="wallet-modal-gold" class="text-lg font-black font-mono text-amber-400 mt-0.5">0</div>
         </div>
         <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-2.5">
-          <div class="text-[10px] text-emerald-300">当前桌上筹码</div>
+          <div class="text-[10px] text-emerald-300">当前桌上🪙积分</div>
           <div id="wallet-modal-table" class="text-lg font-black font-mono text-emerald-400 mt-0.5">0</div>
         </div>
       </div>
@@ -1986,7 +2256,7 @@
       <div data-skill-card="chocolate_shield" class="rounded-xl bg-slate-950/90 border border-amber-700/60 p-3 flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-xs font-extrabold text-amber-400">🍫 巧克力护体</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">咬一口赌神巧克力，秘密获得第 3 张底牌！本手用 3 张底牌 + 5 张公共牌凑最强牌型！</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">咬一口牌桌大师巧克力，秘密获得第 3 张底牌！本手用 3 张底牌 + 5 张公共牌凑最强牌型！</div>
         </div>
         <button id="btn-skill-chocolate" type="button" class="shrink-0 px-3 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-white font-extrabold text-xs shadow">吃巧克力</button>
       </div>
@@ -2052,7 +2322,7 @@
   <div id="confiscate-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-slate-900 border border-rose-500/60 rounded-2xl p-5 text-center space-y-3.5 shadow-2xl">
       <div class="text-3xl">⚖️</div>
-      <h3 class="text-lg font-extrabold text-rose-400">全桌公投：没收连续 All-In 筹码</h3>
+      <h3 class="text-lg font-extrabold text-rose-400">全桌公投：没收连续 All-In 🪙积分</h3>
       <p id="confiscate-desc" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
       <div class="flex items-center justify-center gap-3 text-xs">
         <span id="confiscate-progress" class="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-700 text-amber-300 font-bold"></span>
@@ -2068,7 +2338,7 @@
   <div id="exit-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-5 text-center space-y-4 shadow-2xl">
       <h3 class="text-base font-bold text-white">确认退出当前牌局？</h3>
-      <p id="exit-modal-desc" class="text-xs text-slate-400">当前牌局进度和筹码将被清空并返回大厅。</p>
+      <p id="exit-modal-desc" class="text-xs text-slate-400">当前牌局进度和🪙积分将被清空并返回大厅。</p>
       <div class="grid grid-cols-2 gap-2">
         <button id="btn-cancel-exit" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">取消</button>
         <button id="btn-confirm-exit" class="py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">确认结束</button>
@@ -2225,7 +2495,7 @@
       '大佬饶命！我投降输一半行不行，留点买菜钱😭',
       '大哥别打了别打了，我认怂，拿走一半放我一条生路🙏',
       '哥哥我错了我再也不偷鸡了，投降输一半求放过🥺',
-      '牌太烂了打不过各位大神，先溜一半筹码保命🏃',
+      '牌太烂了打不过各位大神，先溜一半🪙积分保命🏃',
       '各位老板高抬贵手，我交一半保护费这就撤退🙇'
     ];
 
@@ -3484,8 +3754,8 @@
         statsLabel: 'VPIP 30% · 深筹重炮',
         vpip: 0.30, pfr: 0.25, threeBet: 0.12, cbetFreq: 0.72, checkRaise: 0.22, barrelFreq: 0.66, overbetFreq: 0.30, bluff: 0.25, trap: 0.22, callDown: 0.58, exploitSkill: 0.93,
         styleMod: { openMod: -0.01, bluffMod: 0.035, callMod: 0, valMod: -0.015, guts: 0.42 },
-        exploitTip: '谭轩极度看重概率与风险收益比，翻前稳健但深筹码转河牌极化施压很凶，面对他转牌惊悚牌二枪和河牌重炮需严格结合阻断牌防守。',
-        lines: ['这手牌的概率和赔率都在我这边。', '深筹码就是要把价值和压力拉满。', '转牌掉张高牌，我必须再开一枪！']
+        exploitTip: '谭轩极度看重概率与风险收益比，翻前稳健但深🪙积分转河牌极化施压很凶，面对他转牌惊悚牌二枪和河牌重炮需严格结合阻断牌防守。',
+        lines: ['这手牌的概率和赔率都在我这边。', '深🪙积分就是要把价值和压力拉满。', '转牌掉张高牌，我必须再开一枪！']
       },
       {
         id: 'tony_lin',
@@ -3500,7 +3770,7 @@
       {
         id: 'wang_ye',
         name: '王烨',
-        tag: 'KPC 高额现金桌狠人 · 强硬抵抗与深池缠斗',
+        tag: 'KPC 高额常规积分桌狠人 · 强硬抵抗与深池缠斗',
         statsLabel: 'VPIP 34% · 强硬抓鸡',
         vpip: 0.34, pfr: 0.26, threeBet: 0.12, cbetFreq: 0.70, checkRaise: 0.25, barrelFreq: 0.64, overbetFreq: 0.28, bluff: 0.26, trap: 0.30, callDown: 0.68, exploitSkill: 0.91,
         styleMod: { openMod: -0.015, bluffMod: 0.03, callMod: -0.035, valMod: 0, guts: 0.48 },
@@ -3986,7 +4256,7 @@
         }
       }
       if (isCashLikeFormat() && state.players[0] && state.players[0].chips <= 0) {
-        showToast('你的桌上筹码已耗尽！点击自己头像从钱包带入金币，或返回大厅抽茄子赚金币！', 'rose');
+        showToast('你的桌上🪙积分已耗尽！点击自己头像从钱包带入金币，或返回大厅抽茄子赚金币！', 'rose');
         el.btnNextHand.classList.add('hidden');
         renderAll();
         return;
@@ -4422,7 +4692,7 @@
         }
         if (givenTotal > 0) {
           msg += ` ｜ 🍆茄子附体无人敢接，向全场每人派发 1BB (${fmtNum(state.bb)})！`;
-          hostBroadcastToast(`🍆 ${winner.name} 茄子附体无人跟注，已给场上每人派发 1BB (${fmtNum(state.bb)}) 筹码！`, 'amber');
+          hostBroadcastToast(`🍆 ${winner.name} 茄子附体无人跟注，已给场上每人派发 1BB (${fmtNum(state.bb)}) 🪙积分！`, 'amber');
         }
       }
       state.tableMessage = msg;
@@ -4671,7 +4941,7 @@
       if (isCashLikeFormat()) {
         syncCashGoldFromTable();
       } else if (bustedNames.length > 0) {
-        hostBroadcastToast(`${bustedNames.join('、')} 筹码归零，惨遭淘汰！`, 'rose');
+        hostBroadcastToast(`${bustedNames.join('、')} 🪙积分归零，惨遭淘汰！`, 'rose');
       }
 
       if (confiscateTarget) {
@@ -4716,11 +4986,11 @@
 
     function showChampionModal(champion, standings, handNumber, sb, bb) {
       el.championName.textContent = champion ? champion.name : '未知';
-      el.championStats.textContent = `最终筹码 ${fmtNum(champion ? champion.chips : 0)} · 共进行 ${handNumber} 手牌 · 终局盲注 ${fmtNum(sb)}/${fmtNum(bb)}`;
+      el.championStats.textContent = `最终🪙积分 ${fmtNum(champion ? champion.chips : 0)} · 共进行 ${handNumber} 手牌 · 终局盲注 ${fmtNum(sb)}/${fmtNum(bb)}`;
       el.standingsList.innerHTML = standings.map((p, i) => `
         <div class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-0">
           <span class="${i === 0 ? 'text-amber-400 font-bold' : 'text-slate-300'}">第 ${i + 1} 名 · ${escapeHtml(p.name)}</span>
-          <span class="font-mono ${i === 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${i === 0 ? fmtNum(p.chips) + ' 筹码' : '已淘汰'}</span>
+          <span class="font-mono ${i === 0 ? 'text-emerald-400 font-bold' : 'text-slate-500'}">${i === 0 ? fmtNum(p.chips) + ' 🪙积分' : '已淘汰'}</span>
         </div>
       `).join('');
       el.championModal.classList.remove('hidden');
@@ -5163,7 +5433,7 @@
       const evDiff = dec.evDiffBB || 0;
       const evText = recAction === 'fold' ? '弃牌止损' : (evDiff > 0 ? `EV +${evDiff}BB` : '均衡 EV');
 
-      // 精简综合分析头部标签：人数·位置·有效筹码·底池人数·MDF/弃牌率·剥削读牌
+      // 精简综合分析头部标签：人数·位置·有效🪙积分·底池人数·MDF/弃牌率·剥削读牌
       const coverTag = myCovers && effStackBB <= 45 ? '·覆盖施压' : (oppCovers && effStackBB <= 45 ? '·被覆盖控险' : '');
       const posPill = `${seatedAlive}人·${pos}(${inPos ? 'IP' : 'OOP'})·${Math.round(effStackBB)}BB`;
       const factorStrip = `[${activeOpps.length + 1}人池 · 有效${Math.round(effStackBB)}BB${coverTag}${toCall > 0 ? ` · MDF ${mdfPct}%` : (dec.foldEq > 0 ? ` · 弃牌率${Math.round(dec.foldEq * 100)}%` : '')} · 剥削:${exProf.tag}] `;
@@ -5198,8 +5468,8 @@
       if (state.phase === 'preflop') {
         if (stackBBs <= 14) {
           return pf.score >= 0.52
-            ? pick(['筹码不多了，这手牌直接推全下收盲注吧？', '短筹进入推弃区了，要不要直接全下施压？', '十来个大盲，这牌直接推了吧！'])
-            : pick(['筹码紧，这手牌先忍一手等更好的点…', '短筹不能乱送，这把弃了。']);
+            ? pick(['🪙积分不多了，这手牌直接推全下收盲注吧？', '短筹进入推弃区了，要不要直接全下施压？', '十来个大盲，这牌直接推了吧！'])
+            : pick(['🪙积分紧，这手牌先忍一手等更好的点…', '短筹不能乱送，这把弃了。']);
         }
         if (state.preflopRaiseCount === 0) {
           if (pf.score >= 0.65) {
@@ -5222,7 +5492,7 @@
           }
           return pf.score >= 0.58
             ? pick(['位置还不错，平跟进池翻后博弈一下。', '先跟一手，看看翻牌面怎么演变。'])
-            : pick(['面对加注这手牌太边缘了，果断弃。', '不硬碰硬，留着筹码等好牌。']);
+            : pick(['面对加注这手牌太边缘了，果断弃。', '不硬碰硬，留着🪙积分等好牌。']);
         }
         // Facing 3-Bet+
         return pf.score >= 0.85
@@ -5340,12 +5610,12 @@
           move = '翻前果断弃牌 (Fold)';
           purpose = `持 ${holeText} 在 ${pos} 位不满足 GTO 盈利门槛，直接退出避免翻后陷入被压制底池。`;
           purposeHidden = `${pos} 位弃掉范围外的边缘起手牌，保持翻前纪律。`;
-          reward = '零筹码损耗，避免在不利位置用弱牌持续失血（保住正 EV）。';
+          reward = '零🪙积分损耗，避免在不利位置用弱牌持续失血（保住正 EV）。';
           risk = '极低，仅在盲注位放弃少量实现权益的机会。';
         } else if (type === 'check') {
           move = '大盲位过牌看翻牌 (Check)';
           purpose = `持 ${holeText} 无人加注，免费实现底池权益看三张公共牌。`;
-          purposeHidden = '免费看翻牌，保留筹码与位置灵活性。';
+          purposeHidden = '免费看翻牌，保留🪙积分与位置灵活性。';
           reward = '零成本看到翻牌，有机会低成本击中隐藏两对/顺子。';
           risk = '多人底池暗藏强牌，翻后无主动权需谨慎控池。';
         } else if (type === 'call') {
@@ -5356,8 +5626,8 @@
           risk = '容易被后位职业牌手翻前挤压 (Squeeze)，且未掌握翻前主动权。';
         } else if (type === 'allin') {
           move = state.preflopRaiseCount <= 1 ? '短筹纳什开推全下 (Open Shove)' : '翻前再推全下 (3-Bet/4-Bet Jam)';
-          purpose = `持 ${holeText} 直接推出全部筹码，把最大弃牌率与手牌胜率一次性变现。`;
-          purposeHidden = `利用筹码深度与 ICM 压力直接全下，逼迫中等牌力弃牌。`;
+          purpose = `持 ${holeText} 直接推出全部🪙积分，把最大弃牌率与手牌胜率一次性变现。`;
+          purposeHidden = `利用🪙积分深度与 ICM 压力直接全下，逼迫中等牌力弃牌。`;
           reward = '直接收割死钱（盲注+前位加注）或在被跟注时打光强牌权益。';
           risk = '一旦撞上对手埋伏的 AA/KK/QQ 将面临立刻淘汰出局的风险。';
         } else {
@@ -5375,7 +5645,7 @@
               : `持 ${holeText} 处于顶级强牌范围，3-Bet 做大底池并惩罚宽范围开池。`;
             purposeHidden = `对前位开池施加 3-Bet 压力，压缩对手继续范围并抢占主动权。`;
             reward = '大幅提升翻前直接赢池概率，或带着巨大范围优势进入低 SPR 翻牌圈。';
-            risk = '若遭遇对手 4-Bet 全下，轻 3-Bet 诈唬将被迫弃牌损失筹码。';
+            risk = '若遭遇对手 4-Bet 全下，轻 3-Bet 诈唬将被迫弃牌损失🪙积分。';
           } else {
             move = '翻前 4-Bet 强力反击';
             purpose = `持 ${holeText} 在 3-Bet 底池继续施压，直接面向套池或迫使对手轻 3-Bet 弃牌。`;
@@ -5390,7 +5660,7 @@
           move = `${phaseLbl} 负 EV 弃牌止损`;
           purpose = `【${info.boardTag}】持 ${holeText} 胜率低于底池赔率，拒绝支付对手价值下注。`;
           purposeHidden = `在【${info.boardTag}】面对下注，判断自身范围落后，果断止损。`;
-          reward = '保住剩余筹码，避免在多条街被对手价值榨干。';
+          reward = '保住剩余🪙积分，避免在多条街被对手价值榨干。';
           risk = '若对手正在用纯空气或听牌诈唬（如 Peter/毒王），会被偷走底池。';
         } else if (type === 'check') {
           const isTrap = info.cat >= 3;
@@ -5399,7 +5669,7 @@
             ? `【${info.boardTag}】手握超强成牌（${holeText}），故意示弱过牌诱导对手主动诈唬。`
             : `【${info.boardTag}】持 ${holeText} 属中等摊牌价值或弱听牌，过牌控制底池规模。`;
           purposeHidden = `在【${info.boardTag}】选择过牌，既可能是控池也可能是慢打设套。`;
-          reward = isTrap ? '诱使松凶对手自动送出多条街诈唬筹码。' : '免费看下一张公共牌，避免被过牌加注打跑权益。';
+          reward = isTrap ? '诱使松凶对手自动送出多条街诈唬🪙积分。' : '免费看下一张公共牌，避免被过牌加注打跑权益。';
           risk = isTrap ? '给对手免费看牌的机会，可能让弱听牌反超成坚果。' : '放弃当前主动权，可能面临后位对手转牌重注偷鸡。';
         } else if (type === 'call') {
           const isDraw = info.flushDraw || info.oesd || info.comboDraw;
@@ -5409,7 +5679,7 @@
             : `【${info.boardTag}】持 ${holeText} 具备足够摊牌胜率，用来抓对手的持续下注与诈唬范围。`;
           purposeHidden = `认为当前底池赔率合适，选择跟注保留对手诈唬空间。`;
           reward = isDraw ? '低成本买中顺子/同花后可赢下大底池。' : '惩罚对手高频 C-Bet 或诈唬，稳定实现权益。';
-          risk = isDraw ? '若转河牌没中听牌将损失跟注筹码。' : '若对手持有更强价值牌且下条街继续开火，将陷入两难。';
+          risk = isDraw ? '若转河牌没中听牌将损失跟注🪙积分。' : '若对手持有更强价值牌且下条街继续开火，将陷入两难。';
         } else {
           // Bet / Raise / All-In postflop
           const isRaise = toCallBefore > 0;
@@ -5439,8 +5709,8 @@
                 ? `【${info.boardTag}】持 ${holeText}（${info.nutFlushBlocker ? '手握坚果同花阻断牌' : '无摊牌价值'}），超池施压让对手中等对子极难跟注。`
                 : `【${info.boardTag}】持 ${holeText} 占据坚果优势，直接超池把最大价值榨干。`;
               purposeHidden = `河牌超池重炮属于典型两极化打法：非坚果即纯诈唬，专门折磨对手抓诈牌。`;
-              reward = isBluff ? '逼迫对手弃掉大量比自己强的顶对/中对，逆转赢下大底池。' : '从对手顶对/两对身上榨取出远超常规尺度的巨额筹码。';
-              risk = isBluff ? '一旦被对手（如鱼总/Ivey）识破抓诈，会直接损失整个超池筹码。' : '尺度过大可能吓跑边缘抓诈牌，错失少量薄价值。';
+              reward = isBluff ? '逼迫对手弃掉大量比自己强的顶对/中对，逆转赢下大底池。' : '从对手顶对/两对身上榨取出远超常规尺度的巨额🪙积分。';
+              risk = isBluff ? '一旦被对手（如鱼总/Ivey）识破抓诈，会直接损失整个超池🪙积分。' : '尺度过大可能吓跑边缘抓诈牌，错失少量薄价值。';
             } else if (state.phase === 'river' && pctEst <= 40) {
               move = '河牌薄价值 / 阻断下注 (Block Bet)';
               purpose = `【${info.boardTag}】持 ${holeText} 属中等偏强成牌，小注主动定价格，吸引更弱对子跟注。`;
@@ -5816,7 +6086,7 @@
       // 1. OOP 非翻前加注者 (BB/OOP Donk-Bet 规则，来自 HJ/BTN vs BB 30/40bb 聚合报告)
       if (!isPFA && !isIP) {
         if (villainCoversMe) {
-          return { action: 'check', mult: 0, boardClass }; // 被筹码覆盖：99% 范围过牌
+          return { action: 'check', mult: 0, boardClass }; // 被🪙积分覆盖：99% 范围过牌
         }
         const donkFriendly = (boardClass === 'low_straight_connected' || boardClass === 'nine_low_low' || boardClass === 'mid_low_paired' || boardClass === 'low_paired_ultra');
         if (myCoversVillain && donkFriendly && (strength >= 0.72 || (strength < 0.38 && hasNutBlocker && Math.random() < 0.28))) {
@@ -5828,7 +6098,7 @@
       // 2. 构建当前节点求解器频率向量 [sizingMult, weight]
       let buckets;
       if (effStackBB <= 45 && !is3BetPot) {
-        // 短筹码/锦标赛筹码覆盖模型 (UTG vs BTN 20bb / BTN vs BB 30bb / HJ vs BB 40bb)
+        // 短🪙积分/锦标赛🪙积分覆盖模型 (UTG vs BTN 20bb / BTN vs BB 30bb / HJ vs BB 40bb)
         if (myCoversVillain) {
           buckets = effStackBB <= 24
             ? [[1.0, 10], [0.50, 47], [0.25, 31], [0, 12]]
@@ -6015,8 +6285,8 @@
 
     
     // =========================================================================
-    // V3 多维综合 EV 决策引擎 (经 2~8 人桌不等筹码深度 210,000 手自博弈训练校准)
-    // 综合因素: 桌上人数 + 底池人数(单挑/多人) + 位置(EqR) + 有效筹码深度 +
+    // V3 多维综合 EV 决策引擎 (经 2~8 人桌不等🪙积分深度 210,000 手自博弈训练校准)
+    // 综合因素: 桌上人数 + 底池人数(单挑/多人) + 位置(EqR) + 有效🪙积分深度 +
     //          下注尺度极化 + 牌面结构与阻断牌 + GTO 184-Flop + 实时HUD动态剥削 + 显式EV
     // =========================================================================
     
@@ -7218,7 +7488,7 @@
       const inPos = pos === 'BTN' || pos === 'CO' || pos === 'HJ';
       const maxTotal = p.bet + p.chips;
       const minRaiseTotal = Math.min(maxTotal, state.currentBet + state.minRaise);
-      // 升级版 V3 多维综合 EV 引擎 (覆盖全街: 翻前+翻后，综合人数/位置/筹码深度/尺度/GTO/动态剥削/EV)
+      // 升级版 V3 多维综合 EV 引擎 (覆盖全街: 翻前+翻后，综合人数/位置/🪙积分深度/尺度/GTO/动态剥削/EV)
       // 修复异步回调 performAction 调用，增加异常兜底确保永不卡死
       if (p.chips > 0) {
         const seatedAlive = state.players.filter(pl => !pl.eliminated).length;
@@ -7615,20 +7885,21 @@
         `;
       }
       const isRed = card.suit === '♥' || card.suit === '♦';
-      const color = isRed ? 'text-rose-600' : 'text-slate-900';
+      const color = isRed ? 'card-suit-red text-red-600' : 'card-suit-black text-slate-900';
+      const hex = isRed ? '#dc2626' : '#0f172a';
       const lbl = RANK_LABELS[card.rank];
       return `
-        <div class="${cls} ${color}">
-          <div class="text-left text-[10px] sm:text-xs font-black">${lbl}</div>
-          <div class="text-center text-sm sm:text-lg leading-none">${card.suit}</div>
-          <div class="text-right text-[9px] sm:text-xs font-black rotate-180">${lbl}</div>
+        <div class="${cls} ${color}" style="color:${hex} !important;">
+          <div class="text-left text-[10px] sm:text-xs font-black" style="color:${hex} !important;">${lbl}</div>
+          <div class="text-center text-sm sm:text-lg leading-none" style="color:${hex} !important;">${card.suit}</div>
+          <div class="text-right text-[9px] sm:text-xs font-black rotate-180" style="color:${hex} !important;">${lbl}</div>
         </div>
       `;
     }
 
     function updateHeaderStats() {
       if (isCashLikeFormat()) {
-        el.hdrLevel.textContent = state.gameFormat === 'superpower' ? '⚡超能力' : '现金桌';
+        el.hdrLevel.textContent = state.gameFormat === 'superpower' ? '⚡超能力' : '常规积分桌';
         el.hdrBlinds.textContent = `${fmtNum(state.sb)}/${fmtNum(state.bb)}`;
         el.hdrTimer.textContent = '固定盲注';
         el.hdrAlive.textContent = `${alivePlayers().length}/${state.players.length}`;
@@ -7899,7 +8170,7 @@
         ? state.players[net.myPlayerIdx]
         : ((state.mode === 'ai' || state.mode === 'triton') ? state.players[0] : (isMyTurn ? p : null));
 
-      // Triton Poker AI Real-Time Coach & Superpower AI Assistant Bar
+      // 传奇大师 Poker AI Real-Time Coach & Superpower AI Assistant Bar
       const myHeroObj = state.mode === 'online' ? state.players[net.myPlayerIdx] : state.players[0];
       const aiToggleBtn = document.getElementById('btn-ai-coach-toggle');
       if (aiToggleBtn && !el.gameView.classList.contains('hidden')) {
@@ -7970,7 +8241,7 @@
             const revTip = bInfo && bInfo.flushPresent
               ? '复盘要点：成花面范围极化，持坚果同花阻断牌可施压，无阻断单对优先控池。'
               : bInfo && bInfo.pairedBoard
-                ? '复盘要点：公对面筹码底池比低时重价值与三条阻断，切忌用弱顶对无脑接超池。'
+                ? '复盘要点：公对面🪙积分底池比低时重价值与三条阻断，切忌用弱顶对无脑接超池。'
                 : '复盘要点：结合位置与对手翻后弃牌率动态调整下注尺度，切记“范围碰撞决定相对牌力”。';
             el.coachActionBadge.textContent = `底池 ${fmtNum(potFinal)} · ${bDesc}`;
             el.coachReason.textContent = `${state.tableMessage || '本手结算完成'} ｜ ${revTip}`;
@@ -8186,7 +8457,7 @@
     // Feature 4: BB Display Toggle
     el.btnUnitToggle.addEventListener('click', () => {
       state.displayInBB = !state.displayInBB;
-      el.btnUnitToggle.textContent = state.displayInBB ? '📊 BB 单位' : '💰 筹码';
+      el.btnUnitToggle.textContent = state.displayInBB ? '📊 BB 单位' : '💰 🪙积分';
       renderAll();
     });
 
@@ -8264,8 +8535,8 @@
 
     el.btnBackLobby.addEventListener('click', () => {
       el.exitModalDesc.textContent = state.mode === 'online'
-        ? '牌局仍在云服务器继续运行，你的座位和筹码会被保留，随时可凭原昵称和房间号回来继续打。'
-        : '当前牌局进度和筹码将被清空并返回大厅。';
+        ? '牌局仍在云服务器继续运行，你的座位和🪙积分会被保留，随时可凭原昵称和房间号回来继续打。'
+        : '当前牌局进度和🪙积分将被清空并返回大厅。';
       el.exitModal.classList.remove('hidden');
     });
     document.getElementById('btn-cancel-exit').addEventListener('click', () => el.exitModal.classList.add('hidden'));
@@ -8378,13 +8649,13 @@
     })();
 
     // =========================================================================
-    // 赌神风格 4 首原创 Web Audio 德州背景音乐引擎 (零外链、手机端秒播、可自由切歌)
+    // 牌桌大师风格 4 首原创 Web Audio 德州背景音乐引擎 (零外链、手机端秒播、可自由切歌)
     // =========================================================================
     const CasinoBGM = (() => {
       const TRACKS = [
         { id: 'off',   label: '🎵 音乐: 关',     name: '背景音乐已关闭' },
-        { id: 'god',   label: '🎵 赌神登场',     name: '《赌神登场·霓虹金曲》' },
-        { id: 'macau', label: '🎵 澳门风云',     name: '《澳门风云·决战巅峰》' },
+        { id: 'god',   label: '🎵 牌桌大师登场',     name: '《牌桌大师登场·霓虹金曲》' },
+        { id: 'macau', label: '🎵 国际风云',     name: '《国际风云·决战巅峰》' },
         { id: 'vegas', label: '🎵 爵士夜宴',     name: '《拉斯维加斯·爵士夜宴》' },
         { id: 'pulse', label: '🎵 暗夜读秒',     name: '《心跳读秒·暗夜猎手》' }
       ];
@@ -8458,7 +8729,7 @@
         if (id === 'off') return;
         const s = step % 16;
         if (id === 'god') {
-          // 《赌神登场》: Heroic 80s Hong Kong brass fanfare in D minor (116 BPM)
+          // 《牌桌大师登场》: Heroic 80s Hong Kong brass fanfare in D minor (116 BPM)
           const lead = [62, 0, 62, 65, 69, 0, 74, 0, 72, 0, 69, 65, 67, 0, 69, 0];
           const bass = [38, 38, 50, 38, 41, 41, 53, 41, 43, 43, 55, 43, 45, 45, 57, 45];
           if (lead[s]) playTone(noteFreq(lead[s]), 0.34, 'sawtooth', 0.22, 2400, 0.02);
@@ -8468,7 +8739,7 @@
           if (s % 4 === 2) playDrum('snare', 0.20);
           if (s % 2 === 1) playDrum('hat', 0.08);
         } else if (id === 'macau') {
-          // 《澳门风云》: High-stakes cinematic arpeggio + driving percussion (128 BPM)
+          // 《国际风云》: High-stakes cinematic arpeggio + driving percussion (128 BPM)
           const arp = [57, 60, 64, 69, 64, 60, 62, 65, 69, 72, 69, 65, 64, 68, 71, 76];
           const sub = [45, 0, 45, 0, 41, 0, 41, 0, 43, 0, 43, 0, 40, 0, 40, 43];
           playTone(noteFreq(arp[s]), 0.18, 'sawtooth', 0.14, 2100, 0.01);
@@ -8558,7 +8829,7 @@
         '别抽脸！我还得靠颜值在这桌当吉祥物呢！😭',
         '嗷呜～你再抽我一下试试…嗯，那我只好继续求饶咯😏',
         '饶命呀哥！我把全桌的好运都吸过来给你还不行嘛！🍀',
-        '啪！赌神高进来了都没你抽得狠，饶命啊老板！🃏',
+        '啪！牌桌大师来了都没你抽得狠，饶命啊老板！🃏',
         '别抽啦！我已经把皇家同花顺塞进牌堆最上面了！👑',
         '哎呦喂！这鞭子带电啊，抽得我紫皮都发亮了⚡',
         '哥你消消气，刚才对面纯属狗运，下把咱把他的底裤都赢光！🔥',
@@ -8567,10 +8838,10 @@
         '好家伙！连抽带打的，你这是拿我当发泄沙包呢！🥊',
         '老板大气！每抽我一鞭子，对面河牌买花就少一张补牌！🎯',
         '停停停！再抽我就变烤茄子加蒜蓉粉丝了！🧄🔥',
-        '嘶哈！这手速不去澳门当荷官真是屈才了！🎰',
+        '嘶哈！这手速不去国际当荷官真是屈才了！🎰',
         '求放过！我这就去给对面下咒，让他摸一晚上 38 杂色！🧙‍♂️',
         '啪啪啪！节奏还挺带感，再来两下我直接给你发 KK！💎',
-        '大哥别生气，弃牌不是怂，是留着筹码等会儿一把梭死他！💰',
+        '大哥别生气，弃牌不是怂，是留着🪙积分等会儿一把梭死他！💰',
         '救命呀！荷官不管管吗，VIP 客人拿鞭子抽吉祥物啦！📢'
       ];
       const DEALER_EGGPLANT_LINES = [
@@ -8579,10 +8850,10 @@
         '🍆 茄子荷官：嘘——看在老板这么豪爽的份上，下把给你发对大火箭！',
         '🍆 茄子荷官：稳住别慌！真正的高手都是在转牌河牌反杀的！',
         '🍆 茄子荷官：老板，抽桌边那根小茄子才有金币，抽我只有挨骂哦！',
-        '🍆 茄子荷官：这桌气氛太炸了，谁敢全下我直接给谁配赌神BGM！',
+        '🍆 茄子荷官：这桌气氛太炸了，谁敢全下我直接给谁配牌桌大师BGM！',
         '🍆 茄子荷官：刚才那手弃得漂亮，留得青山在，下把赢大的！',
         '🍆 茄子荷官：再点我我就把你的底牌偷偷念给对面听啦！开玩笑的~',
-        '🍆 茄子荷官：记住赌神名言——牌运差的时候，多抽两下茄子转运！',
+        '🍆 茄子荷官：记住牌桌大师名言——牌运差的时候，多抽两下茄子转运！',
         '🍆 茄子荷官：来来来，下注买定离手，全下不悔！'
       ];
 
@@ -8688,7 +8959,7 @@
         if (gEl) gEl.textContent = fmtNum(getPermanentGold());
         if (tEl) tEl.textContent = me ? fmtNum(me.chips) : '0';
         const capEl = document.getElementById('wallet-cap-hint');
-        if (capEl) capEl.textContent = `当前盲注桌上带入上限：${fmtNum(getCashMaxBuyIn())} 筹码`;
+        if (capEl) capEl.textContent = `当前盲注桌上带入上限：${fmtNum(getCashMaxBuyIn())} 🪙积分`;
       }
       window.openWalletModal = function() {
         refreshWalletModalNumbers();
@@ -8734,7 +9005,7 @@
         const amt = Math.floor(Number(document.getElementById('wallet-amount-input').value) || 0);
         const me = getMyPlayerObj();
         if (!me || amt <= 0) { showToast('请输入大于 0 的金币数', 'rose'); return; }
-        if (amt > me.chips) { showToast(`桌上筹码不足（当前 ${fmtNum(me.chips)}）`, 'rose'); return; }
+        if (amt > me.chips) { showToast(`桌上🪙虚拟积分不足（当前 ${fmtNum(me.chips)}）`, 'rose'); return; }
         if (state.mode === 'online') {
           wsSend({ type: 'walletTransfer', direction: 'withdraw', amount: amt });
         } else {
@@ -9050,7 +9321,7 @@
           me.skillUsedThisHand = true;
           me.lastAction = '弃牌';
           SoundFX.play('fold');
-          openSkillResultModal('🏳️ 投降输一半', `已暗中弃牌并退回 ${fmtNum(refund)} 筹码。${extraMsg}`);
+          openSkillResultModal('🏳️ 投降输一半', `已暗中弃牌并退回 ${fmtNum(refund)} 🪙积分。${extraMsg}`);
           const nonFolded = state.players.filter(p => !p.eliminated && !p.folded);
           if (nonFolded.length === 1) awardByFold(nonFolded[0]);
           else if (state.turnIdx === 0) proceedAfterAction();
@@ -9171,7 +9442,7 @@
         const yesCnt = Object.values(cv.votes).filter(v => v === 'yes').length;
 
         document.getElementById('confiscate-desc').textContent =
-          `⚠️ ${cv.targetName} 已连续 ${cv.streak} 把 All-In！全桌投票同意率 ≥ 50% 即可直接没收其桌上全部筹码！`;
+          `⚠️ ${cv.targetName} 已连续 ${cv.streak} 把 All-In！全桌投票同意率 ≥ 50% 即可直接没收其桌上全部🪙积分！`;
         document.getElementById('confiscate-progress').textContent =
           `已投 ${votedCnt}/${cv.voters.length}（同意 ${yesCnt} 票）` + (myVote ? ` · 你选了${myVote === 'yes' ? '没收' : '放过'}` : '');
         document.getElementById('confiscate-timer').textContent = Math.max(0, cv.secondsLeft);
@@ -9228,9 +9499,9 @@
             const seized = target.chips;
             target.chips = 0;
             target.consecutiveAllInHands = 0;
-            target.lastAction = '公投没收筹码';
+            target.lastAction = '公投没收🪙积分';
             syncCashGoldFromTable();
-            showToast(`🔨 公投通过（${yes}/${total} 票同意）！${target.name} 的 ${fmtNum(seized)} 桌上筹码已被没收！`, 'rose');
+            showToast(`🔨 公投通过（${yes}/${total} 票同意）！${target.name} 的 ${fmtNum(seized)} 桌上🪙积分已被没收！`, 'rose');
           } else {
             showToast(`🕊️ 公投未通过（${yes}/${total} 票同意），${target.name} 逃过一劫！`, 'sky');
           }
@@ -9284,7 +9555,7 @@
               'ovo荷官：红魔发牌，这把必发坚果！',
               'ovo荷官：别催别催，AA 和 KK 正在派送路上哦~',
               'ovo荷官：老板别老戳人家啦，专心看牌呀~',
-              'ovo荷官：深V战袍已就位，今天这桌你就是全场赌神！',
+              'ovo荷官：深V战袍已就位，今天这桌你就是全场牌桌大师！',
               'ovo荷官：对面那个老爱偷鸡，待会儿拿到大牌狠狠抓他！',
               'ovo荷官：哎呀讨厌~ 抽茄子请点桌边那根，别总点我嘛！',
               'ovo荷官：老板这波操作太帅了，人家都看呆啦！',
@@ -9325,7 +9596,7 @@
             const toWallet = 100 - toTable;
             if (toTable > 0) meNow.chips += toTable;
             if (toWallet > 0) addPermanentGold(toWallet);
-            showToast(toWallet > 0 ? `🍆 弃牌抽茄子！+${toTable} 筹码上桌，溢出 +${toWallet} 存入钱包！` : '🍆 弃牌抽茄子！+100 筹码直接到账！', 'amber');
+            showToast(toWallet > 0 ? `🍆 弃牌抽茄子！+${toTable} 🪙积分上桌，溢出 +${toWallet} 存入钱包！` : '🍆 弃牌抽茄子！+100 🪙积分直接到账！', 'amber');
             renderAll();
           }
         }
@@ -9509,7 +9780,7 @@
           const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
           const totalBet = sbBets.small + sbBets.triple + sbBets.big;
           if (totalBet + sbChip > bal) {
-            if (typeof showToast === 'function') showToast('筹码不足！', 'rose');
+            if (typeof showToast === 'function') showToast('🪙虚拟积分不足！', 'rose');
             return;
           }
           sbBets[key] += sbChip;
@@ -9534,7 +9805,7 @@
         }
         const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
         if (totalBet > bal) {
-          document.getElementById('sb-result-text').textContent = '当前筹码不足，请减少下注或清空重押。';
+          document.getElementById('sb-result-text').textContent = '🪙当前虚拟积分不足，请减少下注或清空重押。';
           return;
         }
         if (typeof addPermanentGold === 'function') addPermanentGold(-totalBet);
@@ -9563,7 +9834,7 @@
           }
           if (payout > 0 && typeof addPermanentGold === 'function') addPermanentGold(payout);
           const net = payout - totalBet;
-          document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()} 筹码` : `本局 ${net.toLocaleString()} 筹码`}`;
+          document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()} 🪙积分` : `本局 ${net.toLocaleString()} 🪙积分`}`;
           sbBets = { small: 0, triple: 0, big: 0 };
           sbRolling = false;
           refreshSicboUI();
@@ -9606,7 +9877,7 @@
         if (hidden) return '<div class="w-10 h-14 rounded-lg bg-gradient-to-br from-red-900 to-stone-900 border border-amber-400/60 flex items-center justify-center text-amber-300 text-xs font-black shadow">龙</div>';
         const rTxt = c.rank === 14 ? 'A' : (c.rank === 13 ? 'K' : (c.rank === 12 ? 'Q' : (c.rank === 11 ? 'J' : String(c.rank))));
         const isRed = c.suit === '♥' || c.suit === '♦';
-        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black shadow ${isRed ? 'text-red-600' : 'text-stone-900'}"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
+        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black shadow ${isRed ? 'text-red-600' : 'text-stone-900'}" style="color:${isRed ? '#dc2626' : '#0f172a'} !important;"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
       };
 
       const computeBjAiAdvice = () => {
@@ -9713,7 +9984,7 @@
           totalPayout += winAmt;
         }
         if (totalPayout > 0 && typeof addPermanentGold === 'function') addPermanentGold(totalPayout);
-        document.getElementById('bj-ai-advice').textContent = `本局结算完成（庄家 ${dTot}点${dTot > 21 ? ' 爆牌' : ''}），总返还 ${totalPayout.toLocaleString()} 筹码`;
+        document.getElementById('bj-ai-advice').textContent = `本局结算完成（庄家 ${dTot}点${dTot > 21 ? ' 爆牌' : ''}），总返还 ${totalPayout.toLocaleString()} 🪙积分`;
         renderBjUI();
       };
 
@@ -9749,7 +10020,7 @@
         const needGold = seats * (bjChip + pairAmt);
         const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
         if (needGold > bal) {
-          if (typeof showToast === 'function') showToast(`筹码不足！${seats} 座共需 ${needGold.toLocaleString()}`, 'rose');
+          if (typeof showToast === 'function') showToast(`🪙虚拟积分不足！${seats} 座共需 ${needGold.toLocaleString()}`, 'rose');
           return;
         }
         if (typeof addPermanentGold === 'function') addPermanentGold(-needGold);
@@ -9795,7 +10066,7 @@
       document.getElementById('btn-bj-double').addEventListener('click', () => {
         const h = bjHands[bjActiveIdx]; if (!h || h.cards.length !== 2) return;
         if (typeof getPermanentGold === 'function' && getPermanentGold() < h.bet) {
-          if (typeof showToast === 'function') showToast('筹码不足，无法双倍！', 'rose'); return;
+          if (typeof showToast === 'function') showToast('🪙虚拟积分不足，无法双倍！', 'rose'); return;
         }
         if (typeof addPermanentGold === 'function') addPermanentGold(-h.bet);
         h.bet *= 2; h.doubled = true;
@@ -9807,7 +10078,7 @@
       document.getElementById('btn-bj-split').addEventListener('click', () => {
         const h = bjHands[bjActiveIdx]; if (!h || h.cards.length !== 2) return;
         if (typeof getPermanentGold === 'function' && getPermanentGold() < h.bet) {
-          if (typeof showToast === 'function') showToast('筹码不足，无法分牌！', 'rose'); return;
+          if (typeof showToast === 'function') showToast('🪙虚拟积分不足，无法分牌！', 'rose'); return;
         }
         if (typeof addPermanentGold === 'function') addPermanentGold(-h.bet);
         const c2 = h.cards.pop();
@@ -9824,7 +10095,7 @@
         const h = bjHands[bjActiveIdx]; if (!h || h.insured) return;
         const insCost = Math.floor(h.bet * 0.5);
         if (typeof getPermanentGold === 'function' && getPermanentGold() < insCost) {
-          if (typeof showToast === 'function') showToast('筹码不足，无法买保险！', 'rose'); return;
+          if (typeof showToast === 'function') showToast('🪙虚拟积分不足，无法买保险！', 'rose'); return;
         }
         if (typeof addPermanentGold === 'function') addPermanentGold(-insCost);
         h.insured = true;
@@ -9911,7 +10182,7 @@
             if (typeof updatePermanentGoldDisplays === 'function') updatePermanentGoldDisplays();
           } catch (_) {}
         } else {
-          if (lbl) lbl.textContent = '登录存筹码';
+          if (lbl) lbl.textContent = '🪙登录存积分';
           if (outView) outView.classList.remove('hidden');
           if (inView) inView.classList.add('hidden');
         }
@@ -9969,7 +10240,7 @@
           lastSyncedGold = accUser.chips;
           localStorage.setItem(ACC_TOKEN_KEY, accToken);
           updateAccountHeader();
-          if (typeof showToast === 'function') showToast(`欢迎回来，${accUser.username}！筹码已同步至云端硬盘`, 'emerald');
+          if (typeof showToast === 'function') showToast(`欢迎回来，${accUser.username}！🪙积分已同步至云端硬盘`, 'emerald');
         } catch (_) {
           errEl.textContent = '网络未连接服务器（部署到 Render 后生效）'; errEl.classList.remove('hidden');
         }
@@ -10012,7 +10283,7 @@
               <div class="p-3 rounded-xl bg-gradient-to-r from-red-950/60 to-stone-900 border border-amber-400/50 space-y-2 mb-3">
                 <div class="flex items-center justify-between">
                   <span class="font-extrabold text-amber-300">我的专属牌谱复盘（${accUser ? `${accUser.username} · ${myRevs.length}/20 手` : '请先登录账号保存'}）</span>
-                  ${accUser ? `<span class="font-mono text-emerald-400 font-bold">筹码 ${Number(accUser.chips).toLocaleString()}</span>` : ''}
+                  ${accUser ? `<span class="font-mono text-emerald-400 font-bold">🪙积分 ${Number(accUser.chips).toLocaleString()}</span>` : ''}
                 </div>
                 ${myRevs.length ? myRevs.map((r, i) => `
                   <div class="p-2 rounded-lg bg-stone-950/85 border border-stone-800 space-y-0.5">
@@ -10108,7 +10379,7 @@
           if (m.type === 'sicbo_payout' && mpSicboMode === 'online') {
             const net = (m.payout || 0) - (m.spent || 0);
             if (m.spent > 0 && typeof showToast === 'function') {
-              showToast(`联机骰宝结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 筹码`, net >= 0 ? 'emerald' : 'rose');
+              showToast(`联机骰宝结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 🪙积分`, net >= 0 ? 'emerald' : 'rose');
             }
           }
           if (m.type === 'bj_state' && mpBjMode === 'online') {
@@ -10163,7 +10434,7 @@
             type: 'sicbo_bet',
             zone: zone.dataset.sbBet,
             amount: sbSelectedChipOnline,
-            name: accUser ? accUser.username : '红龙玩家',
+            name: accUser ? accUser.username : '金麟玩家',
             token: accToken || null
           }));
         }, true);
@@ -10191,7 +10462,7 @@
         if (!c || c.hidden) return '<div class="w-10 h-14 rounded-lg bg-gradient-to-br from-red-900 to-stone-900 border border-amber-400/60 flex items-center justify-center text-amber-300 text-xs font-black">龙</div>';
         const rTxt = c.rank === 14 ? 'A' : (c.rank === 13 ? 'K' : (c.rank === 12 ? 'Q' : (c.rank === 11 ? 'J' : String(c.rank))));
         const isRed = c.suit === '♥' || c.suit === '♦';
-        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black ${isRed ? 'text-red-600' : 'text-stone-900'}"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
+        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black ${isRed ? 'text-red-600' : 'text-stone-900'}" style="color:${isRed ? '#dc2626' : '#0f172a'} !important;"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
       };
 
       function renderOnlineBjState(st) {
@@ -10296,20 +10567,20 @@
         if (subpage) subpage.classList.remove('hidden');
 
         if (mode === 'cash') {
-          if (subpageTitle) subpageTitle.textContent = '德州模式 · 正常德州现金桌';
+          if (subpageTitle) subpageTitle.textContent = '德州模式 · 正常德州常规积分桌';
           const mOnline = document.getElementById('mode-online');
           if (mOnline) mOnline.click();
           const fmtSel = document.getElementById('online-format-select');
           if (fmtSel) { fmtSel.value = 'cash'; fmtSel.dispatchEvent(new Event('change')); }
         } else if (mode === 'tournament') {
-          if (subpageTitle) subpageTitle.textContent = '锦标赛模式 · 红龙升盲赛';
+          if (subpageTitle) subpageTitle.textContent = '锦标赛模式 · 金麟升盲赛';
           const mOnline = document.getElementById('mode-online');
           if (mOnline) mOnline.click();
           const fmtSel = document.getElementById('online-format-select');
           if (fmtSel) { fmtSel.value = 'tournament'; fmtSel.dispatchEvent(new Event('change')); }
         } else if (mode === 'triton') {
           if (subpageTitle) subpageTitle.textContent = '传奇职业赛 · 1v7 金手链 AI';
-          const mTriton = document.getElementById('mode-triton');
+          const m传奇大师 = document.getElementById('mode-triton');
           if (mTriton) mTriton.click();
         } else if (mode === 'solo') {
           if (subpageTitle) subpageTitle.textContent = '单机模式 · 自由人机桌';
@@ -10482,7 +10753,7 @@
           if (!isTourney) {
             const ok = bringInChipsToActiveTable(100, 'eggplant');
             if (ok && typeof showToast === 'function') {
-              showToast('抽茄子暴击！+100 筹码已实时带入当前牌桌', 'emerald');
+              showToast('抽茄子暴击！+100 🪙积分已实时带入当前牌桌', 'emerald');
             }
           } else if (typeof showToast === 'function') {
             showToast('抽茄子 +100 已存入钱包（锦标赛不可带入局内）', 'amber');
@@ -10501,7 +10772,7 @@
             if (won > 0) {
               const ok = bringInChipsToActiveTable(won, 'sicbo');
               if (ok && typeof showToast === 'function') {
-                showToast(`骰宝机净赢 +${won.toLocaleString()} 筹码，已实时带入当前牌桌！`, 'emerald');
+                showToast(`骰宝机净赢 +${won.toLocaleString()} 🪙积分，已实时带入当前牌桌！`, 'emerald');
               }
             }
           }
@@ -10512,6 +10783,478 @@
       // Initial sync
       syncV9HomeHeader();
       setInterval(syncV9HomeHeader, 3000);
+    })();
+  </script>
+
+
+  <!-- V10.0 Dedicated Sub-Pages, Global Nickname Sync & Solo Room Controller -->
+  <script>
+    (function () {
+      const homeScreen = document.getElementById('v9-home-screen');
+      const legacySubpage = document.getElementById('v9-lobby-subpage');
+      const pageTexas = document.getElementById('v10-page-texas');
+      const pageTourney = document.getElementById('v10-page-tourney');
+      const pageSolo = document.getElementById('v10-page-solo-room');
+      const globalNameInput = document.getElementById('v10-global-name');
+      const onlineWaitingBox = document.getElementById('online-waiting-box');
+      const onlineSetupBox = document.getElementById('online-setup-box');
+
+      const ALL_V10_PAGES = [homeScreen, legacySubpage, pageTexas, pageTourney, pageSolo].filter(Boolean);
+
+      function showOnlyPage(target) {
+        ALL_V10_PAGES.forEach(p => p.classList.add('hidden'));
+        if (target) target.classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // 1. Global Nickname Sync (stored in localStorage, mirrored everywhere)
+      function getGlobalName() {
+        return (globalNameInput && globalNameInput.value.trim()) || '玩家';
+      }
+      function syncGlobalNameEverywhere() {
+        const name = getGlobalName();
+        try { localStorage.setItem('poker_v10_nickname', name); } catch (_) {}
+        ['host-name-input', 'guest-name-input', 'triton-name-input'].forEach(id => {
+          const inp = document.getElementById(id);
+          if (inp) inp.value = name;
+        });
+        document.querySelectorAll('.v10-mirror-name').forEach(el => { el.textContent = name; });
+        renderSoloSeats();
+      }
+      if (globalNameInput) {
+        try {
+          const saved = localStorage.getItem('poker_v10_nickname');
+          if (saved) globalNameInput.value = saved;
+        } catch (_) {}
+        globalNameInput.addEventListener('input', syncGlobalNameEverywhere);
+      }
+
+      // Back to Home buttons
+      document.querySelectorAll('.v10-back-home').forEach(btn => {
+        btn.addEventListener('click', () => showOnlyPage(homeScreen));
+      });
+
+      // Helper: when online waiting box becomes visible (room created/joined), show legacySubpage with only waiting box visible
+      if (onlineWaitingBox) {
+        const wObs = new MutationObserver(() => {
+          const waitingVisible = !onlineWaitingBox.classList.contains('hidden');
+          if (waitingVisible) {
+            showOnlyPage(legacySubpage);
+            const titleEl = document.getElementById('v9-subpage-title');
+            if (titleEl) titleEl.textContent = '联机房间等候室（可查看成员与添加人机）';
+            // Hide legacy top clutter when inside waiting room
+            if (onlineSetupBox) onlineSetupBox.classList.add('hidden');
+          }
+        });
+        wObs.observe(onlineWaitingBox, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      // 2. Override 6 Home Mode Cards with True V10 Flows (capture phase so it runs before V9 handler)
+      document.querySelectorAll('.v9-mode-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          e.stopImmediatePropagation();
+          syncGlobalNameEverywhere();
+          const mode = card.dataset.v9Mode;
+          if (mode === 'cash') {
+            showOnlyPage(pageTexas);
+          } else if (mode === 'tournament') {
+            showOnlyPage(pageTourney);
+          } else if (mode === 'triton') {
+            // Direct 1-click launch into 1v7 Bracelet Pro match!
+            const m传奇大师 = document.getElementById('mode-triton');
+            if (mTriton) mTriton.click();
+            const tName = document.getElementById('triton-name-input');
+            if (tName) tName.value = getGlobalName();
+            const startBtn = document.getElementById('btn-start-triton');
+            if (startBtn) startBtn.click();
+          } else if (mode === 'solo') {
+            // Direct default Solo Room where user adds AI on empty seats!
+            showOnlyPage(pageSolo);
+            renderSoloSeats();
+          } else if (mode === 'sicbo') {
+            const sbBtn = document.getElementById('mode-sicbo') || document.getElementById('btn-ingame-sicbo');
+            if (sbBtn) sbBtn.click();
+          } else if (mode === 'blackjack') {
+            const bjBtn = document.getElementById('mode-blackjack');
+            if (bjBtn) bjBtn.click();
+          }
+        }, true);
+      });
+
+      // 3. Dedicated Page 1: 德州模式 (Create Room / Join Room)
+      let txFmt = 'cash';
+      let txBlind = '1_2';
+      let txDealer = 'eggplant';
+      let txAiAssist = '1';
+
+      const txTabCreate = document.getElementById('v10-tx-tab-create');
+      const txTabJoin = document.getElementById('v10-tx-tab-join');
+      const txCreateBox = document.getElementById('v10-tx-create-box');
+      const txJoinBox = document.getElementById('v10-tx-join-box');
+
+      if (txTabCreate && txTabJoin) {
+        txTabCreate.addEventListener('click', () => {
+          txCreateBox.classList.remove('hidden');
+          txJoinBox.classList.add('hidden');
+          txTabCreate.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-black bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 shadow transition';
+          txTabJoin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        });
+        txTabJoin.addEventListener('click', () => {
+          txCreateBox.classList.add('hidden');
+          txJoinBox.classList.remove('hidden');
+          txTabJoin.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-black bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950 shadow transition';
+          txTabCreate.className = 'py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        });
+      }
+
+      document.querySelectorAll('.v10-tx-fmt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          txFmt = btn.dataset.txFmt;
+          document.querySelectorAll('.v10-tx-fmt-btn').forEach(b => {
+            const active = b.dataset.txFmt === txFmt;
+            b.className = active
+              ? (txFmt === 'cash' ? 'v10-tx-fmt-btn p-3 rounded-xl border-2 border-emerald-400 bg-emerald-950/60 text-left transition' : 'v10-tx-fmt-btn p-3 rounded-xl border-2 border-purple-400 bg-purple-950/60 text-left transition')
+              : 'v10-tx-fmt-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 text-left transition';
+          });
+        });
+      });
+
+      document.querySelectorAll('.v10-tx-blind-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          txBlind = btn.dataset.txBlind;
+          document.querySelectorAll('.v10-tx-blind-btn').forEach(b => {
+            b.className = b.dataset.txBlind === txBlind
+              ? 'v10-tx-blind-btn py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-xs font-black transition'
+              : 'v10-tx-blind-btn py-2.5 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold transition';
+          });
+        });
+      });
+
+      document.querySelectorAll('.v10-tx-dealer-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          txDealer = btn.dataset.txDealer;
+          document.querySelectorAll('.v10-tx-dealer-btn').forEach(b => {
+            b.className = b.dataset.txDealer === txDealer
+              ? 'v10-tx-dealer-btn py-2 rounded-xl border-2 border-purple-400 bg-purple-950/50 text-purple-200 text-xs font-black'
+              : 'v10-tx-dealer-btn py-2 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold';
+          });
+        });
+      });
+
+      document.querySelectorAll('.v10-tx-ai-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          txAiAssist = btn.dataset.txAi;
+          document.querySelectorAll('.v10-tx-ai-btn').forEach(b => {
+            b.className = b.dataset.txAi === txAiAssist
+              ? 'v10-tx-ai-btn py-2 rounded-xl border-2 border-emerald-400 bg-emerald-950/50 text-emerald-200 text-xs font-black'
+              : 'v10-tx-ai-btn py-2 rounded-xl border border-slate-700 bg-slate-950/70 text-slate-300 text-xs font-bold';
+          });
+        });
+      });
+
+      function triggerOnlineCreate(fmt, blinds, dealer, allowAi) {
+        syncGlobalNameEverywhere();
+        const mOnline = document.getElementById('mode-online');
+        if (mOnline) mOnline.click();
+        const fmtSel = document.getElementById('online-format-select');
+        if (fmtSel) { fmtSel.value = fmt; fmtSel.dispatchEvent(new Event('change')); }
+        const blSel = document.getElementById('online-blinds-select');
+        if (blSel && blinds) blSel.value = blinds;
+        const dlSel = document.getElementById('online-dealer-select');
+        if (dlSel && dealer) dlSel.value = dealer;
+        const aiSel = document.getElementById('online-ai-assist-select');
+        if (aiSel) aiSel.value = allowAi ? '1' : '0';
+        const btn = document.getElementById('btn-create-room');
+        if (btn) btn.click();
+      }
+
+      function triggerOnlineJoin(codeVal) {
+        syncGlobalNameEverywhere();
+        const code = (codeVal || '').trim().toUpperCase();
+        if (!code) {
+          if (typeof showToast === 'function') showToast('请先输入房间号！', 'amber');
+          return;
+        }
+        const mOnline = document.getElementById('mode-online');
+        if (mOnline) mOnline.click();
+        const inp = document.getElementById('join-room-input');
+        if (inp) inp.value = code;
+        const btn = document.getElementById('btn-join-room');
+        if (btn) btn.click();
+      }
+
+      const btnTxCreate = document.getElementById('btn-v10-tx-create');
+      if (btnTxCreate) btnTxCreate.addEventListener('click', () => triggerOnlineCreate(txFmt, txBlind, txDealer, txAiAssist === '1'));
+
+      const btnTxJoin = document.getElementById('btn-v10-tx-join');
+      if (btnTxJoin) btnTxJoin.addEventListener('click', () => {
+        const inp = document.getElementById('v10-tx-room-code');
+        triggerOnlineJoin(inp ? inp.value : '');
+      });
+
+      // 4. Dedicated Page 2: 锦标赛模式 (AI Assist forced OFF by default)
+      const btnTrnCreate = document.getElementById('btn-v10-trn-create');
+      if (btnTrnCreate) btnTrnCreate.addEventListener('click', () => {
+        const dl = document.getElementById('v10-trn-dealer');
+        triggerOnlineCreate('tournament', '1_2', dl ? dl.value : 'eggplant', false);
+      });
+      const btnTrnJoin = document.getElementById('btn-v10-trn-join');
+      if (btnTrnJoin) btnTrnJoin.addEventListener('click', () => {
+        const inp = document.getElementById('v10-trn-room-code');
+        triggerOnlineJoin(inp ? inp.value : '');
+      });
+
+      // 5. Dedicated Page 3: 单机私人房间 (Default 1 human + 7 empty clickable slots)
+      const SOLO_TIERS = ['bracelet', 'ev_gto', 'novice'];
+      const SOLO_TIER_LABEL = { bracelet: '金手链', ev_gto: 'GTO教科书', novice: '新手' };
+      const SOLO_TIER_CLS = {
+        bracelet: 'bg-amber-500/20 border-amber-400/70 text-amber-200',
+        ev_gto: 'bg-sky-500/20 border-sky-400/70 text-sky-200',
+        novice: 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+      };
+      const SOLO_BOT_NAMES = ['Tom Dwan', '谭轩', 'Tony Lin', '王烨', 'Elton Tsang', 'Peter Wang', '臧书奴'];
+      // 7 AI slots (indices 0..6); null = empty slot
+      const soloSlots = [
+        { name: 'Tom Dwan', tier: 'bracelet' },
+        null, null, null, null, null, null
+      ];
+
+      function renderSoloSeats() {
+        const grid = document.getElementById('v10-solo-seats-grid');
+        if (!grid) return;
+        const myName = getGlobalName();
+        let htmlStr = `
+          <div class="rounded-xl p-2.5 bg-gradient-to-br from-amber-950/70 to-stone-950 border-2 border-amber-400/75 flex flex-col justify-between min-h-[82px]">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-amber-300">座位 1 · 房主</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-400 text-stone-950 text-[9px] font-black">你</span>
+            </div>
+            <div class="text-xs font-black text-white truncate mt-1">${myName}</div>
+            <div class="text-[10px] text-emerald-300 font-semibold">已入座</div>
+          </div>`;
+
+        soloSlots.forEach((slot, idx) => {
+          const seatNo = idx + 2;
+          if (!slot) {
+            htmlStr += `
+              <button type="button" data-solo-add="${idx}" class="v10-solo-add-btn rounded-xl p-2.5 bg-slate-950/70 hover:bg-sky-950/50 border border-dashed border-slate-600 hover:border-sky-400 flex flex-col items-center justify-center gap-1 min-h-[82px] transition active:scale-95">
+                <span class="text-lg font-black text-sky-300 leading-none">+</span>
+                <span class="text-[11px] font-bold text-slate-300">空位 ${seatNo}</span>
+                <span class="text-[9px] text-sky-300/80">点击添加人机</span>
+              </button>`;
+          } else {
+            htmlStr += `
+              <div class="rounded-xl p-2.5 bg-slate-950/90 border border-sky-500/45 flex flex-col justify-between min-h-[82px] relative">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] font-bold text-slate-400">座位 ${seatNo} · AI</span>
+                  <button type="button" data-solo-rm="${idx}" class="v10-solo-rm-btn w-5 h-5 rounded-full bg-rose-950/80 hover:bg-rose-800 text-rose-200 text-[10px] font-black leading-none" title="移除人机">×</button>
+                </div>
+                <div class="text-xs font-extrabold text-white truncate my-0.5">${slot.name}</div>
+                <button type="button" data-solo-cycle="${idx}" class="v10-solo-cycle-btn w-full py-0.5 px-1.5 rounded-md border text-[10px] font-bold ${SOLO_TIER_CLS[slot.tier]}" title="点击切换难度">${SOLO_TIER_LABEL[slot.tier]} ↻</button>
+              </div>`;
+          }
+        });
+        grid.innerHTML = htmlStr;
+
+        grid.querySelectorAll('.v10-solo-add-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.soloAdd);
+            soloSlots[idx] = { name: SOLO_BOT_NAMES[idx] || `AI 牌手${idx + 1}`, tier: 'bracelet' };
+            renderSoloSeats();
+          });
+        });
+        grid.querySelectorAll('.v10-solo-rm-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.soloRm);
+            soloSlots[idx] = null;
+            renderSoloSeats();
+          });
+        });
+        grid.querySelectorAll('.v10-solo-cycle-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.soloCycle);
+            if (!soloSlots[idx]) return;
+            const cur = SOLO_TIERS.indexOf(soloSlots[idx].tier);
+            soloSlots[idx].tier = SOLO_TIERS[(cur + 1) % SOLO_TIERS.length];
+            renderSoloSeats();
+          });
+        });
+      }
+
+      const soloFmtSel = document.getElementById('v10-solo-format');
+      const soloBlindsWrap = document.getElementById('v10-solo-blinds-wrap');
+      if (soloFmtSel && soloBlindsWrap) {
+        const syncSoloBlinds = () => {
+          soloBlindsWrap.classList.toggle('hidden', soloFmtSel.value === 'tournament');
+        };
+        soloFmtSel.addEventListener('change', syncSoloBlinds);
+        syncSoloBlinds();
+      }
+
+      const btnSoloFill = document.getElementById('btn-v10-solo-fill');
+      if (btnSoloFill) btnSoloFill.addEventListener('click', () => {
+        for (let i = 0; i < 7; i++) {
+          if (!soloSlots[i]) soloSlots[i] = { name: SOLO_BOT_NAMES[i], tier: 'bracelet' };
+        }
+        renderSoloSeats();
+      });
+      const btnSoloClear = document.getElementById('btn-v10-solo-clear');
+      if (btnSoloClear) btnSoloClear.addEventListener('click', () => {
+        for (let i = 0; i < 7; i++) soloSlots[i] = null;
+        renderSoloSeats();
+      });
+
+      const btnSoloStart = document.getElementById('btn-v10-solo-start');
+      if (btnSoloStart) btnSoloStart.addEventListener('click', () => {
+        const activeBots = soloSlots.filter(Boolean);
+        if (activeBots.length === 0) {
+          if (typeof showToast === 'function') showToast('请至少在空位上添加 1 位人机再开始发牌！', 'amber');
+          return;
+        }
+        const mAi = document.getElementById('mode-ai');
+        if (mAi) mAi.click();
+
+        const fmtVal = soloFmtSel ? soloFmtSel.value : 'cash';
+        const fmtBtn = document.getElementById('local-fmt-' + fmtVal);
+        if (fmtBtn) fmtBtn.click();
+
+        const blVal = (document.getElementById('v10-solo-blinds') || {}).value || '1_2';
+        const blBtn = document.querySelector(`.local-blind-btn[data-cash-blind="${blVal}"]`);
+        if (blBtn) blBtn.click();
+
+        const dlVal = (document.getElementById('v10-solo-dealer') || {}).value || 'eggplant';
+        try { if (typeof state !== 'undefined') state.dealerAvatar = dlVal; } catch (_) {}
+
+        // Set total count via count-buttons
+        const totalPlayers = 1 + activeBots.length;
+        const countBtns = document.querySelectorAll('#count-buttons button');
+        countBtns.forEach(b => {
+          if (b.textContent.trim().startsWith(String(totalPlayers))) b.click();
+        });
+
+        // Populate player-inputs and per-seat AI difficulties
+        const pInputs = document.querySelectorAll('#player-inputs input');
+        if (pInputs[0]) pInputs[0].value = getGlobalName();
+        activeBots.forEach((bot, i) => {
+          if (pInputs[i + 1]) pInputs[i + 1].value = bot.name;
+        });
+        try {
+          if (typeof state !== 'undefined') {
+            state.localAiDifficulties = activeBots.map(b => b.tier);
+          }
+        } catch (_) {}
+
+        const startBtn = document.getElementById('btn-start-game');
+        if (startBtn) startBtn.click();
+      });
+
+      // Init
+      syncGlobalNameEverywhere();
+    })();
+  </script>
+
+
+  <!-- V11.0 Soft Anti-Addiction Playtime Reminder Banner (Non-Intrusive) -->
+  <div id="v11-playtime-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md rounded-2xl bg-emerald-950/95 border border-emerald-400/60 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-2.5 backdrop-blur">
+    <div class="text-[11px] text-emerald-100 leading-snug">
+      <strong class="text-emerald-300">健康游戏提醒：</strong><span id="v11-playtime-msg">您已连续训练满 1 小时，请注意用眼休息，合理安排时间。</span>
+    </div>
+    <button id="btn-v11-dismiss-playtime" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black">知道了</button>
+  </div>
+
+  <!-- V11.0 First-Visit 18+ & Anti-Gambling Green Gaming Consent Modal -->
+  <div id="v11-age-gate-modal" class="hidden fixed inset-0 z-[90] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-950 border-2 border-emerald-500/50 shadow-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-lg font-black text-emerald-300 shrink-0">18+</div>
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-white">绿色竞技与健康游戏承诺</h2>
+          <p class="text-[11px] text-emerald-300 font-semibold">金麟德州 · AI 策略逻辑训练平台（纯虚拟积分）</p>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-slate-900/90 border border-slate-700/80 p-3.5 text-xs text-slate-300 space-y-2 leading-relaxed max-h-[42vh] overflow-y-auto">
+        <p><strong class="text-emerald-300">1. 纯虚拟积分声明：</strong>本平台所有 🪙 积分、金币及赛事排名均为免费虚拟积分，仅供德州扑克数学概率、AI 策略复盘与好友休闲娱乐使用，<strong>绝不支持任何形式的真钱充值、提现、实物兑奖或玩家间积分交易</strong>。</p>
+        <p><strong class="text-amber-300">2. 严禁赌博与适龄提示：</strong>本平台坚决抵制任何形式的赌博及违法违规行为。未满 18 周岁未成年人请勿使用本应用。</p>
+        <p><strong class="text-sky-300">3. 隐私数据最小化：</strong>云端账户仅存储昵称、加盐加密密码哈希与虚拟积分/复盘记录，不收集手机号、身份证或任何金融支付信息。</p>
+        <p><strong class="text-slate-200">4. 健康游戏忠告：</strong>抵制不良游戏，拒绝盗版游戏；注意自我保护，谨防受骗上当；适度游戏益脑，沉迷游戏伤身；合理安排时间，享受健康生活。</p>
+      </div>
+
+      <div class="space-y-2 text-xs text-slate-200">
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="v11-chk-age" type="checkbox" class="mt-0.5 w-4 h-4 accent-emerald-500 rounded" />
+          <span>我确认本人已年满 <strong>18 周岁</strong>。</span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="v11-chk-nogamble" type="checkbox" class="mt-0.5 w-4 h-4 accent-emerald-500 rounded" />
+          <span>我已知晓全部积分均为<strong>虚拟积分</strong>，承诺仅用于绿色逻辑训练与休闲娱乐，<strong>严禁赌博</strong>。</span>
+        </label>
+      </div>
+
+      <button id="btn-v11-accept-gate" type="button" disabled
+        class="w-full py-3 rounded-xl bg-slate-700 text-slate-400 font-black text-sm transition cursor-not-allowed">
+        请先勾选以上两项确认后进入
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. First-Visit 18+ & Green Gaming Consent Gate
+      const gateModal = document.getElementById('v11-age-gate-modal');
+      const chkAge = document.getElementById('v11-chk-age');
+      const chkNoGamble = document.getElementById('v11-chk-nogamble');
+      const btnAccept = document.getElementById('btn-v11-accept-gate');
+      const CONSENT_KEY = 'poker_v11_compliance_ok';
+
+      function syncAcceptBtn() {
+        if (!btnAccept) return;
+        const ok = Boolean(chkAge && chkAge.checked && chkNoGamble && chkNoGamble.checked);
+        btnAccept.disabled = !ok;
+        btnAccept.className = ok
+          ? 'w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg transition cursor-pointer'
+          : 'w-full py-3 rounded-xl bg-slate-700 text-slate-400 font-black text-sm transition cursor-not-allowed';
+        btnAccept.textContent = ok ? '同意并进入绿色竞技大厅' : '请先勾选以上两项确认后进入';
+      }
+
+      if (chkAge) chkAge.addEventListener('change', syncAcceptBtn);
+      if (chkNoGamble) chkNoGamble.addEventListener('change', syncAcceptBtn);
+      if (btnAccept) {
+        btnAccept.addEventListener('click', () => {
+          if (btnAccept.disabled) return;
+          try { localStorage.setItem(CONSENT_KEY, String(Date.now())); } catch (_) {}
+          if (gateModal) gateModal.classList.add('hidden');
+        });
+      }
+
+      let consented = false;
+      try { consented = Boolean(localStorage.getItem(CONSENT_KEY)); } catch (_) {}
+      if (!consented && gateModal) {
+        gateModal.classList.remove('hidden');
+      }
+
+      // 2. Daily Play-Time Soft Anti-Addiction Tracker (Gentle Reminder every 60 mins)
+      const ptBanner = document.getElementById('v11-playtime-banner');
+      const ptMsg = document.getElementById('v11-playtime-msg');
+      const ptDismiss = document.getElementById('btn-v11-dismiss-playtime');
+      if (ptDismiss && ptBanner) {
+        ptDismiss.addEventListener('click', () => ptBanner.classList.add('hidden'));
+      }
+
+      const todayKey = 'poker_v11_daily_mins_' + new Date().toISOString().slice(0, 10);
+      let dailyMins = 0;
+      try { dailyMins = parseInt(localStorage.getItem(todayKey) || '0', 10) || 0; } catch (_) {}
+
+      setInterval(() => {
+        if (document.hidden) return;
+        dailyMins += 1;
+        try { localStorage.setItem(todayKey, String(dailyMins)); } catch (_) {}
+        if (dailyMins > 0 && dailyMins % 60 === 0 && ptBanner && ptMsg) {
+          const hrs = Math.round(dailyMins / 60);
+          ptMsg.textContent = `您今日已累计进行策略训练满 ${hrs} 小时（${dailyMins} 分钟），请注意用眼休息、适度娱乐、劳逸结合。`;
+          ptBanner.classList.remove('hidden');
+        }
+      }, 60000);
     })();
   </script>
 
