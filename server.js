@@ -2087,8 +2087,10 @@ class PokerRoom {
 
     // 1. Mid-game reconnect or spectate
     if (this.started) {
-      // Match by clientId first, then by exact nickname (works even if Safari reloaded with new clientId)
-      const seat = this.players.find(p => !p.isAI && (p.peerId === clientId || p.name === cleanName));
+      // Match by clientId first; only fallback to nickname if that seat is actually disconnected AND not a generic default name
+      const isGenericName = /^玩家\d*$|^房主$/.test(cleanName);
+      const seat = this.players.find(p => !p.isAI && p.peerId === clientId)
+        || (!isGenericName ? this.players.find(p => !p.isAI && p.disconnected && p.name === cleanName) : null);
       if (seat) {
         if (seat.peerId && seat.peerId !== clientId) {
           this.sockets.delete(seat.peerId);
@@ -2124,13 +2126,9 @@ class PokerRoom {
       return;
     }
 
-    // 2. Waiting room join / reconnect
-    const existing = this.lobbyPlayers.find(p => !p.isAI && (p.clientId === clientId || p.name === cleanName));
+    // 2. Waiting room join / reconnect (V20.2: STRICTLY match by clientId so friends with same default nickname '玩家' NEVER hijack the host seat!)
+    const existing = this.lobbyPlayers.find(p => !p.isAI && p.clientId === clientId);
     if (existing) {
-      if (existing.clientId !== clientId) {
-        this.sockets.delete(existing.clientId);
-      }
-      existing.clientId = clientId;
       existing.disconnected = false;
       if (Number(buyInGold) > 0) existing.buyInGold = Math.floor(Number(buyInGold));
       this.broadcastLobbyState();
@@ -2144,8 +2142,11 @@ class PokerRoom {
     }
 
     let finalName = cleanName;
-    if (this.lobbyPlayers.some(p => p.name === finalName)) {
-      finalName = `${finalName.slice(0, 8)}_${Math.floor(10 + Math.random() * 89)}`;
+    const takenNames = new Set(this.lobbyPlayers.map(p => p.name));
+    if (takenNames.has(finalName)) {
+      let suffix = 2;
+      while (takenNames.has(`${cleanName}${suffix}`)) suffix++;
+      finalName = `${cleanName}${suffix}`.slice(0, 12);
     }
 
     this.lobbyPlayers.push({
