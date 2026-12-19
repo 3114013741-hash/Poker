@@ -2,7 +2,13 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="红龙德州" />
+  <meta name="theme-color" content="#7f1d1d" />
   <title>德州扑克锦标赛 · 专业赛事联机版</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
@@ -301,6 +307,286 @@
     }
     #btn-apply-coach:active { transform: scale(0.95); }
 
+  
+    /* === V8.0 济州岛红龙杯旗舰黑金绯红主题 === */
+    body {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 0%, rgba(153, 27, 27, 0.28) 0%, transparent 65%),
+        radial-gradient(circle at 50% 35%, #1c1012 0%, #090607 100%) !important;
+    }
+    .felt-table {
+      background:
+        radial-gradient(ellipse 72% 62% at 50% 48%, #7f1d1d 0%, #4c1115 56%, #24080a 100%) !important;
+      box-shadow:
+        inset 0 0 60px rgba(0, 0, 0, 0.72),
+        inset 0 2px 18px rgba(245, 194, 107, 0.22),
+        0 0 0 10px #1a1210,
+        0 0 0 13px #c89b3c,
+        0 0 0 16px #2a1d14,
+        0 0 0 18px rgba(217, 170, 78, 0.45),
+        0 28px 75px rgba(0, 0, 0, 0.92) !important;
+      position: relative;
+    }
+    .felt-inner-ring {
+      border: 1.5px solid rgba(217, 170, 78, 0.48) !important;
+      box-shadow: inset 0 0 0 4px rgba(127, 29, 29, 0.35), 0 0 18px rgba(217, 170, 78, 0.14) !important;
+    }
+    .felt-table::before {
+      content: 'JEJU RED DRAGON CUP';
+      position: absolute;
+      top: 18%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 0.38em;
+      font-weight: 800;
+      color: rgba(217, 170, 78, 0.22);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    @keyframes cardFlip3D {
+      0% { transform: perspective(600px) rotateY(90deg) scale(0.86); opacity: 0.2; }
+      60% { transform: perspective(600px) rotateY(-8deg) scale(1.03); opacity: 1; }
+      100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .playing-card.community, .playing-card.community-sm {
+      animation: cardFlip3D 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+    .ceramic-chip-stack {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .v-raise-slider {
+      writing-mode: vertical-lr;
+      direction: rtl;
+      -webkit-appearance: slider-vertical;
+      width: 28px;
+      height: 156px;
+      accent-color: #d9aa4e;
+      cursor: pointer;
+    }
+    @keyframes diceTumble {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(95deg) scale(1.14) translateY(-6px); }
+      50% { transform: rotate(190deg) scale(0.92) translateY(2px); }
+      75% { transform: rotate(285deg) scale(1.12) translateY(-4px); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .dice-rolling { animation: diceTumble 0.38s ease-in-out infinite; }
+    .cfr-bar-seg { transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+  
+    /* === V8.5 陶瓷筹码飞入底池/赢家轨迹动画 === */
+    .flying-ceramic-chip {
+      position: fixed;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #fde68a 0%, #d97706 45%, #7f1d1d 100%);
+      border: 2.5px dashed #fef3c7;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+      z-index: 60;
+      pointer-events: none;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.52s ease;
+    }
+
+  
+    /* =====================================================================
+       V9.0 AAA VISUAL EVOLUTION:
+       - Reference Image 1: Emerald Green Velvet Table + Champagne Gold Rim + VIP Chandelier Hall + Red Dragon Accent
+       - Reference Image 2: Portrait 6-Card Illustrated Home Screen -> Sub-Page Flow
+       - Landscape Immersive In-Game View + Top-Left SicBo & Top-Right Eggplant Floating Docks
+       ===================================================================== */
+    #game-view {
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(8, 12, 18, 0.22) 0%, rgba(5, 7, 12, 0.72) 72%, rgba(3, 4, 8, 0.92) 100%),
+        url('/art/bg-vip-hall.webp') center center / cover no-repeat fixed !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      position: relative;
+      overflow-x: hidden;
+    }
+    /* Reference Image 1 Deep Emerald Velvet Felt + Obsidian Leather Armrest + Champagne Gold Rim */
+    .felt-table {
+      background:
+        radial-gradient(ellipse at 50% 38%, #216850 0%, #164e3c 44%, #0f382b 78%, #09251c 100%) !important;
+      border: 14px solid #16181c !important;
+      box-shadow:
+        inset 0 0 0 2.5px rgba(212, 175, 55, 0.85),
+        inset 0 0 0 5px rgba(10, 12, 15, 0.75),
+        inset 0 0 65px rgba(0, 0, 0, 0.65),
+        0 0 0 2px rgba(212, 175, 55, 0.32),
+        0 26px 65px rgba(0, 0, 0, 0.88) !important;
+      position: relative;
+    }
+    .felt-inner-ring {
+      border: 1.5px solid rgba(212, 175, 55, 0.38) !important;
+      box-shadow: inset 0 0 24px rgba(212, 175, 55, 0.08) !important;
+    }
+    /* Reference Image 1 Luxury Action Button Palette */
+    #btn-fold {
+      background: linear-gradient(180deg, #323842 0%, #1e2229 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      color: #e2e8f0 !important;
+    }
+    #btn-check-call {
+      background: linear-gradient(180deg, #273e69 0%, #182848 100%) !important;
+      border: 1px solid rgba(147, 197, 253, 0.45) !important;
+      color: #eff6ff !important;
+    }
+    #btn-raise-toggle, #btn-raise-confirm {
+      background: linear-gradient(180deg, #e7c97a 0%, #c69a3c 100%) !important;
+      border: 1px solid rgba(254, 243, 199, 0.75) !important;
+      color: #1c1406 !important;
+      font-weight: 900 !important;
+    }
+    #btn-allin {
+      background: linear-gradient(180deg, #a62639 0%, #6e1221 100%) !important;
+      border: 1px solid rgba(251, 113, 133, 0.55) !important;
+      color: #fff1f2 !important;
+    }
+    /* Bottom AI Detail Drawer (Left) & Chat Box (Right) clean pairing */
+    #ai-detail-drawer {
+      background: linear-gradient(160deg, rgba(14, 18, 26, 0.96), rgba(9, 12, 18, 0.96)) !important;
+      border: 1px solid rgba(212, 175, 55, 0.45) !important;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.78) !important;
+    }
+
+    /* Reference Image 2 Portrait 6-Card Home Screen */
+    #lobby-view {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(153, 27, 27, 0.22), transparent 55%),
+        radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.14), transparent 50%),
+        linear-gradient(180deg, #0b0e18 0%, #121728 48%, #0a0c14 100%) !important;
+      align-items: flex-start !important;
+      padding-top: 0.75rem !important;
+      padding-bottom: 1.5rem !important;
+    }
+    .v9-mode-card {
+      position: relative;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1.5px solid rgba(212, 175, 55, 0.42);
+      background: #0f1320;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 220px;
+      text-align: left;
+    }
+    @media (min-width: 640px) {
+      .v9-mode-card { min-height: 265px; }
+    }
+    .v9-mode-card:hover {
+      transform: translateY(-4px) scale(1.015);
+      border-color: rgba(251, 191, 36, 0.92);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(212, 175, 55, 0.24);
+    }
+    .v9-mode-card:active {
+      transform: scale(0.98);
+    }
+    .v9-mode-card img.v9-card-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+    .v9-mode-card:hover img.v9-card-art {
+      transform: scale(1.06);
+    }
+    .v9-card-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6, 9, 16, 0.12) 0%, rgba(6, 9, 16, 0.36) 45%, rgba(6, 9, 16, 0.94) 86%, rgba(6, 9, 16, 0.99) 100%);
+    }
+    .v9-card-badge {
+      position: absolute;
+      top: 0.55rem;
+      left: 0.55rem;
+      z-index: 2;
+      padding: 0.18rem 0.52rem;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .v9-card-body {
+      position: relative;
+      z-index: 2;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+    .v9-card-cta {
+      margin-top: 0.35rem;
+      width: 100%;
+      text-align: center;
+      padding: 0.42rem 0.5rem;
+      border-radius: 0.65rem;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+    }
+
+    /* Top-Left Live SicBo & Top-Right Live Eggplant Corner Docks in #game-view */
+    .v9-corner-dock {
+      position: absolute;
+      top: 0.35rem;
+      z-index: 38;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.4rem 0.72rem;
+      border-radius: 0.9rem;
+      background: linear-gradient(145deg, rgba(15, 20, 30, 0.9), rgba(25, 16, 18, 0.88));
+      border: 1px solid rgba(212, 175, 55, 0.58);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      user-select: none;
+    }
+    .v9-corner-dock:hover {
+      transform: translateY(-2px);
+      border-color: rgba(251, 191, 36, 0.95);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 16px rgba(212, 175, 55, 0.28);
+    }
+    .v9-corner-dock:active { transform: scale(0.95); }
+    #v9-corner-sicbo { left: 0.4rem; }
+    #v9-corner-eggplant { right: 0.4rem; }
+    @media (min-width: 640px) {
+      #v9-corner-sicbo { left: 1rem; top: 0.5rem; }
+      #v9-corner-eggplant { right: 1rem; top: 0.5rem; }
+    }
+    /* Hide the old bottom-right eggplant duplicate when V9 top-right corner dock is active */
+    #table-eggplant-wrap { display: none !important; }
+
+    /* Mobile Landscape Prompt Pill */
+    #v9-landscape-hint {
+      display: none;
+    }
+    @media (max-width: 767px) and (orientation: portrait) {
+      #game-view:not(.hidden) #v9-landscape-hint {
+        display: inline-flex;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      #game-view { padding: 0.25rem 0.6rem !important; gap: 0.25rem !important; }
+      #game-view .min-h-\[430px\] { min-height: 270px !important; }
+      #poker-table { height: 225px !important; width: 82% !important; }
+    }
+
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
@@ -334,17 +620,20 @@
     </div>
 
     <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap">
-      <button id="btn-unit-toggle" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/30 text-amber-300 text-[11px] font-bold transition" title="切换筹码/BB显示">💰 筹码</button>
-      <button id="btn-stats" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">📊 数据</button>
-      <button id="btn-history" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">📜 记录</button>
-      <button id="btn-chat" class="hidden relative px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">
-        💬 聊天
+      <button id="btn-unit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-300 text-[11px] font-bold transition" title="切换筹码/BB显示"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span>筹码</span></button>
+      <button id="btn-ingame-sicbo" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-gradient-to-r from-red-950 to-amber-950/90 hover:from-red-900 hover:to-amber-900 border border-amber-400/50 text-amber-200 text-[11px] font-bold transition shadow" title="打开骰宝机"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg><span>骰宝</span></button>
+      <button id="btn-account-status" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（筹码与20手复盘永久存硬盘）"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">登录存筹码</span></button>
+      <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
+      <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
+      <button id="btn-history" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">记录</button>
+      <button id="btn-chat" class="hidden relative inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>聊天</span>
         <span id="chat-unread-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-950"></span>
       </button>
-      <button id="btn-ai-coach-toggle" class="hidden px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">🧠 AI辅助: 关</button>
-      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition">盲注与技能</button>
-      <button id="btn-bgm-switch" class="px-2 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-rose-500/20 hover:from-amber-500/35 hover:to-rose-500/35 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换赌神背景音乐">🎵 音乐: 关</button>
-      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium transition" title="音效与语音开关">🔊</button>
+      <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
+      <button id="btn-rules" class="px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
+      <button id="btn-bgm-switch" class="px-2 py-1.5 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
+      <button id="btn-mute" class="px-2 py-1.5 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
       <button id="btn-back-lobby" class="hidden px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/80 border border-rose-700/50 text-rose-200 text-[11px] font-medium transition">结束本局</button>
     </div>
   </header>
@@ -353,8 +642,122 @@
   <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none max-w-[90vw]"></div>
 
   <!-- LOBBY VIEW -->
-  <main id="lobby-view" class="flex-1 flex items-center justify-center p-4">
-    <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-7 space-y-5">
+  <main id="lobby-view" class="flex-1 flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-4xl mx-auto space-y-4">
+      <!-- V9.0 Portrait 6-Card Home Screen (Reference Image 2 Style) -->
+      <section id="v9-home-screen" class="space-y-3.5">
+        <!-- Top Club Bar: Player Profile / Wallet / Quick Tools -->
+        <div class="rounded-2xl bg-gradient-to-r from-stone-950/95 via-red-950/55 to-stone-950/95 border border-amber-500/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xl">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-yellow-500 to-red-700 p-[2px] shadow-lg shrink-0">
+              <div class="w-full h-full rounded-[10px] bg-stone-950 flex items-center justify-center">
+                <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"/></svg>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm sm:text-base font-black text-amber-100 tracking-wide truncate">红龙 VIP 德州俱乐部</span>
+                <span class="px-1.5 py-0.5 rounded bg-red-800/80 border border-amber-400/40 text-[9px] font-extrabold text-amber-200">V9.0</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-amber-200/80 font-semibold">
+                <span>筹码钱包: <strong id="v9-home-gold" class="text-amber-300 font-mono text-xs">500</strong></span>
+                <span class="text-stone-600">|</span>
+                <span id="v9-home-user-label" class="text-emerald-300 truncate">游客模式</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-v9-home-eggplant" type="button" class="px-2.5 py-1.5 rounded-xl bg-purple-900/80 hover:bg-purple-800 border border-purple-400/50 text-purple-100 text-[11px] font-extrabold shadow transition active:scale-95">抽茄子 +100</button>
+            <button id="btn-v9-home-review" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/40 text-amber-200 text-[11px] font-extrabold shadow transition active:scale-95">复盘库</button>
+            <button id="btn-v9-home-account" type="button" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 text-[11px] font-black shadow transition active:scale-95">云账户</button>
+          </div>
+        </div>
+
+        <!-- 6 Illustrated Mode Cards Grid (2x3 Portrait on Mobile, 3x2 on Desktop) -->
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+          <!-- 1. 德州模式 (正常德州现金桌) -->
+          <button type="button" class="v9-mode-card" data-v9-mode="cash">
+            <img class="v9-card-art" src="/art/card-cash.webp" alt="德州模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-emerald-950/85 text-emerald-200">现金桌 · 随时上下桌</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">德州模式</div>
+              <div class="text-[11px] text-emerald-200/90 leading-snug">正常德州 1/2 · 5/10 · 25/50 · 联机/超能力</div>
+              <div class="v9-card-cta bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950">进入选桌</div>
+            </div>
+          </button>
+
+          <!-- 2. 锦标赛模式 -->
+          <button type="button" class="v9-mode-card" data-v9-mode="tournament">
+            <img class="v9-card-art" src="/art/card-tourney.webp" alt="锦标赛模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-red-950/85 text-amber-200">红龙杯 · 升盲争冠</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">锦标赛模式</div>
+              <div class="text-[11px] text-amber-200/90 leading-snug">定时涨盲 · 淘汰晋级 · 争夺冠军奖杯</div>
+              <div class="v9-card-cta bg-gradient-to-r from-red-600 to-amber-500 text-white">立即报名</div>
+            </div>
+          </button>
+
+          <!-- 3. 传奇职业赛模式 -->
+          <button type="button" class="v9-mode-card" data-v9-mode="triton">
+            <img class="v9-card-art" src="/art/card-triton.webp" alt="传奇职业赛模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-amber-950/90 text-amber-300">1v7 金手链 AI</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-amber-100 tracking-tight leading-tight">传奇职业赛</div>
+              <div class="text-[11px] text-amber-200/90 leading-snug">7位真实传奇职业牌手 · 详细AI指导复盘</div>
+              <div class="v9-card-cta bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950">挑战金手链</div>
+            </div>
+          </button>
+
+          <!-- 4. 单机模式 -->
+          <button type="button" class="v9-mode-card" data-v9-mode="solo">
+            <img class="v9-card-art" src="/art/card-solo.webp" alt="单机模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-sky-950/85 text-sky-200">零延迟 · 自由配局</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">单机模式</div>
+              <div class="text-[11px] text-sky-200/90 leading-snug">2–8人自由选局 · 三档AI难度任意搭配</div>
+              <div class="v9-card-cta bg-gradient-to-r from-sky-500 to-cyan-400 text-slate-950">配置人机桌</div>
+            </div>
+          </button>
+
+          <!-- 5. 骰宝模式 -->
+          <button type="button" class="v9-mode-card" data-v9-mode="sicbo">
+            <img class="v9-card-art" src="/art/card-sicbo.webp" alt="骰宝模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-rose-950/85 text-rose-200">联机同屏 · 1赔30围骰</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">骰宝模式</div>
+              <div class="text-[11px] text-rose-200/90 leading-snug">三骰摇晃猜大小/围骰 · 50/500/5000筹码</div>
+              <div class="v9-card-cta bg-gradient-to-r from-rose-500 to-orange-400 text-white">进入骰宝厅</div>
+            </div>
+          </button>
+
+          <!-- 6. 21点模式 -->
+          <button type="button" class="v9-mode-card" data-v9-mode="blackjack">
+            <img class="v9-card-art" src="/art/card-bj.webp" alt="21点模式" loading="eager" />
+            <div class="v9-card-scrim"></div>
+            <span class="v9-card-badge bg-indigo-950/85 text-amber-200">3人联机 · AI记牌</span>
+            <div class="v9-card-body">
+              <div class="text-base sm:text-lg font-black text-white tracking-tight leading-tight">21点模式</div>
+              <div class="text-[11px] text-indigo-200/90 leading-snug">黑杰克3:2 · 分牌/保险/双倍/对子 · AI胜率</div>
+              <div class="v9-card-cta bg-gradient-to-r from-indigo-500 to-amber-400 text-slate-950">进入21点桌</div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- V9.0 Mode Sub-Page Container (Wraps all existing room/config options intact) -->
+      <div id="v9-lobby-subpage" class="hidden w-full max-w-2xl mx-auto bg-slate-900/95 border border-amber-500/40 rounded-2xl shadow-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-amber-500/25">
+          <button id="btn-v9-back-home" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-950 hover:bg-stone-800 border border-amber-500/45 text-amber-200 text-xs font-extrabold transition active:scale-95">
+            <span>← 返回主大厅</span>
+          </button>
+          <span id="v9-subpage-title" class="text-sm sm:text-base font-black text-amber-100 tracking-wide">牌局大厅配置</span>
+          <span class="text-[10px] font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-500/35 px-2 py-0.5 rounded-full">已开放选项</span>
+        </div>
       <div class="text-center space-y-1.5">
         <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">锦标赛 + 正常德州现金桌 · 专属云服务器联机 · 最多 8 人</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克俱乐部大厅</h2>
@@ -389,16 +792,22 @@
         </button>
       </div>
 
-      <!-- Mode Selector (3 Modes: Online / Triton Training / AI) -->
-      <div class="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1.5 rounded-xl border border-slate-800">
-        <button id="mode-online" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-emerald-600 text-white shadow">
-          🌐 多人开房
+      <!-- Mode Selector (5 Modes: Online / Triton / AI / Sic Bo / Blackjack) -->
+      <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 bg-stone-950/85 p-1.5 rounded-xl border border-amber-500/30 shadow-inner">
+        <button id="mode-online" class="py-2 px-2 rounded-lg text-xs font-bold transition bg-gradient-to-r from-red-800 to-red-700 text-amber-100 shadow border border-amber-400/30 flex items-center justify-center gap-1">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>多人开房</span>
         </button>
-        <button id="mode-triton" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-amber-300 hover:text-white">
-          🏆 传奇AI训练
+        <button id="mode-triton" class="py-2 px-2 rounded-lg text-xs font-bold transition text-amber-300 hover:text-white flex items-center justify-center gap-1">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>红龙传奇</span>
         </button>
-        <button id="mode-ai" class="py-2.5 px-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-          🤖 单机人机
+        <button id="mode-ai" class="py-2 px-2 rounded-lg text-xs font-bold transition text-stone-300 hover:text-white flex items-center justify-center gap-1">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg><span>单机人机</span>
+        </button>
+        <button id="mode-sicbo" class="py-2 px-2 rounded-lg text-xs font-bold transition text-rose-300 hover:text-white flex items-center justify-center gap-1">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>骰宝机</span>
+        </button>
+        <button id="mode-blackjack" class="py-2 px-2 rounded-lg text-xs font-bold transition text-amber-200 hover:text-white flex items-center justify-center gap-1">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C9 7 4 10 4 14a4 4 0 0 0 7 2.6V21h2v-4.4A4 4 0 0 0 20 14c0-4-5-7-8-12z"/></svg><span>21点</span>
         </button>
       </div>
 
@@ -653,19 +1062,50 @@
         </div>
       </div>
     </div>
+      </div>
   </main>
 
   <!-- GAME VIEW -->
   <main id="game-view" class="hidden flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-6xl w-full mx-auto gap-2.5">
     <!-- Table Arena -->
     <div class="relative w-full flex-1 flex items-center justify-center min-h-[430px] sm:min-h-[510px] my-1">
+      <!-- V9.0 Top-Left Floating Live Sic Bo Machine (Real-Time Chip Bring-In Except Tournament) -->
+      <button id="v9-corner-sicbo" type="button" class="v9-corner-dock" title="打开实时骰宝机（非锦标赛赢取筹码实时带入牌桌）">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-700 to-rose-950 border border-amber-400/60 flex items-center justify-center shrink-0 shadow">
+          <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
+        </div>
+        <div class="text-left leading-tight">
+          <div class="text-[11px] sm:text-xs font-black text-amber-200">实时骰宝机</div>
+          <div id="v9-sicbo-bringin-tag" class="text-[9px] font-bold text-emerald-300">赢码实时带入</div>
+        </div>
+      </button>
+
+      <!-- V9.0 Mobile Portrait -> Landscape Helper -->
+      <button id="v9-landscape-hint" type="button" class="absolute top-1.5 left-1/2 -translate-x-1/2 z-38 items-center gap-1 px-2.5 py-1 rounded-full bg-stone-950/90 border border-amber-400/55 text-amber-200 text-[10px] font-extrabold shadow-lg">
+        <span>横屏全屏体验更佳 · 点此切换</span>
+      </button>
+
+      <!-- V9.0 Top-Right Floating Live Eggplant Draw (Real-Time +100 Chip Bring-In Except Tournament) -->
+      <button id="v9-corner-eggplant" type="button" class="v9-corner-dock" title="实时抽茄子（每次 +100 筹码，非锦标赛实时带入当前牌桌）">
+        <div class="relative w-8 h-8 rounded-lg bg-gradient-to-br from-purple-900 to-indigo-950 border border-purple-400/60 flex items-center justify-center shrink-0 shadow">
+          <svg id="v9-corner-eggplant-svg" viewBox="0 0 120 120" class="w-7 h-7 drop-shadow" aria-hidden="true">
+            <path d="M84 26 C95 31 99 44 91 58 C82 74 68 92 49 100 C33 107 19 98 18 83 C17 69 27 60 40 54 C54 48 64 38 71 27 C74 23 80 24 84 26 Z" fill="#806CA8"/>
+            <path d="M70 29 C74 21 83 18 92 22 C99 26 101 35 96 44 L91 37 L83 40 L79 34 L70 36 Z" fill="#C6E673"/>
+          </svg>
+          <span id="v9-eggplant-pop-anchor" class="absolute -bottom-2 left-1/2 -translate-x-1/2 pointer-events-none"></span>
+        </div>
+        <div class="text-left leading-tight">
+          <div class="text-[11px] sm:text-xs font-black text-purple-200">实时抽茄子</div>
+          <div id="v9-eggplant-bringin-tag" class="text-[9px] font-bold text-amber-300">+100 实时带入</div>
+        </div>
+      </button>
       <!-- Pokerist-Style Steel-Blue Oval Texas Hold'em Table -->
       <div id="poker-table" class="felt-table w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-7 sm:pt-9">
         <div class="felt-inner-ring"></div>
         <!-- Subtle Pokerist Felt Watermark -->
         <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-[0.14] select-none">
-          <span class="text-xl sm:text-3xl font-black italic tracking-[0.2em] text-white uppercase">TEXAS HOLD'EM</span>
-          <span class="text-[10px] sm:text-xs font-bold tracking-[0.3em] text-slate-100 mt-0.5">CLUB TABLE</span>
+          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">RED DRAGON VIP</span>
+          <span class="text-[10px] sm:text-xs font-bold tracking-[0.34em] text-amber-100/90 mt-0.5">MACAU HIGH ROLLER · TEXAS HOLD'EM</span>
         </div>
 
         <!-- Seated Full-Character Eggplant Casino Dealer behind Top-Center Rail -->
@@ -804,30 +1244,57 @@
       </div>
     </div>
 
-    <!-- Triton AI GTO/EV Coach & God-View Pro Commentary Banner -->
-    <div id="triton-coach-bar" class="hidden w-full bg-gradient-to-r from-slate-900/95 via-amber-950/45 to-slate-900/95 border border-amber-400/50 rounded-xl px-3 py-2.5 shadow-lg space-y-1.5">
+    <!-- V8.0 Compact AI Strategy Bar (Click to Expand Left Detail Drawer, Paired with Right Chat Box) -->
+    <div id="triton-coach-bar" class="hidden w-full bg-gradient-to-r from-stone-950/95 via-red-950/45 to-stone-950/95 border border-amber-400/55 rounded-xl px-3 py-2 shadow-xl space-y-1.5 cursor-pointer" title="点击展开左侧 AI 详细策略解释框">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <span id="coach-mode-tag" class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0">🧠 AI 最优建议</span>
-          <span id="coach-action-badge" class="text-xs sm:text-sm font-extrabold text-amber-300 truncate">分析牌面中...</span>
-          <span id="coach-pos-pill" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-slate-300">BTN</span>
+          <span id="coach-mode-tag" class="px-2 py-0.5 rounded bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 font-black text-[10px] sm:text-[11px] shrink-0">AI 策略助手</span>
+          <span id="coach-action-badge" class="text-xs sm:text-sm font-extrabold text-amber-200 truncate">分析牌面中...</span>
+          <span id="coach-pos-pill" class="px-1.5 py-0.5 rounded bg-stone-900 border border-amber-500/35 text-[10px] font-mono text-amber-300">BTN</span>
         </div>
-        <button id="btn-apply-coach" class="hidden px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] shadow transition shrink-0">⚡ 采纳建议</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-toggle-ai-detail" type="button" class="px-2 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 border border-amber-400/40 text-amber-200 font-bold text-[10px] sm:text-[11px] transition">详细解读</button>
+          <button id="btn-apply-coach" type="button" class="hidden px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-stone-950 font-extrabold text-[11px] shadow transition">采纳建议</button>
+        </div>
       </div>
-      <div id="coach-metrics-row" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-mono text-slate-300">
-        <span>胜率: <strong id="coach-equity" class="text-emerald-400">--%</strong></span>
-        <span>底池赔率: <strong id="coach-pot-odds" class="text-sky-300">--%</strong></span>
-        <span>SPR: <strong id="coach-spr" class="text-purple-300">--</strong></span>
-        <span>估算 EV: <strong id="coach-ev" class="text-amber-300">--</strong></span>
+      <!-- 4-Color CFR Mixed Frequency Progress Bar -->
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px] font-mono font-bold">
+          <span class="text-stone-400">弃牌 <span id="cfr-pct-fold">0%</span></span>
+          <span class="text-sky-300">跟注 <span id="cfr-pct-call">25%</span></span>
+          <span class="text-amber-300">加注 <span id="cfr-pct-raise">60%</span></span>
+          <span class="text-rose-400">全下 <span id="cfr-pct-allin">15%</span></span>
+        </div>
+        <div class="w-full h-2 rounded-full overflow-hidden flex bg-stone-900 border border-stone-700/80">
+          <div id="cfr-seg-fold" class="cfr-bar-seg bg-stone-500/80 h-full" style="width:0%"></div>
+          <div id="cfr-seg-call" class="cfr-bar-seg bg-sky-500 h-full" style="width:25%"></div>
+          <div id="cfr-seg-raise" class="cfr-bar-seg bg-gradient-to-r from-amber-400 to-yellow-300 h-full" style="width:60%"></div>
+          <div id="cfr-seg-allin" class="cfr-bar-seg bg-rose-600 h-full" style="width:15%"></div>
+        </div>
       </div>
-      <div id="coach-reason" class="text-[11px] sm:text-xs text-slate-200 leading-snug">等待轮到你行动，实时计算 GTO 与对手剥削策略...</div>
-      <!-- Detailed 4-Part Pro Action Breakdown (Shown in God-View after folding or when observing AI moves) -->
-      <div id="pro-commentary-box" class="hidden rounded-lg bg-slate-950/85 border border-sky-500/35 px-2.5 py-2 space-y-1 text-[11px] sm:text-xs leading-snug">
-        <div id="pro-comm-headline" class="font-extrabold text-sky-300"></div>
-        <div class="text-slate-200"><span class="text-amber-300 font-bold">🎯 操作：</span><span id="pro-comm-move"></span></div>
-        <div class="text-slate-200"><span class="text-sky-300 font-bold">🧠 目的：</span><span id="pro-comm-purpose"></span></div>
-        <div class="text-slate-200"><span class="text-emerald-300 font-bold">💰 收益：</span><span id="pro-comm-reward"></span></div>
-        <div class="text-slate-200"><span class="text-rose-300 font-bold">⚠️ 风险：</span><span id="pro-comm-risk"></span></div>
+    </div>
+
+    <!-- Left-Side Expandable AI Detailed Explanation Drawer (Symmetrical with Right #chat-modal) -->
+    <div id="ai-detail-drawer" class="hidden fixed left-2 bottom-20 sm:left-4 sm:bottom-24 z-40 w-[290px] sm:w-80 max-w-[90vw] bg-stone-950/95 backdrop-blur-md border border-amber-400/55 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-3 py-2 bg-gradient-to-r from-red-950/90 to-stone-900 border-b border-amber-500/30">
+        <span class="text-xs font-extrabold text-amber-300 tracking-wide">AI CFR 深度策略解读</span>
+        <button id="btn-close-ai-detail" type="button" class="text-stone-400 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded bg-stone-900">收起</button>
+      </div>
+      <div class="p-3 space-y-2 max-h-[55vh] overflow-y-auto text-xs">
+        <div id="coach-metrics-row" class="grid grid-cols-2 gap-1.5 font-mono text-[11px] bg-stone-900/90 p-2 rounded-xl border border-stone-800">
+          <span>胜率: <strong id="coach-equity" class="text-emerald-400">--%</strong></span>
+          <span>赔率: <strong id="coach-pot-odds" class="text-sky-300">--%</strong></span>
+          <span>SPR: <strong id="coach-spr" class="text-purple-300">--</strong></span>
+          <span>EV: <strong id="coach-ev" class="text-amber-300">--</strong></span>
+        </div>
+        <div id="coach-reason" class="text-[11px] sm:text-xs text-stone-200 leading-relaxed bg-stone-900/60 p-2.5 rounded-xl border border-stone-800/80">等待轮到你行动，实时计算 CFR 混合频率与剥削策略...</div>
+        <div id="pro-commentary-box" class="hidden rounded-xl bg-stone-900/90 border border-amber-500/30 px-2.5 py-2 space-y-1 text-[11px] leading-snug">
+          <div id="pro-comm-headline" class="font-extrabold text-amber-300"></div>
+          <div class="text-stone-200"><span class="text-amber-300 font-bold">操作：</span><span id="pro-comm-move"></span></div>
+          <div class="text-stone-200"><span class="text-sky-300 font-bold">目的：</span><span id="pro-comm-purpose"></span></div>
+          <div class="text-stone-200"><span class="text-emerald-300 font-bold">收益：</span><span id="pro-comm-reward"></span></div>
+          <div class="text-stone-200"><span class="text-rose-300 font-bold">风险：</span><span id="pro-comm-risk"></span></div>
+        </div>
       </div>
     </div>
 
@@ -878,38 +1345,49 @@
         <div id="shot-clock-fill" class="h-full bg-emerald-400 transition-all duration-500" style="width: 100%"></div>
       </div>
 
-      <!-- Action Controls -->
-      <div id="action-bar" class="space-y-2">
-        <!-- Raise Sizing Row (BB + Pot Quick Bets + Slider) -->
-        <div id="raise-controls" class="flex flex-wrap items-center gap-1.5 bg-slate-950/70 p-2 rounded-xl border border-slate-800">
-          <div class="flex flex-wrap items-center gap-1">
-            <button data-quick="min" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">最小</button>
-            <button data-quick="2bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">2 BB</button>
-            <button data-quick="3bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">3 BB</button>
-            <button data-quick="5bb" class="quick-bet px-2 py-1 rounded-md bg-amber-950/80 hover:bg-amber-900 border border-amber-500/30 text-[11px] font-bold text-amber-300 transition">5 BB</button>
-            <button data-quick="half" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">1/2池</button>
-            <button data-quick="pot" class="quick-bet px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">底池</button>
-            <button data-quick="allin" class="quick-bet px-2 py-1 rounded-md bg-purple-900/70 hover:bg-purple-800 text-[11px] font-semibold text-purple-200 transition">全下</button>
+      <!-- Action Controls (V8.0 Vertical Raise Popover) -->
+      <div id="action-bar" class="relative space-y-2">
+        <!-- Vertical Raise Slider Popover (Hidden until Raise clicked) -->
+        <div id="raise-controls" class="hidden absolute bottom-full left-1/2 sm:left-[62%] -translate-x-1/2 mb-2.5 z-40 w-[236px] bg-stone-950/95 backdrop-blur-md border border-amber-400/65 rounded-2xl p-3 shadow-2xl">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-amber-300">选择加注额度</span>
+            <span id="raise-value-display" class="font-mono font-extrabold text-amber-200 text-xs">20 (2 BB)</span>
           </div>
-          <div class="flex-1 flex items-center gap-2 min-w-[160px]">
-            <input id="raise-slider" type="range" min="20" max="10000" step="5" value="20" class="flex-1 cursor-pointer" />
-            <span id="raise-value-display" class="font-mono font-bold text-amber-400 text-xs sm:text-sm whitespace-nowrap">20 (2 BB)</span>
+          <div class="flex items-center gap-3">
+            <div class="flex flex-col items-center justify-center bg-stone-900/90 rounded-xl px-2 py-2 border border-stone-800">
+              <span class="text-[9px] text-rose-400 font-bold mb-1">MAX</span>
+              <input id="raise-slider" type="range" min="20" max="10000" step="5" value="20" class="v-raise-slider" />
+              <span class="text-[9px] text-stone-400 font-bold mt-1">MIN</span>
+            </div>
+            <div class="flex-1 grid grid-cols-2 gap-1.5">
+              <button data-quick="min" type="button" class="quick-bet py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 transition">最小</button>
+              <button data-quick="2bb" type="button" class="quick-bet py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-500/35 text-[11px] font-bold text-amber-300 transition">2 BB</button>
+              <button data-quick="3bb" type="button" class="quick-bet py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-500/35 text-[11px] font-bold text-amber-300 transition">3 BB</button>
+              <button data-quick="5bb" type="button" class="quick-bet py-1.5 rounded-lg bg-amber-950/80 hover:bg-amber-900 border border-amber-500/35 text-[11px] font-bold text-amber-300 transition">5 BB</button>
+              <button data-quick="half" type="button" class="quick-bet py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 transition">1/2 池</button>
+              <button data-quick="pot" type="button" class="quick-bet py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 transition">底池</button>
+              <button data-quick="allin" type="button" class="quick-bet col-span-2 py-1.5 rounded-lg bg-rose-900/80 hover:bg-rose-800 border border-rose-500/40 text-[11px] font-bold text-rose-100 transition">ALL-IN 全下</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 mt-2.5">
+            <button id="btn-cancel-raise-pop" type="button" class="py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-bold transition">取消</button>
+            <button id="btn-confirm-raise-pop" type="button" class="py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-stone-950 text-xs font-extrabold shadow transition">确认加注</button>
           </div>
         </div>
 
         <!-- Primary Action Buttons -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <button id="btn-fold" class="py-2.5 rounded-xl bg-rose-700/90 hover:bg-rose-600 disabled:opacity-35 disabled:cursor-not-allowed text-white font-bold text-sm transition">
-            弃牌 (Fold)
+          <button id="btn-fold" class="py-2.5 rounded-xl bg-stone-800/95 hover:bg-stone-700 border border-stone-600/60 disabled:opacity-35 disabled:cursor-not-allowed text-stone-200 font-bold text-sm transition shadow">
+            弃牌
           </button>
-          <button id="btn-check-call" class="py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-35 disabled:cursor-not-allowed text-white font-bold text-sm transition">
-            过牌 (Check)
+          <button id="btn-check-call" class="py-2.5 rounded-xl bg-gradient-to-b from-sky-700 to-sky-800 hover:from-sky-600 hover:to-sky-700 border border-sky-400/40 disabled:opacity-35 disabled:cursor-not-allowed text-white font-bold text-sm transition shadow">
+            过牌
           </button>
-          <button id="btn-raise" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm transition">
-            加注到 20
+          <button id="btn-raise" class="py-2.5 rounded-xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 border border-amber-200/70 disabled:opacity-35 disabled:cursor-not-allowed text-stone-950 font-extrabold text-sm transition shadow-lg">
+            加注
           </button>
-          <button id="btn-allin" class="py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 disabled:cursor-not-allowed text-white font-bold text-sm transition">
-            全下 (All-In)
+          <button id="btn-allin" class="py-2.5 rounded-xl bg-gradient-to-b from-red-700 to-red-900 hover:from-red-600 hover:to-red-800 border border-rose-400/50 disabled:opacity-35 disabled:cursor-not-allowed text-white font-extrabold text-sm transition shadow">
+            全下 ALL-IN
           </button>
         </div>
       </div>
@@ -979,6 +1457,207 @@
   </div>
 
   <!-- CHAT SIDE PANEL (Non-blocking, floating on the right side) -->
+  
+  <!-- V8.0 SIC BO (骰宝机) MODAL (Accessible from Lobby Mode AND In-Game Icon) -->
+  <div id="sicbo-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-lg bg-gradient-to-b from-stone-900 via-red-950/35 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">MACAU VIP SIC BO</div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">红龙尊享骰宝机</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">筹码: <strong id="sb-balance">0</strong></span>
+          <button id="btn-close-sicbo" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">关闭</button>
+        </div>
+      </div>
+
+      <!-- V8.5 Sic Bo Mode Switch (Online Synced Hall vs Solo Instant) -->
+      <div class="flex items-center justify-between gap-2 bg-stone-950/80 border border-amber-500/30 rounded-xl p-1.5 text-xs">
+        <div class="flex items-center gap-1">
+          <button id="btn-sb-mode-online" type="button" class="px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold">联网同屏大厅</button>
+          <button id="btn-sb-mode-solo" type="button" class="px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold">单人极速摇</button>
+        </div>
+        <span id="sb-online-status" class="font-mono text-[11px] text-emerald-300 pr-1">倒计时: --s</span>
+      </div>
+      <div id="sb-online-totals" class="hidden grid grid-cols-3 gap-1.5 text-[10px] font-mono text-center text-stone-300">
+        <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押小: <strong id="sb-tot-small" class="text-sky-300">0</strong></div>
+        <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌围骰: <strong id="sb-tot-triple" class="text-amber-300">0</strong></div>
+        <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押大: <strong id="sb-tot-big" class="text-rose-300">0</strong></div>
+      </div>
+      <!-- 3 Dice Display Arena -->
+      <div class="bg-stone-950/90 border border-amber-500/30 rounded-xl p-4 flex flex-col items-center gap-3">
+        <div id="sb-dice-row" class="flex items-center justify-center gap-4">
+          <div id="sb-die-0" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-50 to-stone-200 text-stone-950 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-amber-400/70">1</div>
+          <div id="sb-die-1" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-50 to-stone-200 text-stone-950 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-amber-400/70">2</div>
+          <div id="sb-die-2" class="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-50 to-stone-200 text-stone-950 flex items-center justify-center text-2xl font-black shadow-lg border-2 border-amber-400/70">3</div>
+        </div>
+        <div id="sb-result-text" class="text-xs sm:text-sm font-bold text-amber-200 text-center">选择筹码并点击下方押注区，点击「摇骰开奖」</div>
+      </div>
+
+      <!-- Chip Selector (50 / 500 / 5000) -->
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs text-stone-400 font-semibold">下注筹码：</span>
+        <div class="flex items-center gap-2">
+          <button type="button" data-sb-chip="50" class="sb-chip-btn px-3 py-1.5 rounded-full bg-amber-500 text-stone-950 font-black text-xs shadow border border-amber-200">50</button>
+          <button type="button" data-sb-chip="500" class="sb-chip-btn px-3 py-1.5 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40">500</button>
+          <button type="button" data-sb-chip="5000" class="sb-chip-btn px-3 py-1.5 rounded-full bg-stone-800 text-rose-300 font-black text-xs border border-rose-500/40">5000</button>
+        </div>
+      </div>
+
+      <!-- Bet Zones -->
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-sb-bet="small" class="sb-bet-zone p-3 rounded-xl bg-stone-900 hover:bg-stone-800 border border-sky-500/45 text-center space-y-1 transition">
+          <div class="text-sm font-black text-sky-300">小 (4-10)</div>
+          <div class="text-[10px] text-stone-400">1 赔 2 · 围骰通杀</div>
+          <div id="sb-bet-small" class="text-xs font-mono font-bold text-amber-300">0</div>
+        </button>
+        <button type="button" data-sb-bet="triple" class="sb-bet-zone p-3 rounded-xl bg-red-950/60 hover:bg-red-900/60 border border-amber-400/65 text-center space-y-1 transition">
+          <div class="text-sm font-black text-amber-300">任意围骰</div>
+          <div class="text-[10px] text-amber-200/80">三同号 · 1 赔 30</div>
+          <div id="sb-bet-triple" class="text-xs font-mono font-bold text-amber-300">0</div>
+        </button>
+        <button type="button" data-sb-bet="big" class="sb-bet-zone p-3 rounded-xl bg-stone-900 hover:bg-stone-800 border border-rose-500/45 text-center space-y-1 transition">
+          <div class="text-sm font-black text-rose-300">大 (11-17)</div>
+          <div class="text-[10px] text-stone-400">1 赔 2 · 围骰通杀</div>
+          <div id="sb-bet-big" class="text-xs font-mono font-bold text-amber-300">0</div>
+        </button>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="flex items-center gap-2">
+        <button id="btn-sb-clear" type="button" class="px-3 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-bold transition">清空</button>
+        <button id="btn-sb-roll" type="button" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-stone-950 font-black text-sm shadow-lg transition">摇骰开奖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V8.0 BLACKJACK (21点 · 最多3人同桌 + 实时AI胜率提示) MODAL -->
+  <div id="blackjack-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-3xl bg-gradient-to-b from-stone-900 via-red-950/30 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3 my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 pb-2.5">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">RED DRAGON VIP BLACKJACK · 6-DECK SHOE</div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">红龙杯 21 点（最多 3 人同桌）</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="bj-seat-count" class="px-2 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs text-amber-200 font-bold">
+            <option value="1">1 位玩家</option>
+            <option value="2">2 人同桌</option>
+            <option value="3" selected>3 人同桌</option>
+          </select>
+          <span class="px-2.5 py-1 rounded-lg bg-stone-950 border border-amber-500/40 text-xs font-mono text-amber-300">筹码: <strong id="bj-balance">0</strong></span>
+          <button id="btn-close-bj" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">返回大厅</button>
+        </div>
+      </div>
+
+      <!-- V8.5 Blackjack Online 3P Room Switch -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-stone-950/85 border border-amber-500/30 rounded-xl p-2 text-xs">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-bj-mode-online" type="button" class="px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold">联网 3人房</button>
+          <button id="btn-bj-mode-solo" type="button" class="px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold">单机练习</button>
+        </div>
+        <div id="bj-online-room-bar" class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-bj-create-room" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold">创建房号</button>
+          <input id="bj-join-code" type="text" maxlength="6" placeholder="输入房号" class="w-20 px-2 py-1 rounded-lg bg-stone-900 border border-stone-700 text-amber-200 font-mono uppercase text-xs" />
+          <button id="btn-bj-join-room" type="button" class="px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-bold">加入</button>
+          <span id="bj-room-badge" class="hidden px-2 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-mono font-bold"></span>
+        </div>
+      </div>
+      <!-- Dealer Area -->
+      <div class="bg-stone-950/90 border border-amber-500/30 rounded-xl p-3 text-center space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-amber-300 font-bold">庄家 (Dealer) · 17点停牌</span>
+          <span id="bj-dealer-score" class="font-mono font-bold text-stone-300">点数: --</span>
+        </div>
+        <div id="bj-dealer-cards" class="flex items-center justify-center gap-2 min-h-[64px]"></div>
+      </div>
+
+      <!-- Blackjack AI Live Advisor -->
+      <div id="bj-ai-bar" class="rounded-xl bg-gradient-to-r from-stone-950 via-amber-950/35 to-stone-950 border border-amber-400/45 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-extrabold text-amber-300" id="bj-ai-advice">AI 记牌提示：请先选择筹码下注并开始发牌</span>
+        <span class="font-mono text-[11px] text-emerald-300" id="bj-ai-odds">剩余牌靴: 312张</span>
+      </div>
+
+      <!-- 1-3 Player Seats -->
+      <div id="bj-seats-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+
+      <!-- Betting Controls (100 / 1000 / 5000 / 10000 + Perfect Pairs Side Bet) -->
+      <div id="bj-bet-controls" class="bg-stone-900/90 border border-stone-800 rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs text-stone-400 font-semibold">主注筹码：</span>
+            <button type="button" data-bj-chip="100" class="bj-chip-btn px-2.5 py-1 rounded-full bg-amber-500 text-stone-950 font-black text-xs">100</button>
+            <button type="button" data-bj-chip="1000" class="bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40">1000</button>
+            <button type="button" data-bj-chip="5000" class="bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-rose-300 font-black text-xs border border-rose-500/40">5000</button>
+            <button type="button" data-bj-chip="10000" class="bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-purple-300 font-black text-xs border border-purple-500/40">10000</button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-amber-200 font-bold cursor-pointer">
+            <input id="bj-pair-sidebet" type="checkbox" class="accent-amber-400" />
+            <span>猜对子边注 (25:1 / 12:1 / 6:1)</span>
+          </label>
+        </div>
+        <button id="btn-bj-deal" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-stone-950 font-black text-sm shadow-lg transition">发牌开始</button>
+      </div>
+
+      <!-- In-Hand Action Controls (Hit / Stand / Double / Split / Insurance) -->
+      <div id="bj-action-controls" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <button id="btn-bj-hit" type="button" class="py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs sm:text-sm">要牌 (Hit)</button>
+        <button id="btn-bj-stand" type="button" class="py-2.5 rounded-xl bg-stone-700 hover:bg-stone-600 text-white font-bold text-xs sm:text-sm">停牌 (Stand)</button>
+        <button id="btn-bj-double" type="button" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs sm:text-sm">双倍 (1张停)</button>
+        <button id="btn-bj-split" type="button" class="py-2.5 rounded-xl bg-purple-700 hover:bg-purple-600 disabled:opacity-35 text-white font-bold text-xs sm:text-sm">分牌 (Split)</button>
+        <button id="btn-bj-insure" type="button" class="py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-35 text-white font-bold text-xs sm:text-sm col-span-2 sm:col-span-1">买保险 (2:1)</button>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- V8.5 CLOUD ACCOUNT MODAL (/data Persistent Chips & 20-Hand Personal Reviews) -->
+  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-sm bg-gradient-to-b from-stone-900 to-stone-950 border border-amber-400/60 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-amber-500/25 pb-2">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">RED DRAGON CLOUD ACCOUNT</div>
+          <h3 class="text-base font-extrabold text-white">红龙云端账户（硬盘永久存储）</h3>
+        </div>
+        <button id="btn-close-account" type="button" class="px-2 py-1 rounded-lg bg-stone-800 text-stone-300 text-xs font-bold">关闭</button>
+      </div>
+      <div id="acc-logged-out-view" class="space-y-3">
+        <p class="text-xs text-stone-400">注册或登录后，你的筹码余额、最近 20 手德州牌局复盘与战绩将实时保存在服务器硬盘，刷新或换手机都不会丢失。</p>
+        <input id="acc-username" type="text" maxlength="16" placeholder="输入用户名 (2-16位)" class="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+        <input id="acc-password" type="password" maxlength="24" placeholder="输入密码 (4-24位)" class="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-sm text-white focus:outline-none focus:border-amber-400" />
+        <div id="acc-err-msg" class="hidden text-xs text-rose-400 font-bold"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-acc-login" type="button" class="py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-stone-950 font-black text-sm shadow">登录</button>
+          <button id="btn-acc-register" type="button" class="py-2.5 rounded-xl bg-red-800 hover:bg-red-700 text-amber-100 font-extrabold text-sm border border-amber-400/40">注册新账号</button>
+        </div>
+      </div>
+      <div id="acc-logged-in-view" class="hidden space-y-3">
+        <div class="p-3 rounded-xl bg-stone-950 border border-amber-500/35 space-y-1.5 text-xs">
+          <div class="flex justify-between"><span class="text-stone-400">当前账户</span><strong id="acc-info-name" class="text-amber-200"></strong></div>
+          <div class="flex justify-between"><span class="text-stone-400">硬盘永久筹码</span><strong id="acc-info-chips" class="text-emerald-400 font-mono"></strong></div>
+          <div class="flex justify-between"><span class="text-stone-400">已保存复盘</span><strong id="acc-info-revs" class="text-sky-300 font-mono">0 / 20 手</strong></div>
+        </div>
+        <button id="btn-acc-open-reviews" type="button" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-xs">查看我的 20 手牌复盘</button>
+        <button id="btn-acc-logout" type="button" class="w-full py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-rose-300 font-bold text-xs">退出当前账号</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V8.0 CAREER STATS & AI REVIEW ROOM MODAL (Reads /api/stats from /data Disk) -->
+  <div id="career-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-2xl bg-stone-950 border border-amber-400/55 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-amber-500/25 pb-2">
+        <div>
+          <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">/DATA PERSISTENT VAULT · 1C-2G CFR ENGINE</div>
+          <h3 class="text-base font-extrabold text-white">生涯战绩与 AI 复盘室</h3>
+        </div>
+        <button id="btn-close-career" type="button" class="px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold">关闭</button>
+      </div>
+      <div id="career-body" class="overflow-y-auto space-y-3 text-xs text-stone-200 pr-1">加载中...</div>
+    </div>
+  </div>
+
   <div id="chat-modal" class="hidden fixed right-2 bottom-20 sm:right-4 sm:bottom-24 z-40 w-[290px] sm:w-80 max-w-[90vw] pointer-events-auto">
     <div class="w-full bg-slate-900/92 backdrop-blur-md border border-slate-600/80 rounded-2xl flex flex-col h-[310px] sm:h-[360px] shadow-2xl overflow-hidden">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/70">
@@ -3783,6 +4462,26 @@
     function resolveShowdown(isTwice = false) {
       state.phase = 'showdown';
       state.handOver = true;
+        try {
+          if (typeof window.savePersonalHandReviewV85 === 'function' && state.players && state.players[0] && state.players[0].cards && state.players[0].cards.length === 2) {
+            const h0 = state.players[0];
+            const potBB = Number((totalPot() / Math.max(1, state.bb || 20)).toFixed(1));
+            const netBB = Number(((h0.chips - (h0._handStartChips || h0.chips)) / Math.max(1, state.bb || 20)).toFixed(1));
+            const fmtC = c => (c.rank === 14 ? 'A' : c.rank === 13 ? 'K' : c.rank === 12 ? 'Q' : c.rank === 11 ? 'J' : c.rank) + c.suit;
+            const holeText = h0.cards.map(fmtC).join(' ');
+            const boardText = (state.community || []).map(fmtC).join(' ');
+            const adv = state.currentCoachAdvice;
+            window.savePersonalHandReviewV85({
+              phase: state.phase || 'showdown',
+              holeText, boardText, potBB, netBB,
+              myAction: h0.lastAction || '结算',
+              aiBest: adv ? adv.shortLabel : '最优线',
+              grade: netBB >= 10 ? '神级操作' : (netBB >= 0 ? '标准最优' : (netBB <= -15 ? '严重漏水' : '轻微偏差')),
+              note: state.tableMessage || '德州手牌自动复盘存档'
+            });
+          }
+        } catch (_) {}
+
       state.turnIdx = -1;
 
       const pots = computeSidePots();
@@ -7229,6 +7928,7 @@
           el.coachModeTag.textContent = '🧠 AI 最优建议';
           el.coachModeTag.className = 'px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0';
           el.coachActionBadge.textContent = advice.shortLabel;
+          if (window.updateV8CfrBar) window.updateV8CfrBar(advice);
           el.coachPosPill.textContent = advice.pos;
           el.coachMetricsRow.classList.remove('hidden');
           el.coachEquity.textContent = `${advice.eqPct}%`;
@@ -8690,6 +9390,1130 @@
       }
     } catch (e) {}
     renderLobbyControls();
+  
+
+    // =========================================================================
+    // V8.0 FRONTEND CONTROLLERS:
+    // - PWA Service Worker Registration
+    // - 4-Color CFR Frequency Bar & Left AI Detail Drawer
+    // - Vertical Raise Slider Popover
+    // - Sic Bo (骰宝机: 50/500/5000, Big/Small 1:2, Triple 1:30)
+    // - 3-Player Blackjack (21点: 100/1000/5000/10000, 3:2 BJ, Insurance, Split, Double, Perfect Pairs, Live AI Advisor)
+    // - Career & Review Room (/api/stats)
+    // =========================================================================
+    (function initV80Upgrades() {
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      // 1. Left AI Detail Drawer Toggle
+      const coachBar = document.getElementById('triton-coach-bar');
+      const aiDrawer = document.getElementById('ai-detail-drawer');
+      const btnToggleAiDetail = document.getElementById('btn-toggle-ai-detail');
+      const btnCloseAiDetail = document.getElementById('btn-close-ai-detail');
+      const toggleAiDetail = (e) => {
+        if (e && (e.target.id === 'btn-apply-coach' || e.target.closest('#btn-apply-coach'))) return;
+        if (aiDrawer) aiDrawer.classList.toggle('hidden');
+      };
+      if (coachBar) coachBar.addEventListener('click', toggleAiDetail);
+      if (btnToggleAiDetail) btnToggleAiDetail.addEventListener('click', (e) => { e.stopPropagation(); if (aiDrawer) aiDrawer.classList.toggle('hidden'); });
+      if (btnCloseAiDetail) btnCloseAiDetail.addEventListener('click', () => { if (aiDrawer) aiDrawer.classList.add('hidden'); });
+
+      // Helper to update 4-Color CFR Bar from any advice object
+      window.updateV8CfrBar = function(advice) {
+        if (!advice) return;
+        let mix = advice.mix;
+        if (!mix) {
+          const act = advice.action || 'call';
+          const eq = Number(advice.eqPct || 50) / 100;
+          if (act === 'fold') mix = { fold: 78, call: 18, raise: 4, allin: 0 };
+          else if (act === 'check' || act === 'call') mix = { fold: act === 'call' ? 12 : 0, call: 64, raise: 20, allin: act === 'call' ? 4 : 16 };
+          else if (act === 'allin') mix = { fold: 0, call: 12, raise: 18, allin: 70 };
+          else mix = { fold: 0, call: Math.round((1 - eq) * 35), raise: Math.round(52 + eq * 20), allin: 12 };
+          const s = mix.fold + mix.call + mix.raise + mix.allin || 100;
+          mix = { fold: Math.round(mix.fold * 100 / s), call: Math.round(mix.call * 100 / s), raise: Math.round(mix.raise * 100 / s), allin: 0 };
+          mix.allin = Math.max(0, 100 - mix.fold - mix.call - mix.raise);
+        }
+        const setSeg = (id, pctId, val) => {
+          const sEl = document.getElementById(id);
+          const pEl = document.getElementById(pctId);
+          if (sEl) sEl.style.width = `${val}%`;
+          if (pEl) pEl.textContent = `${val}%`;
+        };
+        setSeg('cfr-seg-fold', 'cfr-pct-fold', mix.fold);
+        setSeg('cfr-seg-call', 'cfr-pct-call', mix.call);
+        setSeg('cfr-seg-raise', 'cfr-pct-raise', mix.raise);
+        setSeg('cfr-seg-allin', 'cfr-pct-allin', mix.allin);
+      };
+
+      // Hook into existing btn-raise so clicking Raise toggles the Vertical Raise Slider Popover
+      const btnRaise = document.getElementById('btn-raise');
+      const raisePop = document.getElementById('raise-controls');
+      const btnCancelRaise = document.getElementById('btn-cancel-raise-pop');
+      const btnConfirmRaise = document.getElementById('btn-confirm-raise-pop');
+      if (btnRaise && raisePop) {
+        btnRaise.addEventListener('click', (e) => {
+          if (raisePop.classList.contains('hidden')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            raisePop.classList.remove('hidden');
+          }
+        }, true);
+        if (btnCancelRaise) btnCancelRaise.addEventListener('click', () => raisePop.classList.add('hidden'));
+        if (btnConfirmRaise) btnConfirmRaise.addEventListener('click', () => {
+          raisePop.classList.add('hidden');
+          const slider = document.getElementById('raise-slider');
+          const amt = slider ? Number(slider.value) : 0;
+          if (typeof handleHumanAction === 'function') handleHumanAction('raise', amt);
+        });
+      }
+
+      // 2. SIC BO (骰宝机) CONTROLLER
+      const sicboModal = document.getElementById('sicbo-modal');
+      const modeSicboBtn = document.getElementById('mode-sicbo');
+      const ingameSicboBtn = document.getElementById('btn-ingame-sicbo');
+      const closeSicboBtn = document.getElementById('btn-close-sicbo');
+      let sbChip = 50;
+      let sbBets = { small: 0, triple: 0, big: 0 };
+      let sbRolling = false;
+
+      const refreshSicboUI = () => {
+        const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
+        const bEl = document.getElementById('sb-balance');
+        if (bEl) bEl.textContent = bal.toLocaleString();
+        ['small', 'triple', 'big'].forEach(k => {
+          const el = document.getElementById('sb-bet-' + k);
+          if (el) el.textContent = sbBets[k] > 0 ? sbBets[k].toLocaleString() : '0';
+        });
+      };
+      const openSicbo = () => { refreshSicboUI(); if (sicboModal) sicboModal.classList.remove('hidden'); };
+      if (modeSicboBtn) modeSicboBtn.addEventListener('click', openSicbo);
+      if (ingameSicboBtn) ingameSicboBtn.addEventListener('click', openSicbo);
+      if (closeSicboBtn) closeSicboBtn.addEventListener('click', () => sicboModal.classList.add('hidden'));
+
+      document.querySelectorAll('.sb-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sbChip = Number(btn.dataset.sbChip) || 50;
+          document.querySelectorAll('.sb-chip-btn').forEach(b => {
+            b.className = b === btn
+              ? 'sb-chip-btn px-3 py-1.5 rounded-full bg-amber-500 text-stone-950 font-black text-xs shadow border border-amber-200'
+              : 'sb-chip-btn px-3 py-1.5 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40';
+          });
+        });
+      });
+
+      document.querySelectorAll('.sb-bet-zone').forEach(zone => {
+        zone.addEventListener('click', () => {
+          if (sbRolling) return;
+          const key = zone.dataset.sbBet;
+          const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
+          const totalBet = sbBets.small + sbBets.triple + sbBets.big;
+          if (totalBet + sbChip > bal) {
+            if (typeof showToast === 'function') showToast('筹码不足！', 'rose');
+            return;
+          }
+          sbBets[key] += sbChip;
+          refreshSicboUI();
+        });
+      });
+
+      const btnSbClear = document.getElementById('btn-sb-clear');
+      if (btnSbClear) btnSbClear.addEventListener('click', () => {
+        if (sbRolling) return;
+        sbBets = { small: 0, triple: 0, big: 0 };
+        refreshSicboUI();
+      });
+
+      const btnSbRoll = document.getElementById('btn-sb-roll');
+      if (btnSbRoll) btnSbRoll.addEventListener('click', () => {
+        if (sbRolling) return;
+        const totalBet = sbBets.small + sbBets.triple + sbBets.big;
+        if (totalBet <= 0) {
+          document.getElementById('sb-result-text').textContent = '请先点击大 / 小 / 任意围骰区域下注！';
+          return;
+        }
+        const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
+        if (totalBet > bal) {
+          document.getElementById('sb-result-text').textContent = '当前筹码不足，请减少下注或清空重押。';
+          return;
+        }
+        if (typeof addPermanentGold === 'function') addPermanentGold(-totalBet);
+        refreshSicboUI();
+        sbRolling = true;
+        const diceEls = [0, 1, 2].map(i => document.getElementById('sb-die-' + i));
+        diceEls.forEach(d => d && d.classList.add('dice-rolling'));
+        document.getElementById('sb-result-text').textContent = '摇骰中...';
+
+        setTimeout(() => {
+          const d = [0, 1, 2].map(() => (typeof getCryptoRandInt === 'function' ? getCryptoRandInt(6) : Math.floor(Math.random() * 6)) + 1);
+          diceEls.forEach((el, i) => { if (el) { el.classList.remove('dice-rolling'); el.textContent = String(d[i]); } });
+          const sum = d[0] + d[1] + d[2];
+          const isTriple = d[0] === d[1] && d[1] === d[2];
+          let payout = 0;
+          let label = '';
+          if (isTriple) {
+            label = `围骰 ${d[0]}-${d[1]}-${d[2]}（总点 ${sum}，大小通杀）`;
+            if (sbBets.triple > 0) payout += sbBets.triple * 31; // 1赔30 连本带利31倍
+          } else if (sum >= 11 && sum <= 17) {
+            label = `大（${d[0]}+${d[1]}+${d[2]} = ${sum}点）`;
+            if (sbBets.big > 0) payout += sbBets.big * 2;
+          } else {
+            label = `小（${d[0]}+${d[1]}+${d[2]} = ${sum}点）`;
+            if (sbBets.small > 0) payout += sbBets.small * 2;
+          }
+          if (payout > 0 && typeof addPermanentGold === 'function') addPermanentGold(payout);
+          const net = payout - totalBet;
+          document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()} 筹码` : `本局 ${net.toLocaleString()} 筹码`}`;
+          sbBets = { small: 0, triple: 0, big: 0 };
+          sbRolling = false;
+          refreshSicboUI();
+        }, 900);
+      });
+
+      // 3. BLACKJACK (21点 · 最多3人同桌 + 完整规则 + 实时AI记牌胜率提示)
+      const bjModal = document.getElementById('blackjack-modal');
+      const modeBjBtn = document.getElementById('mode-blackjack');
+      const closeBjBtn = document.getElementById('btn-close-bj');
+      const bjSeatCountSel = document.getElementById('bj-seat-count');
+      let bjChip = 100;
+      let bjShoe = [];
+      let bjDealer = [];
+      let bjDealerHideHole = true;
+      let bjHands = []; // { seatIdx, label, cards, bet, pairBet, stood, busted, doubled, bj, insured, done, resultText }
+      let bjActiveIdx = -1;
+      let bjPhase = 'betting'; // 'betting' | 'playing' | 'done'
+
+      const buildBjShoe = () => {
+        const suits = ['♠', '♥', '♦', '♣'];
+        const ranks = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+        const deck = [];
+        for (let k = 0; k < 6; k++) for (const s of suits) for (const r of ranks) deck.push({ rank: r, suit: s });
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = typeof getCryptoRandInt === 'function' ? getCryptoRandInt(i + 1) : Math.floor(Math.random() * (i + 1));
+          const t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+        }
+        return deck;
+      };
+      const drawBjCard = () => { if (bjShoe.length < 40) bjShoe = buildBjShoe(); return bjShoe.pop(); };
+      const bjCardVal = (c) => (c.rank === 14 ? 11 : (c.rank >= 10 ? 10 : c.rank));
+      const bjScore = (cards) => {
+        let sum = 0, aces = 0;
+        for (const c of cards) { sum += bjCardVal(c); if (c.rank === 14) aces++; }
+        while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+        return { total: sum, soft: aces > 0 };
+      };
+      const fmtBjCard = (c, hidden) => {
+        if (hidden) return '<div class="w-10 h-14 rounded-lg bg-gradient-to-br from-red-900 to-stone-900 border border-amber-400/60 flex items-center justify-center text-amber-300 text-xs font-black shadow">龙</div>';
+        const rTxt = c.rank === 14 ? 'A' : (c.rank === 13 ? 'K' : (c.rank === 12 ? 'Q' : (c.rank === 11 ? 'J' : String(c.rank))));
+        const isRed = c.suit === '♥' || c.suit === '♦';
+        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black shadow ${isRed ? 'text-red-600' : 'text-stone-900'}"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
+      };
+
+      const computeBjAiAdvice = () => {
+        if (bjPhase !== 'playing' || bjActiveIdx < 0 || !bjHands[bjActiveIdx]) return;
+        const h = bjHands[bjActiveIdx];
+        const sc = bjScore(h.cards);
+        const upVal = bjCardVal(bjDealer[0]);
+        // Monte Carlo over actual remaining bjShoe (180 trials) for Hit vs Stand winrate
+        const runSim = (doHit) => {
+          let wins = 0, pushes = 0;
+          const trials = 180;
+          for (let t = 0; t < trials; t++) {
+            const pCards = [...h.cards];
+            const poolLen = bjShoe.length;
+            const pick = () => bjShoe[Math.floor(Math.random() * poolLen)];
+            if (doHit) pCards.push(pick());
+            const pSc = bjScore(pCards).total;
+            if (pSc > 21) continue;
+            const dCards = [bjDealer[0], pick()];
+            while (bjScore(dCards).total < 17) dCards.push(pick());
+            const dSc = bjScore(dCards).total;
+            if (dSc > 21 || pSc > dSc) wins++;
+            else if (pSc === dSc) pushes++;
+          }
+          return Math.round(((wins + pushes * 0.5) / trials) * 100);
+        };
+        const hitWr = runSim(true);
+        const standWr = runSim(false);
+        let rec = '停牌 (Stand)';
+        if (h.cards.length === 2 && bjCardVal(h.cards[0]) === bjCardVal(h.cards[1]) && (h.cards[0].rank === 14 || h.cards[0].rank === 8)) {
+          rec = '建议分牌 (Split)';
+        } else if (h.cards.length === 2 && (sc.total === 11 || (sc.total === 10 && upVal <= 9))) {
+          rec = '建议双倍下注 (Double)';
+        } else if (hitWr > standWr + 2) {
+          rec = '建议要牌 (Hit)';
+        }
+        document.getElementById('bj-ai-advice').textContent = `AI 记牌建议（${h.label}）：${rec} ｜ 庄家明牌 ${upVal === 11 ? 'A' : upVal}`;
+        document.getElementById('bj-ai-odds').textContent = `要牌胜率 ${hitWr}% vs 停牌胜率 ${standWr}% · 剩余 ${bjShoe.length}张`;
+      };
+
+      const renderBjUI = () => {
+        const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
+        document.getElementById('bj-balance').textContent = bal.toLocaleString();
+        const dEl = document.getElementById('bj-dealer-cards');
+        dEl.innerHTML = bjDealer.map((c, idx) => fmtBjCard(c, bjDealerHideHole && idx === 1)).join('');
+        const dSc = bjDealer.length ? (bjDealerHideHole ? bjCardVal(bjDealer[0]) : bjScore(bjDealer).total) : '--';
+        document.getElementById('bj-dealer-score').textContent = `点数: ${dSc}${bjDealerHideHole && bjDealer.length ? '+' : ''}`;
+
+        const grid = document.getElementById('bj-seats-grid');
+        grid.innerHTML = bjHands.map((h, idx) => {
+          const activeCls = (bjPhase === 'playing' && idx === bjActiveIdx) ? 'border-amber-400 ring-2 ring-amber-400/50 bg-amber-950/25' : 'border-stone-800 bg-stone-900/80';
+          const sc = bjScore(h.cards);
+          return `<div class="rounded-xl border p-2.5 space-y-2 ${activeCls}">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-amber-200">${h.label}</span>
+              <span class="font-mono text-stone-300">${sc.total}点 ${h.busted ? '(爆牌)' : (h.bj ? '(BJ 3:2!)' : '')}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 min-h-[58px]">${h.cards.map(c => fmtBjCard(c, false)).join('')}</div>
+            <div class="flex items-center justify-between text-[11px] font-mono">
+              <span class="text-amber-300">注: ${h.bet}${h.pairBet ? ` +对子${h.pairBet}` : ''}</span>
+              <span class="text-emerald-300 font-bold">${h.resultText || (h.done ? '已停牌' : '')}</span>
+            </div>
+          </div>`;
+        }).join('');
+
+        document.getElementById('bj-bet-controls').classList.toggle('hidden', bjPhase === 'playing');
+        document.getElementById('bj-action-controls').classList.toggle('hidden', bjPhase !== 'playing');
+
+        if (bjPhase === 'playing' && bjHands[bjActiveIdx]) {
+          const cur = bjHands[bjActiveIdx];
+          document.getElementById('btn-bj-double').disabled = cur.cards.length !== 2;
+          document.getElementById('btn-bj-split').disabled = !(cur.cards.length === 2 && bjCardVal(cur.cards[0]) === bjCardVal(cur.cards[1]) && bjHands.length < 6);
+          document.getElementById('btn-bj-insure').disabled = !(cur.cards.length === 2 && bjDealer[0] && bjDealer[0].rank === 14 && !cur.insured);
+          computeBjAiAdvice();
+        }
+      };
+
+      const finishBjRound = () => {
+        bjPhase = 'done';
+        bjDealerHideHole = false;
+        const anyAlive = bjHands.some(h => !h.busted);
+        while (anyAlive && bjScore(bjDealer).total < 17) bjDealer.push(drawBjCard());
+        const dTot = bjScore(bjDealer).total;
+        const dBj = bjDealer.length === 2 && dTot === 21;
+        let totalPayout = 0;
+        for (const h of bjHands) {
+          const pTot = bjScore(h.cards).total;
+          let winAmt = 0;
+          if (h.insured && dBj) winAmt += Math.floor(h.bet * 0.5) * 3; // 保险2:1返本+2倍
+          if (h.busted) {
+            h.resultText = '爆牌';
+          } else if (h.bj && !dBj) {
+            winAmt += Math.floor(h.bet * 2.5); // 3:2 奖励
+            h.resultText = `Blackjack! +${Math.floor(h.bet * 1.5)}`;
+          } else if (dTot > 21 || pTot > dTot) {
+            winAmt += h.bet * 2;
+            h.resultText = `赢 +${h.bet}`;
+          } else if (pTot === dTot && !(dBj && !h.bj)) {
+            winAmt += h.bet;
+            h.resultText = '平局退注';
+          } else {
+            h.resultText = '庄家胜';
+          }
+          totalPayout += winAmt;
+        }
+        if (totalPayout > 0 && typeof addPermanentGold === 'function') addPermanentGold(totalPayout);
+        document.getElementById('bj-ai-advice').textContent = `本局结算完成（庄家 ${dTot}点${dTot > 21 ? ' 爆牌' : ''}），总返还 ${totalPayout.toLocaleString()} 筹码`;
+        renderBjUI();
+      };
+
+      const advanceBjTurn = () => {
+        while (bjActiveIdx < bjHands.length && bjHands[bjActiveIdx].done) bjActiveIdx++;
+        if (bjActiveIdx >= bjHands.length) finishBjRound();
+        else renderBjUI();
+      };
+
+      if (modeBjBtn) modeBjBtn.addEventListener('click', () => {
+        if (bjShoe.length < 52) bjShoe = buildBjShoe();
+        bjPhase = 'betting'; bjHands = []; bjDealer = [];
+        renderBjUI();
+        bjModal.classList.remove('hidden');
+      });
+      if (closeBjBtn) closeBjBtn.addEventListener('click', () => bjModal.classList.add('hidden'));
+
+      document.querySelectorAll('.bj-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          bjChip = Number(btn.dataset.bjChip) || 100;
+          document.querySelectorAll('.bj-chip-btn').forEach(b => {
+            b.className = b === btn
+              ? 'bj-chip-btn px-2.5 py-1 rounded-full bg-amber-500 text-stone-950 font-black text-xs'
+              : 'bj-chip-btn px-2.5 py-1 rounded-full bg-stone-800 text-amber-200 font-black text-xs border border-amber-500/40';
+          });
+        });
+      });
+
+      document.getElementById('btn-bj-deal').addEventListener('click', () => {
+        const seats = Number(bjSeatCountSel.value) || 3;
+        const doPair = document.getElementById('bj-pair-sidebet').checked;
+        const pairAmt = doPair ? Math.max(100, Math.floor(bjChip * 0.25)) : 0;
+        const needGold = seats * (bjChip + pairAmt);
+        const bal = typeof getPermanentGold === 'function' ? getPermanentGold() : 10000;
+        if (needGold > bal) {
+          if (typeof showToast === 'function') showToast(`筹码不足！${seats} 座共需 ${needGold.toLocaleString()}`, 'rose');
+          return;
+        }
+        if (typeof addPermanentGold === 'function') addPermanentGold(-needGold);
+        bjDealer = [drawBjCard(), drawBjCard()];
+        bjDealerHideHole = true;
+        bjHands = [];
+        let pairWinTotal = 0;
+        for (let s = 0; s < seats; s++) {
+          const c1 = drawBjCard(), c2 = drawBjCard();
+          const isBj = bjScore([c1, c2]).total === 21;
+          let pairMsg = '';
+          if (pairAmt > 0 && c1.rank === c2.rank) {
+            const sameSuit = c1.suit === c2.suit;
+            const sameColor = ((c1.suit === '♥' || c1.suit === '♦') === (c2.suit === '♥' || c2.suit === '♦'));
+            const mult = sameSuit ? 26 : (sameColor ? 13 : 7);
+            pairWinTotal += pairAmt * mult;
+            pairMsg = sameSuit ? `完美对子!+${pairAmt * 25}` : (sameColor ? `同色对子!+${pairAmt * 12}` : `对子!+${pairAmt * 6}`);
+          }
+          bjHands.push({
+            seatIdx: s, label: seats === 1 ? '玩家座位' : `座位 ${s + 1}`,
+            cards: [c1, c2], bet: bjChip, pairBet: pairAmt,
+            stood: isBj, busted: false, doubled: false, bj: isBj, insured: false, done: isBj,
+            resultText: pairMsg
+          });
+        }
+        if (pairWinTotal > 0 && typeof addPermanentGold === 'function') addPermanentGold(pairWinTotal);
+        bjPhase = 'playing';
+        bjActiveIdx = 0;
+        advanceBjTurn();
+      });
+
+      document.getElementById('btn-bj-hit').addEventListener('click', () => {
+        const h = bjHands[bjActiveIdx]; if (!h) return;
+        h.cards.push(drawBjCard());
+        const sc = bjScore(h.cards).total;
+        if (sc >= 21) { if (sc > 21) h.busted = true; h.done = true; advanceBjTurn(); }
+        else renderBjUI();
+      });
+      document.getElementById('btn-bj-stand').addEventListener('click', () => {
+        const h = bjHands[bjActiveIdx]; if (!h) return;
+        h.stood = true; h.done = true; advanceBjTurn();
+      });
+      document.getElementById('btn-bj-double').addEventListener('click', () => {
+        const h = bjHands[bjActiveIdx]; if (!h || h.cards.length !== 2) return;
+        if (typeof getPermanentGold === 'function' && getPermanentGold() < h.bet) {
+          if (typeof showToast === 'function') showToast('筹码不足，无法双倍！', 'rose'); return;
+        }
+        if (typeof addPermanentGold === 'function') addPermanentGold(-h.bet);
+        h.bet *= 2; h.doubled = true;
+        h.cards.push(drawBjCard());
+        if (bjScore(h.cards).total > 21) h.busted = true;
+        h.done = true; // 双倍强制只发一张牌后停牌
+        advanceBjTurn();
+      });
+      document.getElementById('btn-bj-split').addEventListener('click', () => {
+        const h = bjHands[bjActiveIdx]; if (!h || h.cards.length !== 2) return;
+        if (typeof getPermanentGold === 'function' && getPermanentGold() < h.bet) {
+          if (typeof showToast === 'function') showToast('筹码不足，无法分牌！', 'rose'); return;
+        }
+        if (typeof addPermanentGold === 'function') addPermanentGold(-h.bet);
+        const c2 = h.cards.pop();
+        h.cards.push(drawBjCard());
+        const splitHand = {
+          seatIdx: h.seatIdx, label: `${h.label}(分牌)`,
+          cards: [c2, drawBjCard()], bet: h.bet, pairBet: 0,
+          stood: false, busted: false, doubled: false, bj: false, insured: false, done: false, resultText: ''
+        };
+        bjHands.splice(bjActiveIdx + 1, 0, splitHand);
+        renderBjUI();
+      });
+      document.getElementById('btn-bj-insure').addEventListener('click', () => {
+        const h = bjHands[bjActiveIdx]; if (!h || h.insured) return;
+        const insCost = Math.floor(h.bet * 0.5);
+        if (typeof getPermanentGold === 'function' && getPermanentGold() < insCost) {
+          if (typeof showToast === 'function') showToast('筹码不足，无法买保险！', 'rose'); return;
+        }
+        if (typeof addPermanentGold === 'function') addPermanentGold(-insCost);
+        h.insured = true;
+        h.resultText = `已买保险(${insCost})`;
+        renderBjUI();
+      });
+
+      // 4. CAREER STATS & AI REVIEW ROOM (/api/stats)
+      const careerModal = document.getElementById('career-modal');
+      const btnCareer = document.getElementById('btn-career-review');
+      const btnCloseCareer = document.getElementById('btn-close-career');
+      if (btnCloseCareer) btnCloseCareer.addEventListener('click', () => careerModal.classList.add('hidden'));
+      if (btnCareer) btnCareer.addEventListener('click', () => {
+        careerModal.classList.remove('hidden');
+        const body = document.getElementById('career-body');
+        body.innerHTML = '<div class="text-center py-6 text-amber-300">正在读取 /data 持久盘战绩与自主训练状态...</div>';
+        fetch('/api/stats').then(r => r.json()).then(data => {
+          const m = data.memory || {};
+          const pros = Object.entries(data.vsPros || {});
+          const revs = data.handReviews || [];
+          body.innerHTML = `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+              <div class="p-2.5 rounded-xl bg-stone-900 border border-amber-500/30"><div class="text-[10px] text-stone-400">服务器内存</div><div class="text-amber-300 font-bold">${m.currentRssMB || '--'} / ${m.totalServerMB || 2048} MB</div></div>
+              <div class="p-2.5 rounded-xl bg-stone-900 border border-amber-500/30"><div class="text-[10px] text-stone-400">AI 预留上限</div><div class="text-emerald-400 font-bold">${m.aiBudgetCeilingMB || 1400} MB</div></div>
+              <div class="p-2.5 rounded-xl bg-stone-900 border border-amber-500/30"><div class="text-[10px] text-stone-400">CFR 蓝图缓存</div><div class="text-sky-300 font-bold">${(m.blueprintStatesCached || 0).toLocaleString()} 态</div></div>
+              <div class="p-2.5 rounded-xl bg-stone-900 border border-amber-500/30"><div class="text-[10px] text-stone-400">后台自博弈</div><div class="text-rose-300 font-bold">${(m.selfPlayHandsTrained || 0).toLocaleString()} 手</div></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-amber-300">对阵七位职业金手链历史战绩</div>
+              ${pros.length ? pros.map(([nm, v]) => `<div class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-stone-900/80 border border-stone-800"><span class="font-bold">${nm}</span><span class="font-mono text-stone-300">${v.hands}手 · 胜${v.heroWins} · 净 ${v.netBB >= 0 ? '+' : ''}${v.netBB}BB</span></div>`).join('') : '<div class="text-stone-400 px-2">暂无交手记录，打完对局后将自动写入 /data 持久盘。</div>'}
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-amber-300">最近大底池 AI 复盘记录</div>
+              ${revs.length ? revs.slice(0, 12).map(r => `<div class="p-2 rounded-lg bg-stone-900/80 border border-stone-800 space-y-0.5"><div class="flex items-center justify-between"><span class="font-bold text-amber-200">${r.holeText || '大底池'} · 底池 ${r.potBB}BB</span><span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${r.grade}</span></div><div class="text-stone-400">${r.note || ''}</div></div>`).join('') : '<div class="text-stone-400 px-2">暂无大底池复盘，打满 8BB+ 底池后将自动记录复盘。</div>'}
+            </div>`;
+        }).catch(() => {
+          body.innerHTML = '<div class="text-rose-300 p-4 text-center">当前为本地离线打开模式，部署到 Render 后将自动连接 /data 持久盘数据。</div>';
+        });
+      });
+    })();
+
+  
+
+    // =========================================================================
+    // V8.5 CONTROLLERS: CLOUD ACCOUNT + 20-HAND REVIEWS + CHIP FLY + MP SICBO/BJ
+    // =========================================================================
+    (function initV85Systems() {
+      const ACC_TOKEN_KEY = 'red_dragon_account_token_v85';
+      let accToken = localStorage.getItem(ACC_TOKEN_KEY) || '';
+      let accUser = null;
+
+      // Sync permanent gold seamlessly with Cloud Account (/data disk)
+      const origAddGold = typeof addPermanentGold === 'function' ? addPermanentGold : null;
+      window._syncCloudChips = function(newTotal) {
+        if (!accToken) return;
+        fetch('/api/account/sync-chips', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: accToken, chips: Math.max(0, Math.floor(Number(newTotal) || 0)) })
+        }).then(r => r.json()).then(d => {
+          if (d && d.ok && accUser) {
+            accUser.chips = d.chips;
+            updateAccountHeader();
+          }
+        }).catch(() => {});
+      };
+
+      function updateAccountHeader() {
+        const lbl = document.getElementById('hdr-account-label');
+        const outView = document.getElementById('acc-logged-out-view');
+        const inView = document.getElementById('acc-logged-in-view');
+        if (accUser) {
+          if (lbl) lbl.textContent = `${accUser.username} · ${Number(accUser.chips || 0).toLocaleString()}`;
+          if (outView) outView.classList.add('hidden');
+          if (inView) inView.classList.remove('hidden');
+          const nEl = document.getElementById('acc-info-name');
+          const cEl = document.getElementById('acc-info-chips');
+          const rEl = document.getElementById('acc-info-revs');
+          if (nEl) nEl.textContent = accUser.username;
+          if (cEl) cEl.textContent = Number(accUser.chips || 0).toLocaleString();
+          if (rEl) rEl.textContent = `${(accUser.reviews || []).length} / 20 手`;
+          // Sync into local gold store so all games immediately use cloud balance
+          try {
+            localStorage.setItem('poker_permanent_gold_v1', String(accUser.chips));
+            if (typeof updatePermanentGoldDisplays === 'function') updatePermanentGoldDisplays();
+          } catch (_) {}
+        } else {
+          if (lbl) lbl.textContent = '登录存筹码';
+          if (outView) outView.classList.remove('hidden');
+          if (inView) inView.classList.add('hidden');
+        }
+      }
+
+      async function fetchAccountMe() {
+        if (!accToken) { updateAccountHeader(); return; }
+        try {
+          const r = await fetch('/api/account/me', { headers: { Authorization: 'Bearer ' + accToken } });
+          const d = await r.json();
+          if (d && d.ok && d.user) {
+            accUser = d.user;
+          } else {
+            accToken = ''; localStorage.removeItem(ACC_TOKEN_KEY); accUser = null;
+          }
+        } catch (_) {}
+        updateAccountHeader();
+      }
+      fetchAccountMe();
+
+      // Periodically sync local gold changes to cloud account when logged in
+      let lastSyncedGold = null;
+      setInterval(() => {
+        if (!accToken || !accUser || typeof getPermanentGold !== 'function') return;
+        const cur = getPermanentGold();
+        if (lastSyncedGold !== null && cur !== lastSyncedGold) {
+          window._syncCloudChips(cur);
+        }
+        lastSyncedGold = cur;
+      }, 2500);
+
+      // Account Modal Events
+      const accModal = document.getElementById('account-modal');
+      const btnAcc = document.getElementById('btn-account-status');
+      const btnCloseAcc = document.getElementById('btn-close-account');
+      if (btnAcc) btnAcc.addEventListener('click', () => { fetchAccountMe(); accModal.classList.remove('hidden'); });
+      if (btnCloseAcc) btnCloseAcc.addEventListener('click', () => accModal.classList.add('hidden'));
+
+      async function doAuth(endpoint) {
+        const username = (document.getElementById('acc-username').value || '').trim();
+        const password = document.getElementById('acc-password').value || '';
+        const errEl = document.getElementById('acc-err-msg');
+        errEl.classList.add('hidden');
+        try {
+          const r = await fetch(endpoint, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const d = await r.json();
+          if (!d.ok) {
+            errEl.textContent = d.error || '操作失败'; errEl.classList.remove('hidden'); return;
+          }
+          accToken = d.token;
+          accUser = d.user;
+          lastSyncedGold = accUser.chips;
+          localStorage.setItem(ACC_TOKEN_KEY, accToken);
+          updateAccountHeader();
+          if (typeof showToast === 'function') showToast(`欢迎回来，${accUser.username}！筹码已同步至云端硬盘`, 'emerald');
+        } catch (_) {
+          errEl.textContent = '网络未连接服务器（部署到 Render 后生效）'; errEl.classList.remove('hidden');
+        }
+      }
+      document.getElementById('btn-acc-login').addEventListener('click', () => doAuth('/api/auth/login'));
+      document.getElementById('btn-acc-register').addEventListener('click', () => doAuth('/api/auth/register'));
+      document.getElementById('btn-acc-logout').addEventListener('click', () => {
+        accToken = ''; accUser = null; localStorage.removeItem(ACC_TOKEN_KEY); updateAccountHeader();
+      });
+      document.getElementById('btn-acc-open-reviews').addEventListener('click', () => {
+        accModal.classList.add('hidden');
+        const cBtn = document.getElementById('btn-career-review');
+        if (cBtn) cBtn.click();
+      });
+
+      // Auto-Save Personal 20-Hand Reviews helper
+      window.savePersonalHandReviewV85 = function(rev) {
+        if (!accToken) return;
+        fetch('/api/account/save-review', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: accToken, review: rev })
+        }).then(r => r.json()).then(d => {
+          if (d && d.ok && accUser) {
+            accUser.reviews = d.reviews || [];
+            updateAccountHeader();
+          }
+        }).catch(() => {});
+      };
+
+      // Enhance Career Review Modal to display logged-in user's personal 20-hand reviews prominently
+      const careerBtn = document.getElementById('btn-career-review');
+      if (careerBtn) {
+        careerBtn.addEventListener('click', () => {
+          setTimeout(async () => {
+            await fetchAccountMe();
+            const body = document.getElementById('career-body');
+            if (!body) return;
+            const myRevs = (accUser && Array.isArray(accUser.reviews)) ? accUser.reviews : [];
+            const personalBlock = `
+              <div class="p-3 rounded-xl bg-gradient-to-r from-red-950/60 to-stone-900 border border-amber-400/50 space-y-2 mb-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-amber-300">我的专属牌谱复盘（${accUser ? `${accUser.username} · ${myRevs.length}/20 手` : '请先登录账号保存'}）</span>
+                  ${accUser ? `<span class="font-mono text-emerald-400 font-bold">筹码 ${Number(accUser.chips).toLocaleString()}</span>` : ''}
+                </div>
+                ${myRevs.length ? myRevs.map((r, i) => `
+                  <div class="p-2 rounded-lg bg-stone-950/85 border border-stone-800 space-y-0.5">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-amber-200">#${i + 1} ${r.holeText || '德州手牌'} ｜ 底池 ${r.potBB}BB ｜ ${r.netBB >= 0 ? `<span class="text-emerald-400">+${r.netBB}BB</span>` : `<span class="text-rose-400">${r.netBB}BB</span>`}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${r.grade}</span>
+                    </div>
+                    <div class="text-[11px] text-stone-400">公共牌: ${r.boardText || '--'} ｜ 你的操作: ${r.myAction || '--'} ｜ AI建议: ${r.aiBest || '--'}</div>
+                    ${r.note ? `<div class="text-[11px] text-stone-300">${r.note}</div>` : ''}
+                  </div>`).join('') : '<div class="text-stone-400 text-[11px]">打完德州手牌后会自动为你存入最近 20 手复盘记录。</div>'}
+              </div>`;
+            if (!body.innerHTML.includes('我的专属牌谱复盘')) {
+              body.innerHTML = personalBlock + body.innerHTML;
+            }
+          }, 350);
+        });
+      }
+
+      // === CERAMIC CHIP FLYING ANIMATION ===
+      window.flyCeramicChipV85 = function(fromEl, toEl, count = 3) {
+        if (!fromEl || !toEl) return;
+        const fr = fromEl.getBoundingClientRect();
+        const tr = toEl.getBoundingClientRect();
+        const sx = fr.left + fr.width / 2 - 12;
+        const sy = fr.top + fr.height / 2 - 12;
+        const dx = (tr.left + tr.width / 2 - 12) - sx;
+        const dy = (tr.top + tr.height / 2 - 12) - sy;
+        for (let i = 0; i < count; i++) {
+          setTimeout(() => {
+            const chip = document.createElement('div');
+            chip.className = 'flying-ceramic-chip';
+            chip.style.left = `${sx + (Math.random() - 0.5) * 14}px`;
+            chip.style.top = `${sy + (Math.random() - 0.5) * 14}px`;
+            document.body.appendChild(chip);
+            requestAnimationFrame(() => {
+              chip.style.transform = `translate(${dx + (Math.random() - 0.5) * 20}px, ${dy + (Math.random() - 0.5) * 14}px) scale(0.88)`;
+              chip.style.opacity = '0.15';
+            });
+            setTimeout(() => chip.remove(), 580);
+          }, i * 65);
+        }
+      };
+
+      // Trigger flying chips whenever Raise / Call / All-in clicked in Texas Hold'em
+      ['btn-check-call', 'btn-allin', 'btn-confirm-raise-pop', 'btn-apply-coach'].forEach(bid => {
+        const b = document.getElementById(bid);
+        if (b) b.addEventListener('click', () => {
+          const tbl = document.getElementById('poker-table');
+          if (tbl) window.flyCeramicChipV85(b, tbl, 3);
+        });
+      });
+
+      // === SHARED LIGHTWEIGHT WS FOR ONLINE SIC BO & 3P BLACKJACK ===
+      let mpWs = null;
+      let mpSicboMode = 'online';
+      let mpBjMode = 'online';
+      let mpBjState = null;
+
+      function ensureMpWs() {
+        if (mpWs && (mpWs.readyState === 0 || mpWs.readyState === 1)) return mpWs;
+        if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        mpWs = new WebSocket(`${proto}//${location.host}`);
+        mpWs.onmessage = (ev) => {
+          let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+          if (m.accountChips != null && accUser) {
+            accUser.chips = m.accountChips;
+            lastSyncedGold = m.accountChips;
+            updateAccountHeader();
+          }
+          if (m.type === 'sicbo_state' && mpSicboMode === 'online') {
+            const stEl = document.getElementById('sb-online-status');
+            if (stEl) stEl.textContent = m.phase === 'betting' ? `第${m.roundId}局 押注中 ${m.secondsLeft}s · ${m.onlineCount}人在线` : (m.phase === 'rolling' ? '全员同步摇骰中...' : `开奖展示 ${m.secondsLeft}s`);
+            const ts = document.getElementById('sb-tot-small'), tt = document.getElementById('sb-tot-triple'), tb = document.getElementById('sb-tot-big');
+            if (ts) ts.textContent = (m.totals.small || 0).toLocaleString();
+            if (tt) tt.textContent = (m.totals.triple || 0).toLocaleString();
+            if (tb) tb.textContent = (m.totals.big || 0).toLocaleString();
+            if (m.myBets) {
+              ['small', 'triple', 'big'].forEach(k => {
+                const el = document.getElementById('sb-bet-' + k);
+                if (el) el.textContent = (m.myBets[k] || 0).toLocaleString();
+              });
+            }
+            const diceEls = [0, 1, 2].map(i => document.getElementById('sb-die-' + i));
+            if (m.phase === 'rolling') {
+              diceEls.forEach(d => d && d.classList.add('dice-rolling'));
+            } else {
+              diceEls.forEach((d, i) => { if (d) { d.classList.remove('dice-rolling'); d.textContent = String((m.dice && m.dice[i]) || 1); } });
+            }
+            const resEl = document.getElementById('sb-result-text');
+            if (resEl && m.phase !== 'betting') resEl.textContent = m.lastSummary;
+          }
+          if (m.type === 'sicbo_payout' && mpSicboMode === 'online') {
+            const net = (m.payout || 0) - (m.spent || 0);
+            if (m.spent > 0 && typeof showToast === 'function') {
+              showToast(`联机骰宝结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 筹码`, net >= 0 ? 'emerald' : 'rose');
+            }
+          }
+          if (m.type === 'bj_state' && mpBjMode === 'online') {
+            mpBjState = m;
+            renderOnlineBjState(m);
+          }
+          if ((m.type === 'bj_error' || m.type === 'sicbo_error') && typeof showToast === 'function') {
+            showToast(m.reason || '操作失败', 'rose');
+          }
+        };
+        return mpWs;
+      }
+
+      // Wire Online Sic Bo Switch & Bet interception
+      const btnSbOnline = document.getElementById('btn-sb-mode-online');
+      const btnSbSolo = document.getElementById('btn-sb-mode-solo');
+      const sbTotRow = document.getElementById('sb-online-totals');
+      const setSicboMode = (mode) => {
+        mpSicboMode = mode;
+        if (btnSbOnline) btnSbOnline.className = mode === 'online' ? 'px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold' : 'px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold';
+        if (btnSbSolo) btnSbSolo.className = mode === 'solo' ? 'px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold' : 'px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold';
+        if (sbTotRow) sbTotRow.classList.toggle('hidden', mode !== 'online');
+        const rollBtn = document.getElementById('btn-sb-roll');
+        if (rollBtn) rollBtn.classList.toggle('hidden', mode === 'online');
+        if (mode === 'online') {
+          const ws = ensureMpWs();
+          if (ws) {
+            const sendJoin = () => ws.send(JSON.stringify({ type: 'sicbo_join' }));
+            if (ws.readyState === 1) sendJoin(); else ws.addEventListener('open', sendJoin, { once: true });
+          }
+        } else if (mpWs && mpWs.readyState === 1) {
+          mpWs.send(JSON.stringify({ type: 'sicbo_leave' }));
+        }
+      };
+      if (btnSbOnline) btnSbOnline.addEventListener('click', () => setSicboMode('online'));
+      if (btnSbSolo) btnSbSolo.addEventListener('click', () => setSicboMode('solo'));
+      ['mode-sicbo', 'btn-ingame-sicbo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => setSicboMode(mpSicboMode));
+      });
+
+      // Intercept Sic Bo zone clicks in Online mode to send WS bet directly
+      let sbSelectedChipOnline = 50;
+      document.querySelectorAll('.sb-chip-btn').forEach(b => b.addEventListener('click', () => { sbSelectedChipOnline = Number(b.dataset.sbChip) || 50; }));
+      document.querySelectorAll('.sb-bet-zone').forEach(zone => {
+        zone.addEventListener('click', (e) => {
+          if (mpSicboMode !== 'online') return;
+          e.stopImmediatePropagation();
+          const ws = ensureMpWs();
+          if (!ws || ws.readyState !== 1) return;
+          ws.send(JSON.stringify({
+            type: 'sicbo_bet',
+            zone: zone.dataset.sbBet,
+            amount: sbSelectedChipOnline,
+            name: accUser ? accUser.username : '红龙玩家',
+            token: accToken || null
+          }));
+        }, true);
+      });
+
+      // Wire Online 3-Player Blackjack Room Mode
+      const btnBjOnline = document.getElementById('btn-bj-mode-online');
+      const btnBjSolo = document.getElementById('btn-bj-mode-solo');
+      const bjRoomBar = document.getElementById('bj-online-room-bar');
+      let bjOnlineChip = 100;
+      document.querySelectorAll('.bj-chip-btn').forEach(b => b.addEventListener('click', () => { bjOnlineChip = Number(b.dataset.bjChip) || 100; }));
+
+      const setBjMode = (mode) => {
+        mpBjMode = mode;
+        if (btnBjOnline) btnBjOnline.className = mode === 'online' ? 'px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold' : 'px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold';
+        if (btnBjSolo) btnBjSolo.className = mode === 'solo' ? 'px-2.5 py-1 rounded-lg bg-red-800 text-amber-100 font-bold' : 'px-2.5 py-1 rounded-lg bg-stone-900 text-stone-400 font-bold';
+        if (bjRoomBar) bjRoomBar.classList.toggle('hidden', mode !== 'online');
+        const seatSel = document.getElementById('bj-seat-count');
+        if (seatSel) seatSel.classList.toggle('hidden', mode === 'online');
+      };
+      if (btnBjOnline) btnBjOnline.addEventListener('click', () => setBjMode('online'));
+      if (btnBjSolo) btnBjSolo.addEventListener('click', () => setBjMode('solo'));
+
+      const fmtCardMini = (c) => {
+        if (!c || c.hidden) return '<div class="w-10 h-14 rounded-lg bg-gradient-to-br from-red-900 to-stone-900 border border-amber-400/60 flex items-center justify-center text-amber-300 text-xs font-black">龙</div>';
+        const rTxt = c.rank === 14 ? 'A' : (c.rank === 13 ? 'K' : (c.rank === 12 ? 'Q' : (c.rank === 11 ? 'J' : String(c.rank))));
+        const isRed = c.suit === '♥' || c.suit === '♦';
+        return `<div class="w-10 h-14 rounded-lg bg-white border border-stone-300 flex flex-col items-center justify-center font-black ${isRed ? 'text-red-600' : 'text-stone-900'}"><span class="text-xs leading-none">${rTxt}</span><span class="text-sm leading-none">${c.suit}</span></div>`;
+      };
+
+      function renderOnlineBjState(st) {
+        const badge = document.getElementById('bj-room-badge');
+        if (badge) { badge.classList.remove('hidden'); badge.textContent = `房号: ${st.code} (${st.seats.length}/3)`; }
+        document.getElementById('bj-dealer-cards').innerHTML = (st.dealer || []).map(fmtCardMini).join('');
+        document.getElementById('bj-dealer-score').textContent = `点数: ${st.dealerScore || '--'}`;
+        document.getElementById('bj-ai-advice').textContent = `联机21点 · ${st.message}`;
+        document.getElementById('bj-ai-odds').textContent = `剩余牌靴: ${st.shoeLeft}张`;
+        const grid = document.getElementById('bj-seats-grid');
+        grid.innerHTML = st.seats.map((s, sIdx) => {
+          const isMe = s.clientId === st.myClientId;
+          const isTurn = st.phase === 'playing' && st.activeSeatIdx === sIdx;
+          const handHtml = s.hands.length ? s.hands.map(h => `
+            <div class="space-y-1">
+              <div class="flex flex-wrap gap-1">${h.cards.map(fmtCardMini).join('')}</div>
+              <div class="flex justify-between text-[11px] font-mono"><span class="text-stone-300">${h.score}点 · 注${h.bet}</span><span class="text-emerald-300 font-bold">${h.resultText || (h.done ? '停牌' : '')}</span></div>
+            </div>`).join('<hr class="border-stone-800 my-1"/>') : `<div class="text-xs text-stone-400">准备中 · 下注 ${s.bet}</div>`;
+          return `<div class="rounded-xl border p-2.5 space-y-2 ${isTurn ? 'border-amber-400 ring-2 ring-amber-400/50 bg-amber-950/25' : 'border-stone-800 bg-stone-900/80'}">
+            <div class="flex justify-between text-xs"><span class="font-bold text-amber-200">${s.name}${isMe ? ' (你)' : ''}${s.isHost ? ' [房主]' : ''}</span></div>
+            ${handHtml}
+          </div>`;
+        }).join('');
+        const isMyTurn = st.phase === 'playing' && st.seats[st.activeSeatIdx] && st.seats[st.activeSeatIdx].clientId === st.myClientId;
+        document.getElementById('bj-bet-controls').classList.toggle('hidden', st.phase === 'playing');
+        document.getElementById('bj-action-controls').classList.toggle('hidden', !isMyTurn);
+      }
+
+      document.getElementById('btn-bj-create-room').addEventListener('click', () => {
+        const ws = ensureMpWs(); if (!ws) return;
+        const doPair = document.getElementById('bj-pair-sidebet').checked;
+        const send = () => ws.send(JSON.stringify({ type: 'bj_create', name: accUser ? accUser.username : '房主', token: accToken || null, bet: bjOnlineChip, pairBet: doPair ? Math.max(100, Math.floor(bjOnlineChip * 0.25)) : 0 }));
+        if (ws.readyState === 1) send(); else ws.addEventListener('open', send, { once: true });
+      });
+      document.getElementById('btn-bj-join-room').addEventListener('click', () => {
+        const code = (document.getElementById('bj-join-code').value || '').trim().toUpperCase();
+        if (!code) return;
+        const ws = ensureMpWs(); if (!ws) return;
+        const doPair = document.getElementById('bj-pair-sidebet').checked;
+        const send = () => ws.send(JSON.stringify({ type: 'bj_join', code, name: accUser ? accUser.username : '玩家', token: accToken || null, bet: bjOnlineChip, pairBet: doPair ? Math.max(100, Math.floor(bjOnlineChip * 0.25)) : 0 }));
+        if (ws.readyState === 1) send(); else ws.addEventListener('open', send, { once: true });
+      });
+
+      // Intercept Deal & Action buttons in Online BJ mode
+      document.getElementById('btn-bj-deal').addEventListener('click', (e) => {
+        if (mpBjMode !== 'online' || !mpBjState) return;
+        e.stopImmediatePropagation();
+        if (mpWs && mpWs.readyState === 1) {
+          const doPair = document.getElementById('bj-pair-sidebet').checked;
+          mpWs.send(JSON.stringify({ type: 'bj_set_bet', bet: bjOnlineChip, pairBet: doPair ? Math.max(100, Math.floor(bjOnlineChip * 0.25)) : 0 }));
+          mpWs.send(JSON.stringify({ type: 'bj_deal' }));
+        }
+      }, true);
+      [['btn-bj-hit', 'hit'], ['btn-bj-stand', 'stand'], ['btn-bj-double', 'double'], ['btn-bj-split', 'split'], ['btn-bj-insure', 'insure']].forEach(([bid, act]) => {
+        const el = document.getElementById(bid);
+        if (el) el.addEventListener('click', (e) => {
+          if (mpBjMode !== 'online' || !mpBjState) return;
+          e.stopImmediatePropagation();
+          if (mpWs && mpWs.readyState === 1) mpWs.send(JSON.stringify({ type: 'bj_action', action: act }));
+        }, true);
+      });
+    })();
+
   </script>
+
+  <!-- V9.0 Portrait 6-Card Navigation, Landscape Auto-Lock & Real-Time In-Game Bring-In Controller -->
+  <script>
+    (function () {
+      const homeScreen = document.getElementById('v9-home-screen');
+      const subpage = document.getElementById('v9-lobby-subpage');
+      const subpageTitle = document.getElementById('v9-subpage-title');
+      const backBtn = document.getElementById('btn-v9-back-home');
+      const gameView = document.getElementById('game-view');
+
+      function syncV9HomeHeader() {
+        const gEl = document.getElementById('v9-home-gold');
+        const lobbyGold = document.getElementById('lobby-gold-display');
+        if (gEl) {
+          const val = (typeof getPermanentGold === 'function') ? getPermanentGold() : (lobbyGold ? lobbyGold.textContent : '500');
+          gEl.textContent = typeof val === 'number' ? val.toLocaleString() : String(val);
+        }
+        const uEl = document.getElementById('v9-home-user-label');
+        const accBtn = document.getElementById('btn-account-status');
+        if (uEl && accBtn) {
+          uEl.textContent = accBtn.textContent.trim() || '游客模式';
+        }
+      }
+
+      // Open sub-page for chosen mode
+      function openV9Mode(mode) {
+        if (mode === 'sicbo') {
+          const sbBtn = document.getElementById('mode-sicbo');
+          if (sbBtn) sbBtn.click();
+          return;
+        }
+        if (mode === 'blackjack') {
+          const bjBtn = document.getElementById('mode-blackjack');
+          if (bjBtn) bjBtn.click();
+          return;
+        }
+        if (homeScreen) homeScreen.classList.add('hidden');
+        if (subpage) subpage.classList.remove('hidden');
+
+        if (mode === 'cash') {
+          if (subpageTitle) subpageTitle.textContent = '德州模式 · 正常德州现金桌';
+          const mOnline = document.getElementById('mode-online');
+          if (mOnline) mOnline.click();
+          const fmtSel = document.getElementById('online-format-select');
+          if (fmtSel) { fmtSel.value = 'cash'; fmtSel.dispatchEvent(new Event('change')); }
+        } else if (mode === 'tournament') {
+          if (subpageTitle) subpageTitle.textContent = '锦标赛模式 · 红龙升盲赛';
+          const mOnline = document.getElementById('mode-online');
+          if (mOnline) mOnline.click();
+          const fmtSel = document.getElementById('online-format-select');
+          if (fmtSel) { fmtSel.value = 'tournament'; fmtSel.dispatchEvent(new Event('change')); }
+        } else if (mode === 'triton') {
+          if (subpageTitle) subpageTitle.textContent = '传奇职业赛 · 1v7 金手链 AI';
+          const mTriton = document.getElementById('mode-triton');
+          if (mTriton) mTriton.click();
+        } else if (mode === 'solo') {
+          if (subpageTitle) subpageTitle.textContent = '单机模式 · 自由人机桌';
+          const mAi = document.getElementById('mode-ai');
+          if (mAi) mAi.click();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.querySelectorAll('.v9-mode-card').forEach(card => {
+        card.addEventListener('click', () => openV9Mode(card.dataset.v9Mode));
+      });
+
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          if (subpage) subpage.classList.add('hidden');
+          if (homeScreen) homeScreen.classList.remove('hidden');
+          syncV9HomeHeader();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      // Home header quick buttons
+      const homeEggBtn = document.getElementById('btn-v9-home-eggplant');
+      if (homeEggBtn) {
+        homeEggBtn.addEventListener('click', () => {
+          const orig = document.getElementById('btn-lobby-whip-eggplant');
+          if (orig) orig.click();
+          syncV9HomeHeader();
+        });
+      }
+      const homeRevBtn = document.getElementById('btn-v9-home-review');
+      if (homeRevBtn) {
+        homeRevBtn.addEventListener('click', () => {
+          const orig = document.getElementById('btn-open-review-lobby') || document.getElementById('btn-hand-review');
+          if (orig) orig.click();
+        });
+      }
+      const homeAccBtn = document.getElementById('btn-v9-home-account');
+      if (homeAccBtn) {
+        homeAccBtn.addEventListener('click', () => {
+          const orig = document.getElementById('btn-account-status') || document.getElementById('btn-open-account');
+          if (orig) orig.click();
+        });
+      }
+
+      // Helper: check if currently in active non-tournament poker game
+      function isTournamentActive() {
+        try {
+          if (typeof state !== 'undefined' && state && state.gameFormat === 'tournament') return true;
+        } catch (_) {}
+        return false;
+      }
+
+      function bringInChipsToActiveTable(amount, source) {
+        if (!amount || amount <= 0) return false;
+        if (!gameView || gameView.classList.contains('hidden')) return false;
+        if (isTournamentActive()) return false;
+        let brought = false;
+        try {
+          if (typeof state !== 'undefined' && state) {
+            if (state.mode === 'online' && typeof net !== 'undefined' && net && net.ws && net.ws.readyState === 1) {
+              net.ws.send(JSON.stringify({ type: 'topUpInGameChips', amount: amount, source: source }));
+              brought = true;
+            } else if (Array.isArray(state.players) && state.players[0]) {
+              state.players[0].chips = (state.players[0].chips || 0) + amount;
+              if (state.players[0].chips > 0 && state.players[0].eliminated) state.players[0].eliminated = false;
+              if (typeof renderAll === 'function') renderAll();
+              brought = true;
+            }
+          }
+        } catch (_) {}
+        return brought;
+      }
+      window.v9BringInChipsToActiveTable = bringInChipsToActiveTable;
+
+      // Update corner dock tags when entering game view + attempt landscape orientation lock
+      function refreshInGameCornerTags() {
+        const isTourney = isTournamentActive();
+        const sbTag = document.getElementById('v9-sicbo-bringin-tag');
+        const egTag = document.getElementById('v9-eggplant-bringin-tag');
+        if (sbTag) {
+          sbTag.textContent = isTourney ? '锦标赛不带入' : '赢码实时带入';
+          sbTag.className = isTourney ? 'text-[9px] font-bold text-amber-300/80' : 'text-[9px] font-bold text-emerald-300';
+        }
+        if (egTag) {
+          egTag.textContent = isTourney ? '锦标赛仅娱乐' : '+100 实时带入';
+          egTag.className = isTourney ? 'text-[9px] font-bold text-stone-400' : 'text-[9px] font-bold text-amber-300';
+        }
+      }
+
+      function tryLandscapeLock() {
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === 'function') {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      const landscapeHintBtn = document.getElementById('v9-landscape-hint');
+      if (landscapeHintBtn) {
+        landscapeHintBtn.addEventListener('click', async () => {
+          try {
+            if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+              await document.documentElement.requestFullscreen();
+            }
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape');
+            }
+          } catch (_) {
+            if (typeof showToast === 'function') showToast('请将手机横过来，即可进入全屏横版牌桌！', 'amber');
+          }
+        });
+      }
+
+      if (gameView) {
+        const obs = new MutationObserver(() => {
+          const inGame = !gameView.classList.contains('hidden');
+          if (inGame) {
+            refreshInGameCornerTags();
+            tryLandscapeLock();
+          } else {
+            try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (_) {}
+            syncV9HomeHeader();
+          }
+        });
+        obs.observe(gameView, { attributes: true, attributeFilter: ['class'] });
+      }
+
+      // Top-Left Corner Live Sic Bo Button
+      const cornerSicbo = document.getElementById('v9-corner-sicbo');
+      if (cornerSicbo) {
+        cornerSicbo.addEventListener('click', () => {
+          refreshInGameCornerTags();
+          const modal = document.getElementById('sicbo-modal');
+          const origBtn = document.getElementById('btn-ingame-sicbo') || document.getElementById('mode-sicbo');
+          if (origBtn) origBtn.click();
+          else if (modal) modal.classList.remove('hidden');
+        });
+      }
+
+      // Top-Right Corner Live Eggplant Draw Button (+100 real-time bring-in except tournament)
+      const cornerEggplant = document.getElementById('v9-corner-eggplant');
+      if (cornerEggplant) {
+        cornerEggplant.addEventListener('click', () => {
+          refreshInGameCornerTags();
+          const svg = document.getElementById('v9-corner-eggplant-svg');
+          if (svg) {
+            svg.classList.remove('eggplant-whipped');
+            void svg.offsetWidth;
+            svg.classList.add('eggplant-whipped');
+          }
+          // Also play whip SFX if available via existing button
+          const origEggBtn = document.getElementById('btn-whip-eggplant');
+          if (origEggBtn) origEggBtn.click();
+
+          const isTourney = isTournamentActive();
+          if (typeof addPermanentGold === 'function') addPermanentGold(100);
+          syncV9HomeHeader();
+
+          const anchor = document.getElementById('v9-eggplant-pop-anchor');
+          if (anchor) {
+            const pop = document.createElement('span');
+            pop.className = 'gold-float-pop absolute left-0 top-0 text-xs font-black text-amber-300 whitespace-nowrap drop-shadow';
+            pop.textContent = isTourney ? '+100 钱包' : '+100 带入牌桌';
+            anchor.appendChild(pop);
+            setTimeout(() => pop.remove(), 900);
+          }
+
+          if (!isTourney) {
+            const ok = bringInChipsToActiveTable(100, 'eggplant');
+            if (ok && typeof showToast === 'function') {
+              showToast('抽茄子暴击！+100 筹码已实时带入当前牌桌', 'emerald');
+            }
+          } else if (typeof showToast === 'function') {
+            showToast('抽茄子 +100 已存入钱包（锦标赛不可带入局内）', 'amber');
+          }
+        });
+      }
+
+      // Hook Sic Bo winnings so net positive payouts while in a non-tournament game also top up live table stack
+      const sbResultEl = document.getElementById('sb-result-text');
+      if (sbResultEl) {
+        const sbObs = new MutationObserver(() => {
+          const txt = sbResultEl.textContent || '';
+          const m = txt.match(/净赢\s*\+?([\d,]+)/);
+          if (m && gameView && !gameView.classList.contains('hidden') && !isTournamentActive()) {
+            const won = parseInt(m[1].replace(/,/g, ''), 10);
+            if (won > 0) {
+              const ok = bringInChipsToActiveTable(won, 'sicbo');
+              if (ok && typeof showToast === 'function') {
+                showToast(`骰宝机净赢 +${won.toLocaleString()} 筹码，已实时带入当前牌桌！`, 'emerald');
+              }
+            }
+          }
+        });
+        sbObs.observe(sbResultEl, { childList: true, characterData: true, subtree: true });
+      }
+
+      // Initial sync
+      syncV9HomeHeader();
+      setInterval(syncV9HomeHeader, 3000);
+    })();
+  </script>
+
 </body>
 </html>
