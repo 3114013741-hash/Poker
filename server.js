@@ -4216,7 +4216,7 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   if (toCall === 0) { evs[0] = -99; }
   if (evRaise < -50) evs[2] = -99;
 
-  // V16.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
+  // V17.0: 48-iteration Discounted CFR (DCFR with linear iteration weighting & board/blocker shift)
   const texBonus = (w.overbetPolarShift || 0) + (w.cbetFreqShift || 0) * 0.5;
   if (evs[2] > -50) evs[2] += texBonus;
   if (evs[1] > -50 && toCall > 0) evs[1] += (w.bluffCatchShift || 0);
@@ -5119,7 +5119,7 @@ wss.on('connection', (ws) => {
     }
 
     // === V8.5 MULTIPLAYER SIC BO HALL ===
-    // === V16.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
+    // === V17.0: SicBo (猜大小) & Blackjack (1v1 21点) are strictly local/solo (multiplayer disabled) ===
     if (typeof msg.type === 'string' && (msg.type.startsWith('sicbo_') || msg.type.startsWith('bj_'))) {
       return;
     }
