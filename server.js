@@ -2127,7 +2127,11 @@ class PokerRoom {
     this.hpResurrectState = {};
     if (this.hpRevealTimerId) { clearTimeout(this.hpRevealTimerId); this.hpRevealTimerId = null; }
     this.hpRankingReveal = null;
-    this.hpDuelFx = null; // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
+    this.hpDuelFx = null;
+    this.hpRiverRaised = false;
+    this.hpRiverRaiserId = -1;
+    this._hpSkillLogs = [];
+    this._hpUsedKeys = new Set(); // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
     this.tourneyResurrectQueue = [];
     this.tourneyResurrectState = {};
     this.hpRevealTimerId = null;
@@ -2265,6 +2269,8 @@ class PokerRoom {
           eggplantHalfStake: idx === myIdx ? !!p.eggplantHalfStake : false,
           killingIntentActive: idx === myIdx ? !!p.killingIntentActive : false,
           clairvoyanceCards: idx === myIdx ? (p.clairvoyanceCards || null) : null,
+          clairvoyanceIntel: idx === myIdx ? (p.clairvoyanceIntel || null) : null,
+          hpRiverActed: !!p.hpRiverActed,
           forceRevealTargets: idx === myIdx ? (p.forceRevealTargets || []) : [],
           heavenShiftArmed: idx === myIdx ? !!p.heavenShiftArmed : false,
           reverseBombActive: idx === myIdx ? !!p.reverseBombActive : false,
@@ -2313,11 +2319,13 @@ class PokerRoom {
         hpPhaseSecondsLeft: this.hpPhaseSecondsLeft || 0,
         hpResurrectQueue: this.hpResurrectQueue || [],
         hpResurrectState: this.hpResurrectState || {},
-        hpWinTarget: this.players.length <= 5 ? 15 : 20,
+        hpWinTarget: this.players.length <= 5 ? 25 : 40,
         tourneyResurrectQueue: this.tourneyResurrectQueue || [],
         tourneyResurrectState: this.tourneyResurrectState || {},
         hpRankingReveal: this.hpRankingReveal || null,
         hpDuelFx: this.hpDuelFx || null,
+        hpRiverRaised: !!this.hpRiverRaised,
+        hpRiverRaiserName: (this.hpRiverRaiserId >= 0 && this.players[this.hpRiverRaiserId]) ? this.players[this.hpRiverRaiserId].name : '',
         handOver: this.handOver,
         tournamentOver: this.tournamentOver,
         winnerIds: this.winnerIds,
@@ -2757,6 +2765,12 @@ class PokerRoom {
       if (idx !== -1) this.handleHpEntry(idx, msg.choice === 'enter' ? 'enter' : 'fold');
       return;
     }
+    if (msg.type === 'hpRiverAction') {
+      if (!this.started || this.gameFormat !== 'superpower') return;
+      const idx = this.players.findIndex(pl => pl.peerId === clientId);
+      if (idx !== -1) this.handleHpRiverAction(idx, msg.choice);
+      return;
+    }
     if (msg.type === 'hpSkillOperating') {
       if (!this.started || this.gameFormat !== 'superpower' || this.hpPhase !== 'skill') return;
       const idx = this.players.findIndex(pl => pl.peerId === clientId);
@@ -2822,7 +2836,7 @@ class PokerRoom {
       aiTier: lp.isAI ? (lp.aiTier || this.aiDifficulty || 'bracelet') : null,
       proId: lp.isAI ? (lp.proId || null) : null,
       proProfile: lp.isAI && lp.proId ? (BRACELET_PROS.find(pr => pr.id === lp.proId) || null) : null,
-      chips: this.gameFormat === 'superpower' ? 5 : (isCash ? (lp.isAI ? Math.min(cashPreset.maxBuyIn, this.bb * 100) : Math.min(cashPreset.maxBuyIn, Math.max(this.bb * 10, lp.buyInGold || (this.bb * 100)))) : STARTING_CHIPS),
+      chips: this.gameFormat === 'superpower' ? 10 : (isCash ? (lp.isAI ? Math.min(cashPreset.maxBuyIn, this.bb * 100) : Math.min(cashPreset.maxBuyIn, Math.max(this.bb * 10, lp.buyInGold || (this.bb * 100)))) : STARTING_CHIPS),
       cards: [],
       bet: 0,
       totalContributed: 0,
@@ -2866,7 +2880,7 @@ class PokerRoom {
       }
 
       // 1.5 V24.6 HP Superpower clockwise turn-by-turn timer (paused during 1v1 duel animation)
-      if (this.gameFormat === 'superpower' && !this.handOver && (this.hpPhase === 'entry' || this.hpPhase === 'skill')) {
+      if (this.gameFormat === 'superpower' && !this.handOver && (this.hpPhase === 'entry' || this.hpPhase === 'skill' || this.hpPhase === 'river_bet')) {
         if (this.hpDuelFx && this.hpDuelFx.active) return;
         if (this.turnIdx >= 0 && this.players[this.turnIdx] && !this.players[this.turnIdx].isAI) {
           this.hpPhaseSecondsLeft = Math.max(0, (this.hpPhaseSecondsLeft || 0) - 1);
@@ -2883,6 +2897,7 @@ class PokerRoom {
           if (this.hpPhaseSecondsLeft <= 0) {
             if (this.hpPhase === 'entry') this.handleHpEntry(this.turnIdx, 'fold');
             else if (this.hpPhase === 'skill') this.handleHpSkillSubmit(this.turnIdx, { action: 'skip' });
+            else if (this.hpPhase === 'river_bet') this.handleHpRiverAction(this.turnIdx, this.hpRiverRaised ? 'fold' : 'check');
           }
         }
         return;
@@ -2993,11 +3008,11 @@ class PokerRoom {
 
   // ===================== V24.0 HP SUPERPOWER ENGINE (5 HP, 15s BLIND SKILL, 20 HP WIN, 2x DICE RESURRECT) =====================
   getHpWinTarget() {
-    return this.players.length <= 5 ? 15 : 20;
+    return this.players.length <= 5 ? 25 : 40;
   }
 
   getHpSkillCost(skillId) {
-    const FREE_SET = new Set(['true_man_1v1', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
+    const FREE_SET = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
     return FREE_SET.has(skillId) ? 0 : 1;
   }
 
@@ -3089,6 +3104,7 @@ class PokerRoom {
       if (!p || p.eliminated || p.folded) continue;
       if (phase === 'entry' && !p.hpEntryDone) return idx;
       if (phase === 'skill' && !p.hpSkillDone) return idx;
+      if (phase === 'river_bet' && !p.hpRiverActed) return idx;
     }
     return -1;
   }
@@ -3169,7 +3185,7 @@ class PokerRoom {
     this.hpPendingSkills = {};
 
     const HP_SKILL_POOL = [
-      'true_man_1v1', 'eggplant_possess', 'surrender_half',
+      'true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half',
       'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
       'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift'
     ];
@@ -3188,6 +3204,21 @@ class PokerRoom {
       }
       if (p.assignedSkillId === 'eggplant_possess') {
         p.eggplantHalfStake = true;
+      }
+    }
+
+    const _SK_NAMES = {
+      true_man_1v1: '🥊 真男人1V1', clairvoyance: '🔭 透视眼', eggplant_possess: '🍆 茄子附体',
+      surrender_half: '🏳️ 投降输一半', bruno_wild: '🎰 变身布鲁诺', reverse_bomb: '💣 倒转乾坤',
+      shared_fate: '🦗 一根绳蚂蚱', holmes: '🕵️ 福尔摩斯', steal_swap: '🤏 顺手牵羊',
+      rub_card: '🃏 赌圣搓牌', chocolate_shield: '🍫 巧克力护体', heaven_shift: '🔄 乾坤大挪移'
+    };
+    for (const p of entered) {
+      p.clairvoyanceIntel = null;
+      if (p.assignedSkillId === 'clairvoyance') {
+        p.clairvoyanceIntel = entered
+          .filter(x => x.id !== p.id)
+          .map(x => ({ name: x.name, skillText: _SK_NAMES[x.assignedSkillId] || '⚡ 超能力' }));
       }
     }
 
@@ -3283,6 +3314,37 @@ class PokerRoom {
       p.hpSkillOperating = false;
       p.lastAction = '⏭️ 跳过技能';
       this.hpPendingSkills[p.id] = { action: 'skip' };
+      this.advanceHpSkillTurn(playerIdx);
+      return;
+    }
+
+    // Immediate retreat for 投降输一半 (refunds 1 HP entry right away!)
+    if (sk === 'surrender_half' && msg.retreat) {
+      p.hpSkillDone = true;
+      p.hpSkillOperating = false;
+      p.skillUsedThisHand = true;
+      p.folded = true;
+      p.chips += p.hpSpentEntry;
+      this.hpPot = Math.max(0, this.hpPot - p.hpSpentEntry);
+      p.bet = 0;
+      p.lastAction = '🏳️ 投降回血(+1HP)';
+      this.hpPendingSkills[p.id] = { action: 'resolved_surrender' };
+      this.broadcastToast(`🏳️ ${p.name} 发动【投降输一半】撤退，成功回血 +1 HP！`, 'emerald');
+      this.broadcastSfx('fold');
+      this.advanceHpSkillTurn(playerIdx);
+      return;
+    }
+
+    // Immediate optional surrender for 透视眼 (free peek at final 2 cards + enemy skills, then stay or surrender!)
+    if (sk === 'clairvoyance' && msg.retreat) {
+      p.hpSkillDone = true;
+      p.hpSkillOperating = false;
+      p.skillUsedThisHand = true;
+      p.folded = true;
+      p.lastAction = '🔭 透视后投降';
+      this.hpPendingSkills[p.id] = { action: 'resolved_clairvoyance_fold' };
+      this.broadcastToast(`🔭 ${p.name} 透视终局与对手技能后选择投降退场！`, 'sky');
+      this.broadcastSfx('fold');
       this.advanceHpSkillTurn(playerIdx);
       return;
     }
@@ -3522,15 +3584,132 @@ class PokerRoom {
       }
     }
 
-    // 3. V24.3 Dramatic Showdown Flow:
-    //    Step A: Deal final 2 community cards & give everyone 2.0s to inspect the final 5-card board
-    //    Step B: Reveal all showdown contenders in center of table from LAST place -> 1st place (final hole cards + skill)
-    //    Step C: Settle HP pot, Eggplant blood-fury, Shared Fate, winner skill refund & post-showdown
+    // 3. Deal final 2 community cards -> Enter V24.8 方案1 终局一轮血战加码 ('river_bet')!
     this.community = [...this.plannedBoard];
     this.phase = 'river';
+    this.hpRankingReveal = null;
+    this._hpSkillLogs = logs;
+    this._hpUsedKeys = usedKeys;
+    this.broadcastSfx('deal');
+
+    const riverContenders = entered.filter(p => !p.folded);
+    if (riverContenders.length >= 2) {
+      this.hpPhase = 'river_bet';
+      this.hpRiverRaised = false;
+      this.hpRiverRaiserId = -1;
+      for (const p of this.players) p.hpRiverActed = p.eliminated || p.folded;
+      this.advanceHpRiverTurn(this.dealerIdx);
+      return;
+    }
+    this.startHpFinalRevealAndRanking();
+  }
+
+  advanceHpRiverTurn(afterIdx) {
+    if (this.hpPhase !== 'river_bet' || this.handOver) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
+    const aliveContenders = this.players.filter(p => !p.eliminated && !p.folded && p.hpSpentEntry > 0);
+    if (aliveContenders.length <= 1) {
+      this.turnIdx = -1;
+      if (aliveContenders.length === 1) {
+        this._hpSkillLogs.push(`😈 ${aliveContenders[0].name} 终局加压成功偷鸡！`);
+      }
+      this.startHpFinalRevealAndRanking();
+      return;
+    }
+    const nextIdx = this.findNextHpActor(afterIdx, 'river_bet');
+    if (nextIdx === -1) {
+      this.turnIdx = -1;
+      this.startHpFinalRevealAndRanking();
+      return;
+    }
+    this.turnIdx = nextIdx;
+    this.hpPhaseSecondsLeft = 20;
+    const cur = this.players[nextIdx];
+    this.tableMessage = this.hpRiverRaised
+      ? `🩸 河牌血战加压中！轮到【${cur.name}】决定：跟压 (-1 HP) 或 弃牌止损`
+      : `🃏 最后2张公共牌已发！轮到【${cur.name}】决定：过牌 / 加压 (+1 HP) / 弃牌`;
+    this.broadcastGameState();
+
+    if (cur.isAI || cur.disconnected) {
+      this.aiTimerId = setTimeout(() => {
+        if (this.hpPhase !== 'river_bet' || this.handOver || this.turnIdx !== nextIdx) return;
+        const ev = evaluatePlayerShowdownHand(cur.cards, this.community, false);
+        if (this.hpRiverRaised) {
+          const callOk = cur.chips === 0 || ev.category >= 1 || Math.random() < 0.35;
+          this.handleHpRiverAction(nextIdx, callOk ? 'call' : 'fold');
+        } else {
+          if (cur.chips >= 1 && (ev.category >= 2 || Math.random() < 0.22)) this.handleHpRiverAction(nextIdx, 'raise');
+          else this.handleHpRiverAction(nextIdx, 'check');
+        }
+      }, 900);
+    }
+  }
+
+  handleHpRiverAction(playerIdx, choice) {
+    if (this.hpPhase !== 'river_bet' || this.handOver || playerIdx !== this.turnIdx) return;
+    const p = this.players[playerIdx];
+    if (!p || p.eliminated || p.folded || p.hpRiverActed) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
+
+    if (choice === 'fold') {
+      p.folded = true;
+      p.hpRiverActed = true;
+      p.lastAction = '🏳️ 河牌弃牌';
+      this.broadcastSfx('fold');
+      this.advanceHpRiverTurn(playerIdx);
+      return;
+    }
+
+    if (!this.hpRiverRaised && choice === 'raise' && p.chips >= 1) {
+      p.chips -= 1;
+      p.bet += 1;
+      p.totalContributed += 1;
+      this.hpPot += 1;
+      p.hpLastStand = (p.chips === 0);
+      this.hpRiverRaised = true;
+      this.hpRiverRaiserId = p.id;
+      for (const other of this.players) {
+        if (!other.eliminated && !other.folded && other.hpSpentEntry > 0) {
+          other.hpRiverActed = (other.id === p.id);
+        }
+      }
+      p.lastAction = '🩸 加压(+1HP)';
+      this.broadcastToast(`🩸 ${p.name} 河牌血战加压 +1 HP！其余玩家需跟压或弃牌！`, 'rose');
+      this.broadcastSfx('chips');
+      this.advanceHpRiverTurn(playerIdx);
+      return;
+    }
+
+    if (this.hpRiverRaised && choice === 'call') {
+      if (p.chips >= 1) {
+        p.chips -= 1;
+        p.bet += 1;
+        p.totalContributed += 1;
+        this.hpPot += 1;
+        p.hpLastStand = (p.chips === 0);
+        p.lastAction = '🩸 跟压(-1HP)';
+      } else {
+        p.lastAction = '⚔️ 背水跟到底';
+      }
+      p.hpRiverActed = true;
+      this.broadcastSfx('chips');
+      this.advanceHpRiverTurn(playerIdx);
+      return;
+    }
+
+    // Default: check
+    p.hpRiverActed = true;
+    p.lastAction = '✋ 河牌过牌';
+    this.broadcastSfx('check');
+    this.advanceHpRiverTurn(playerIdx);
+  }
+
+  startHpFinalRevealAndRanking() {
+    const logs = this._hpSkillLogs || [];
+    const usedKeys = this._hpUsedKeys || new Set();
+    const entered = this.players.filter(p => !p.eliminated && p.hpSpentEntry > 0);
     this.hpPhase = 'final_reveal';
     this.hpRankingReveal = null;
-    this.broadcastSfx('deal');
 
     const contenders = entered.filter(p => !p.folded);
     if (contenders.length === 0) {
@@ -3545,6 +3724,7 @@ class PokerRoom {
 
     const SKILL_LABEL_MAP = {
       true_man_1v1: { icon: '🥊', name: '真男人1V1' },
+      clairvoyance: { icon: '🔭', name: '透视眼' },
       eggplant_possess: { icon: '🍆', name: '茄子附体' },
       surrender_half: { icon: '🏳️', name: '投降输一半' },
       bruno_wild: { icon: '🎰', name: '变身布鲁诺' },
@@ -3842,8 +4022,8 @@ class PokerRoom {
       if (!p.eliminated && p.chips <= 0) {
         if (p.isAI || p.disconnected) {
           const rolls = this.rollSingleDieUntilTwoStreak();
-          p.chips = 5;
-          this.broadcastToast(`🎲 ${p.name} 单骰子挑战 ${rolls} 次后连中 2 次大小，5 HP 满血复活！`, 'emerald');
+          p.chips = 10;
+          this.broadcastToast(`🎲 ${p.name} 单骰子挑战 ${rolls} 次后连中 2 次大小，10 HP 满血复活！`, 'emerald');
         } else {
           p.chips = 0;
           zeroHumans.push(p.id);
@@ -3853,7 +4033,7 @@ class PokerRoom {
             lastHit: null,
             revived: false,
             rollSeq: 0,
-            lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 5 HP 复活（猜错清零继续）！'
+            lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 10 HP 满血复活（猜错清零继续）！'
           };
         }
       }
@@ -3907,11 +4087,11 @@ class PokerRoom {
     if (hit) {
       st.streak = (st.streak || 0) + 1;
       if (st.streak >= 2) {
-        p.chips = 5;
+        p.chips = 10;
         st.revived = true;
-        st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！5 HP 满血复活！`;
+        st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！10 HP 满血复活！`;
         this.hpResurrectState[playerIdx] = st;
-        this.broadcastToast(`🎲 ${p.name} 单骰子连中 2 次大小，5 HP 满血复活！`, 'emerald');
+        this.broadcastToast(`🎲 ${p.name} 单骰子连中 2 次大小，10 HP 满血复活！`, 'emerald');
         this.broadcastGameState();
         setTimeout(() => {
           this.hpResurrectQueue = this.hpResurrectQueue.filter(id => id !== playerIdx);

@@ -3053,6 +3053,7 @@
     const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 GTO教科书', bracelet: '🏆 金手链得主' };
     const SUPERPOWER_SKILLS = [
       { id: 'true_man_1v1', icon: '🥊', name: '真男人1V1', short: '真男人1V1', cost: 0, color: '#ef4444', desc: '免费 · 随机抽1名对手用技能前手牌+3张翻牌模拟单挑：赢+1HP，输直接弃牌' },
+      { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', cost: 0, color: '#0ea5e9', desc: '免费 · 透视最后2张公共牌 + 偷看场上所有对手本手技能，看完后可选择投降退场' },
       { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', cost: 0, color: '#d946ef', desc: '免费 · 抽到即触发血怒双倍：赢牌额外吸每个输家1HP，输牌额外-1HP' },
       { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降退血', cost: 0, color: '#10b981', desc: '免费 · 看完3张翻牌后使用可立即撤退并退回入场消耗的1HP' },
       { id: 'bruno_wild', icon: '🎰', name: '变身布鲁诺', short: '布鲁诺转盘', cost: 0, color: '#eab308', desc: '免费 · 4联转盘（花色→点数→花色→点数，3秒自动抽）随机重塑两张手牌' },
@@ -3514,11 +3515,13 @@
       hpPhaseSecondsLeft: 15,
       hpResurrectQueue: [],
       hpResurrectState: {},
-      hpWinTarget: 20,
+      hpWinTarget: 40,
       tourneyResurrectQueue: [],
       tourneyResurrectState: {},
       hpRankingReveal: null,
       hpDuelFx: null,
+      hpRiverRaised: false,
+      hpRiverRaiserName: '',
       phase: 'preflop',
       handNumber: 0,
       dealerIdx: -1,
@@ -4331,11 +4334,13 @@
         state.hpPhaseSecondsLeft = msg.hpPhaseSecondsLeft || 0;
         state.hpResurrectQueue = msg.hpResurrectQueue || [];
         state.hpResurrectState = msg.hpResurrectState || {};
-        state.hpWinTarget = msg.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
+        state.hpWinTarget = msg.hpWinTarget || (state.players && state.players.length <= 5 ? 25 : 40);
         state.tourneyResurrectQueue = msg.tourneyResurrectQueue || [];
         state.tourneyResurrectState = msg.tourneyResurrectState || {};
         state.hpRankingReveal = msg.hpRankingReveal || null;
         state.hpDuelFx = msg.hpDuelFx || null;
+        state.hpRiverRaised = !!msg.hpRiverRaised;
+        state.hpRiverRaiserName = msg.hpRiverRaiserName || '';
         state.handOver = msg.handOver;
         state.tournamentOver = msg.tournamentOver;
         state.winnerIds = msg.winnerIds;
@@ -4799,7 +4804,7 @@
             isAI,
             aiTier: seatTier,
             proProfile: assignedPro,
-            chips: state.gameFormat === 'superpower' ? 5 : (isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS),
+            chips: state.gameFormat === 'superpower' ? 10 : (isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS),
             cards: [],
             bet: 0,
             totalContributed: 0,
@@ -15408,9 +15413,9 @@
       const RANKS_WHEEL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
       const RANK_LBL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
       const fmtRank = r => RANK_LBL[r] || String(r);
-      const FREE_HP_SKILLS = new Set(['true_man_1v1', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
+      const FREE_HP_SKILLS = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
       const HP_SKILL_POOL = [
-        'true_man_1v1', 'eggplant_possess', 'surrender_half',
+        'true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half',
         'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
         'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift'
       ];
@@ -15501,6 +15506,42 @@
         if (!pickerModal || !pickerTitle || !pickerBody) { onSubmit({}); return; }
         const opps = (state.players || []).filter(p => !p.eliminated && !p.folded && p.id !== me.id);
         pickerBody.innerHTML = '';
+
+        if (sk === 'clairvoyance') {
+          pickerTitle.textContent = '🔭 透视眼 · 终局牌面与对手技能情报';
+          const cvCards = Array.isArray(me.clairvoyanceCards) ? me.clairvoyanceCards : [];
+          const intelList = Array.isArray(me.clairvoyanceIntel) ? me.clairvoyanceIntel : [];
+          const cardsHtml = cvCards.length
+            ? cvCards.map(item => {
+                const c = item.card || {};
+                const isRed = (c.suit === '♥' || c.suit === '♦');
+                return `<div class="px-3 py-2 rounded-xl bg-white text-center shadow">
+                  <div class="text-[10px] font-bold text-slate-500">${item.label}</div>
+                  <div class="text-xl font-black ${isRed ? 'text-rose-600' : 'text-slate-900'}">${fmtRank(c.rank)}${c.suit}</div>
+                </div>`;
+              }).join('')
+            : '<div class="text-slate-400">暂无公共牌情报</div>';
+          const intelHtml = intelList.length
+            ? intelList.map(it => `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700"><span class="font-bold text-white">${it.name}</span><span class="font-black text-amber-300">${it.skillText}</span></div>`).join('')
+            : '<div class="text-slate-400">暂无对手技能情报</div>';
+          pickerBody.innerHTML = `
+            <div class="space-y-1.5">
+              <div class="font-bold text-sky-300">🃏 未来最后 2 张公共牌：</div>
+              <div class="flex items-center justify-center gap-3">${cardsHtml}</div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="font-bold text-purple-300">👁️ 场上对手本手技能：</div>
+              <div class="space-y-1 max-h-36 overflow-y-auto">${intelHtml}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button id="hp-cv-stay" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black">⚔️ 继续留局</button>
+              <button id="hp-cv-fold" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black">🏳️ 立即投降</button>
+            </div>`;
+          pickerModal.classList.remove('hidden');
+          document.getElementById('hp-cv-stay').onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ retreat: false }); };
+          document.getElementById('hp-cv-fold').onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ retreat: true }); };
+          return;
+        }
 
         if (sk === 'surrender_half') {
           pickerTitle.textContent = '🏳️ 投降输一半 · 翻牌决策';
@@ -15662,7 +15703,7 @@
         if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
 
         const alive = state.players.filter(p => !p.eliminated && p.chips > 0);
-        const winTarget = state.players.length <= 5 ? 15 : 20;
+        const winTarget = state.players.length <= 5 ? 25 : 40;
         state.hpWinTarget = winTarget;
         const v20 = alive.find(p => p.chips >= winTarget);
         if (v20 || alive.length <= 1) {
@@ -15738,6 +15779,7 @@
           if (!p || p.eliminated || p.folded) continue;
           if (phase === 'entry' && !p.hpEntryDone) return idx;
           if (phase === 'skill' && !p.hpSkillDone) return idx;
+          if (phase === 'river_bet' && !p.hpRiverActed) return idx;
         }
         return -1;
       }
@@ -15808,8 +15850,19 @@
           p.assignedSkillId = HP_SKILL_POOL[Math.floor(Math.random() * HP_SKILL_POOL.length)];
           p.hpSkillDone = false;
           p.lastAction = '等待技能回合';
-          if (p.assignedSkillId === 'clairvoyance') p.clairvoyanceCards = [{ label: '转牌', card: state.plannedBoard[3] }, { label: '河牌', card: state.plannedBoard[4] }];
+          if (p.assignedSkillId === 'clairvoyance') {
+            p.clairvoyanceCards = [{ label: '转牌', card: state.plannedBoard[3] }, { label: '河牌', card: state.plannedBoard[4] }];
+          }
           if (p.assignedSkillId === 'eggplant_possess') p.eggplantHalfStake = true;
+        }
+        for (const p of entered) {
+          p.clairvoyanceIntel = null;
+          if (p.assignedSkillId === 'clairvoyance') {
+            p.clairvoyanceIntel = entered.filter(x => x.id !== p.id).map(x => {
+              const sm = typeof getSkillMeta === 'function' ? getSkillMeta(x.assignedSkillId) : null;
+              return { name: x.name, skillText: sm ? `${sm.icon} ${sm.name}` : '⚡ 超能力' };
+            });
+          }
         }
         advanceSoloSkillTurn(state.dealerIdx);
       }
@@ -15857,6 +15910,7 @@
       window.soloHpFold = function () {
         if (state.hpPhase === 'entry') window.soloHpEntry(0, 'fold');
         else if (state.hpPhase === 'skill') window.soloHpSkillSubmit(0, { action: 'fold' });
+        else if (state.hpPhase === 'river_bet') window.soloHpRiverAction(0, 'fold');
       };
 
       window.soloHpSkillSubmit = function (idx, msg) {
@@ -15873,6 +15927,21 @@
         if (msg.action === 'skip') {
           p.hpSkillDone = true; p.lastAction = '⏭️ 跳过技能';
           soloPending[p.id] = { action: 'skip' };
+          advanceSoloSkillTurn(idx);
+          return;
+        }
+        if (p.assignedSkillId === 'surrender_half' && msg.retreat) {
+          p.hpSkillDone = true; p.skillUsedThisHand = true; p.folded = true;
+          p.chips += p.hpSpentEntry; state.hpPot = Math.max(0, state.hpPot - p.hpSpentEntry); p.bet = 0;
+          p.lastAction = '🏳️ 投降回血(+1HP)';
+          soloPending[p.id] = { action: 'resolved_surrender' };
+          advanceSoloSkillTurn(idx);
+          return;
+        }
+        if (p.assignedSkillId === 'clairvoyance' && msg.retreat) {
+          p.hpSkillDone = true; p.skillUsedThisHand = true; p.folded = true;
+          p.lastAction = '🔭 透视后投降';
+          soloPending[p.id] = { action: 'resolved_clairvoyance_fold' };
           advanceSoloSkillTurn(idx);
           return;
         }
@@ -16009,6 +16078,87 @@
 
         state.community = [...state.plannedBoard];
         state.phase = 'river';
+        state.hpRankingReveal = null;
+        state._soloSkillLogs = logs;
+        state._soloUsedKeys = usedKeys;
+        const riverCont = entered.filter(p => !p.folded);
+        if (riverCont.length >= 2) {
+          state.hpPhase = 'river_bet';
+          state.hpRiverRaised = false;
+          state.hpRiverRaiserName = '';
+          state.players.forEach(p => p.hpRiverActed = p.eliminated || p.folded);
+          advanceSoloRiverTurn(state.dealerIdx);
+          return;
+        }
+        startSoloFinalRevealAndRanking();
+      }
+
+      function advanceSoloRiverTurn(afterIdx) {
+        clearSoloHpTimer();
+        const aliveCont = state.players.filter(p => !p.eliminated && !p.folded && p.hpSpentEntry > 0);
+        if (aliveCont.length <= 1) {
+          state.turnIdx = -1;
+          startSoloFinalRevealAndRanking();
+          return;
+        }
+        const nextIdx = findNextSoloActor(afterIdx, 'river_bet');
+        if (nextIdx === -1) {
+          state.turnIdx = -1;
+          startSoloFinalRevealAndRanking();
+          return;
+        }
+        state.turnIdx = nextIdx;
+        state.hpPhaseSecondsLeft = 20;
+        const cur = state.players[nextIdx];
+        state.tableMessage = state.hpRiverRaised
+          ? `🩸 河牌加压中！轮到【${cur.name}】跟压或弃牌`
+          : `🃏 河牌血战轮：轮到【${cur.name}】过牌 / 加压(+1HP) / 弃牌`;
+        renderAll();
+        if (cur.isAI) {
+          state.aiTimerId = setTimeout(() => {
+            if (state.hpPhase !== 'river_bet' || state.handOver || state.turnIdx !== nextIdx) return;
+            const ev = evaluatePlayerShowdownHand(cur.cards, state.community, false);
+            if (state.hpRiverRaised) window.soloHpRiverAction(nextIdx, (cur.chips === 0 || ev.category >= 1 || Math.random() < 0.35) ? 'call' : 'fold');
+            else window.soloHpRiverAction(nextIdx, (cur.chips >= 1 && (ev.category >= 2 || Math.random() < 0.22)) ? 'raise' : 'check');
+          }, 800);
+        } else {
+          soloHpTimer = setInterval(() => {
+            if (state.handOver || state.hpPhase !== 'river_bet' || state.turnIdx !== nextIdx) { clearSoloHpTimer(); return; }
+            state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
+            const cd = document.getElementById('hp-skill-countdown');
+            if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
+            if (state.hpPhaseSecondsLeft <= 0) { clearSoloHpTimer(); window.soloHpRiverAction(nextIdx, state.hpRiverRaised ? 'fold' : 'check'); }
+          }, 1000);
+        }
+      }
+
+      window.soloHpRiverAction = function (idx, choice) {
+        if (state.hpPhase !== 'river_bet' || state.handOver || idx !== state.turnIdx) return;
+        const p = state.players[idx];
+        if (!p || p.eliminated || p.folded || p.hpRiverActed) return;
+        clearSoloHpTimer();
+        if (choice === 'fold') { p.folded = true; p.hpRiverActed = true; p.lastAction = '🏳️ 河牌弃牌'; advanceSoloRiverTurn(idx); return; }
+        if (!state.hpRiverRaised && choice === 'raise' && p.chips >= 1) {
+          p.chips -= 1; p.bet += 1; state.hpPot += 1; p.hpLastStand = (p.chips === 0);
+          state.hpRiverRaised = true; state.hpRiverRaiserName = p.name;
+          state.players.forEach(o => { if (!o.eliminated && !o.folded && o.hpSpentEntry > 0) o.hpRiverActed = (o.id === p.id); });
+          p.lastAction = '🩸 加压(+1HP)';
+          advanceSoloRiverTurn(idx); return;
+        }
+        if (state.hpRiverRaised && choice === 'call') {
+          if (p.chips >= 1) { p.chips -= 1; p.bet += 1; state.hpPot += 1; p.hpLastStand = (p.chips === 0); p.lastAction = '🩸 跟压(-1HP)'; }
+          else p.lastAction = '⚔️ 背水跟到底';
+          p.hpRiverActed = true;
+          advanceSoloRiverTurn(idx); return;
+        }
+        p.hpRiverActed = true; p.lastAction = '✋ 河牌过牌';
+        advanceSoloRiverTurn(idx);
+      };
+
+      function startSoloFinalRevealAndRanking() {
+        const logs = state._soloSkillLogs || [];
+        const usedKeys = state._soloUsedKeys || new Set();
+        const entered = state.players.filter(p => !p.eliminated && p.hpSpentEntry > 0);
         state.hpPhase = 'final_reveal';
         state.hpRankingReveal = null;
         const contenders = entered.filter(p => !p.folded);
@@ -16026,7 +16176,7 @@
         renderAll();
 
         const finalizeSoloPost = () => {
-          const winTarget = state.players.length <= 5 ? 15 : 20;
+          const winTarget = state.players.length <= 5 ? 25 : 40;
           const v20 = state.players.find(p => !p.eliminated && p.chips >= winTarget);
           if (v20) {
             renderAll();
@@ -16038,11 +16188,11 @@
             if (!p.eliminated && p.chips <= 0) {
               p.chips = 0;
               if (p.isAI) {
-                p.chips = 5;
+                p.chips = 10;
               } else {
                 humanNeedRes = true;
                 state.hpResurrectQueue = [0];
-                state.hpResurrectState = { 0: { streak: 0, lastDie: null, lastHit: null, revived: false, rollSeq: 0, lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 5 HP 复活（猜错继续）！' } };
+                state.hpResurrectState = { 0: { streak: 0, lastDie: null, lastHit: null, revived: false, rollSeq: 0, lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 10 HP 满血复活（猜错继续）！' } };
               }
             }
           }
@@ -16283,9 +16433,9 @@
         if (hit) {
           st.streak = (st.streak || 0) + 1;
           if (st.streak >= 2) {
-            me.chips = 5;
+            me.chips = 10;
             st.revived = true;
-            st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！5 HP 满血复活！`;
+            st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！10 HP 满血复活！`;
             setTimeout(() => {
               state.hpResurrectQueue = [];
               state.hpPhase = 'showdown';
@@ -16328,7 +16478,7 @@
         if (descEl) {
           descEl.innerHTML = isTourney
             ? `猜单个骰子大小（<strong class="text-sky-300">1–3 小</strong> / <strong class="text-rose-300">4–6 大</strong>），连续猜中 <strong class="text-amber-300">2 次</strong> 即以当前全场最少积分（<strong class="text-emerald-300">${fmtNum(st.reviveChips || 0)}</strong>）复活！猜错连胜清零可继续猜。`
-            : `猜单个骰子大小（<strong class="text-sky-300">1–3 小</strong> / <strong class="text-rose-300">4–6 大</strong>），连续猜中 <strong class="text-amber-300">2 次</strong> 即 <strong class="text-emerald-300">5 HP 满血复活</strong>！猜错连胜清零可继续猜。`;
+            : `猜单个骰子大小（<strong class="text-sky-300">1–3 小</strong> / <strong class="text-rose-300">4–6 大</strong>），连续猜中 <strong class="text-amber-300">2 次</strong> 即 <strong class="text-emerald-300">10 HP 满血复活</strong>！猜错连胜清零可继续猜。`;
         }
 
         if (resAnimActive) {
@@ -16543,9 +16693,20 @@
         const isMyHpTurn = (state.turnIdx === myIdx) && !(state.hpDuelFx && state.hpDuelFx.active);
         const curActorName = (state.turnIdx >= 0 && state.players && state.players[state.turnIdx]) ? state.players[state.turnIdx].name : '';
 
-        // Button 1: Entry phase => ⚔️ 行动 (-1 HP) | Skill phase => ⏭️ 跳过技能
+        // Button 1: Entry => ⚔️ 行动(-1HP) | Skill => ⏭️ 跳过技能 | RiverBet => ✋ 过牌 / 🩸 跟压(-1HP)
         if (btnAct) {
-          if (phase === 'skill') {
+          if (phase === 'river_bet') {
+            const canRiverAct = isMyHpTurn && !state.handOver && me && !me.eliminated && !me.folded && !me.hpRiverActed;
+            btnAct.disabled = !canRiverAct;
+            if (!isMyHpTurn) {
+              btnAct.textContent = `等待 ${curActorName || '...'}`;
+            } else if (state.hpRiverRaised) {
+              btnAct.textContent = me.chips >= 1 ? '🩸 跟压 (-1 HP)' : '⚔️ 背水跟到底';
+            } else {
+              btnAct.textContent = '✋ 河牌过牌';
+            }
+            btnAct.className = 'py-3 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-300/60 text-slate-950 font-black text-sm shadow-lg transition';
+          } else if (phase === 'skill') {
             const canSkip = isMyHpTurn && !state.handOver && me && !me.eliminated && !me.folded && !me.hpSkillDone;
             btnAct.disabled = !canSkip;
             btnAct.textContent = (me && me.hpSkillDone) ? '✅ 已确认' : (isMyHpTurn ? '⏭️ 跳过技能' : `等待 ${curActorName || '...'}`);
@@ -16558,32 +16719,43 @@
           }
         }
 
-        // Button 2: ⚡ 使用技能 (Only enabled on YOUR clockwise turn!)
+        // Button 2: Skill => ⚡ 使用技能 | RiverBet => 🩸 加压 (+1 HP)
         if (btnSkill) {
-          const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
-          const cost = skMeta ? (skMeta.cost || 0) : 0;
-          const canSkill = isMyHpTurn && !state.handOver && phase === 'skill' && me && !me.eliminated && !me.folded && !me.hpSkillDone;
-          btnSkill.disabled = !canSkill;
-          if (skMeta && phase === 'skill') {
-            if (me.hpLastStand && cost > 0) {
-              btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(背水免费)`;
-            } else {
-              btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(${cost ? '-1HP' : '免费'})`;
-            }
+          if (phase === 'river_bet') {
+            const canRaise = isMyHpTurn && !state.handOver && !state.hpRiverRaised && me && !me.eliminated && !me.folded && !me.hpRiverActed && me.chips >= 1;
+            btnSkill.disabled = !canRaise;
+            btnSkill.textContent = state.hpRiverRaised ? '🩸 本轮已加压' : '🩸 加压 (+1 HP)';
           } else {
-            btnSkill.textContent = (me && me.hpSkillDone) ? '✅ 技能已锁定' : '⚡ 使用技能';
+            const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
+            const cost = skMeta ? (skMeta.cost || 0) : 0;
+            const canSkill = isMyHpTurn && !state.handOver && phase === 'skill' && me && !me.eliminated && !me.folded && !me.hpSkillDone;
+            btnSkill.disabled = !canSkill;
+            if (skMeta && phase === 'skill') {
+              if (me.hpLastStand && cost > 0) {
+                btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(背水免费)`;
+              } else {
+                btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(${cost ? '-1HP' : '免费'})`;
+              }
+            } else {
+              btnSkill.textContent = (me && me.hpSkillDone) ? '✅ 技能已锁定' : '⚡ 使用技能';
+            }
           }
         }
 
-        // Button 3: 🏳️ 弃牌 (Only enabled on YOUR clockwise turn!)
+        // Button 3: 🏳️ 弃牌
         if (btnFold) {
-          const canFold = isMyHpTurn && !state.handOver && me && !me.eliminated && !me.folded && ((phase === 'entry' && !me.hpEntryDone) || (phase === 'skill' && !me.hpSkillDone));
+          const canFold = isMyHpTurn && !state.handOver && me && !me.eliminated && !me.folded && (
+            (phase === 'entry' && !me.hpEntryDone) ||
+            (phase === 'skill' && !me.hpSkillDone) ||
+            (phase === 'river_bet' && !me.hpRiverActed)
+          );
           btnFold.disabled = !canFold;
+          btnFold.textContent = (phase === 'river_bet' && state.hpRiverRaised) ? '🏳️ 弃牌止损' : '🏳️ 弃牌';
         }
 
         // Top Countdown Banner + Shot Clock Bar
         if (banner && bannerTxt && bannerCd) {
-          const showBanner = !state.handOver && (phase === 'entry' || phase === 'skill') && me && !me.eliminated && !me.folded;
+          const showBanner = !state.handOver && (phase === 'entry' || phase === 'skill' || phase === 'river_bet') && me && !me.eliminated && !me.folded;
           banner.classList.toggle('hidden', !showBanner);
           if (showBanner) {
             const secLeft = Number(state.hpPhaseSecondsLeft) || 0;
@@ -16593,8 +16765,12 @@
               const maxSec = phase === 'entry' ? 20 : 30;
               fill.style.width = Math.max(0, Math.min(100, (secLeft / maxSec) * 100)) + '%';
             }
-            if (phase === 'entry') {
-              const tgtHp = state.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
+            if (phase === 'river_bet') {
+              bannerTxt.textContent = state.hpRiverRaised
+                ? `🩸 河牌血战：【${state.hpRiverRaiserName || '对手'}】已加压 +1 HP！请选择【跟压】或【弃牌止损】`
+                : '🃏 终局血战轮：看完 5 张公共牌，可【过牌】或【加压 +1 HP】偷鸡施压！';
+            } else if (phase === 'entry') {
+              const tgtHp = state.hpWinTarget || (state.players && state.players.length <= 5 ? 25 : 40);
               bannerTxt.textContent = `❤️ 起手入局阶段：点【行动 (-1 HP)】入局或【弃牌】（先到 ${tgtHp} HP 获胜）`;
             } else {
               const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
@@ -16621,7 +16797,11 @@
       // Button Handlers (Online + Solo)
       if (btnAct) {
         btnAct.addEventListener('click', () => {
-          if (state.hpPhase === 'skill') {
+          if (state.hpPhase === 'river_bet') {
+            const act = state.hpRiverRaised ? 'call' : 'check';
+            if (state.mode === 'online') wsSend({ type: 'hpRiverAction', choice: act });
+            else if (typeof window.soloHpRiverAction === 'function') window.soloHpRiverAction(0, act);
+          } else if (state.hpPhase === 'skill') {
             // Skip skill -> proceed directly to next phase (0 HP cost)
             if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', action: 'skip' });
             else window.soloHpSkillSubmit(0, { action: 'skip' });
@@ -16636,6 +16816,7 @@
           if (state.mode === 'online') {
             if (state.hpPhase === 'entry') wsSend({ type: 'hpEntryAction', choice: 'fold' });
             else if (state.hpPhase === 'skill') wsSend({ type: 'hpSkillSubmit', action: 'fold' });
+            else if (state.hpPhase === 'river_bet') wsSend({ type: 'hpRiverAction', choice: 'fold' });
           } else {
             window.soloHpFold();
           }
@@ -16643,6 +16824,11 @@
       }
       if (btnSkill) {
         btnSkill.addEventListener('click', () => {
+          if (state.hpPhase === 'river_bet') {
+            if (state.mode === 'online') wsSend({ type: 'hpRiverAction', choice: 'raise' });
+            else if (typeof window.soloHpRiverAction === 'function') window.soloHpRiverAction(0, 'raise');
+            return;
+          }
           const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
           const me = state.players && state.players[myIdx];
           if (!me || !me.assignedSkillId) return;
@@ -16663,7 +16849,7 @@
           if (sk === 'bruno_wild') {
             markOperating();
             openBruno4WheelModal((cards) => sendSkill({ brunoCards: cards }));
-          } else if (['surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes'].includes(sk)) {
+          } else if (['clairvoyance', 'surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes'].includes(sk)) {
             markOperating();
             openHpSkillPicker(sk, me, sendSkill);
           } else {
