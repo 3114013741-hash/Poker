@@ -265,11 +265,11 @@ function eval5(cards) {
 
   let score = cat * Math.pow(15, 5);
   for (let i = 0; i < 5; i++) score += (tb[i] || 0) * Math.pow(15, 4 - i);
-  return { category: cat, name: HAND_NAMES[cat], score, best5: cards };
+  return { cat, category: cat, name: HAND_NAMES[cat], score, best5: cards };
 }
 
 function evaluateBestHand(cards) {
-  if (cards.length < 5) return { category: 0, name: '高牌', score: 0, best5: cards };
+  if (cards.length < 5) return { cat: 0, category: 0, name: '高牌', score: 0, best5: cards };
   let best = null;
   const n = cards.length;
   for (let a = 0; a < n - 4; a++)
@@ -341,9 +341,10 @@ function computeHandStrength(holeCards, community) {
   }
   const ev = evaluateBestHand([...holeCards, ...community]);
   const catBase = [24, 46, 66, 76, 84, 89, 94, 98, 99, 100];
-  let pct = catBase[ev.category] || 24;
-  if (ev.category === 0) pct += Math.min(12, Math.max(0, Math.max(c1.rank, c2.rank) - 6));
-  if (ev.category === 1) pct += Math.min(14, Math.max(0, Math.max(c1.rank, c2.rank) - 4));
+  const _evCat = typeof ev.cat === 'number' ? ev.cat : (ev.category || 0);
+  let pct = catBase[_evCat] || 24;
+  if (_evCat === 0) pct += Math.min(12, Math.max(0, Math.max(c1.rank, c2.rank) - 6));
+  if (_evCat === 1) pct += Math.min(14, Math.max(0, Math.max(c1.rank, c2.rank) - 4));
   return { pct: Math.min(100, pct) };
 }
 
@@ -711,7 +712,7 @@ function genRoomCode() {
       const validHole = (holeCards || []).filter(c => c && c.rank > 0);
       let cat = 0;
       if (validHole.length >= 1 && typeof evaluateBestHand === 'function') {
-        try { cat = evaluateBestHand([...validHole, ...community]).category || 0; } catch (_) {}
+        try { const _ne = evaluateBestHand([...validHole, ...community]); cat = _ne ? (typeof _ne.cat === 'number' ? _ne.cat : (_ne.category || 0)) : 0; } catch (_) {}
       }
       if (cat >= 3) {
         if (Math.random() < 0.45) return { action: 'allin', raiseTo: maxTotal };
@@ -903,16 +904,22 @@ function genRoomCode() {
       const validHole = (holeCards || []).filter(c => c && c.rank > 0);
       const board = community || [];
       let madeCat = 0;
+      let handName = '高牌';
+      let evScore = 0;
       if (validHole.length >= 1 && board.length >= 3 && typeof evaluateBestHand === 'function') {
         try {
           const ev = evaluateBestHand([...validHole, ...board]);
-          if (ev && typeof ev.category === 'number') madeCat = ev.category;
+          if (ev) {
+            madeCat = typeof ev.cat === 'number' ? ev.cat : (typeof ev.category === 'number' ? ev.category : 0);
+            if (ev.name) handName = ev.name;
+            evScore = ev.score || 0;
+          }
         } catch (_) {}
       }
       const all = [...validHole, ...board];
       const suitCnt = {};
       for (const c of all) suitCnt[c.suit] = (suitCnt[c.suit] || 0) + 1;
-      const hasFlushDraw = board.length < 5 && Object.values(suitCnt).some(v => v === 4);
+      const hasFlushDraw = board.length < 5 && madeCat < 5 && Object.values(suitCnt).some(v => v === 4);
 
       const uniq = [...new Set(all.map(c => c.rank))].sort((a, b) => a - b);
       if (uniq.includes(14)) uniq.unshift(1);
@@ -922,9 +929,106 @@ function genRoomCode() {
           if (uniq[i + 3] - uniq[i] === 3) { hasOESD = true; break; }
         }
       }
+
       const boardRanks = board.map(c => c.rank).sort((a, b) => b - a);
       const highCard = boardRanks[0] || 10;
-      return { madeCat, hasFlushDraw, hasOESD, highCard };
+      const holeRanks = validHole.map(c => c.rank).sort((a, b) => b - a);
+      const isPocketPair = validHole.length >= 2 && validHole[0].rank === validHole[1].rank;
+
+      // Board-only evaluation to detect "playing the board" (e.g., board pair/two-pair/flush)
+      const boardRankCnt = {};
+      for (const r of boardRanks) boardRankCnt[r] = (boardRankCnt[r] || 0) + 1;
+      const boardPairs = Object.entries(boardRankCnt).filter(([, c]) => c >= 2).map(([r]) => Number(r));
+      const boardSuitCnt = {};
+      for (const c of board) boardSuitCnt[c.suit] = (boardSuitCnt[c.suit] || 0) + 1;
+      let playsBoard = false;
+      if (board.length >= 5 && typeof evaluateBestHand === 'function') {
+        try {
+          const bEv = evaluateBestHand(board);
+          if (bEv && bEv.score === evScore) playsBoard = true;
+        } catch (_) {}
+      }
+
+      // Check whether hero's pair is ONLY a board pair (hero didn't pair either hole card and isn't a pocket pair)
+      const heroPairedBoard = holeRanks.some(r => boardRanks.includes(r));
+      const isBoardPairOnly = madeCat === 1 && !isPocketPair && !heroPairedBoard && boardPairs.length > 0;
+      const isBoardTwoPairOnly = madeCat === 2 && !isPocketPair && !heroPairedBoard && boardPairs.length >= 2;
+
+      // Pair granularity
+      let isOverpair = false, isTopPair = false, topPairGoodKicker = false, isWeakPair = false;
+      if (madeCat === 1 && !isBoardPairOnly) {
+        if (isPocketPair) {
+          if (holeRanks[0] > highCard) isOverpair = true;
+          else if (holeRanks[0] >= (boardRanks[1] || 0)) isTopPair = false;
+          else isWeakPair = true;
+        } else if (holeRanks.includes(highCard)) {
+          isTopPair = true;
+          const kicker = holeRanks[0] === highCard ? (holeRanks[1] || 2) : holeRanks[0];
+          topPairGoodKicker = kicker >= 10;
+        } else {
+          isWeakPair = true;
+        }
+      }
+
+      // Flush / Straight / Set nut-rank detection
+      let isNutFlush = false, isSecondNutFlush = false, isSet = false;
+      if (madeCat === 5) {
+        let fSuit = null;
+        for (const [s, cnt] of Object.entries(suitCnt)) if (cnt >= 5) { fSuit = s; break; }
+        const heroFlushRanks = fSuit ? validHole.filter(c => c.suit === fSuit).map(c => c.rank).sort((a, b) => b - a) : [];
+        const boardFlushRanks = fSuit ? board.filter(c => c.suit === fSuit).map(c => c.rank) : [];
+        if (heroFlushRanks.length > 0) {
+          const myTop = heroFlushRanks[0];
+          let higherMissing = 0;
+          for (let r = 14; r > myTop; r--) {
+            if (!boardFlushRanks.includes(r)) higherMissing++;
+          }
+          if (higherMissing === 0) isNutFlush = true;
+          else if (higherMissing === 1) isSecondNutFlush = true;
+        }
+      }
+      if (madeCat === 3 && isPocketPair && boardRanks.includes(holeRanks[0])) isSet = true;
+
+      const effectiveMadeCat = (playsBoard || isBoardPairOnly || isBoardTwoPairOnly) ? 0 : madeCat;
+      const boardPaired = boardPairs.length > 0;
+      const isFourFlushBoard = Object.values(boardSuitCnt).some(v => v >= 4);
+      const isNutOrNearNut = !playsBoard && (
+        madeCat >= 6 ||
+        (madeCat === 5 && (isNutFlush || isSecondNutFlush) && !boardPaired) ||
+        (madeCat === 4 && !isFourFlushBoard && !boardPaired && heroPairedBoard === false && holeRanks[0] >= highCard) ||
+        (isSet && !isFourFlushBoard)
+      );
+      const isStrongMade = !playsBoard && (
+        madeCat >= 4 ||
+        (madeCat === 3 && !isFourFlushBoard) ||
+        (madeCat === 2 && !isBoardTwoPairOnly && !isFourFlushBoard && boardPairs.length < 2)
+      );
+
+      let handLabel = handName;
+      if (playsBoard) handLabel = '公牌面(无加强)';
+      else if (madeCat >= 6) handLabel = handName;
+      else if (madeCat === 5) handLabel = isNutFlush ? '坚果同花' : (isSecondNutFlush ? '次坚果同花' : '同花');
+      else if (madeCat === 4) handLabel = '顺子';
+      else if (madeCat === 3) handLabel = isSet ? '暗三' : '明三条';
+      else if (madeCat === 2) handLabel = isBoardTwoPairOnly ? '公两对(仅高牌)' : '两对';
+      else if (madeCat === 1) {
+        if (isBoardPairOnly) handLabel = '公对(仅高牌)';
+        else if (isOverpair) handLabel = '超对';
+        else if (isTopPair) handLabel = topPairGoodKicker ? '顶对强踢脚' : '顶对';
+        else handLabel = isWeakPair ? '中/弱对' : '中对';
+      } else {
+        if (hasFlushDraw && hasOESD) handLabel = '同花+两头顺强听牌';
+        else if (hasFlushDraw) handLabel = '同花听牌';
+        else if (hasOESD) handLabel = '两头顺听牌';
+        else handLabel = '高牌';
+      }
+
+      return {
+        madeCat, effectiveMadeCat, handName, handLabel,
+        hasFlushDraw, hasOESD, highCard,
+        playsBoard, isBoardPairOnly, isOverpair, isTopPair, topPairGoodKicker, isWeakPair,
+        isNutFlush, isSecondNutFlush, isSet, isNutOrNearNut, isStrongMade
+      };
     }
 
 
@@ -995,9 +1099,11 @@ function genRoomCode() {
     }
 
     function getOppRangeWeightsV7(ctx) {
-      const { preflopRaiseCount, exProf, tableFishRatio, is3BetPot, phase, toCall, pot, bet, tableSize } = ctx;
-      const ex = exProf || { vpipRate: 0.28, maniacType: 'none' };
+      const { preflopRaiseCount, exProf, tableFishRatio, is3BetPot, phase, toCall, pot, bet, tableSize, oppActionLine } = ctx;
+      const ex = exProf || { vpipRate: 0.28, maniacType: 'none', postOverbetRate: 0, riverAggRate: -1 };
       const isManiac = ex.maniacType === 'pf_shove_spammer' || ex.maniacType === 'pf_overbet_bully' || ex.maniacType === 'post_scare_shover';
+      const isLag = ex.maniacType === 'lag' || (ex.postOverbetRate || 0) >= 0.30 || (phase === 'river' && (ex.riverAggRate || -1) >= 0.50);
+      const isTightValue = ((ex.riverAggRate || -1) >= 0 && ex.riverAggRate <= 0.22) || (ex.bluffShift || 0) >= 0.12;
       const isStation = (ex.vpipRate || 0) > 0.46 || ex.maniacType === 'station' || (tableFishRatio || 0) >= 0.35;
       const isHU = (tableSize || 6) <= 2;
 
@@ -1029,22 +1135,37 @@ function genRoomCode() {
 
       const betRatio = (toCall || 0) / Math.max(1, pot || 2);
       const facingRaise = (bet || 0) > 0 && (toCall || 0) > 0;
+      const line = Array.isArray(oppActionLine) ? oppActionLine : [];
+      const priorOB = line.filter(t => t === 'F:OB' || t === 'T:OB' || t === 'R:OB').length;
+      const curIsOB = betRatio >= 0.95;
+      const isConsecOB = (priorOB >= 2) || (priorOB >= 1 && curIsOB) || (betRatio >= 1.45 && phase !== 'flop');
+
       let postMode = 'neutral';
       if (phase && phase !== 'preflop') {
-        if (facingRaise || (betRatio >= 0.95 && !isManiac)) { postMode = 'polarized_strong'; desc += '→重注极化收窄'; }
-        else if (betRatio >= 0.35) { postMode = 'value_and_draws'; desc += '→翻后下注范围'; }
-        else if ((toCall || 0) === 0) { postMode = 'capped_check'; desc += '→过牌受限范围'; }
+        if (isConsecOB) {
+          postMode = 'consecutive_overbet';
+          desc += isManiac || isLag ? '→连续超池(极化偏吓唬)' : (isTightValue ? '→连续超池(极化重价值)' : '→连续超池(大牌/诈唬两极化)');
+        } else if (facingRaise || (betRatio >= 0.95 && !isManiac)) {
+          postMode = 'polarized_strong';
+          desc += '→重注极化收窄';
+        } else if (betRatio >= 0.35) {
+          postMode = 'value_and_draws';
+          desc += '→翻后下注范围';
+        } else if ((toCall || 0) === 0) {
+          postMode = 'capped_check';
+          desc += '→过牌受限范围';
+        }
       }
-      return { weights: w, postMode, desc, isManiac, isStation };
+      return { weights: w, postMode, desc, isManiac, isLag, isTightValue, isStation };
     }
 
-    function computeRangeVsHandEquityV7(holeCards, community, ctx, sampleCount = 56) {
+    function computeRangeVsHandEquityV7(holeCards, community, ctx, sampleCount = 96) {
       if (!holeCards || holeCards.length < 2 || !community || community.length < 3) return null;
       if (typeof evaluateBestHand !== 'function') return null;
       _ensureV7ComboPool();
       const dead = new Set([holeCards[0].id, holeCards[1].id]);
       for (const c of community) if (c && c.id) dead.add(c.id);
-      const { weights, postMode, desc, isManiac, isStation } = getOppRangeWeightsV7(ctx);
+      const { weights, postMode, desc, isManiac, isLag, isTightValue, isStation } = getOppRangeWeightsV7(ctx);
       const myRankNow = evaluateBestHand(holeCards.concat(community));
 
       const validCombos = [];
@@ -1070,14 +1191,30 @@ function genRoomCode() {
         while (lo < hi) { const mid = (lo + hi) >> 1; if (validCombos[mid].cumW < r) lo = mid + 1; else hi = mid; }
         const opp = validCombos[lo].cb;
         const oppNow = evaluateBestHand([opp.c1, opp.c2].concat(community));
+        const oppCat = typeof oppNow.cat === 'number' ? oppNow.cat : (typeof oppNow.category === 'number' ? oppNow.category : 0);
+
+        // Detect whether opponent has a flush draw on flop/turn (semi-bluff weight)
+        let oppHasDraw = false;
+        if (needBoard > 0 && oppCat < 4) {
+          const sc = {};
+          for (const c of community) sc[c.suit] = (sc[c.suit] || 0) + 1;
+          sc[opp.c1.suit] = (sc[opp.c1.suit] || 0) + 1;
+          sc[opp.c2.suit] = (sc[opp.c2.suit] || 0) + 1;
+          if (Object.values(sc).some(v => v === 4)) oppHasDraw = true;
+        }
 
         let postW = 1.0;
-        if (postMode === 'polarized_strong') {
-          postW = oppNow.category >= 2 ? 3.2 : (oppNow.category === 1 ? (isStation ? 1.4 : 0.85) : (isManiac ? 0.90 : 0.30));
+        if (postMode === 'consecutive_overbet') {
+          // Polarized range: heavy weight on monsters (2p+) and bluffs/draws, very light on medium 1-pair
+          if (oppCat >= 2) postW = isTightValue ? 4.8 : (isManiac ? 2.6 : 3.8);
+          else if (oppCat === 1) postW = isStation ? 0.85 : 0.35;
+          else postW = isManiac ? 1.85 : (isLag ? 1.20 : (isTightValue ? 0.18 : (oppHasDraw ? 1.15 : 0.60)));
+        } else if (postMode === 'polarized_strong') {
+          postW = oppCat >= 2 ? 3.2 : (oppCat === 1 ? (isStation ? 1.35 : 0.80) : (isManiac ? 1.15 : (oppHasDraw ? 0.95 : 0.32)));
         } else if (postMode === 'value_and_draws') {
-          postW = oppNow.category >= 2 ? 2.1 : (oppNow.category === 1 ? 1.35 : (isStation ? 0.70 : 0.45));
+          postW = oppCat >= 2 ? 2.2 : (oppCat === 1 ? 1.35 : (oppHasDraw ? 1.10 : (isStation ? 0.70 : 0.42)));
         } else if (postMode === 'capped_check') {
-          postW = oppNow.category >= 3 ? 0.60 : (oppNow.category === 2 ? 0.85 : 1.15);
+          postW = oppCat >= 3 ? 0.55 : (oppCat === 2 ? 0.85 : 1.18);
         }
 
         let cmp;
@@ -1098,7 +1235,7 @@ function genRoomCode() {
       }
       const huRangeEq = totalPostWeight > 0 ? weightedWins / totalPostWeight : 0.5;
       const rangeEquity = Math.max(0.03, Math.min(0.98, nOpps > 1 ? Math.pow(Math.max(0.03, huRangeEq), 1 + (nOpps - 1) * 0.25) : huRangeEq));
-      return { rangeEquity, oppRangeDesc: desc };
+      return { rangeEquity, oppRangeDesc: desc, postMode };
     }
 
 
@@ -1137,24 +1274,64 @@ function genRoomCode() {
       }
     }
 
-    function analyzeOpponentActionLineV73(line, phase, betRatio, isVsManiac) {
-      if (!Array.isArray(line) || line.length === 0 || isVsManiac) {
-        return { callPen: 0, tag: '' };
+    function analyzeOpponentActionLineV73(line, phase, betRatio, isVsManiac, exProf, boardInfo) {
+      const arr = Array.isArray(line) ? line : [];
+      const ex = exProf || {};
+      const has = tok => arr.includes(tok);
+      const obTokens = arr.filter(t => t === 'F:OB' || t === 'T:OB' || t === 'R:OB').length;
+      const curIsOB = betRatio >= 0.95;
+      const priorStreetOB = (phase === 'turn' && has('F:OB')) || (phase === 'river' && (has('F:OB') || has('T:OB')));
+      const isConsecOverbet = obTokens >= 2 || (priorStreetOB && curIsOB);
+      const isTripleBarrel = (has('F:B') || has('F:OB')) && (has('T:B') || has('T:OB')) && (phase === 'river' && betRatio >= 0.65);
+
+      const isBluffyOpp = isVsManiac || ex.maniacType === 'lag' || (ex.postOverbetRate || 0) >= 0.30 || (phase === 'river' && (ex.riverAggRate || -1) >= 0.50);
+      const isTightOpp = ((ex.riverAggRate || -1) >= 0 && ex.riverAggRate <= 0.22) || (ex.bluffShift || 0) >= 0.12;
+      const unblocksMissed = !!(boardInfo && boardInfo.unblocksMissedDraws);
+      const scaryCompleted = !!(boardInfo && (boardInfo.flushPresent || boardInfo.fourStraight));
+
+      // 0. Consecutive Overbets (F:OB->T:OB, T:OB->R:OB, F:OB->T:OB->R:OB) -> Polarized bluff vs monster classifier
+      if (isConsecOverbet || (isTripleBarrel && betRatio >= 1.10)) {
+        if (isBluffyOpp) {
+          return {
+            callPen: -0.075, isConsecOverbet: true, overbetVerdict: 'bluff_likely',
+            tag: '连续超池[对手高频吓唬·偏诈唬，强抓鸡牌可跟]，'
+          };
+        }
+        if (isTightOpp || (scaryCompleted && !unblocksMissed)) {
+          return {
+            callPen: 0.115, isConsecOverbet: true, overbetVerdict: 'value_heavy',
+            tag: '连续超池[牌面与形象偏重价值·大牌概率高]，'
+          };
+        }
+        const adjPen = unblocksMissed ? 0.02 : 0.065;
+        return {
+          callPen: adjPen, isConsecOverbet: true, overbetVerdict: 'polarized',
+          tag: unblocksMissed
+            ? '连续超池[极化大牌/纯诈唬·反阻断听牌可适度抓鸡]，'
+            : '连续超池[极化大牌/纯诈唬·需强成牌或阻断牌防守]，'
+        };
       }
-      const has = tok => line.includes(tok);
+
+      if (arr.length === 0 || isVsManiac) {
+        return { callPen: 0, isConsecOverbet: false, overbetVerdict: 'none', tag: '' };
+      }
       // 1. Flop Check-Raise followed by Turn Bet/Overbet -> heavily polarized monsters
       if ((has('F:XR') && (has('T:B') || has('T:OB') || has('T:XR'))) || (has('T:XR') && (has('R:B') || has('R:OB')))) {
-        return { callPen: 0.07, tag: '动作线[XR后持续重注·极化强牌]，' };
+        return { callPen: 0.075, isConsecOverbet: false, overbetVerdict: 'value_heavy', tag: '动作线[XR后持续重注·极化强牌]，' };
       }
       // 2. Flop XC -> Turn XC -> River Donk/Overbet -> trapped set or completed draw
       if ((has('F:XC') || has('F:C')) && (has('T:XC') || has('T:C')) && (has('R:B') || has('R:OB')) && phase === 'river') {
-        return { callPen: 0.06, tag: '动作线[连过跟→河牌突袭·警惕成牌/暗三]，' };
+        return { callPen: 0.065, isConsecOverbet: false, overbetVerdict: 'value_heavy', tag: '动作线[连过跟→河牌突袭·警惕成牌/暗三]，' };
       }
       // 3. Flop Bet -> Turn Check Back (weakness) -> River Bet -> capped delayed value / bluff-catchable
       if ((has('F:B') || has('F:OB')) && has('T:X') && (has('R:B') || has('R:OB')) && phase === 'river' && betRatio <= 1.0) {
-        return { callPen: -0.035, tag: '动作线[转牌示弱→河牌开火·范围受限可抓鸡]，' };
+        return { callPen: -0.035, isConsecOverbet: false, overbetVerdict: 'bluff_likely', tag: '动作线[转牌示弱→河牌开火·范围受限可抓鸡]，' };
       }
-      return { callPen: 0, tag: '' };
+      // 4. Standard Triple Barrel (non-overbet) -> moderately value-weighted
+      if (isTripleBarrel) {
+        return { callPen: isTightOpp ? 0.07 : 0.035, isConsecOverbet: false, overbetVerdict: 'polarized', tag: '动作线[三枪持续施压·收缩抓鸡范围]，' };
+      }
+      return { callPen: 0, isConsecOverbet: false, overbetVerdict: 'none', tag: '' };
     }
 
     function computeGeometricBetMultV73(spr, phase) {
@@ -1492,7 +1669,7 @@ function genRoomCode() {
       const isMultiway = _activeOpps >= 2;
       const wetScore = (info.flushPresent ? 2 : 0) + (info.straightBoard ? 2 : 0) + (info.fourFlush || info.fourStraight ? 2 : 0);
       const rawEq = Math.max(0.04, Math.min(0.98, typeof equity === 'number' && !isNaN(equity) ? equity : 0.45));
-      const _v7RangeRes = computeRangeVsHandEquityV7(holeCards, community, ctx, 56);
+      const _v7RangeRes = computeRangeVsHandEquityV7(holeCards, community, ctx, 96);
       const _v7UsingRangeEq = !!_v7RangeRes;
       const _v7BlendW = _tableSize <= 2 ? 0.45 : 0.65;
       const baseEq = _v7UsingRangeEq ? Math.max(0.04, Math.min(0.98, _v7RangeRes.rangeEquity * _v7BlendW + rawEq * (1 - _v7BlendW))) : rawEq;
@@ -1673,7 +1850,7 @@ function genRoomCode() {
         else if (_roCall.isStraightCompleting && hc.madeCat <= 1 && betRatio >= 0.70) _runoutCallPen += 0.035;
       }
       const _icmPost = (_toCall >= chips * 0.55) ? computeIcmBubbleFactorV72({ isTournament: ctx.isTournament, aliveStacks: ctx.aliveStacks, myStack: maxTotal, villainStack: (ctx.villainStack || maxTotal), bb: _bb, tableSize: _tableSize }) : { callEqAdd: 0, tag: '' };
-      const _lineInfo = analyzeOpponentActionLineV73(ctx.oppActionLine, phase, betRatio, isVsManiac);
+      const _lineInfo = analyzeOpponentActionLineV73(ctx.oppActionLine, phase, betRatio, isVsManiac, ex, info);
       let _riverHudPen = 0;
       let _riverHudTag = '';
       if (phase === 'river') {
@@ -1685,20 +1862,44 @@ function genRoomCode() {
           _riverHudPen = 0.032;
         }
       }
+      // Hero's own hand strength & overbet discipline adjustment
+      let _heroStrengthAdj = 0;
+      const _facingHeavyOB = _lineInfo.isConsecOverbet || (betRatio >= 1.35 && phase !== 'flop');
+      if (hc.isNutOrNearNut && !hc.playsBoard) {
+        // Monsters / nut or 2nd-nut flushes should never be over-penalized into folding
+        _heroStrengthAdj = +0.06;
+      } else if (_facingHeavyOB) {
+        if (hc.effectiveMadeCat === 0 && !hc.hasFlushDraw && !hc.hasOESD) {
+          _heroStrengthAdj = -0.14;
+        } else if (hc.isWeakPair && _lineInfo.overbetVerdict !== 'bluff_likely') {
+          _heroStrengthAdj = -0.11;
+        } else if (hc.isTopPair || hc.isOverpair) {
+          if (_lineInfo.overbetVerdict === 'bluff_likely') _heroStrengthAdj = +0.05;
+          else if (_lineInfo.overbetVerdict === 'value_heavy') _heroStrengthAdj = -0.05;
+        } else if (hc.isStrongMade) {
+          _heroStrengthAdj = +0.04;
+        }
+      }
+      const _effLinePen = (hc.isNutOrNearNut && !hc.playsBoard) ? Math.min(0.02, _lineInfo.callPen) : _lineInfo.callPen;
       const _stylePostCallAdj = -(sm.callMod || 0) * 0.85;
-      const callEq = Math.max(0.02, Math.min(0.98, realizedEq - _effRangePen - _runoutCallPen - _icmPost.callEqAdd - _lineInfo.callPen - _riverHudPen + blockerCallAdj + exploitCallAdj + _stylePostCallAdj));
+      const callEq = Math.max(0.02, Math.min(0.98, realizedEq - _effRangePen - _runoutCallPen - _icmPost.callEqAdd - _effLinePen - _riverHudPen + blockerCallAdj + exploitCallAdj + _stylePostCallAdj + _heroStrengthAdj));
       const evCall = callEq * (_pot + _toCall) - _toCall + impliedBonus - reverseImplied;
 
       let evRaise = -999999;
       let raiseAmtTo = 0;
       let raiseFe = 0;
       const canRaise = (chips || 0) > _toCall + (minRaise || _bb) * 0.5;
-      const safeValueRaise = (hc.madeCat >= 3) || (hc.madeCat === 2 && !info.flushPresent) || ((isVsManiac || isVsStation) && hc.madeCat >= 1 && baseEq >= 0.66) || (spr <= 1.6 && baseEq >= 0.64);
+      const safeValueRaise = (hc.isNutOrNearNut && !hc.playsBoard)
+        || (hc.effectiveMadeCat >= 4 && !info.pairedBoard)
+        || (hc.effectiveMadeCat === 3 && !info.fourFlush && !info.fourStraight)
+        || (hc.effectiveMadeCat === 2 && !info.flushPresent && !info.fourStraight)
+        || ((isVsManiac || isVsStation) && ((phase !== 'river' && hc.effectiveMadeCat >= 1 && !hc.isWeakPair && baseEq >= 0.68) || (phase === 'river' && hc.effectiveMadeCat >= 2 && baseEq >= 0.72)))
+        || (spr <= 1.6 && baseEq >= 0.64 && hc.effectiveMadeCat >= 1);
       const allowBluffRaise = !isMultiway && !facingRaise && !isVsManiac && ex.bluffShift >= -0.15 && phase !== 'river' && (hc.hasFlushDraw && hc.hasOESD);
 
       if (canRaise && (safeValueRaise || allowBluffRaise)) {
-        const raiseMult = (spr <= 2.2 || isVsManiac) ? 99 : (phase === 'river' ? 2.5 : 2.7);
-        const targetTo = raiseMult >= 50 ? maxTotal : Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * raiseMult)));
+        const raiseMult = (spr <= 2.2 || isVsManiac) ? 99 : (phase === 'river' ? 2.5 : (betRatio <= 0.40 ? 3.2 : 2.7));
+        const targetTo = raiseMult >= 50 ? maxTotal : Math.min(maxTotal, Math.max(minRaiseTotal, _round(Math.max(currentBet * raiseMult, currentBet + _pot * 0.65))));
         const extraPut = targetTo - (bet || 0);
         const fe = estimateFoldEquity(extraPut, true);
         const eqCont = estimateEqVsContinue(extraPut, true);
@@ -1708,26 +1909,32 @@ function genRoomCode() {
       }
 
       const sizingDesc = betRatio >= 1.5 ? '疯狗超池重注' : (betRatio >= 0.9 ? '超池极化重注' : (betRatio >= 0.55 ? '中等以上尺度' : '小尺度试探'));
+      const _handTag = `持[${hc.handLabel}]，`;
       if (evRaise > Math.max(0, evCall) + _pot * 0.05 && raiseAmtTo > currentBet) {
         const evBB = Number((evRaise / _bb).toFixed(1));
         return {
           action: raiseAmtTo >= maxTotal ? 'allin' : 'raise', raiseTo: raiseAmtTo,
           realizedEq: callEq, evDiffBB: Math.max(0.5, evBB), foldEq: raiseFe, spr,
-          summary: `${poolLabel}面对对手 ${Math.round(betRatio * 100)}% 池(${sizingDesc})，${isVsManiac ? '直接反推惩戒疯狗' : (safeValueRaise ? '强成牌价值反加' : '组合听牌半诈唬反加')} EV(+${Math.max(0.5, evBB)}BB) 最高。`
+          summary: `${_handTag}${_lineInfo.tag}${poolLabel}面对对手 ${Math.round(betRatio * 100)}% 池(${sizingDesc})，${isVsManiac ? '直接反推惩戒疯狗' : (safeValueRaise ? '强成牌价值反加' : '组合听牌半诈唬反加')}，实效胜率 ${Math.round(callEq * 100)}%，EV(+${Math.max(0.5, evBB)}BB) 最高。`
         };
       }
-      // V6.2: 严禁转牌/河牌持纯高牌无听牌面对有效下注强行抓鸡（大幅降低高牌出局率）
-      const isPureAirTurnRiverCall = (phase === 'turn' || phase === 'river') && hc.madeCat === 0 && !hc.hasFlushDraw && !hc.hasOESD && _toCall > _pot * 0.25 && !isVsManiac;
+      // V23.3: 仅在真正无成牌无听牌且实效胜率低时禁止转/河牌空气抓鸡（绝不误杀强成牌）
+      const isPureAirTurnRiverCall = (phase === 'turn' || phase === 'river') && hc.effectiveMadeCat === 0 && !hc.hasFlushDraw && !hc.hasOESD && callEq < 0.42 && _toCall > _pot * 0.25 && !isVsManiac;
       if (evCall > 0 && !isPureAirTurnRiverCall) {
         const evBB = Number((evCall / _bb).toFixed(1));
         return {
           action: _toCall >= chips ? 'allin' : 'call', raiseTo: maxTotal, realizedEq: callEq, evDiffBB: Math.max(0.1, evBB), foldEq: 0, spr,
-          summary: `${_roTag}${_lineInfo.tag}${_riverHudTag}${_icmPost.tag}${_v7RangeTag}${poolLabel}·${pos}(${isIP ? 'IP' : 'OOP'}) 面对 ${Math.round(betRatio * 100)}% 池(${sizingDesc})，${isVsManiac ? `侦测到【${exTag}】大幅放宽抓鸡，` : ''}实效胜率 ${Math.round(callEq * 100)}% > 赔率 ${Math.round(potOdds * 100)}%${blockerNote ? '·' + blockerNote : ''}，跟注 EV +${Math.max(0.1, evBB)}BB。`
+          summary: `${_handTag}${_roTag}${_lineInfo.tag}${_riverHudTag}${_icmPost.tag}${_v7RangeTag}${poolLabel}·${pos}(${isIP ? 'IP' : 'OOP'}) 面对 ${Math.round(betRatio * 100)}% 池(${sizingDesc})，${isVsManiac ? `侦测到【${exTag}】大幅放宽抓鸡，` : ''}实效胜率 ${Math.round(callEq * 100)}% > 赔率 ${Math.round(potOdds * 100)}%${blockerNote ? '·' + blockerNote : ''}，跟注 EV +${Math.max(0.1, evBB)}BB。`
         };
       }
+      const _foldReason = callEq < potOdds
+        ? `折算范围后实效胜率仅 ${Math.round(callEq * 100)}% < 赔率 ${Math.round(potOdds * 100)}%，果断弃牌止损。`
+        : (isPureAirTurnRiverCall
+          ? `无成牌且无听牌支撑，面对${sizingDesc}避免高牌强行抓鸡，果断弃牌止损。`
+          : `综合反向隐含赔率与对手范围压制，跟注期望为负，果断弃牌止损。`);
       return {
         action: 'fold', raiseTo: 0, realizedEq: callEq, evDiffBB: 0, foldEq: 0, spr,
-        summary: `${poolLabel}·${pos}(${stackTag}) 面对 ${Math.round(betRatio * 100)}% 池(${sizingDesc}${facingRaise ? '·遭遇反加' : ''})，折算范围后实效胜率仅 ${Math.round(callEq * 100)}% < 赔率 ${Math.round(potOdds * 100)}%，果断弃牌止损。`
+        summary: `${_handTag}${_lineInfo.tag}${poolLabel}·${pos}(${stackTag}) 面对 ${Math.round(betRatio * 100)}% 池(${sizingDesc}${facingRaise ? '·遭遇反加' : ''})，${_foldReason}`
       };
     }
 
@@ -6178,6 +6385,10 @@ const server = http.createServer((req, res) => {
           styleMod: d.styleMod || null,
           villainAllIn: !!d.villainAllIn,
           tableFishRatio: Number(d.tableFishRatio) || 0,
+          oppActionLine: Array.isArray(d.oppActionLine) ? d.oppActionLine : [],
+          isTournament: !!d.isTournament,
+          aliveStacks: Array.isArray(d.aliveStacks) ? d.aliveStacks : [],
+          villainStack: Number(d.villainStack) || Number(d.chips) || 0,
           roundChips
         });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
