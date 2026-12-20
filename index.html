@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#7f1d1d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="金麟德州" />
+  <meta name="apple-mobile-web-app-title" content="红桃58" />
   <link id="app-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
   <link id="app-favicon" rel="icon" type="image/png" href="" />
   <title>金麟德州 · AI 策略竞技训练平台（纯虚拟积分）</title>
@@ -2167,7 +2167,7 @@
   
   <!-- V8.0 SIC BO (猜大小) MODAL (Accessible from Lobby Mode AND In-Game Icon) -->
   <div id="sicbo-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="w-full max-w-lg bg-gradient-to-b from-stone-900 via-red-950/35 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+    <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-gradient-to-b from-stone-900 via-red-950/35 to-stone-950 border border-amber-400/60 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3.5">
       <div class="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
         <div>
           <div class="text-[10px] font-bold tracking-widest text-amber-400 uppercase">ARENA VIP SIC BO</div>
@@ -2205,6 +2205,21 @@
           <div id="sb-die-2" class="w-16 h-16 flex items-center justify-center select-none"><svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md" aria-label="骰子6点"><defs><linearGradient id="dieIvory6" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="55%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#ded4be"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="13" fill="url(#dieIvory6)" stroke="#d4af37" stroke-width="2.5"/><rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/><circle cx="20" cy="17" r="5.0" fill="#111827" /><circle cx="44" cy="17" r="5.0" fill="#111827" /><circle cx="20" cy="32" r="5.0" fill="#111827" /><circle cx="44" cy="32" r="5.0" fill="#111827" /><circle cx="20" cy="47" r="5.0" fill="#111827" /><circle cx="44" cy="47" r="5.0" fill="#111827" /></svg></div>
         </div>
         <div id="sb-result-text" class="text-xs sm:text-sm font-bold text-amber-200 text-center bg-black/35 px-3 py-1 rounded-full border border-amber-400/25">选择🪙积分并点击下方押注区，点击「摇骰开奖」</div>
+      </div>
+
+      <!-- V23.5 Sic Bo 20-Hand Visual History (Points + Big/Small/Triple + Color) -->
+      <div id="sb-history-panel" class="rounded-xl bg-stone-950/85 border border-amber-500/30 p-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-extrabold text-amber-200">历史点数（保留近20手）</span>
+          <div id="sb-history-summary" class="flex items-center gap-2 font-mono text-[10px]">
+            <span class="text-rose-300 font-bold">● 大 0</span>
+            <span class="text-sky-300 font-bold">● 小 0</span>
+            <span class="text-amber-300 font-bold">● 围 0</span>
+          </div>
+        </div>
+        <div id="sb-history-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+          <div class="col-span-5 sm:col-span-10 text-center text-[11px] text-stone-500 py-1.5">暂无开奖记录，摇骰后自动展示近20手点数与大小</div>
+        </div>
       </div>
 
       <!-- Chip Selector (50 / 500 / 5000) -->
@@ -11200,9 +11215,10 @@
           if (isTriple) window._sbStats.triple++; else if (sum >= 11) window._sbStats.big++; else window._sbStats.small++;
           const st = window._sbStats;
           const wr = ((st.wins / st.rolls) * 100).toFixed(1);
+          if (typeof window.pushSicboHistory === 'function') window.pushSicboHistory(d);
           window._sbStats.hist = window._sbStats.hist || [];
           window._sbStats.hist.unshift(isTriple ? '围' : (sum >= 11 ? '大' : '小'));
-          if (window._sbStats.hist.length > 12) window._sbStats.hist.pop();
+          if (window._sbStats.hist.length > 20) window._sbStats.hist.pop();
           let streak = 1;
           for (let si = 1; si < window._sbStats.hist.length; si++) {
             if (window._sbStats.hist[si] === window._sbStats.hist[0]) streak++; else break;
@@ -11773,6 +11789,10 @@
             }
             const resEl = document.getElementById('sb-result-text');
             if (resEl && m.phase !== 'betting') resEl.textContent = m.lastSummary;
+            if (m.phase !== 'betting' && m.phase !== 'rolling' && Array.isArray(m.dice) && m.dice.length === 3 && window._lastOnlineSbHistRound !== m.roundId) {
+              window._lastOnlineSbHistRound = m.roundId;
+              if (typeof window.pushSicboHistory === 'function') window.pushSicboHistory(m.dice);
+            }
           }
           if (m.type === 'sicbo_payout' && mpSicboMode === 'online') {
             const net = (m.payout || 0) - (m.spent || 0);
@@ -14551,27 +14571,21 @@
         <button id="btn-close-icon-guide" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">关闭</button>
       </div>
 
-      <!-- Part 1: Live 512x512 App Icon Generator -->
+      <!-- Part 1: Live 512x512 App Icon Generator (红桃58专属图标) -->
       <div class="rounded-xl bg-slate-900/90 border border-amber-500/30 p-3.5 space-y-3">
-        <div class="text-xs font-extrabold text-amber-300">一、自定义生成高清 App 图标（512×512）</div>
+        <div class="text-xs font-extrabold text-amber-300">一、红桃 58 专属 App 图标（512×512 高清）</div>
         <div class="flex flex-col sm:flex-row items-center gap-4">
           <div class="shrink-0 flex flex-col items-center gap-1.5">
             <canvas id="app-icon-preview-canvas" width="512" height="512" class="w-28 h-28 sm:w-32 sm:h-32 rounded-[26px] shadow-xl border border-amber-400/40"></canvas>
-            <span class="text-[10px] text-slate-400">圆角主屏幕预览</span>
+            <span class="text-[10px] text-slate-400">红桃 58 桌面预览</span>
           </div>
           <div class="flex-1 w-full space-y-2.5">
-            <div>
-              <label class="text-[11px] text-slate-300 font-bold block mb-1">选择图标风格</label>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button type="button" data-icon-theme="crimson_spade" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border-2 border-amber-400 bg-red-950/70 text-amber-200 text-[11px] font-bold">♠️ 金麟红金</button>
-                <button type="button" data-icon-theme="eggplant" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">🍆 茄子荷官</button>
-                <button type="button" data-icon-theme="superpower" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">⚡ 超能力紫电</button>
-                <button type="button" data-icon-theme="trophy_gold" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">🏆 黑金锦标赛</button>
-              </div>
+            <div class="rounded-lg bg-red-950/50 border border-rose-500/35 px-3 py-2 text-[11px] text-rose-200 leading-relaxed">
+              当前已默认生成 <strong class="text-white">红桃 5 ♥ 与红桃 8 ♥</strong> 双牌桌面图标，添加到手机主屏幕时将自动使用此图标。
             </div>
             <div>
-              <label class="text-[11px] text-slate-300 font-bold block mb-1">图标底部文字（建议 2–4 字）</label>
-              <input id="app-icon-title-input" type="text" maxlength="6" value="金麟德州" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-amber-400" />
+              <label class="text-[11px] text-slate-300 font-bold block mb-1">图标底部文字（留空则纯展示红桃58）</label>
+              <input id="app-icon-title-input" type="text" maxlength="6" value="红桃58" placeholder="可留空或输入名称" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-amber-400" />
             </div>
             <div class="flex flex-wrap gap-2 pt-0.5">
               <button id="btn-apply-app-icon" type="button" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs shadow transition">✨ 设为桌面图标</button>
@@ -14617,99 +14631,120 @@
   </div>
 
   <script>
-    (function initAppIconGeneratorV234() {
-      const STORAGE_ICON_KEY = 'txholdem_app_icon_cfg_v1';
-      let currentTheme = 'crimson_spade';
-      let currentTitle = '金麟德州';
+    (function initAppIconAndSicboHistoryV235() {
+      // ===== A. 红桃 58 (5♥ 8♥) App Icon Generator =====
+      const STORAGE_ICON_KEY = 'txholdem_app_icon_cfg_v2_58h';
+      let currentTitle = '红桃58';
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_ICON_KEY) || 'null');
-        if (saved && saved.theme) currentTheme = saved.theme;
-        if (saved && saved.title) currentTitle = saved.title;
+        if (saved && typeof saved.title === 'string') currentTitle = saved.title;
       } catch (_) {}
 
-      function drawAppIconToCanvas(canvas, theme, title) {
+      function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawHeartCard(ctx, cx, cy, angleDeg, rankText) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((angleDeg * Math.PI) / 180);
+        const cw = 196, ch = 270;
+        const x = -cw / 2, y = -ch / 2;
+
+        // Soft 3D card shadow
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 12;
+
+        // Glossy ivory card face
+        const cg = ctx.createLinearGradient(x, y, x + cw, y + ch);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.65, '#fff8f6');
+        cg.addColorStop(1, '#f5e6e0');
+        ctx.fillStyle = cg;
+        drawRoundedRect(ctx, x, y, cw, ch, 24);
+        ctx.fill();
+
+        // Crisp card border
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = '#e2c290';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Top-left rank & heart
+        ctx.fillStyle = '#dc2626';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 74px Inter, "PingFang SC", sans-serif';
+        ctx.fillText(rankText, x + 44, y + 52);
+        ctx.font = 'bold 48px serif';
+        ctx.fillText('♥', x + 44, y + 104);
+
+        // Large center crimson heart
+        const hg = ctx.createLinearGradient(0, y + 80, 0, y + 235);
+        hg.addColorStop(0, '#ef4444');
+        hg.addColorStop(1, '#b91c1c');
+        ctx.fillStyle = hg;
+        ctx.font = 'bold 148px serif';
+        ctx.fillText('♥', 14, 34);
+
+        // Bottom-right mirrored mini rank
+        ctx.fillStyle = '#dc2626';
+        ctx.font = '900 40px Inter, "PingFang SC", sans-serif';
+        ctx.fillText(rankText, x + cw - 34, y + ch - 34);
+
+        ctx.restore();
+      }
+
+      function drawHearts58Icon(canvas, title) {
         if (!canvas) return '';
         const ctx = canvas.getContext('2d');
         const W = canvas.width, H = canvas.height;
         ctx.clearRect(0, 0, W, H);
 
-        // Background gradients by theme
-        const grad = ctx.createLinearGradient(0, 0, W, H);
-        if (theme === 'eggplant') {
-          grad.addColorStop(0, '#4c1d95');
-          grad.addColorStop(0.55, '#2e1065');
-          grad.addColorStop(1, '#0f172a');
-        } else if (theme === 'superpower') {
-          grad.addColorStop(0, '#312e81');
-          grad.addColorStop(0.5, '#6d28d9');
-          grad.addColorStop(1, '#0f172a');
-        } else if (theme === 'trophy_gold') {
-          grad.addColorStop(0, '#292524');
-          grad.addColorStop(0.55, '#1c1917');
-          grad.addColorStop(1, '#09090b');
-        } else {
-          grad.addColorStop(0, '#991b1b');
-          grad.addColorStop(0.55, '#450a0a');
-          grad.addColorStop(1, '#0c0a09');
-        }
-        ctx.fillStyle = grad;
+        // Rich casino crimson-obsidian gradient background
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.36, 30, W * 0.5, H * 0.5, W * 0.72);
+        bg.addColorStop(0, '#991b1b');
+        bg.addColorStop(0.52, '#450a0a');
+        bg.addColorStop(1, '#09090b');
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
-        // Subtle radial glow
-        const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.42, W * 0.48);
-        glow.addColorStop(0, theme === 'superpower' ? 'rgba(192,132,252,0.38)' : 'rgba(251,191,36,0.32)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-
-        // Inner gold border
-        ctx.strokeStyle = theme === 'superpower' ? 'rgba(216,180,254,0.75)' : 'rgba(251,191,36,0.78)';
+        // Metallic gold inner frame
+        const rim = ctx.createLinearGradient(0, 0, W, H);
+        rim.addColorStop(0, '#fef08a');
+        rim.addColorStop(0.5, '#f59e0b');
+        rim.addColorStop(1, '#b45309');
+        ctx.strokeStyle = rim;
         ctx.lineWidth = 14;
-        const r = 72;
-        ctx.beginPath();
-        ctx.moveTo(28 + r, 28);
-        ctx.arcTo(W - 28, 28, W - 28, H - 28, r);
-        ctx.arcTo(W - 28, H - 28, 28, H - 28, r);
-        ctx.arcTo(28, H - 28, 28, 28, r);
-        ctx.arcTo(28, 28, W - 28, 28, r);
-        ctx.closePath();
+        drawRoundedRect(ctx, 24, 24, W - 48, H - 48, 74);
         ctx.stroke();
 
-        // Center emblem
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        if (theme === 'eggplant') {
-          ctx.font = '210px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-          ctx.fillText('🍆', W / 2, H * 0.42);
-        } else if (theme === 'superpower') {
-          ctx.font = '210px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-          ctx.fillText('⚡', W / 2, H * 0.42);
-        } else if (theme === 'trophy_gold') {
-          ctx.font = '205px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-          ctx.fillText('🏆', W / 2, H * 0.41);
-        } else {
-          // Metallic gold spade
-          const sg = ctx.createLinearGradient(0, 90, 0, 320);
-          sg.addColorStop(0, '#fef08a');
-          sg.addColorStop(0.5, '#f59e0b');
-          sg.addColorStop(1, '#b45309');
-          ctx.fillStyle = sg;
-          ctx.font = 'bold 235px serif';
-          ctx.fillText('♠', W / 2, H * 0.41);
-          // Mini A badge
-          ctx.fillStyle = '#0c0a09';
-          ctx.font = '900 72px Inter, sans-serif';
-          ctx.fillText('A', W / 2, H * 0.41);
-        }
+        const label = (title || '').trim().slice(0, 6);
+        const cardY = label ? H * 0.43 : H * 0.50;
 
-        // Bottom title
-        const label = (title || '金麟德州').trim().slice(0, 6);
-        ctx.fillStyle = '#fef3c7';
-        ctx.shadowColor = 'rgba(0,0,0,0.75)';
-        ctx.shadowBlur = 12;
-        ctx.font = '900 72px "PingFang SC","Microsoft YaHei",sans-serif';
-        ctx.fillText(label, W / 2, H * 0.80);
-        ctx.shadowBlur = 0;
+        // Draw fanned 5♥ (left) and 8♥ (right)
+        drawHeartCard(ctx, W * 0.36, cardY + 8, -11, '5');
+        drawHeartCard(ctx, W * 0.64, cardY - 4, 11, '8');
+
+        // Optional bottom label
+        if (label) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fef3c7';
+          ctx.shadowColor = 'rgba(0,0,0,0.85)';
+          ctx.shadowBlur = 12;
+          ctx.font = '900 62px "PingFang SC","Microsoft YaHei",sans-serif';
+          ctx.fillText(label, W / 2, H * 0.845);
+          ctx.shadowBlur = 0;
+        }
 
         try { return canvas.toDataURL('image/png'); } catch (_) { return ''; }
       }
@@ -14721,7 +14756,7 @@
         if (touch) touch.href = dataUrl;
         if (fav) fav.href = dataUrl;
         const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-        if (metaTitle && title) metaTitle.setAttribute('content', title);
+        if (metaTitle) metaTitle.setAttribute('content', (title || '').trim() || '红桃58');
       }
 
       const previewCanvas = document.getElementById('app-icon-preview-canvas');
@@ -14729,41 +14764,20 @@
       const modal = document.getElementById('app-icon-guide-modal');
 
       function refreshPreview(applyLive) {
-        const t = (titleInput && titleInput.value.trim()) || currentTitle || '金麟德州';
+        const t = titleInput ? titleInput.value.trim() : currentTitle;
         currentTitle = t;
-        const url = drawAppIconToCanvas(previewCanvas, currentTheme, currentTitle);
+        const url = drawHearts58Icon(previewCanvas, currentTitle);
         if (applyLive) applyIconToDocument(url, currentTitle);
         return url;
       }
 
-      // Initialize icon immediately on page load so Safari Add-to-Home-Screen picks it up automatically
       if (titleInput) titleInput.value = currentTitle;
       refreshPreview(true);
 
-      const updateThemeButtons = () => {
-        document.querySelectorAll('.app-icon-theme-btn').forEach(btn => {
-          const active = btn.dataset.iconTheme === currentTheme;
-          btn.className = active
-            ? 'app-icon-theme-btn px-2 py-1.5 rounded-lg border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-[11px] font-black'
-            : 'app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold';
-        });
-      };
-      updateThemeButtons();
-
-      document.querySelectorAll('.app-icon-theme-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          currentTheme = btn.dataset.iconTheme || 'crimson_spade';
-          updateThemeButtons();
-          refreshPreview(true);
-        });
-      });
-      if (titleInput) {
-        titleInput.addEventListener('input', () => refreshPreview(true));
-      }
+      if (titleInput) titleInput.addEventListener('input', () => refreshPreview(true));
 
       const openModal = () => {
         if (!modal) return;
-        updateThemeButtons();
         refreshPreview(true);
         modal.classList.remove('hidden');
       };
@@ -14781,8 +14795,8 @@
       if (applyBtn) {
         applyBtn.addEventListener('click', () => {
           refreshPreview(true);
-          try { localStorage.setItem(STORAGE_ICON_KEY, JSON.stringify({ theme: currentTheme, title: currentTitle })); } catch (_) {}
-          if (typeof showToast === 'function') showToast('📱 已应用为当前页面桌面图标！请按下方步骤「添加到主屏幕」', 'emerald');
+          try { localStorage.setItem(STORAGE_ICON_KEY, JSON.stringify({ title: currentTitle })); } catch (_) {}
+          if (typeof showToast === 'function') showToast('♥️ 已将「红桃58」设为当前桌面图标！请按下方步骤添加到主屏幕', 'emerald');
         });
       }
       const dlBtn = document.getElementById('btn-download-app-icon');
@@ -14792,13 +14806,83 @@
           if (!url) return;
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${currentTitle || '金麟德州'}_AppIcon_512.png`;
+          a.download = `${currentTitle || '红桃58'}_AppIcon_512.png`;
           document.body.appendChild(a);
           a.click();
           a.remove();
-          if (typeof showToast === 'function') showToast('⬇️ 已开始下载 512×512 高清 App 图标', 'amber');
+          if (typeof showToast === 'function') showToast('⬇️ 已开始下载红桃58高清图标 (512×512)', 'amber');
         });
       }
+
+      // ===== B. Sic Bo 20-Hand Visual History (点数 + 大小 + 颜色) =====
+      const SB_HIST_KEY = 'txholdem_sicbo_hist20_v1';
+      let sbHistory20 = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SB_HIST_KEY) || '[]');
+        if (Array.isArray(parsed)) sbHistory20 = parsed.slice(0, 20);
+      } catch (_) {}
+
+      function renderSicboHistory20() {
+        const grid = document.getElementById('sb-history-grid');
+        const sumEl = document.getElementById('sb-history-summary');
+        if (!grid) return;
+
+        let bigCnt = 0, smallCnt = 0, tripleCnt = 0;
+        for (const it of sbHistory20) {
+          if (it.kind === 'triple') tripleCnt++;
+          else if (it.kind === 'big') bigCnt++;
+          else smallCnt++;
+        }
+        if (sumEl) {
+          sumEl.innerHTML = `<span class="text-rose-300 font-bold">● 大 ${bigCnt}</span><span class="text-sky-300 font-bold">● 小 ${smallCnt}</span><span class="text-amber-300 font-bold">● 围 ${tripleCnt}</span>`;
+        }
+
+        if (!sbHistory20.length) {
+          grid.innerHTML = '<div class="col-span-5 sm:col-span-10 text-center text-[11px] text-stone-500 py-1.5">暂无开奖记录，摇骰后自动展示近20手点数与大小</div>';
+          return;
+        }
+
+        grid.innerHTML = sbHistory20.map((it, idx) => {
+          const isLatest = idx === 0;
+          let boxCls = '';
+          let tagCls = '';
+          let tagTxt = '';
+          if (it.kind === 'triple') {
+            boxCls = 'bg-amber-500/25 border-amber-300/85 text-amber-100';
+            tagCls = 'bg-amber-400 text-slate-950';
+            tagTxt = '围';
+          } else if (it.kind === 'big') {
+            boxCls = 'bg-rose-600/25 border-rose-400/75 text-rose-100';
+            tagCls = 'bg-rose-500 text-white';
+            tagTxt = '大';
+          } else {
+            boxCls = 'bg-sky-600/25 border-sky-400/75 text-sky-100';
+            tagCls = 'bg-sky-500 text-white';
+            tagTxt = '小';
+          }
+          const ringCls = isLatest ? 'ring-2 ring-amber-300 shadow-md scale-[1.03]' : '';
+          const diceTip = Array.isArray(it.dice) ? `${it.dice.join('+')} = ${it.sum}点 (${it.kind === 'triple' ? '围骰' : (it.kind === 'big' ? '大' : '小')})` : `${it.sum}点`;
+          return `<div title="${diceTip}" class="flex flex-col items-center justify-center py-1 px-0.5 rounded-lg border ${boxCls} ${ringCls} transition">
+            <span class="text-xs font-mono font-black leading-none">${it.sum}</span>
+            <span class="mt-0.5 px-1.5 py-[1px] rounded text-[9px] font-black leading-tight ${tagCls}">${tagTxt}</span>
+          </div>`;
+        }).join('');
+      }
+
+      window.pushSicboHistory = function pushSicboHistory(diceArr) {
+        if (!Array.isArray(diceArr) || diceArr.length !== 3) return;
+        const d = diceArr.map(v => Math.max(1, Math.min(6, Number(v) || 1)));
+        const sum = d[0] + d[1] + d[2];
+        const isTriple = d[0] === d[1] && d[1] === d[2];
+        const kind = isTriple ? 'triple' : (sum >= 11 ? 'big' : 'small');
+        sbHistory20.unshift({ dice: d, sum, kind, ts: Date.now() });
+        if (sbHistory20.length > 20) sbHistory20.length = 20;
+        try { localStorage.setItem(SB_HIST_KEY, JSON.stringify(sbHistory20)); } catch (_) {}
+        renderSicboHistory20();
+      };
+
+      // Render saved 20-hand history immediately on load
+      renderSicboHistory20();
     })();
   </script>
 </body>
