@@ -1112,7 +1112,7 @@
             <span class="text-xs font-extrabold text-amber-200">玩家昵称</span>
             <span class="text-[10px] text-slate-400 hidden sm:inline">（全模式通用，进房免重复填写）</span>
           </div>
-          <input id="v10-global-name" type="text" maxlength="10" value="玩家" placeholder="输入你的昵称..."
+          <input id="v10-global-name" type="text" maxlength="10" value="" placeholder="请输入你的专属昵称（联机必填）"
             class="flex-1 max-w-[200px] px-3 py-1.5 rounded-xl bg-slate-900 border border-amber-400/45 text-xs font-bold text-white focus:outline-none focus:border-amber-300" />
         </div>
 
@@ -1252,6 +1252,12 @@
             </div>
           </div>
 
+          <div class="rounded-xl bg-slate-950/80 border border-amber-500/35 p-3 flex items-center justify-between gap-2.5">
+            <label class="text-xs font-extrabold text-amber-200 shrink-0">你的联机昵称</label>
+            <input type="text" maxlength="10" placeholder="请输入你的专属昵称（必填）"
+              class="v10-online-name-input flex-1 max-w-[210px] px-3 py-1.5 rounded-lg bg-slate-900 border border-amber-400/50 text-xs font-bold text-white focus:outline-none focus:border-amber-300" />
+          </div>
+
           <button id="btn-v10-tx-create" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg transition active:scale-[0.99]">
             创建房间并进入等候室（可添加人机）
           </button>
@@ -1260,7 +1266,11 @@
         <!-- Join Room Panel (Room Code Only!) -->
         <div id="v10-tx-join-box" class="hidden space-y-4">
           <div class="rounded-xl bg-slate-950/80 border border-sky-500/35 p-4 space-y-3">
-            <div class="text-xs text-slate-300">当前使用主界面昵称：<strong class="v10-mirror-name text-amber-300">玩家</strong></div>
+            <div>
+              <label class="text-xs font-bold text-amber-200 block mb-1.5">你的联机昵称（每人需唯一昵称）</label>
+              <input type="text" maxlength="10" placeholder="请输入你的专属昵称（必填）"
+                class="v10-online-name-input w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-amber-400/50 text-sm font-bold text-white focus:outline-none focus:border-amber-300" />
+            </div>
             <div>
               <label class="text-xs font-bold text-sky-200 block mb-1.5">输入好友分享的房间号</label>
               <input id="v10-tx-room-code" type="text" maxlength="12" placeholder="例如：PKR-8821"
@@ -1297,7 +1307,11 @@
           <div class="rounded-xl bg-slate-950/85 border border-amber-500/40 p-4 flex flex-col justify-between space-y-3">
             <div class="space-y-2.5">
               <div class="text-sm font-black text-amber-300">创建锦标赛房间</div>
-              <div class="text-[11px] text-slate-400">当前房主昵称：<strong class="v10-mirror-name text-amber-200">玩家</strong></div>
+              <div>
+                <label class="text-[11px] text-amber-200 font-bold block mb-1">你的联机昵称（必填）</label>
+                <input type="text" maxlength="10" placeholder="请输入你的专属昵称"
+                  class="v10-online-name-input w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-400/50 text-xs font-bold text-white focus:outline-none focus:border-amber-300" />
+              </div>
               <div>
                 <label class="text-[11px] text-slate-300 block mb-1">荷官形象</label>
                 <select id="v10-trn-dealer" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-100 font-bold">
@@ -1319,7 +1333,11 @@
           <div class="rounded-xl bg-slate-950/85 border border-sky-500/35 p-4 flex flex-col justify-between space-y-3">
             <div class="space-y-2.5">
               <div class="text-sm font-black text-sky-300">加入锦标赛房间</div>
-              <div class="text-[11px] text-slate-400">仅需输入房主分享的房间号即可入座。</div>
+              <div>
+                <label class="text-[11px] text-amber-200 font-bold block mb-1">你的联机昵称（必填）</label>
+                <input type="text" maxlength="10" placeholder="请输入你的专属昵称"
+                  class="v10-online-name-input w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-400/50 text-xs font-bold text-white focus:outline-none focus:border-amber-300" />
+              </div>
               <div>
                 <label class="text-[11px] text-slate-300 block mb-1">房间号</label>
                 <input id="v10-trn-room-code" type="text" maxlength="12" placeholder="输入房间号，如 PKR-1234"
@@ -1623,6 +1641,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition">复制房间号</button>
+              <button id="btn-wait-rename" type="button" class="px-3 py-1.5 rounded-lg bg-sky-900/80 hover:bg-sky-800 border border-sky-500/50 text-sky-100 text-xs font-bold transition">✏️ 改昵称</button>
               <button id="btn-copy-link" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">复制邀请链接</button>
               <button id="btn-leave-room" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-700/50 text-rose-200 text-xs font-semibold transition">离开房间</button>
             </div>
@@ -2092,6 +2111,28 @@
           <button id="btn-allin" class="py-2.5 rounded-xl bg-gradient-to-b from-red-700 to-red-900 hover:from-red-600 hover:to-red-800 border border-rose-400/50 disabled:opacity-35 disabled:cursor-not-allowed text-white font-extrabold text-sm transition shadow">
             全下 ALL-IN
           </button>
+        </div>
+      </div>
+
+      <!-- V24.0 HP Superpower 3-Button Action Bar -->
+      <div id="hp-action-bar" class="hidden space-y-2">
+        <div id="hp-skill-banner" class="hidden px-3 py-1.5 rounded-xl bg-purple-950/85 border border-amber-400/60 text-xs font-extrabold text-amber-200 flex items-center justify-between gap-2">
+          <span id="hp-skill-banner-text">⚡ 本回合必须使用技能！</span>
+          <span id="hp-skill-countdown" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-black">15s</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-hp-act" type="button" class="py-3 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 disabled:opacity-35 disabled:cursor-not-allowed border border-emerald-300/60 text-slate-950 font-black text-sm shadow-lg transition">
+            ⚔️ 行动 (-1 HP)
+          </button>
+          <button id="btn-hp-skill" type="button" class="py-3 rounded-xl bg-gradient-to-b from-amber-400 via-purple-500 to-purple-700 hover:from-amber-300 hover:to-purple-600 disabled:opacity-35 disabled:cursor-not-allowed border border-amber-300/80 text-white font-black text-sm shadow-lg transition">
+            ⚡ 使用技能
+          </button>
+          <button id="btn-hp-fold" type="button" class="py-3 rounded-xl bg-stone-800/95 hover:bg-stone-700 disabled:opacity-35 disabled:cursor-not-allowed border border-stone-600/60 text-stone-200 font-bold text-sm shadow transition">
+            🏳️ 弃牌
+          </button>
+        </div>
+        <div class="text-center text-[11px] font-bold text-amber-300/90 tracking-wide">
+          💡 获胜将全额返还本手技能消耗血量 ｜ 背水一战状态可免费使用技能
         </div>
       </div>
     </div>
@@ -3011,18 +3052,18 @@
     const OVO_CARD_IMG = "data:image/webp;base64,UklGRpIHAABXRUJQVlA4IIYHAABwIQCdASpIAFYAPm0wkkYkIyGhKrgNMIANiWwAvkW32j5jZueGd1r4Q47c5faN+66W23A8wH2ze7h+Gfup9AD9letT9BHy3/ZS/cH9r/ahuincQ+n/y/GC6H7eT57zL70Za6ADqptSm6j8nfxF6AH8h/rv66evvny+k/YI/Wfrdej238MBXn9SBHlgBLW7Rn+EmO5AVl5UH3rInuAO3+LoqvYRnRhUaSKCeIgJlkvBIq1XJCDiJNdiXiioKLG+7+kP7ZRHVkRvKWQHABZgnGfVQa1NmdCNrisFybgjp23C11etZYlwra2CnbHdlvEbdrqM/l/j5ldumfjODPytCFEW5cMKEvLhlfZmbdSPqQASJYHnQwAA/v1Rc8jjZZMrj2DXLoW/K03/8c/Zmi7wjvE8fMzj3cbNJluVkZCf21mVdYHfyhfJoqscfSvzWhb387PruSb2/bvqcWV3uu39h/6Hmzze8K/lPJIDSjYOm/F+C3mrUZPYBvxV/Hbtttm0TorLsWxVJjOiESTj8KtReN/PWoUf99t6HyUu0JfaaKaZh5XpaNczHr0ZgY72ZuoU5Be9OWeBKdG42m/gBVUjm5gImCuMGeveP00UD7yRUiNzCd28JhKH7Ccfs9Wu8ATH0+Rah8207zFhlbPrm3+oEFfYiuA0lG5N/wDGtBrNsT/jlq/UYhBpXMOT+WYHfAluddKrG03onzOA2Yrn8V6nFL+UXbrNRKdJw1dCE4rPLZE6FkjIytSDBQDavW+XkYGukTnKZrmP7cuGHXOCgZZ4azlfUo4M6Szl4eyxy2/PzrvahDRhEOFwA93U+X53m7e3KpBjwNgDETkORzqomsz+etBhWIH4n75mzM/N71c6rR21yBEMytmrXl2NfSRYUEnsM31R1eXCv4hnsheOoKq9AAQsHDuujXRlbbgKhrB/zVOk/yNYFDYmfB9O8+u34Lf8ib8VJD6VCvNzqVqOsSz5GDND/oXcWVA7Kxy/VrM+cmdsfb4B7UDTwjRkDS5VIIpRh91dovZIJLhJoJIjrOaWbFo0jhv9WDz0OL4C6PVpoBCK4Nn2SV9PwOjrwka2LJblfrMAri+JRVu+ZZCSJScX/2Hjl9c3iEh40JDw9UuTTLPVjOoY+urbO5gTEbXg2Lu+tBVG5aqME5UHH6eTYv1+CCUeMbOCwII6WgQ18b/ttsD9UgJhmnh+nmwGibLU4UZAJVkDMV0wWxL7bV1pNwi4GnLm35x4nv2Y1SqLKDy/+WAbyCJdWWvNuuvgHpwFW34lJipFS0bMdAUIq8q7Fu7tflskrrXnZAy9ROVAJJCGpeBayJ/8FFytCiIXnFuw6tZtubxwRDYA966EQhSyCIbmeWohndFT6/eGAfo8oE8R0P2Uvq2yixJ/9qI6jNXmoKCYaW1gywJETkf+gqL3fecgfIjLP0tivFc2pbAYtikTbiznEOnXw/J7SRzeNz2meEv9TbzsTXzQsC2M5ixark/FPYSahFZut/PcfpbzSOKqhhhBf1I/waChg/I92TmQXuNTGvuFov9KCjqkgzJK/9xc3gOSX9QyO70u+IT22mGf4xRIDuwi8JzTlzf8UOtB9phBs30dXUOqk2NY3Tfz1abgkUeTdoos0DxDYkQKDPuDug5VukJCD+hwAgxbg3Ak1ofDy4mkGxn62ll8ZjjvC7jZ6L246WNTfMJVVwR1r3mvPv050GxDVDJ+dXowTS/P8XzIujM7mlSBlpNl8nODNOyjMKKNdIbmsjfKbTfaG+OkVEWgFdgpPL5Y72ZZ+bc0OjH7ovYQ6zgDeDYxZymWan4nOBKwGOyMXmctTuTjhRB5akfUt7p+/y8IdCoPOyK/53eR3+YCMA44Hieh4iJWJoD/j0JmsEDMK9DN+3qgvKsNewPH4u5DM5TumhZFHu6eOiDFGCsA8/LaBIqv5eMvKz0EhGzJvLDj3/M5QrLh5Buwpgd2i07OoqeNxcYlL3abELh3Kp21gJieDBG+jt0b9ef+h5cuJgiSchn48RcZ/5xl2DsokA7pY4OkBq2XU82ocIWuRSSEG9oL6J+/IBWa0WEzcD4Jb0TJPbnZwf86SdDhM0Kp5gT5+7LTCPx0GUY4EfbEhTNi9rnkoHC4DJpAbyCHC2BmCcV+5IFF65ZIOfUyYVrEKzBPU429Zg1ZkqcztckDM7e29GvRY50ck0x/9bSpMUsCnXVsmZSRi3RuwRXgpiXWKQmRKYwFXgcswrfnlrdycM/NGo15N0/JM1g2ERDWzOIAf9Wg+BY2VLTf/9uwFq+g9AcHiStXg5tCsxDCfTv2vecltcPM5mnhWXu0dK0qHlE5OdH7H3v5YT1NIf3ZQqu3YX5evg79LsbwkaTfvShFrc1jkYqvqd6uQ3xMZrwT+oprvsy7fm78QMzqGksMyJrWj5KBJwrQNJBrEue/4OYTC1f/cMYrwCuXXpLdDMH8WKEIxnxGkQ2SGX+AwfoQBKYfW/vSb1WFkd+LqelLmgSmWv7x95/qRIUa5tWCKeyJSdEAX89/VjfwNDAUm3w1CM6+xi35KqIWJ/vxzmJIrDJX/tEAFwmAAAA=";
     const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 GTO教科书', bracelet: '🏆 金手链得主' };
     const SUPERPOWER_SKILLS = [
-      { id: 'rub_card', icon: '🃏', name: '赌圣搓牌', short: '搓牌', color: '#f59e0b', desc: '9.2% · 任意阶段均可使用！任选花色+点数，25% 几率搓糊变废牌 2' },
-      { id: 'killing_intent', icon: '👁️', name: '杀意感知', short: '杀意感知', color: '#ef4444', desc: '9.2% · 翻/转/河任意对手加注即感知强弱；转/河任意对手跟注必看穿其较大底牌' },
-      { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', color: '#0ea5e9', desc: '9.2% · 随机看穿 5 张公共牌中的任意 3 张并常驻桌面' },
-      { id: 'steal_swap', icon: '🤏', name: '顺手牵羊', short: '顺手牵羊', color: '#a855f7', desc: '9.2% · 目标有明牌(布鲁诺/亮牌)时可自选偷明牌或暗牌，20%反千惩罚不变' },
-      { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降一半', color: '#10b981', desc: '9.2% · 被动：弃牌退一半并埋牌；若未投降且最终赢/平底池则奖励翻倍！' },
-      { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', color: '#d946ef', desc: '3% · 立刻梭哈！输赢算一半，无人跟注发1BB，赢撒花输砸茄子' },
-      { id: 'chocolate_shield', icon: '🍫', name: '巧克力护体', short: '巧克力', color: '#b45309', desc: '9.2% · 秘密获得第 3 张底牌（必与前两张任意一张同花色或点数相邻）' },
-      { id: 'heaven_shift', icon: '🔄', name: '乾坤大挪移', short: '大挪移', color: '#6366f1', desc: '9.2% · 五张公共牌摊牌落败时自动重发五张新公共牌重比' },
-      { id: 'reverse_bomb', icon: '💣', name: '倒转乾坤炸弹', short: '倒转乾坤', color: '#dc2626', desc: '9.2% · 奇偶反转（1/3比小、2/4比大）；通过触发比小获胜后本局收益减半' },
-      { id: 'shared_fate', icon: '🦗', name: '一根绳上的蚂蚱', short: '绑蚂蚱', color: '#84cc16', desc: '9.2% · 绑定1名对手，本手总盈亏五五平分' },
-      { id: 'force_reveal', icon: '🎭', name: '强制亮牌', short: '强制亮牌', color: '#06b6d4', desc: '9.2% · 可用2次（不同人）· 2选1猜对手手牌，猜中复制进手牌并全桌亮牌！' },
-      { id: 'bruno_wild', icon: '🃏', name: '变身布鲁诺', short: '布鲁诺', color: '#eab308', desc: '5% · 融成明牌 ovo 万能牌（平分底池需上交25%收益给其他获胜者）' }
+      { id: 'true_man_1v1', icon: '🥊', name: '真男人1V1', short: '真男人1V1', cost: 0, color: '#ef4444', desc: '免费 · 随机抽1名对手用技能前手牌+3张翻牌模拟单挑：赢+1HP，输直接弃牌' },
+      { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', cost: 0, color: '#0ea5e9', desc: '免费 · 提前看穿最后2张公共牌；可选择弃牌退场（不退回入场1HP）' },
+      { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', cost: 0, color: '#d946ef', desc: '免费 · 抽到即触发血怒双倍：赢牌额外吸每个输家1HP，输牌额外-1HP' },
+      { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降退血', cost: 0, color: '#10b981', desc: '免费 · 看完3张翻牌后使用可立即撤退并退回入场消耗的1HP' },
+      { id: 'bruno_wild', icon: '🎰', name: '变身布鲁诺', short: '布鲁诺转盘', cost: 0, color: '#eab308', desc: '免费 · 4联转盘（花色→点数→花色→点数，3秒自动抽）随机重塑两张手牌' },
+      { id: 'reverse_bomb', icon: '💣', name: '倒转乾坤', short: '倒转乾坤', cost: 1, color: '#dc2626', desc: '1HP · 奇偶反转（1/3比小、2/4比大），获胜全额拿池不减半' },
+      { id: 'shared_fate', icon: '🦗', name: '一根绳蚂蚱', short: '绑蚂蚱', cost: 1, color: '#84cc16', desc: '1HP · 选1人若他获胜你得同等HP；仅剩2人时变「握手言和」全额退血开下局' },
+      { id: 'holmes', icon: '🕵️', name: '福尔摩斯', short: '福尔摩斯', cost: 1, color: '#06b6d4', desc: '1HP · 2次不同对手2选1猜手牌复制并亮牌（仅剩2人时猜同一人的两张牌）' },
+      { id: 'steal_swap', icon: '🤏', name: '顺手牵羊', short: '顺手牵羊', cost: 1, color: '#a855f7', desc: '1HP · 最终优先级结算！可选偷明牌或暗牌，百分百成功（已取消反千）' },
+      { id: 'rub_card', icon: '🃏', name: '赌圣搓牌', short: '搓牌', cost: 1, color: '#f59e0b', desc: '1HP · 任选花色+点数替换手牌，25%几率搓糊变废牌2' },
+      { id: 'chocolate_shield', icon: '🍫', name: '巧克力护体', short: '巧克力', cost: 1, color: '#b45309', desc: '1HP · 秘密获得第3张底牌（必与前两张任意一张同花色或点数相邻）' },
+      { id: 'heaven_shift', icon: '🔄', name: '乾坤大挪移', short: '大挪移', cost: 1, color: '#6366f1', desc: '1HP · 最后5张公共牌比拼落败时自动重发全新5张公共牌重比' }
     ];
     function drawChocolateCard(deck, holeCards) {
       if (!Array.isArray(deck) || deck.length === 0) return null;
@@ -3390,11 +3431,12 @@
         net.lastMsgAt = Date.now();
         net.reconnectAttempts = 0;
         if (net.pingTimer) clearInterval(net.pingTimer);
-        // V20.3: 8s heartbeat + 16s zombie-socket watchdog for mobile LTE/WeChat stability
+        // V23.7: 6s heartbeat + 24s jitter-tolerant watchdog (prevents false disconnect loops on cross-region mobile networks)
         net.pingTimer = setInterval(() => {
           if (net.ws !== ws) { clearInterval(net.pingTimer); return; }
           if (ws.readyState === WebSocket.OPEN) {
-            if (Date.now() - (net.lastMsgAt || 0) > 16000) {
+            const silentMs = Date.now() - (net.lastMsgAt || 0);
+            if (silentMs > 24000) {
               if (!net.manualClose && net.roomCode && state.mode === 'online') {
                 forceReconnectOnline(true);
               }
@@ -3406,7 +3448,7 @@
               forceReconnectOnline(false);
             }
           }
-        }, 8000);
+        }, 6000);
         if (typeof onOpenAction === 'function') onOpenAction();
       };
 
@@ -3467,6 +3509,15 @@
       deck: [],
       community: [],
       community2: [], // Second board when Run It Twice is chosen
+      runItTwiceActive: false,
+      hpPhase: 'idle',
+      hpPot: 0,
+      hpPhaseSecondsLeft: 15,
+      hpResurrectQueue: [],
+      hpResurrectState: {},
+      hpWinTarget: 20,
+      tourneyResurrectQueue: [],
+      tourneyResurrectState: {},
       phase: 'preflop',
       handNumber: 0,
       dealerIdx: -1,
@@ -4078,7 +4129,15 @@
 
     // ===================== HOST-AS-SERVER WSS RELAY LOGIC =====================
     function createHostRoom() {
-      const hostName = el.hostNameInput.value.trim() || '房主';
+      const hostName = el.hostNameInput.value.trim();
+      if (!hostName || /^(玩家\s*\d*|房主)$/.test(hostName)) {
+        if (typeof window.v236PromptOnlineNickname === 'function') {
+          window.v236PromptOnlineNickname({ title: '请先输入你的专属昵称', onConfirm: () => createHostRoom() });
+        } else {
+          setOnlineStatus('请先输入你的专属昵称（不能使用默认「玩家」或「房主」）', 'rose');
+        }
+        return;
+      }
       resetNetwork(false);
       state.mode = 'online';
       net.myName = hostName;
@@ -4102,7 +4161,15 @@
 
     function joinHostRoom(overrideCode = null, overrideName = null) {
       const code = (overrideCode || el.joinRoomInput.value).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      const guestName = (overrideName || el.guestNameInput.value).trim() || `玩家${Math.floor(100 + Math.random() * 899)}`;
+      const guestName = (overrideName || el.guestNameInput.value).trim();
+      if (!guestName || /^(玩家\s*\d*|房主)$/.test(guestName)) {
+        if (typeof window.v236PromptOnlineNickname === 'function') {
+          window.v236PromptOnlineNickname({ title: `请先输入专属昵称再加入 ${code || '房间'}`, onConfirm: (n) => joinHostRoom(code, n) });
+        } else {
+          setOnlineStatus('请先输入你的专属昵称（不能使用默认「玩家」或「房主」）', 'rose');
+        }
+        return;
+      }
       if (!code || code.length < 4) {
         setOnlineStatus('请输入正确的房间号（由房主提供）', 'rose');
         return;
@@ -4168,7 +4235,11 @@
         if (el.waitDiffBadge) {
           el.waitDiffBadge.textContent = `AI: ${AI_DIFF_LABELS[state.aiDifficulty] || '金手链得主'}`;
         }
-        saveSession(net.roomCode, net.myName);
+        if (net._lastSavedRoom !== net.roomCode || net._lastSavedName !== net.myName) {
+          saveSession(net.roomCode, net.myName);
+          net._lastSavedRoom = net.roomCode;
+          net._lastSavedName = net.myName;
+        }
         if (!el.gameView.classList.contains('hidden')) {
           el.gameView.classList.add('hidden');
           el.championModal.classList.add('hidden');
@@ -4219,6 +4290,11 @@
           el.runitTimer.textContent = msg.runItSecondsLeft;
         }
         updateHeaderStats();
+        if (msg.hpPhaseSecondsLeft !== undefined) {
+          state.hpPhaseSecondsLeft = msg.hpPhaseSecondsLeft;
+          const cd = document.getElementById('hp-skill-countdown');
+          if (cd) cd.textContent = msg.hpPhaseSecondsLeft + 's';
+        }
         updateTurnTimerUI();
       } else if (msg.type === 'gameState') {
         if (net._pendingActionTimer) { clearTimeout(net._pendingActionTimer); net._pendingActionTimer = null; }
@@ -4248,6 +4324,15 @@
         state.blindSecondsLeft = msg.blindSecondsLeft;
         state.community = msg.community;
         state.community2 = msg.community2 || [];
+        state.runItTwiceActive = !!msg.runItTwiceActive;
+        state.hpPhase = msg.hpPhase || 'idle';
+        state.hpPot = msg.hpPot || 0;
+        state.hpPhaseSecondsLeft = msg.hpPhaseSecondsLeft || 0;
+        state.hpResurrectQueue = msg.hpResurrectQueue || [];
+        state.hpResurrectState = msg.hpResurrectState || {};
+        state.hpWinTarget = msg.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
+        state.tourneyResurrectQueue = msg.tourneyResurrectQueue || [];
+        state.tourneyResurrectState = msg.tourneyResurrectState || {};
         state.handOver = msg.handOver;
         state.tournamentOver = msg.tournamentOver;
         state.winnerIds = msg.winnerIds;
@@ -4677,7 +4762,7 @@
           _pfrDone: false
         }));
       } else {
-        const isCash = isCashLikeFormat();
+        const isCash = isCashLikeFormat() && state.gameFormat !== 'superpower';
         const preset = CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2'];
         const myGold = getPermanentGold();
         if (isCash && myGold < preset.bb * 10) {
@@ -4711,7 +4796,7 @@
             isAI,
             aiTier: seatTier,
             proProfile: assignedPro,
-            chips: isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS,
+            chips: state.gameFormat === 'superpower' ? 5 : (isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS),
             cards: [],
             bet: 0,
             totalContributed: 0,
@@ -4880,6 +4965,10 @@
     // ===================== HAND ENGINE (HOST / LOCAL) =====================
     function startNewHand() {
       if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
+      if (state.mode !== 'online' && state.gameFormat === 'superpower' && typeof window.startSoloHpHand === 'function') {
+        window.startSoloHpHand();
+        return;
+      }
       if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
 
       if (isCashLikeFormat()) {
@@ -4934,6 +5023,7 @@
       state._heavenShiftTriggered = false;
       state.community = [];
       state.community2 = [];
+      state.runItTwiceActive = false;
       state.phase = 'preflop';
       state.currentBet = 0;
       state.minRaise = state.bb;
@@ -5078,6 +5168,12 @@
           forceReconnectOnline(true);
           return;
         }
+        if (net._pendingActionTimer) clearTimeout(net._pendingActionTimer);
+        net._pendingActionTimer = setTimeout(() => {
+          if (state.mode === 'online' && net.ws && net.ws.readyState === WebSocket.OPEN) {
+            wsSend({ type: 'requestResync' });
+          }
+        }, 3200);
         if (net._pendingActionTimer) clearTimeout(net._pendingActionTimer);
         const snapHand = state.handNumber;
         const snapPhase = state.phase;
@@ -5346,10 +5442,40 @@
         }
         const board2 = [...baseBoard];
         for (let i = 0; i < needed; i++) board2.push(popFresh());
-        state.community = board1;
-        state.community2 = board2;
-        hostBroadcastSfx('deal');
-        resolveShowdown(true);
+        state.runItTwiceActive = true;
+        state.turnIdx = -1;
+        state.community = [...baseBoard];
+        state.community2 = [...baseBoard];
+        const steps = [];
+        if (startIdx === 0) steps.push({ board: 1, cards: board1.slice(0, 3), phase: 'flop', msg: '⚡【第 1 次发牌 · 翻牌】发出前 3 张公共牌...', delay: 1250 });
+        if (startIdx <= 3) steps.push({ board: 1, cards: board1.slice(0, 4), phase: 'turn', msg: '⚡【第 1 次发牌 · 转牌】发出第 4 张公共牌...', delay: 1250 });
+        if (startIdx <= 4) steps.push({ board: 1, cards: board1.slice(0, 5), phase: 'river', msg: '⚡【第 1 次发牌 · 河牌】第 1 次公共牌发完！准备发第 2 次...', delay: 1600 });
+        if (startIdx === 0) steps.push({ board: 2, cards: board2.slice(0, 3), phase: 'flop', msg: '⚡【第 2 次发牌 · 翻牌】发出前 3 张公共牌...', delay: 1250 });
+        if (startIdx <= 3) steps.push({ board: 2, cards: board2.slice(0, 4), phase: 'turn', msg: '⚡【第 2 次发牌 · 转牌】发出第 4 张公共牌...', delay: 1250 });
+        if (startIdx <= 4) steps.push({ board: 2, cards: board2.slice(0, 5), phase: 'river', msg: '⚡【第 2 次发牌 · 河牌】两次发牌全部发完，正在结算...', delay: 1350 });
+
+        state.tableMessage = '⚡ 双方达成协议：发两次牌（Run It Twice）！正在逐张发出第 1 次与第 2 次公共牌...';
+        renderAll();
+
+        let stepIdx = 0;
+        const runNextLocalStep = () => {
+          if (state.handOver || state.tournamentOver) return;
+          if (stepIdx >= steps.length) {
+            state.community = board1;
+            state.community2 = board2;
+            resolveShowdown(true);
+            return;
+          }
+          const st = steps[stepIdx++];
+          if (st.board === 1) state.community = st.cards;
+          else state.community2 = st.cards;
+          state.phase = st.phase;
+          state.tableMessage = st.msg;
+          hostBroadcastSfx('deal');
+          renderAll();
+          state.aiTimerId = setTimeout(runNextLocalStep, st.delay);
+        };
+        state.aiTimerId = setTimeout(runNextLocalStep, 850);
       } else {
         hostBroadcastToast('发一次牌（Run It Once），一锤定音！', 'sky');
         dealNextStreetOnce();
@@ -5493,6 +5619,7 @@
       }
 
       const winnersSet = new Set();
+      const trueSplitCoWinners = new Map();
       state.winningCardIds = new Set();
 
       function settleBoard(board, potList, labelPrefix = '') {
@@ -5516,6 +5643,12 @@
             return da - db;
           });
 
+          if (orderedWinners.length > 1) {
+            for (const wid of orderedWinners) {
+              if (!trueSplitCoWinners.has(wid)) trueSplitCoWinners.set(wid, new Set());
+              for (const ow of orderedWinners) if (ow !== wid) trueSplitCoWinners.get(wid).add(ow);
+            }
+          }
           for (const wid of orderedWinners) {
             const extra = remainder > 0 ? 1 : 0;
             if (remainder > 0) remainder--;
@@ -5587,12 +5720,12 @@
         }
       }
 
-      // 🃏 变身布鲁诺（V23.2）：平分底池时，布鲁诺持有者上交 25% 收益所得给其他获胜者
-      if (state.gameFormat === 'superpower' && winnersSet.size > 1) {
-        for (const wpId of winnersSet) {
+      // 🃏 变身布鲁诺（V23.7）：仅在同一副牌面真正平分底池时，布鲁诺持有者上交 25% 收益所得给同池平分获胜者
+      if (state.gameFormat === 'superpower' && trueSplitCoWinners.size > 0) {
+        for (const [wpId, coSet] of trueSplitCoWinners.entries()) {
           const bp = state.players[wpId];
           if (!bp || !bp.cards || !bp.cards.some(c => c && c.isBrunoWild)) continue;
-          const otherWinners = [...winnersSet].filter(id => id !== bp.id).map(id => state.players[id]).filter(Boolean);
+          const otherWinners = [...coSet].map(id => state.players[id]).filter(Boolean);
           if (otherWinners.length === 0) continue;
           const startC = typeof bp._handStartChips === 'number' ? bp._handStartChips : bp.chips;
           const wonShare = Math.max(0, (bp.chips - startC) + (bp.totalContributed || 0));
@@ -9061,7 +9194,7 @@
 
       el.phaseBadge.textContent = PHASE_NAMES[state.phase] || '';
       el.handNumBadge.textContent = `第 ${state.handNumber} 手`;
-      el.potAmount.textContent = fmtAmount(totalPot());
+      el.potAmount.textContent = state.gameFormat === 'superpower' ? `❤️ ${state.hpPot || 0} HP` : fmtAmount(totalPot());
       el.tableMessage.textContent = state.tableMessage;
 
       const pots = computeSidePots();
@@ -9072,8 +9205,8 @@
         el.sidePotsDisplay.classList.add('hidden');
       }
 
-      // Community cards (Board 1 + optional Board 2)
-      const isTwice = state.community2 && state.community2.length > 0;
+      // Community cards (Board 1 + optional Board 2, supporting step-by-step Run It Twice reveal)
+      const isTwice = !!state.runItTwiceActive || (state.community2 && state.community2.length > 0);
       const cSize = isTwice ? 'community-sm' : 'community';
       el.board1Label.classList.toggle('hidden', !isTwice);
       el.board2Row.classList.toggle('hidden', !isTwice);
@@ -9091,7 +9224,16 @@
       el.communityCards.innerHTML = commHtml;
 
       if (isTwice) {
-        el.communityCards2.innerHTML = state.community2.map(c => cardHTML(c, true, 'community-sm', state.winningCardIds.has(c.id))).join('');
+        let comm2Html = '';
+        for (let i = 0; i < 5; i++) {
+          if (state.community2 && state.community2[i]) {
+            const c = state.community2[i];
+            comm2Html += cardHTML(c, true, 'community-sm', state.winningCardIds.has(c.id));
+          } else {
+            comm2Html += `<div class="w-[34px] h-[48px] sm:w-[44px] sm:h-[62px] rounded-lg border border-dashed border-sky-300/25 bg-black/20"></div>`;
+          }
+        }
+        el.communityCards2.innerHTML = comm2Html;
       }
 
       // Show/Muck Offer Bar (Feature 6)
@@ -9109,7 +9251,7 @@
       const n = state.players.length;
       const seatMap = getSeatMapping(n);
       const anchorIdx = state.mode === 'online' ? Math.max(0, net.myPlayerIdx) : 0;
-      const runoutReveal = state.runItPrompt.active || isTwice;
+      const runoutReveal = state.runItPrompt.active || !!state.runItTwiceActive || isTwice;
 
       el.seatsLayer.innerHTML = '';
       for (let i = 0; i < n; i++) {
@@ -9188,7 +9330,7 @@
               ${walletHint}
               ${badges.join('')}
             </div>
-            <div class="text-[11px] sm:text-xs font-mono font-bold text-amber-400">${fmtAmount(p.chips)}</div>
+            <div class="text-[11px] sm:text-xs font-mono font-bold ${state.gameFormat === 'superpower' ? (p.chips <= 1 ? 'text-rose-400' : 'text-rose-300') : 'text-amber-400'}">${state.gameFormat === 'superpower' ? `❤️ ${p.chips} HP` : fmtAmount(p.chips)}</div>
             ${p.lastAction
               ? `<div class="text-[10px] font-semibold ${p.disconnected ? 'text-amber-300' : p.allIn ? 'text-purple-300' : p.folded ? 'text-rose-400' : 'text-emerald-300'} truncate">${escapeHtml(p.lastAction)}</div>`
               : (vpipStr ? `<div class="text-[9px] text-slate-500 font-mono">${vpipStr}</div>` : '')}
@@ -10175,6 +10317,14 @@
         if (capEl) capEl.textContent = `当前盲注桌上带入上限：${fmtNum(getCashMaxBuyIn())} 🪙积分`;
       }
       window.openWalletModal = function() {
+        if (state.gameFormat === 'tournament') {
+          showToast('锦标赛模式不可从钱包带入！归零后可通过单骰子猜大小复活', 'rose');
+          return;
+        }
+        if (state.gameFormat === 'superpower') {
+          showToast('血战超能力模式采用生命值制，不可从钱包带入！', 'amber');
+          return;
+        }
         refreshWalletModalNumbers();
         document.getElementById('wallet-modal').classList.remove('hidden');
       };
@@ -12241,27 +12391,67 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
-      // 1. Global Nickname Sync (stored in localStorage, mirrored everywhere)
-      function getGlobalName() {
-        return (globalNameInput && globalNameInput.value.trim()) || '玩家';
+      // 1. Global Nickname Sync (stored in localStorage, mirrored everywhere; online requires custom unique name)
+      function isGenericOnlineName(n) {
+        const t = String(n || '').trim();
+        return !t || /^(玩家\s*\d*|房主)$/.test(t);
       }
-      function syncGlobalNameEverywhere() {
-        const name = getGlobalName();
-        try { localStorage.setItem('poker_v10_nickname', name); } catch (_) {}
-        ['host-name-input', 'guest-name-input', 'triton-name-input'].forEach(id => {
-          const inp = document.getElementById(id);
-          if (inp) inp.value = name;
+      function getRawGlobalName() {
+        return (globalNameInput && globalNameInput.value.trim()) || '';
+      }
+      function getGlobalName() {
+        return getRawGlobalName() || '玩家';
+      }
+      function getValidOnlineName() {
+        const raw = getRawGlobalName();
+        return isGenericOnlineName(raw) ? '' : raw;
+      }
+      function syncGlobalNameEverywhere(sourceEl) {
+        const raw = sourceEl ? String(sourceEl.value || '').trim() : getRawGlobalName();
+        if (globalNameInput && sourceEl && sourceEl !== globalNameInput) {
+          globalNameInput.value = raw;
+        }
+        document.querySelectorAll('.v10-online-name-input').forEach(inp => {
+          if (inp !== sourceEl) inp.value = raw;
         });
-        document.querySelectorAll('.v10-mirror-name').forEach(el => { el.textContent = name; });
+        if (!isGenericOnlineName(raw)) {
+          try { localStorage.setItem('poker_v10_nickname', raw); } catch (_) {}
+        } else if (raw === '') {
+          try { localStorage.removeItem('poker_v10_nickname'); } catch (_) {}
+        }
+        const effective = raw || '玩家';
+        ['host-name-input', 'guest-name-input'].forEach(id => {
+          const inp = document.getElementById(id);
+          if (inp) inp.value = raw;
+        });
+        const tInp = document.getElementById('triton-name-input');
+        if (tInp) tInp.value = effective;
+        document.querySelectorAll('.v10-mirror-name').forEach(el => { el.textContent = raw || '未设置'; });
         renderSoloSeats();
       }
+      window.v236SetGlobalNickname = function (newName) {
+        const cleaned = String(newName || '').trim().slice(0, 10);
+        if (globalNameInput) globalNameInput.value = cleaned;
+        syncGlobalNameEverywhere(globalNameInput);
+      };
+      window.v236GetValidOnlineName = getValidOnlineName;
+      window.v236IsGenericOnlineName = isGenericOnlineName;
+
       if (globalNameInput) {
         try {
-          const saved = localStorage.getItem('poker_v10_nickname');
-          if (saved) globalNameInput.value = saved;
+          const saved = (localStorage.getItem('poker_v10_nickname') || '').trim();
+          if (saved && !isGenericOnlineName(saved)) {
+            globalNameInput.value = saved;
+          } else {
+            globalNameInput.value = '';
+            localStorage.removeItem('poker_v10_nickname');
+          }
         } catch (_) {}
-        globalNameInput.addEventListener('input', syncGlobalNameEverywhere);
+        globalNameInput.addEventListener('input', () => syncGlobalNameEverywhere(globalNameInput));
       }
+      document.querySelectorAll('.v10-online-name-input').forEach(inp => {
+        inp.addEventListener('input', () => syncGlobalNameEverywhere(inp));
+      });
 
       // Back to Home buttons
       document.querySelectorAll('.v10-back-home').forEach(btn => {
@@ -12388,6 +12578,17 @@
 
       function triggerOnlineCreate(fmt, blinds, dealer, allowAi) {
         syncGlobalNameEverywhere();
+        if (!getValidOnlineName()) {
+          if (typeof window.v236PromptOnlineNickname === 'function') {
+            window.v236PromptOnlineNickname({
+              title: '先起个联机昵称再创建房间',
+              onConfirm: () => triggerOnlineCreate(fmt, blinds, dealer, allowAi)
+            });
+          } else if (typeof showToast === 'function') {
+            showToast('请先输入你的专属昵称（不能使用默认「玩家」）！', 'amber');
+          }
+          return;
+        }
         const mOnline = document.getElementById('mode-online');
         if (mOnline) mOnline.click();
         const fmtSel = document.getElementById('online-format-select');
@@ -12408,6 +12609,17 @@
         const code = (codeVal || '').trim().toUpperCase();
         if (!code) {
           if (typeof showToast === 'function') showToast('请先输入房间号！', 'amber');
+          return;
+        }
+        if (!getValidOnlineName()) {
+          if (typeof window.v236PromptOnlineNickname === 'function') {
+            window.v236PromptOnlineNickname({
+              title: `先起个专属昵称再加入房间 ${code}`,
+              onConfirm: () => triggerOnlineJoin(code)
+            });
+          } else if (typeof showToast === 'function') {
+            showToast('请先输入你的专属昵称（不能使用默认「玩家」）！', 'amber');
+          }
           return;
         }
         const mOnline = document.getElementById('mode-online');
@@ -14883,6 +15095,1056 @@
 
       // Render saved 20-hand history immediately on load
       renderSicboHistory20();
+    })();
+  </script>
+
+  <!-- V23.6 Mandatory Online Unique Nickname Modal -->
+  <div id="v236-online-name-modal" class="hidden fixed inset-0 z-[98] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-amber-400/60 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="v236-name-modal-title" class="text-base font-black text-amber-200">请输入你的联机专属昵称</h3>
+        <button id="v236-name-modal-cancel" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">取消</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        联机房间内每位玩家需使用<strong class="text-amber-200">自己的专属昵称</strong>，不可使用默认的「玩家 / 玩家1 / 房主」，方便好友互相辨认。
+      </p>
+      <div class="space-y-1.5">
+        <input id="v236-name-modal-input" type="text" maxlength="10" placeholder="例如：Cary、阿明、小王..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border-2 border-amber-400/60 text-sm font-bold text-white focus:outline-none focus:border-amber-300" />
+        <div id="v236-name-modal-err" class="hidden text-[11px] font-bold text-rose-400"></div>
+      </div>
+      <button id="v236-name-modal-ok" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm shadow-lg transition">
+        确认昵称并继续
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function initV236OnlineNicknameFlow() {
+      const modal = document.getElementById('v236-online-name-modal');
+      const titleEl = document.getElementById('v236-name-modal-title');
+      const inputEl = document.getElementById('v236-name-modal-input');
+      const errEl = document.getElementById('v236-name-modal-err');
+      const okBtn = document.getElementById('v236-name-modal-ok');
+      const cancelBtn = document.getElementById('v236-name-modal-cancel');
+      let pendingCallback = null;
+
+      function isInvalidOnlineName(n) {
+        const t = String(n || '').trim();
+        return !t || /^(玩家\s*\d*|房主)$/.test(t);
+      }
+
+      function closeModal() {
+        if (modal) modal.classList.add('hidden');
+        pendingCallback = null;
+      }
+
+      window.v236PromptOnlineNickname = function (opts = {}) {
+        if (!modal || !inputEl) return;
+        pendingCallback = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+        if (titleEl) titleEl.textContent = opts.title || '请输入你的联机专属昵称';
+        if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+        const cur = typeof window.v236GetValidOnlineName === 'function' ? window.v236GetValidOnlineName() : '';
+        inputEl.value = opts.initialValue !== undefined ? opts.initialValue : cur;
+        modal.classList.remove('hidden');
+        setTimeout(() => { inputEl.focus(); inputEl.select(); }, 40);
+      };
+
+      function submitModal() {
+        if (!inputEl) return;
+        const val = inputEl.value.trim().slice(0, 10);
+        if (isInvalidOnlineName(val)) {
+          if (errEl) {
+            errEl.textContent = '请输入 1–10 字的专属昵称，不能使用「玩家」「玩家123」或「房主」';
+            errEl.classList.remove('hidden');
+          }
+          inputEl.focus();
+          return;
+        }
+        if (typeof window.v236SetGlobalNickname === 'function') {
+          window.v236SetGlobalNickname(val);
+        }
+        const cb = pendingCallback;
+        closeModal();
+        if (cb) cb(val);
+      }
+
+      if (okBtn) okBtn.addEventListener('click', submitModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+      if (inputEl) {
+        inputEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitModal(); }
+        });
+      }
+      if (modal) {
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      }
+
+      // Waiting Room "改昵称" button
+      const btnWaitRename = document.getElementById('btn-wait-rename');
+      if (btnWaitRename) {
+        btnWaitRename.addEventListener('click', () => {
+          window.v236PromptOnlineNickname({
+            title: '修改联机昵称',
+            onConfirm: (newName) => {
+              if (typeof net !== 'undefined') net.myName = newName;
+              if (typeof wsSend === 'function') wsSend({ type: 'renamePlayer', name: newName });
+            }
+          });
+        });
+      }
+
+      // If opened via invite link ?room=XXXX, switch straight to Join Room tab & pre-fill code
+      try {
+        const params = new URLSearchParams(location.search);
+        const roomParam = (params.get('room') || '').trim().toUpperCase().slice(0, 12);
+        if (roomParam) {
+          const home = document.getElementById('v9-home-screen');
+          const pageTx = document.getElementById('v10-page-texas');
+          const tabJoin = document.getElementById('v10-tx-tab-join');
+          const codeInp = document.getElementById('v10-tx-room-code');
+          if (home && pageTx) {
+            home.classList.add('hidden');
+            pageTx.classList.remove('hidden');
+          }
+          if (tabJoin) tabJoin.click();
+          if (codeInp) codeInp.value = roomParam;
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- V24.0 BRUNO 4-WHEEL RESHAPE MODAL (花色→点数→花色→点数, 3s Auto-Spin) -->
+  <div id="bruno-wheel-modal" class="hidden fixed inset-0 z-[97] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-amber-400/75 shadow-2xl p-5 text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-black text-amber-300">🎰 变身布鲁诺 · 四联转盘</span>
+        <span id="bruno-wheel-timer" class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-mono text-xs font-black">3s 自动抽</span>
+      </div>
+      <div id="bruno-wheel-step-label" class="text-xs font-bold text-sky-300">第 1 步 / 共 4 步：抽取第 1 张牌的花色</div>
+      <div id="bruno-wheel-display" class="mx-auto w-32 h-32 rounded-full border-4 border-amber-400 bg-gradient-to-br from-slate-900 to-purple-950 flex items-center justify-center text-5xl font-black text-white shadow-inner">
+        ♠
+      </div>
+      <div id="bruno-wheel-cards-preview" class="flex items-center justify-center gap-3 text-sm font-black text-amber-200 min-h-[28px]"></div>
+      <button id="btn-bruno-spin-now" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-sm shadow-lg transition">
+        🎲 点击立即抽取
+      </button>
+    </div>
+  </div>
+
+  <!-- V24.0 HP SKILL INTERACTIVE PICKER MODAL (搓牌 / 顺手牵羊 / 绑蚂蚱 / 福尔摩斯 / 投降输一半) -->
+  <div id="hp-skill-picker-modal" class="hidden fixed inset-0 z-[96] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-purple-400/70 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="hp-picker-title" class="text-base font-black text-amber-300">⚡ 选择技能目标</h3>
+        <button id="btn-hp-picker-close" type="button" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-0.5">✕</button>
+      </div>
+      <div id="hp-picker-body" class="space-y-3 text-xs text-slate-200"></div>
+    </div>
+  </div>
+
+  <!-- V24.0 DICE RESURRECTION MODAL (0 HP -> 2 Consecutive Big/Small Guesses -> 5 HP Revive!) -->
+  <div id="hp-resurrect-modal" class="hidden fixed inset-0 z-[98] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-rose-500/80 shadow-2xl p-5 text-center space-y-4">
+      <div class="text-lg font-black text-rose-300">💀 生命值归零 · 命运骰子复活</div>
+      <p class="text-xs text-slate-300 leading-relaxed">连续猜中 <strong class="text-amber-300">2 次大小</strong> 即可 <strong class="text-emerald-300">5 HP 满血复活</strong>！（围骰算猜错淘汰）</p>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-amber-400/40 text-xs font-black text-amber-300">
+        当前连胜进度：<span id="hp-resurrect-streak">0 / 2</span>
+      </div>
+      <div id="hp-resurrect-dice" class="flex items-center justify-center gap-3 text-3xl py-2">🎲 🎲 🎲</div>
+      <div id="hp-resurrect-msg" class="text-xs font-bold text-amber-200 min-h-[18px]">请选择猜大或猜小</div>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-hp-res-big" type="button" class="py-3 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 text-white font-black text-sm shadow-lg">
+          🔴 猜大 (11–18)
+        </button>
+        <button id="btn-hp-res-small" type="button" class="py-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 text-white font-black text-sm shadow-lg">
+          🔵 猜小 (3–10)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initV240HpSuperpowerUI() {
+      const actionBar = document.getElementById('action-bar');
+      const hpBar = document.getElementById('hp-action-bar');
+      const btnAct = document.getElementById('btn-hp-act');
+      const btnSkill = document.getElementById('btn-hp-skill');
+      const btnFold = document.getElementById('btn-hp-fold');
+      const banner = document.getElementById('hp-skill-banner');
+      const bannerTxt = document.getElementById('hp-skill-banner-text');
+      const bannerCd = document.getElementById('hp-skill-countdown');
+      const pickerModal = document.getElementById('hp-skill-picker-modal');
+      const pickerTitle = document.getElementById('hp-picker-title');
+      const pickerBody = document.getElementById('hp-picker-body');
+      const pickerClose = document.getElementById('btn-hp-picker-close');
+      if (pickerClose) pickerClose.onclick = () => pickerModal && pickerModal.classList.add('hidden');
+
+      const SUITS_WHEEL = ['♠', '♥', '♦', '♣'];
+      const RANKS_WHEEL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+      const RANK_LBL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+      const fmtRank = r => RANK_LBL[r] || String(r);
+      const FREE_HP_SKILLS = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
+      const HP_SKILL_POOL = [
+        'true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half',
+        'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
+        'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift'
+      ];
+      const getHpCost = id => FREE_HP_SKILLS.has(id) ? 0 : 1;
+
+      // ===== 4-Wheel Bruno Modal (Suit -> Rank -> Suit -> Rank, 3s auto-spin) =====
+      function openBruno4WheelModal(onDone) {
+        const modal = document.getElementById('bruno-wheel-modal');
+        const stepLbl = document.getElementById('bruno-wheel-step-label');
+        const disp = document.getElementById('bruno-wheel-display');
+        const preview = document.getElementById('bruno-wheel-cards-preview');
+        const timerEl = document.getElementById('bruno-wheel-timer');
+        const spinBtn = document.getElementById('btn-bruno-spin-now');
+        if (!modal || !spinBtn) {
+          onDone([
+            { suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], rank: RANKS_WHEEL[Math.floor(Math.random() * 13)] },
+            { suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], rank: RANKS_WHEEL[Math.floor(Math.random() * 13)] }
+          ]);
+          return;
+        }
+        const results = [];
+        let step = 0;
+        let sec = 3;
+        let spinAnim = null;
+        let autoTimer = null;
+        const STEP_TITLES = [
+          '第 1 步 / 4：抽取第 1 张牌的【花色】',
+          '第 2 步 / 4：抽取第 1 张牌的【点数】',
+          '第 3 步 / 4：抽取第 2 张牌的【花色】',
+          '第 4 步 / 4：抽取第 2 张牌的【点数】'
+        ];
+
+        function clearTimers() {
+          if (spinAnim) { clearInterval(spinAnim); spinAnim = null; }
+          if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+        }
+
+        function updatePreview() {
+          const c1 = results.length >= 2 ? `第1张: ${fmtRank(results[1])}${results[0]}` : (results.length === 1 ? `第1张花色: ${results[0]}` : '');
+          const c2 = results.length >= 4 ? `第2张: ${fmtRank(results[3])}${results[2]}` : (results.length === 3 ? `第2张花色: ${results[2]}` : '');
+          preview.textContent = [c1, c2].filter(Boolean).join('   |   ');
+        }
+
+        function startStep() {
+          clearTimers();
+          if (step >= 4) {
+            modal.classList.add('hidden');
+            onDone([
+              { suit: results[0], rank: results[1] },
+              { suit: results[2], rank: results[3] }
+            ]);
+            return;
+          }
+          const isSuit = (step % 2 === 0);
+          stepLbl.textContent = STEP_TITLES[step];
+          sec = 3;
+          timerEl.textContent = sec + 's 自动抽';
+          updatePreview();
+          spinAnim = setInterval(() => {
+            if (isSuit) disp.textContent = SUITS_WHEEL[Math.floor(Math.random() * 4)];
+            else disp.textContent = fmtRank(RANKS_WHEEL[Math.floor(Math.random() * 13)]);
+          }, 70);
+          autoTimer = setInterval(() => {
+            sec--;
+            timerEl.textContent = Math.max(0, sec) + 's 自动抽';
+            if (sec <= 0) pickCurrent();
+          }, 1000);
+        }
+
+        function pickCurrent() {
+          clearTimers();
+          const isSuit = (step % 2 === 0);
+          const val = isSuit ? SUITS_WHEEL[Math.floor(Math.random() * 4)] : RANKS_WHEEL[Math.floor(Math.random() * 13)];
+          results.push(val);
+          disp.textContent = isSuit ? val : fmtRank(val);
+          updatePreview();
+          step++;
+          setTimeout(startStep, 450);
+        }
+
+        spinBtn.onclick = pickCurrent;
+        modal.classList.remove('hidden');
+        startStep();
+      }
+
+      // ===== Interactive Skill Picker Modal for rub_card / steal_swap / shared_fate / holmes / surrender_half =====
+      function openHpSkillPicker(sk, me, onSubmit) {
+        if (!pickerModal || !pickerTitle || !pickerBody) { onSubmit({}); return; }
+        const opps = (state.players || []).filter(p => !p.eliminated && !p.folded && p.id !== me.id);
+        pickerBody.innerHTML = '';
+
+        if (sk === 'surrender_half') {
+          pickerTitle.textContent = '🏳️ 投降输一半 · 翻牌决策';
+          pickerBody.innerHTML = `
+            <p class="text-slate-300 leading-relaxed">看完 3 张翻牌后，您可以选择立即撤退并<strong class="text-emerald-300">全额退回入场消耗的 1 HP</strong>，或选择继续硬刚到底。</p>
+            <div class="grid grid-cols-2 gap-2 pt-2">
+              <button id="hp-pk-retreat" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black">🏳️ 撤退(+1HP退还)</button>
+              <button id="hp-pk-stay" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black">⚔️ 继续硬刚</button>
+            </div>`;
+          pickerModal.classList.remove('hidden');
+          document.getElementById('hp-pk-retreat').onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ retreat: true }); };
+          document.getElementById('hp-pk-stay').onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ retreat: false }); };
+          return;
+        }
+
+        if (sk === 'shared_fate') {
+          if (opps.length <= 1) {
+            pickerTitle.textContent = '🤝 一根绳蚂蚱 · 握手言和';
+            pickerBody.innerHTML = `
+              <p class="text-amber-200 leading-relaxed">当前场上仅剩 2 人，发动【一根绳蚂蚱】将直接触发<strong>「握手言和」</strong>：退回双方本手消耗血量并开启下一局！</p>
+              <button id="hp-pk-peace" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">🤝 确认握手言和</button>`;
+            pickerModal.classList.remove('hidden');
+            document.getElementById('hp-pk-peace').onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ targetId: opps[0] ? opps[0].id : -1 }); };
+            return;
+          }
+          pickerTitle.textContent = '🦗 一根绳上的蚂蚱 (-1 HP)';
+          pickerBody.innerHTML = `<p class="text-slate-300">选择 1 名对手绑定命运，若他最终获胜，你将获得与他同等数量的 HP：</p>
+            <div class="grid grid-cols-2 gap-2 pt-1" id="hp-pk-opps"></div>`;
+          const box = pickerBody.querySelector('#hp-pk-opps');
+          opps.forEach(op => {
+            const b = document.createElement('button');
+            b.className = 'py-2 px-3 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-emerald-400/40 font-bold text-white';
+            b.textContent = `${op.name} (❤️${op.chips})`;
+            b.onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ targetId: op.id }); };
+            box.appendChild(b);
+          });
+          pickerModal.classList.remove('hidden');
+          return;
+        }
+
+        if (sk === 'steal_swap') {
+          pickerTitle.textContent = '🤏 顺手牵羊 (-1 HP · 最终结算)';
+          let faceUp = false;
+          pickerBody.innerHTML = `
+            <p class="text-slate-300">顺手牵羊在所有其他技能之后结算（百分百成功，已取消反千）。选择换牌方式与目标：</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="hp-st-down" class="py-2 rounded-lg bg-purple-600 text-white font-bold border border-purple-300">🃏 偷暗牌</button>
+              <button id="hp-st-up" class="py-2 rounded-lg bg-slate-800 text-slate-300 font-bold border border-slate-600">👁 优先偷明牌</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1" id="hp-pk-opps"></div>`;
+          const bDown = pickerBody.querySelector('#hp-st-down');
+          const bUp = pickerBody.querySelector('#hp-st-up');
+          bDown.onclick = () => { faceUp = false; bDown.className = 'py-2 rounded-lg bg-purple-600 text-white font-bold border border-purple-300'; bUp.className = 'py-2 rounded-lg bg-slate-800 text-slate-300 font-bold border border-slate-600'; };
+          bUp.onclick = () => { faceUp = true; bUp.className = 'py-2 rounded-lg bg-purple-600 text-white font-bold border border-purple-300'; bDown.className = 'py-2 rounded-lg bg-slate-800 text-slate-300 font-bold border border-slate-600'; };
+          const box = pickerBody.querySelector('#hp-pk-opps');
+          opps.forEach(op => {
+            const b = document.createElement('button');
+            b.className = 'py-2 px-3 rounded-xl bg-slate-800 hover:bg-purple-700 border border-purple-400/40 font-bold text-white';
+            b.textContent = `${op.name} (❤️${op.chips})`;
+            b.onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ targetId: op.id, stealFaceUp: faceUp }); };
+            box.appendChild(b);
+          });
+          pickerModal.classList.remove('hidden');
+          return;
+        }
+
+        if (sk === 'rub_card') {
+          pickerTitle.textContent = '🃏 赌圣搓牌 (-1 HP · 25%搓糊变2)';
+          let repIdx = 0, selSuit = '♠', selRank = 14;
+          const c0 = me.cards && me.cards[0] ? `${fmtRank(me.cards[0].rank)}${me.cards[0].suit}` : '第1张';
+          const c1 = me.cards && me.cards[1] ? `${fmtRank(me.cards[1].rank)}${me.cards[1].suit}` : '第2张';
+          pickerBody.innerHTML = `
+            <div>替换哪张手牌：</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="rub-c0" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black">第1张 (${c0})</button>
+              <button id="rub-c1" class="py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold">第2张 (${c1})</button>
+            </div>
+            <div>目标花色：</div>
+            <div class="grid grid-cols-4 gap-1.5" id="rub-suits"></div>
+            <div>目标点数：</div>
+            <div class="grid grid-cols-7 gap-1" id="rub-ranks"></div>
+            <button id="rub-confirm" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black mt-2">🃏 确认搓牌 (-1 HP)</button>`;
+          const rc0 = pickerBody.querySelector('#rub-c0'), rc1 = pickerBody.querySelector('#rub-c1');
+          rc0.onclick = () => { repIdx = 0; rc0.className = 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black'; rc1.className = 'py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold'; };
+          rc1.onclick = () => { repIdx = 1; rc1.className = 'py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black'; rc0.className = 'py-1.5 rounded-lg bg-slate-800 text-slate-200 font-bold'; };
+          const sBox = pickerBody.querySelector('#rub-suits');
+          SUITS_WHEEL.forEach(s => {
+            const b = document.createElement('button');
+            b.textContent = s;
+            b.className = s === selSuit ? 'py-1.5 rounded-lg bg-amber-400 text-slate-950 font-black text-base' : 'py-1.5 rounded-lg bg-slate-800 text-white font-bold text-base';
+            b.onclick = () => {
+              selSuit = s;
+              Array.from(sBox.children).forEach(ch => ch.className = ch.textContent === s ? 'py-1.5 rounded-lg bg-amber-400 text-slate-950 font-black text-base' : 'py-1.5 rounded-lg bg-slate-800 text-white font-bold text-base');
+            };
+            sBox.appendChild(b);
+          });
+          const rBox = pickerBody.querySelector('#rub-ranks');
+          RANKS_WHEEL.slice().reverse().forEach(r => {
+            const b = document.createElement('button');
+            b.textContent = fmtRank(r);
+            b.className = r === selRank ? 'py-1 rounded bg-amber-400 text-slate-950 font-black' : 'py-1 rounded bg-slate-800 text-slate-200 font-bold';
+            b.onclick = () => {
+              selRank = r;
+              Array.from(rBox.children).forEach(ch => ch.className = ch.textContent === fmtRank(r) ? 'py-1 rounded bg-amber-400 text-slate-950 font-black' : 'py-1 rounded bg-slate-800 text-slate-200 font-bold');
+            };
+            rBox.appendChild(b);
+          });
+          pickerBody.querySelector('#rub-confirm').onclick = () => {
+            pickerModal.classList.add('hidden');
+            onSubmit({ replaceIdx: repIdx, targetSuit: selSuit, targetRank: selRank });
+          };
+          pickerModal.classList.remove('hidden');
+          return;
+        }
+
+        if (sk === 'holmes') {
+          const is2P = opps.length <= 1;
+          pickerTitle.textContent = is2P ? '🕵️ 福尔摩斯 · 猜同一对手两张牌' : '🕵️ 福尔摩斯 · 2次不同对手2选1';
+          const choices = [];
+          const renderStep = (idx) => {
+            const targetName = is2P ? (opps[0] ? opps[0].name : '对手') : (opps[idx] ? opps[idx].name : '对手');
+            const cardLabel = is2P ? `第 ${idx + 1} 张手牌` : '随机手牌';
+            pickerBody.innerHTML = `
+              <p class="text-sky-200 font-bold">第 ${idx + 1} / 2 次推理：猜测【${targetName}】的${cardLabel}（2选1，猜中即复制并亮牌）</p>
+              <div class="grid grid-cols-2 gap-3 pt-2">
+                <button id="hm-a" class="py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black">🔍 线索 A</button>
+                <button id="hm-b" class="py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black">🔍 线索 B</button>
+              </div>`;
+            const pick = () => {
+              choices.push(Math.random() < 0.5);
+              if (choices.length >= 2) {
+                pickerModal.classList.add('hidden');
+                onSubmit({ holmesChoices: choices });
+              } else {
+                renderStep(1);
+              }
+            };
+            pickerBody.querySelector('#hm-a').onclick = pick;
+            pickerBody.querySelector('#hm-b').onclick = pick;
+          };
+          pickerModal.classList.remove('hidden');
+          renderStep(0);
+          return;
+        }
+
+        onSubmit({});
+      }
+
+      // ===== SOLO MODE HP SUPERPOWER ENGINE (100% parity with server.js!) =====
+      let soloHpTimer = null;
+      let soloPending = {};
+      function clearSoloHpTimer() {
+        if (soloHpTimer) { clearInterval(soloHpTimer); soloHpTimer = null; }
+      }
+
+      window.startSoloHpHand = function () {
+        clearSoloHpTimer();
+        if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
+        if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
+
+        const alive = state.players.filter(p => !p.eliminated && p.chips > 0);
+        const winTarget = state.players.length <= 5 ? 15 : 20;
+        state.hpWinTarget = winTarget;
+        const v20 = alive.find(p => p.chips >= winTarget);
+        if (v20 || alive.length <= 1) {
+          const champ = v20 || alive[0] || state.players[0];
+          state.tournamentOver = true;
+          state.handOver = true;
+          state.tableMessage = v20 ? `🏆 ${v20.name} 生命值达到 ${v20.chips} HP，强制获胜！` : `🏆 ${champ.name} 存活到最后，赢得血战超能力冠军！`;
+          const standings = [...state.players].sort((a, b) => (b.chips || 0) - (a.chips || 0));
+          renderAll();
+          if (typeof showChampionModal === 'function') showChampionModal(champ, standings, state.handNumber, 1, 1);
+          return;
+        }
+
+        state.handNumber++;
+        state.handOver = false;
+        state.hpPhase = 'entry';
+        state.hpPot = 0;
+        state.hpPhaseSecondsLeft = 15;
+        state.hpResurrectQueue = [];
+        state.hpResurrectState = {};
+        soloPending = {};
+        state.winnerIds = [];
+        state.winningCardIds = new Set();
+        state.deck = createDeck();
+        state.plannedBoard = [state.deck.pop(), state.deck.pop(), state.deck.pop(), state.deck.pop(), state.deck.pop()];
+        state.community = [];
+        state.community2 = [];
+        state.runItTwiceActive = false;
+        state.phase = 'preflop';
+        state.turnIdx = -1;
+
+        for (const p of state.players) {
+          p.cards = [];
+          p.preSkillCards = [];
+          p.bet = 0;
+          p.totalContributed = 0;
+          p.folded = p.eliminated || p.chips <= 0;
+          p.lastAction = p.eliminated ? '已淘汰' : '';
+          p.revealedCardIndices = [];
+          p.assignedSkillId = null;
+          p.skillUsedThisHand = false;
+          p.hpEntryDone = p.folded;
+          p.hpSkillDone = false;
+          p.hpLastStand = false;
+          p.hpSpentEntry = 0;
+          p.hpSpentSkill = 0;
+          p.eggplantHalfStake = false;
+          p.reverseBombActive = false;
+          p.heavenShiftArmed = false;
+          p.sharedFateTargetId = null;
+          p.clairvoyanceCards = null;
+          if (!p.folded) {
+            p.cards = [state.deck.pop(), state.deck.pop()];
+            p.preSkillCards = [...p.cards];
+          }
+        }
+        state.tableMessage = `❤️ 第 ${state.handNumber} 手 · 起手入局：点【行动 (-1 HP)】入局或【弃牌】`;
+        renderAll();
+
+        soloHpTimer = setInterval(() => {
+          if (state.handOver) { clearSoloHpTimer(); return; }
+          state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
+          const cd = document.getElementById('hp-skill-countdown');
+          if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
+          if (state.hpPhaseSecondsLeft <= 0) {
+            clearSoloHpTimer();
+            if (state.hpPhase === 'entry') {
+              for (const p of state.players) if (!p.eliminated && !p.hpEntryDone) window.soloHpEntry(p.id, 'fold', true);
+              checkSoloHpEntryComplete();
+            } else if (state.hpPhase === 'skill') {
+              for (const p of state.players) if (!p.eliminated && !p.folded && !p.hpSkillDone) autoSoloSkill(p);
+              checkSoloHpSkillComplete();
+            }
+          }
+        }, 1000);
+
+        state.aiTimerId = setTimeout(() => {
+          if (state.hpPhase !== 'entry' || state.handOver) return;
+          for (const p of state.players) {
+            if (!p.folded && !p.hpEntryDone && p.isAI) {
+              const [a, b] = p.cards;
+              const want = p.chips >= 1 && (a.rank === b.rank || Math.max(a.rank, b.rank) >= 11 || a.suit === b.suit || Math.random() < 0.65);
+              window.soloHpEntry(p.id, want ? 'enter' : 'fold', true);
+            }
+          }
+          checkSoloHpEntryComplete();
+        }, 800);
+      };
+
+      window.soloHpEntry = function (idx, choice, silent) {
+        if (state.hpPhase !== 'entry' || state.handOver) return;
+        const p = state.players[idx];
+        if (!p || p.eliminated || p.hpEntryDone) return;
+        p.hpEntryDone = true;
+        if (choice === 'enter' && p.chips >= 1) {
+          p.chips -= 1;
+          p.bet = 1;
+          p.hpSpentEntry = 1;
+          state.hpPot += 1;
+          p.hpLastStand = (p.chips === 0);
+          p.lastAction = p.hpLastStand ? '⚔️ 背水一战(-1HP)' : '⚔️ 已入局(-1HP)';
+        } else {
+          p.folded = true;
+          p.lastAction = '弃牌保血';
+        }
+        if (!silent) checkSoloHpEntryComplete();
+      };
+
+      function checkSoloHpEntryComplete() {
+        if (state.hpPhase !== 'entry' || state.handOver) return;
+        if (!state.players.every(p => p.eliminated || p.hpEntryDone)) { renderAll(); return; }
+        clearSoloHpTimer();
+        const entered = state.players.filter(p => !p.eliminated && !p.folded);
+        if (entered.length <= 1) {
+          if (entered.length === 1) { entered[0].chips += state.hpPot; entered[0].bet = 0; }
+          state.hpPot = 0;
+          state.handOver = true;
+          state.hpPhase = 'showdown';
+          state.tableMessage = entered.length === 1 ? `其他玩家均弃牌，退回 ${entered[0].name} 的 1 HP` : '全员弃牌，开启下一手';
+          renderAll();
+          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2000);
+          return;
+        }
+        state.phase = 'flop';
+        state.community = [state.plannedBoard[0], state.plannedBoard[1], state.plannedBoard[2]];
+        state.hpPhase = 'skill';
+        state.hpPhaseSecondsLeft = 15;
+        soloPending = {};
+        for (const p of entered) {
+          p.preSkillCards = [...p.cards];
+          p.assignedSkillId = HP_SKILL_POOL[Math.floor(Math.random() * HP_SKILL_POOL.length)];
+          p.hpSkillDone = false;
+          p.lastAction = '⚡ 暗选技能中...';
+          if (p.assignedSkillId === 'clairvoyance') {
+            p.clairvoyanceCards = [{ label: '转牌', card: state.plannedBoard[3] }, { label: '河牌', card: state.plannedBoard[4] }];
+          }
+          if (p.assignedSkillId === 'eggplant_possess') p.eggplantHalfStake = true;
+        }
+        state.tableMessage = '⚡ 3张翻牌已发！进入【15秒暗选技能回合】，请点【使用技能】或【弃牌】';
+        renderAll();
+
+        soloHpTimer = setInterval(() => {
+          if (state.handOver || state.hpPhase !== 'skill') { clearSoloHpTimer(); return; }
+          state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
+          const cd = document.getElementById('hp-skill-countdown');
+          if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
+          if (state.hpPhaseSecondsLeft <= 0) {
+            clearSoloHpTimer();
+            for (const p of entered) if (!p.folded && !p.hpSkillDone) autoSoloSkill(p);
+            checkSoloHpSkillComplete();
+          }
+        }, 1000);
+
+        state.aiTimerId = setTimeout(() => {
+          if (state.hpPhase !== 'skill' || state.handOver) return;
+          for (const p of entered) if (p.isAI) autoSoloSkill(p);
+          checkSoloHpSkillComplete();
+        }, 1200);
+      }
+
+      function autoSoloSkill(p) {
+        if (!p || p.folded || p.hpSkillDone) return;
+        const cost = p.hpLastStand ? 0 : getHpCost(p.assignedSkillId);
+        if (cost > 0 && p.chips < cost) {
+          soloPending[p.id] = { action: 'skip_last_stand' };
+          p.hpSkillDone = true;
+          p.lastAction = '⚔️ 背水一战(就绪)';
+          return;
+        }
+        const opps = state.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id);
+        const randOpp = opps[Math.floor(Math.random() * opps.length)];
+        soloPending[p.id] = {
+          action: 'use',
+          retreat: p.assignedSkillId === 'surrender_half' && evaluateBestHand([...p.cards, ...state.community]).category === 0,
+          targetId: randOpp ? randOpp.id : -1,
+          replaceIdx: 0,
+          targetRank: state.community[0] ? state.community[0].rank : 14,
+          targetSuit: SUITS_WHEEL[Math.floor(Math.random() * 4)]
+        };
+        p.hpSkillDone = true;
+        p.lastAction = '✅ 技能已锁定';
+      }
+
+      window.soloHpFold = function () {
+        if (state.hpPhase === 'entry') window.soloHpEntry(0, 'fold');
+        else if (state.hpPhase === 'skill') window.soloHpSkillSubmit(0, { action: 'fold' });
+      };
+
+      window.soloHpSkillSubmit = function (idx, msg) {
+        if (state.hpPhase !== 'skill' || state.handOver) return;
+        const p = state.players[idx];
+        if (!p || p.eliminated || p.folded || p.hpSkillDone) return;
+        if (msg.action === 'fold') {
+          p.folded = true;
+          p.hpSkillDone = true;
+          p.lastAction = '弃牌退出';
+          soloPending[p.id] = { action: 'fold' };
+          checkSoloHpSkillComplete();
+          return;
+        }
+        const cost = p.hpLastStand ? 0 : getHpCost(p.assignedSkillId);
+        if (cost > 0 && p.chips < cost) {
+          p.hpSkillDone = true;
+          p.lastAction = '⚔️ 背水一战(就绪)';
+          soloPending[p.id] = { action: 'skip_last_stand' };
+          checkSoloHpSkillComplete();
+          return;
+        }
+        soloPending[p.id] = { action: 'use', ...msg };
+        p.hpSkillDone = true;
+        p.lastAction = '✅ 技能已锁定';
+        checkSoloHpSkillComplete();
+      };
+
+      function checkSoloHpSkillComplete() {
+        const active = state.players.filter(p => !p.eliminated && !p.folded);
+        if (!active.every(p => p.hpSkillDone)) { renderAll(); return; }
+        clearSoloHpTimer();
+        resolveSoloHpShowdown();
+      }
+
+      function resolveSoloHpShowdown() {
+        state.hpPhase = 'showdown';
+        const logs = [];
+        const entered = state.players.filter(p => !p.eliminated && p.hpSpentEntry > 0);
+        const activeBefore = entered.filter(p => !p.folded);
+        if (activeBefore.length === 2) {
+          const sf = activeBefore.find(p => p.assignedSkillId === 'shared_fate' && soloPending[p.id]?.action === 'use' && (p.chips >= 1 || p.hpLastStand));
+          if (sf) {
+            activeBefore.forEach(p => { p.chips += p.hpSpentEntry; p.bet = 0; });
+            state.hpPot = 0;
+            state.handOver = true;
+            state.phase = 'showdown';
+            state.tableMessage = `🤝 ${sf.name} 发动【一根绳蚂蚱】·仅剩两人触发「握手言和」！退回双方血量开下局`;
+            renderAll();
+            state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 3200);
+            return;
+          }
+        }
+
+        const usedKeys = new Set();
+        state.plannedBoard.forEach(c => c && usedKeys.add(`${c.rank}${c.suit}`));
+        entered.forEach(p => (p.cards || []).forEach(c => c && usedKeys.add(`${c.rank}${c.suit}`)));
+
+        for (const p of entered) {
+          if (p.folded) continue;
+          const sub = soloPending[p.id];
+          if (!sub || sub.action !== 'use') continue;
+          const sk = p.assignedSkillId;
+          const cost = p.hpLastStand ? 0 : getHpCost(sk);
+          if (cost > 0) { if (p.chips < cost) continue; p.chips -= cost; p.hpSpentSkill += cost; }
+          p.skillUsedThisHand = true;
+          if (sk === 'surrender_half') {
+            if (sub.retreat !== false) { p.folded = true; p.chips += p.hpSpentEntry; state.hpPot = Math.max(0, state.hpPot - p.hpSpentEntry); p.bet = 0; logs.push(`🏳️${p.name}投降退血`); }
+          } else if (sk === 'true_man_1v1') {
+            const opps = entered.filter(x => x.id !== p.id && !x.folded);
+            if (opps.length) {
+              const t = opps[Math.floor(Math.random() * opps.length)];
+              const mE = evaluateBestHand([...p.preSkillCards, ...state.community]);
+              const oE = evaluateBestHand([...t.preSkillCards, ...state.community]);
+              if (mE.score > oE.score) { p.chips += 1; logs.push(`🥊${p.name}1V1胜${t.name}(+1HP)`); }
+              else if (mE.score < oE.score) { p.folded = true; logs.push(`🥊${p.name}1V1负${t.name}(弃牌)`); }
+            }
+          } else if (sk === 'bruno_wild') {
+            p.cards = (Array.isArray(sub.brunoCards) && sub.brunoCards.length === 2)
+              ? sub.brunoCards.map((bc, k) => ({ rank: bc.rank, suit: bc.suit, id: `br_${state.handNumber}_${p.id}_${k}` }))
+              : [0, 1].map(k => ({ rank: 2 + Math.floor(Math.random() * 13), suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], id: `br_${state.handNumber}_${p.id}_${k}` }));
+            logs.push(`🎰${p.name}布鲁诺重塑手牌`);
+          } else if (sk === 'rub_card') {
+            const idx = (sub.replaceIdx === 1 && p.cards.length > 1) ? 1 : 0;
+            if (Math.random() < 0.25) { p.cards[idx] = { rank: 2, suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], id: `r2_${p.id}` }; logs.push(`🃏${p.name}搓糊变2`); }
+            else { p.cards[idx] = { rank: Number(sub.targetRank) || 14, suit: sub.targetSuit || '♠', id: `rb_${p.id}` }; logs.push(`🃏${p.name}搓牌成功`); }
+          } else if (sk === 'chocolate_shield') {
+            const c3 = drawChocolateCard(state.deck, p.cards);
+            if (c3) p.cards.push(c3);
+            logs.push(`🍫${p.name}巧克力护体`);
+          } else if (sk === 'holmes') {
+            const opps = entered.filter(x => x.id !== p.id && !x.folded);
+            let hits = 0;
+            if (opps.length === 1) {
+              for (let ci = 0; ci < Math.min(2, opps[0].cards.length); ci++) {
+                if (Array.isArray(sub.holmesChoices) ? sub.holmesChoices[ci] : Math.random() < 0.5) {
+                  p.cards.push({ ...opps[0].cards[ci], id: `hm_${p.id}_${ci}` });
+                  if (!opps[0].revealedCardIndices.includes(ci)) opps[0].revealedCardIndices.push(ci);
+                  hits++;
+                }
+              }
+            } else if (opps.length >= 2) {
+              for (let k = 0; k < 2; k++) {
+                if (Array.isArray(sub.holmesChoices) ? sub.holmesChoices[k] : Math.random() < 0.5) {
+                  const ci = Math.floor(Math.random() * opps[k].cards.length);
+                  p.cards.push({ ...opps[k].cards[ci], id: `hm_${p.id}_${k}` });
+                  if (!opps[k].revealedCardIndices.includes(ci)) opps[k].revealedCardIndices.push(ci);
+                  hits++;
+                }
+              }
+            }
+            logs.push(`🕵️${p.name}福尔摩斯猜中${hits}张`);
+          } else if (sk === 'reverse_bomb') { p.reverseBombActive = true; logs.push(`💣${p.name}倒转乾坤`); }
+          else if (sk === 'heaven_shift') { p.heavenShiftArmed = true; logs.push(`🔄${p.name}大挪移就绪`); }
+          else if (sk === 'shared_fate') {
+            const opps = entered.filter(x => x.id !== p.id && !x.folded);
+            const t = opps.find(x => x.id === sub.targetId) || opps[0];
+            if (t) { p.sharedFateTargetId = t.id; logs.push(`🦗${p.name}绑定${t.name}`); }
+          }
+        }
+
+        // Pass 2: Steal swap last
+        for (const p of entered) {
+          if (p.folded || p.assignedSkillId !== 'steal_swap' || soloPending[p.id]?.action !== 'use') continue;
+          const opps = entered.filter(x => x.id !== p.id && !x.folded && x.cards.length > 0);
+          const t = opps.find(x => x.id === soloPending[p.id].targetId) || opps[0];
+          if (t) {
+            const myI = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
+            const tI = (soloPending[p.id].stealFaceUp && t.revealedCardIndices.length) ? t.revealedCardIndices[0] : Math.floor(Math.random() * t.cards.length);
+            const tmp = p.cards[myI]; p.cards[myI] = t.cards[tI]; t.cards[tI] = tmp;
+            logs.push(`🤏${p.name}顺手牵羊换${t.name}牌`);
+          }
+        }
+
+        state.community = [...state.plannedBoard];
+        state.phase = 'showdown';
+        state.handOver = true;
+        const contenders = entered.filter(p => !p.folded);
+        if (contenders.length === 1) {
+          contenders[0].chips += state.hpPot;
+          if (contenders[0].hpSpentSkill > 0) { contenders[0].chips += contenders[0].hpSpentSkill; logs.push(`⚡${contenders[0].name}获胜返还+${contenders[0].hpSpentSkill}HP`); }
+          state.winnerIds = [contenders[0].id];
+          logs.push(`🏆 ${contenders[0].name} 独享 +${state.hpPot} HP`);
+        } else if (contenders.length >= 2) {
+          const isRev = contenders.filter(p => p.reverseBombActive).length % 2 === 1;
+          const evalAll = (brd) => {
+            const map = {}; let best = isRev ? Infinity : -1; let ws = [];
+            for (const p of contenders) {
+              const ev = evaluatePlayerShowdownHand(p.cards, brd, isRev);
+              map[p.id] = ev;
+              if (isRev ? ev.score < best : ev.score > best) { best = ev.score; ws = [p.id]; }
+              else if (ev.score === best) ws.push(p.id);
+            }
+            return { map, ws };
+          };
+          let res = evalAll(state.community);
+          if (contenders.some(p => p.heavenShiftArmed && !res.ws.includes(p.id))) {
+            state.community = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`)).slice(0, 5);
+            res = evalAll(state.community);
+            logs.push('🔄乾坤大挪移重发5张公共牌！');
+          }
+          const share = Math.floor(state.hpPot / res.ws.length);
+          let rem = state.hpPot - share * res.ws.length;
+          const wonMap = {};
+          res.ws.forEach(wid => {
+            const g = share + (rem > 0 ? 1 : 0); if (rem > 0) rem--;
+            state.players[wid].chips += g;
+            if (state.players[wid].hpSpentSkill > 0) { state.players[wid].chips += state.players[wid].hpSpentSkill; logs.push(`⚡${state.players[wid].name}获胜返还+${state.players[wid].hpSpentSkill}HP`); }
+            wonMap[wid] = g;
+          });
+          state.winnerIds = [...res.ws];
+          logs.push(`🏆 ${res.ws.map(id => state.players[id].name).join('、')} 赢走 ${state.hpPot} HP`);
+          contenders.forEach(p => {
+            if (!p.eggplantHalfStake) return;
+            if (res.ws.includes(p.id)) contenders.forEach(l => { if (!res.ws.includes(l.id)) { l.chips -= 1; p.chips += 1; } });
+            else p.chips -= 1;
+          });
+          contenders.forEach(p => {
+            if (p.sharedFateTargetId !== null && wonMap[p.sharedFateTargetId]) p.chips += wonMap[p.sharedFateTargetId];
+          });
+        }
+        state.hpPot = 0;
+        state.tableMessage = logs.join(' ｜ ') || '本手结束';
+
+        // Check 20 HP instant win
+        const winTarget = state.players.length <= 5 ? 15 : 20;
+        const v20 = state.players.find(p => !p.eliminated && p.chips >= winTarget);
+        if (v20) {
+          renderAll();
+          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2800);
+          return;
+        }
+
+        // Check <= 0 HP resurrection
+        let humanNeedRes = false;
+        for (const p of state.players) {
+          if (!p.eliminated && p.chips <= 0) {
+            p.chips = 0;
+            if (p.isAI) {
+              let ok = true;
+              for (let i = 0; i < 2; i++) {
+                const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6), d3 = 1 + Math.floor(Math.random() * 6);
+                if ((d1 === d2 && d2 === d3) || (Math.random() < 0.5) !== (d1 + d2 + d3 >= 11)) { ok = false; break; }
+              }
+              if (ok) p.chips = 5; else p.eliminated = true;
+            } else {
+              humanNeedRes = true;
+              state.hpResurrectQueue = [0];
+              state.hpResurrectState = { 0: { streak: 0, lastDice: null, lastMsg: '连续猜中 2 次大小即可 5 HP 满血复活！' } };
+            }
+          }
+        }
+        if (humanNeedRes) {
+          state.hpPhase = 'resurrect';
+          renderAll();
+          return;
+        }
+        renderAll();
+        state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 4800);
+      }
+
+      window.soloHpResurrectGuess = function (guess) {
+        if (state.hpPhase !== 'resurrect' || !state.hpResurrectQueue.includes(0)) return;
+        const me = state.players[0];
+        const st = state.hpResurrectState[0] || { streak: 0 };
+        const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6), d3 = 1 + Math.floor(Math.random() * 6);
+        const sum = d1 + d2 + d3, isTriple = (d1 === d2 && d2 === d3), isBig = sum >= 11;
+        const hit = !isTriple && ((guess === 'big' && isBig) || (guess === 'small' && !isBig));
+        st.lastDice = [d1, d2, d3];
+        if (hit) {
+          st.streak = (st.streak || 0) + 1;
+          if (st.streak >= 2) {
+            me.chips = 5;
+            st.lastMsg = `🎉 开出 ${sum} 点连中 2 次！5 HP 满血复活！`;
+            state.hpResurrectQueue = [];
+            state.hpPhase = 'showdown';
+            state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+          } else {
+            st.lastMsg = `✅ 第 1 次猜中（${sum} 点·${isBig ? '大' : '小'}），再中 1 次即复活！`;
+          }
+        } else {
+          me.chips = 0; me.eliminated = true;
+          st.lastMsg = `💀 开出 ${sum} 点，复活失败淘汰出局`;
+          state.hpResurrectQueue = [];
+          state.hpPhase = 'showdown';
+          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+        }
+        state.hpResurrectState[0] = st;
+        renderAll();
+      };
+
+      // ===== Sync HP UI Bar + Dice Resurrection Modal on every renderActionControls =====
+      function syncHpActionBarUI() {
+        if (typeof state === 'undefined') return;
+        const isHp = state.gameFormat === 'superpower';
+        if (actionBar) actionBar.classList.toggle('hidden', isHp);
+        if (hpBar) hpBar.classList.toggle('hidden', !isHp);
+        const myIdxEarly = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
+        if (!isHp) {
+          // Check Online Tournament Single-Die Resurrection Modal
+          const resModalT = document.getElementById('hp-resurrect-modal');
+          const needTourneyRes = state.gameFormat === 'tournament' && Array.isArray(state.tourneyResurrectQueue) && state.tourneyResurrectQueue.includes(myIdxEarly);
+          if (resModalT) {
+            resModalT.classList.toggle('hidden', !needTourneyRes);
+            if (needTourneyRes) {
+              const st = (state.tourneyResurrectState && state.tourneyResurrectState[myIdxEarly]) || { streak: 0, lastDie: null, reviveChips: 1000, lastMsg: '单骰子猜大小，连中 2 次复活！' };
+              const titleEl = resModalT.querySelector('.text-lg');
+              const descEl = resModalT.querySelector('p');
+              const sEl = document.getElementById('hp-resurrect-streak');
+              const dEl = document.getElementById('hp-resurrect-dice');
+              const mEl = document.getElementById('hp-resurrect-msg');
+              const bBig = document.getElementById('btn-hp-res-big');
+              const bSmall = document.getElementById('btn-hp-res-small');
+              if (titleEl) titleEl.textContent = '🎲 锦标赛归零 · 单骰子复活赛';
+              if (descEl) descEl.innerHTML = `连续猜中 <strong class="text-amber-300">2 次单骰子大小</strong>（1–3小 / 4–6大）即可复活，复活积分等于当前场上最少积分（<strong class="text-emerald-300">${fmtNum(st.reviveChips || 0)}</strong>）！`;
+              if (sEl) sEl.textContent = `${st.streak || 0} / 2`;
+              if (dEl) dEl.textContent = st.lastDie ? `🎲 [ ${st.lastDie} 点 ]` : '🎲';
+              if (mEl) mEl.textContent = st.lastMsg || '请选择猜大或猜小';
+              if (bBig) bBig.textContent = '🔴 猜大 (4–6)';
+              if (bSmall) bSmall.textContent = '🔵 猜小 (1–3)';
+            }
+          }
+          return;
+        }
+
+        const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
+        const me = state.players && state.players[myIdx];
+        const phase = state.hpPhase || 'idle';
+
+        if (btnAct) {
+          const canAct = !state.handOver && phase === 'entry' && me && !me.eliminated && !me.hpEntryDone && me.chips >= 1;
+          btnAct.disabled = !canAct;
+          btnAct.textContent = (me && me.hpEntryDone && !me.folded) ? '✅ 已入局 (-1 HP)' : '⚔️ 行动 (-1 HP)';
+        }
+
+        if (btnSkill) {
+          const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
+          const cost = skMeta ? (skMeta.cost || 0) : 0;
+          const canSkill = !state.handOver && phase === 'skill' && me && !me.eliminated && !me.folded && !me.hpSkillDone;
+          btnSkill.disabled = !canSkill;
+          if (skMeta && phase === 'skill') {
+            if (me.hpLastStand && cost > 0) {
+              btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(背水免费)`;
+            } else {
+              btnSkill.textContent = `${skMeta.icon} 使用${skMeta.short}(${cost ? '-1HP' : '免费'})`;
+            }
+          } else {
+            btnSkill.textContent = (me && me.hpSkillDone) ? '✅ 技能已锁定' : '⚡ 使用技能';
+          }
+        }
+
+        if (btnFold) {
+          const canFold = !state.handOver && me && !me.eliminated && !me.folded && ((phase === 'entry' && !me.hpEntryDone) || (phase === 'skill' && !me.hpSkillDone));
+          btnFold.disabled = !canFold;
+        }
+
+        if (banner && bannerTxt && bannerCd) {
+          const showBanner = !state.handOver && (phase === 'entry' || phase === 'skill') && me && !me.eliminated && !me.folded;
+          banner.classList.toggle('hidden', !showBanner);
+          if (showBanner) {
+            bannerCd.textContent = (state.hpPhaseSecondsLeft || 0) + 's';
+            if (phase === 'entry') {
+              const tgtHp = state.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
+              bannerTxt.textContent = `❤️ 起手阶段：点【行动 (-1 HP)】入局或【弃牌】保血（先到 ${tgtHp} HP 直接获胜）`;
+            } else {
+              const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
+              bannerTxt.textContent = skMeta
+                ? `⚡ 必用技能回合：${skMeta.icon} ${skMeta.name} — ${skMeta.desc}`
+                : '⚡ 技能回合：所有人必须点击【使用技能】后才发最后2张牌！';
+            }
+          }
+        }
+
+        const resModal = document.getElementById('hp-resurrect-modal');
+        const needRes = phase === 'resurrect' && Array.isArray(state.hpResurrectQueue) && state.hpResurrectQueue.includes(myIdx);
+        if (resModal) {
+          resModal.classList.toggle('hidden', !needRes);
+          if (needRes) {
+            const st = (state.hpResurrectState && state.hpResurrectState[myIdx]) || { streak: 0, lastDice: null, lastMsg: '请猜大或猜小' };
+            const sEl = document.getElementById('hp-resurrect-streak');
+            const dEl = document.getElementById('hp-resurrect-dice');
+            const mEl = document.getElementById('hp-resurrect-msg');
+            const titleEl = resModal.querySelector('.text-lg');
+            const descEl = resModal.querySelector('p');
+            const bBig = document.getElementById('btn-hp-res-big');
+            const bSmall = document.getElementById('btn-hp-res-small');
+            if (titleEl) titleEl.textContent = '💀 生命值归零 · 命运骰子复活';
+            if (descEl) descEl.innerHTML = '连续猜中 <strong class="text-amber-300">2 次大小</strong> 即可 <strong class="text-emerald-300">5 HP 满血复活</strong>！（围骰算猜错淘汰）';
+            if (bBig) bBig.textContent = '🔴 猜大 (11–18)';
+            if (bSmall) bSmall.textContent = '🔵 猜小 (3–10)';
+            if (sEl) sEl.textContent = `${st.streak || 0} / 2`;
+            if (dEl) dEl.textContent = Array.isArray(st.lastDice) ? st.lastDice.map(v => `[${v}]`).join(' ') : '🎲 🎲 🎲';
+            if (mEl) mEl.textContent = st.lastMsg || '请猜大或猜小';
+          }
+        }
+      }
+
+      if (typeof renderActionControls === 'function') {
+        const origRenderControls = renderActionControls;
+        window.renderActionControls = renderActionControls = function () {
+          origRenderControls();
+          syncHpActionBarUI();
+        };
+      }
+      setInterval(syncHpActionBarUI, 450);
+
+      // Button Handlers (Online + Solo)
+      if (btnAct) {
+        btnAct.addEventListener('click', () => {
+          if (state.mode === 'online') wsSend({ type: 'hpEntryAction', choice: 'enter' });
+          else window.soloHpEntry(0, 'enter');
+        });
+      }
+      if (btnFold) {
+        btnFold.addEventListener('click', () => {
+          if (state.mode === 'online') {
+            if (state.hpPhase === 'entry') wsSend({ type: 'hpEntryAction', choice: 'fold' });
+            else if (state.hpPhase === 'skill') wsSend({ type: 'hpSkillSubmit', action: 'fold' });
+          } else {
+            window.soloHpFold();
+          }
+        });
+      }
+      if (btnSkill) {
+        btnSkill.addEventListener('click', () => {
+          const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
+          const me = state.players && state.players[myIdx];
+          if (!me || !me.assignedSkillId) return;
+          const sk = me.assignedSkillId;
+          const cost = getHpCost(sk);
+          const sendSkill = (payload) => {
+            if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', action: 'use', ...payload });
+            else window.soloHpSkillSubmit(0, { action: 'use', ...payload });
+          };
+          if (cost > 0 && !me.hpLastStand && me.chips < cost) {
+            sendSkill({});
+            return;
+          }
+          if (sk === 'bruno_wild') {
+            openBruno4WheelModal((cards) => sendSkill({ brunoCards: cards }));
+          } else if (['surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes'].includes(sk)) {
+            openHpSkillPicker(sk, me, sendSkill);
+          } else {
+            sendSkill({});
+          }
+        });
+      }
+
+      const btnResBig = document.getElementById('btn-hp-res-big');
+      const btnResSmall = document.getElementById('btn-hp-res-small');
+      if (btnResBig) btnResBig.addEventListener('click', () => {
+        if (state.gameFormat === 'tournament') wsSend({ type: 'tourneyResurrectGuess', guess: 'big' });
+        else if (state.mode === 'online') wsSend({ type: 'hpResurrectGuess', guess: 'big' });
+        else window.soloHpResurrectGuess('big');
+      });
+      if (btnResSmall) btnResSmall.addEventListener('click', () => {
+        if (state.gameFormat === 'tournament') wsSend({ type: 'tourneyResurrectGuess', guess: 'small' });
+        else if (state.mode === 'online') wsSend({ type: 'hpResurrectGuess', guess: 'small' });
+        else window.soloHpResurrectGuess('small');
+      });
     })();
   </script>
 </body>
