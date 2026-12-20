@@ -2755,6 +2755,17 @@ class PokerRoom {
       if (idx !== -1) this.handleHpEntry(idx, msg.choice === 'enter' ? 'enter' : 'fold');
       return;
     }
+    if (msg.type === 'hpSkillOperating') {
+      if (!this.started || this.gameFormat !== 'superpower' || this.hpPhase !== 'skill') return;
+      const idx = this.players.findIndex(pl => pl.peerId === clientId);
+      if (idx !== -1 && this.players[idx] && !this.players[idx].hpSkillDone) {
+        this.players[idx].hpSkillOperating = true;
+        this.players[idx].lastAction = '⚙️ 操作技能中...';
+        this.hpPhaseSecondsLeft = Math.max(this.hpPhaseSecondsLeft || 0, 25);
+        this.broadcastGameState();
+      }
+      return;
+    }
     if (msg.type === 'hpSkillSubmit') {
       if (!this.started || this.gameFormat !== 'superpower') return;
       const idx = this.players.findIndex(pl => pl.peerId === clientId);
@@ -3140,7 +3151,7 @@ class PokerRoom {
     this.phase = 'flop';
     this.community = [this.plannedBoard[0], this.plannedBoard[1], this.plannedBoard[2]];
     this.hpPhase = 'skill';
-    this.hpPhaseSecondsLeft = 15;
+    this.hpPhaseSecondsLeft = 30;
     this.hpPendingSkills = {};
 
     const HP_SKILL_POOL = [
@@ -3152,6 +3163,7 @@ class PokerRoom {
       p.preSkillCards = [...p.cards];
       p.assignedSkillId = HP_SKILL_POOL[crypto.randomInt(0, HP_SKILL_POOL.length)];
       p.hpSkillDone = false;
+      p.hpSkillOperating = false;
       p.skillUsedThisHand = false;
       p.lastAction = '⚡ 暗选技能中...';
       if (p.assignedSkillId === 'clairvoyance') {
@@ -3210,6 +3222,7 @@ class PokerRoom {
       this.hpPendingSkills[p.id] = { action: 'use' };
     }
     p.hpSkillDone = true;
+    p.hpSkillOperating = false;
     p.lastAction = '✅ 技能已锁定';
   }
 
@@ -3513,12 +3526,19 @@ class PokerRoom {
             playerId: w.id,
             name: w.name,
             cards: (w.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+            best5: (ev.best5 || [...(w.cards || []), ...this.community].slice(0, 5)).map(c => ({
+              rank: c.rank,
+              suit: c.suit,
+              fromHole: (w.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit)
+            })),
             skillId: w.assignedSkillId,
             skillIcon: sk.icon,
             skillName: sk.name,
             handName: ev.name || '独享底池',
             isWinner: true,
-            hpPot: this.hpPot
+            hpPot: this.hpPot,
+            hpNetDelta: (w.chips + this.hpPot + (w.hpSpentSkill || 0)) - (w._handStartChips ?? w.chips),
+            hpAfter: Math.max(0, w.chips + this.hpPot + (w.hpSpentSkill || 0))
           }
         };
         this.tableMessage = `👑 第 1 名：${w.name}（${sk.icon}${sk.name}）独享底池 +${this.hpPot} HP！`;
@@ -3584,20 +3604,61 @@ class PokerRoom {
           }
         });
 
+        // Pre-calculate exact showdown HP settlement delta for each contender so ranking card can animate HP loss/gain!
+        const projSettle = {};
+        for (const p of contenders) projSettle[p.id] = 0;
+        const projShare = Math.floor(this.hpPot / winIds.length);
+        let projRem = this.hpPot - projShare * winIds.length;
+        const projWonMap = {};
+        for (const wid of winIds) {
+          const gain = projShare + (projRem > 0 ? 1 : 0);
+          if (projRem > 0) projRem--;
+          projSettle[wid] += gain + (this.players[wid].hpSpentSkill || 0);
+          projWonMap[wid] = gain;
+        }
+        for (const p of contenders) {
+          if (!p.eggplantHalfStake) continue;
+          if (winIds.includes(p.id)) {
+            for (const l of contenders) {
+              if (!winIds.includes(l.id)) { projSettle[l.id] -= 1; projSettle[p.id] += 1; }
+            }
+          } else {
+            projSettle[p.id] -= 1;
+          }
+        }
+        for (const p of contenders) {
+          if (p.sharedFateTargetId !== null && projWonMap[p.sharedFateTargetId]) {
+            projSettle[p.id] += projWonMap[p.sharedFateTargetId];
+          }
+        }
+
         const revealItems = worstToBest.map(p => {
           const sk = SKILL_LABEL_MAP[p.assignedSkillId] || { icon: '⚡', name: '无技能' };
+          const ev = res.map[p.id];
+          const b5 = (ev && Array.isArray(ev.best5) && ev.best5.length === 5)
+            ? ev.best5
+            : [...(p.cards || []), ...this.community].slice(0, 5);
+          const finalHp = p.chips + (projSettle[p.id] || 0);
+          const netDelta = finalHp - (p._handStartChips ?? p.chips);
           return {
             rank: rankMap[p.id],
             total: contenders.length,
             playerId: p.id,
             name: p.name,
             cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+            best5: b5.map(c => ({
+              rank: c.rank,
+              suit: c.suit,
+              fromHole: (p.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit)
+            })),
             skillId: p.assignedSkillId,
             skillIcon: sk.icon,
             skillName: sk.name,
-            handName: res.map[p.id].name,
+            handName: ev ? ev.name : '比牌',
             isWinner: winIds.includes(p.id),
-            hpPot: this.hpPot
+            hpPot: this.hpPot,
+            hpNetDelta: netDelta,
+            hpAfter: Math.max(0, finalHp)
           };
         });
 

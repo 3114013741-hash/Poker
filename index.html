@@ -15216,30 +15216,50 @@
     })();
   </script>
 
-  <!-- V24.4 OVERSIZED CENTER-TABLE RANKING REVEAL STAGE (Covers Community Cards, Last Place -> 1st Place) -->
+  <!-- V24.5 OVERSIZED CENTER-TABLE RANKING STAGE (Big/Small Rule + 5-Card Hand + Skill + Animated HP Delta) -->
   <style>
     @keyframes rankCardPop {
       0% { opacity: 0; transform: translate(-50%, -44%) scale(0.88); }
       100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     }
-    .rank-stage-pop {
-      animation: rankCardPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    @keyframes hpLossShake {
+      0% { opacity: 0; transform: translateY(-18px) scale(1.4); }
+      35% { opacity: 1; transform: translateY(2px) scale(1.1) rotate(-4deg); }
+      55% { transform: translateX(-6px) rotate(4deg); }
+      75% { transform: translateX(5px) rotate(-2deg); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
     }
+    @keyframes hpGainPop {
+      0% { opacity: 0; transform: translateY(18px) scale(0.6); }
+      55% { opacity: 1; transform: translateY(-6px) scale(1.22); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .rank-stage-pop { animation: rankCardPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .hp-loss-anim { animation: hpLossShake 0.65s ease-out forwards; }
+    .hp-gain-anim { animation: hpGainPop 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   </style>
-  <div id="hp-ranking-stage" class="hidden fixed left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 z-[90] w-[94vw] max-w-lg pointer-events-none">
-    <div id="hp-ranking-card" class="rounded-3xl bg-slate-950/98 border-2 border-amber-400/90 shadow-[0_0_60px_rgba(0,0,0,0.95)] p-5 sm:p-7 min-h-[250px] sm:min-h-[280px] flex flex-col justify-center text-center space-y-3.5 backdrop-blur-md">
-      <div class="flex items-center justify-between text-xs sm:text-sm font-black">
-        <span id="hp-rank-mode-tag" class="px-3 py-1 rounded-full bg-purple-900/90 text-amber-200 border border-amber-400/50">🏆 终局排名揭晓</span>
+  <div id="hp-ranking-stage" class="hidden fixed left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 z-[90] w-[95vw] max-w-lg pointer-events-none">
+    <div id="hp-ranking-card" class="rounded-3xl bg-slate-950/98 border-2 border-amber-400/90 shadow-[0_0_65px_rgba(0,0,0,0.95)] p-4 sm:p-6 min-h-[290px] sm:min-h-[320px] flex flex-col justify-center text-center space-y-3 backdrop-blur-md">
+      <!-- Top Rule Banner: 比大 vs 比小 -->
+      <div id="hp-rank-rule-banner" class="w-full py-1.5 px-3 rounded-xl bg-emerald-950/90 border border-emerald-400/60 text-xs sm:text-sm font-black text-emerald-200 tracking-wide">
+        🔥 本局规则：比大决胜（牌型越大越强）
+      </div>
+      <div class="flex items-center justify-between text-xs font-black">
+        <span id="hp-rank-badge" class="text-xl sm:text-2xl font-black text-amber-300 tracking-wide">🎖️ 第 4 名</span>
         <span id="hp-rank-progress" class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono border border-slate-700">第 1 / 4 位</span>
       </div>
-      <div id="hp-rank-badge" class="text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">🎖️ 第 4 名</div>
-      <div id="hp-rank-player-name" class="text-3xl sm:text-4xl font-black text-white truncate">玩家</div>
-      <div id="hp-rank-cards" class="flex items-center justify-center gap-3 py-1.5"></div>
-      <div class="flex items-center justify-center gap-2.5 flex-wrap pt-1">
-        <span id="hp-rank-skill" class="px-3.5 py-1.5 rounded-xl bg-purple-950 border border-purple-400/60 text-sm sm:text-base font-black text-purple-100 shadow">⚡ 技能</span>
-        <span id="hp-rank-hand" class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-amber-400/50 text-sm sm:text-base font-black text-amber-300 shadow">牌型</span>
+      <div class="flex items-center justify-center gap-3 flex-wrap">
+        <span id="hp-rank-player-name" class="text-2xl sm:text-3xl font-black text-white truncate max-w-[60%]">玩家</span>
+        <span id="hp-rank-hp-delta" class="px-3 py-1 rounded-xl text-base sm:text-lg font-black shadow-lg">💔 -1 HP</span>
       </div>
-      <div id="hp-rank-dots" class="flex items-center justify-center gap-2 pt-1.5"></div>
+      <!-- Combined 5-Card Best Hand (Hole + Community) -->
+      <div id="hp-rank-cards" class="grid grid-cols-5 gap-1.5 sm:gap-2 py-1"></div>
+      <div class="flex items-center justify-center gap-2 flex-wrap pt-0.5">
+        <span id="hp-rank-skill" class="px-3 py-1 rounded-xl bg-purple-950 border border-purple-400/60 text-xs sm:text-sm font-black text-purple-100 shadow">⚡ 技能</span>
+        <span id="hp-rank-hand" class="px-3 py-1 rounded-xl bg-slate-900 border border-amber-400/50 text-xs sm:text-sm font-black text-amber-300 shadow">牌型</span>
+        <span id="hp-rank-hp-after" class="px-2.5 py-1 rounded-xl bg-slate-900/90 border border-rose-400/40 text-xs font-black text-rose-200">剩余 ❤️5 HP</span>
+      </div>
+      <div id="hp-rank-dots" class="flex items-center justify-center gap-2 pt-1"></div>
     </div>
   </div>
 
@@ -15642,6 +15662,7 @@
           p.heavenShiftArmed = false;
           p.sharedFateTargetId = null;
           p.clairvoyanceCards = null;
+          p._handStartChips = p.chips;
           if (!p.folded) {
             p.cards = [state.deck.pop(), state.deck.pop()];
             p.preSkillCards = [...p.cards];
@@ -15717,7 +15738,7 @@
         state.phase = 'flop';
         state.community = [state.plannedBoard[0], state.plannedBoard[1], state.plannedBoard[2]];
         state.hpPhase = 'skill';
-        state.hpPhaseSecondsLeft = 15;
+        state.hpPhaseSecondsLeft = 30;
         soloPending = {};
         for (const p of entered) {
           p.preSkillCards = [...p.cards];
@@ -15977,8 +15998,14 @@
               item: {
                 rank: 1, total: 1, playerId: w.id, name: w.name,
                 cards: (w.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+                best5: (ev.best5 || [...(w.cards || []), ...state.community].slice(0, 5)).map(c => ({
+                  rank: c.rank, suit: c.suit,
+                  fromHole: (w.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit)
+                })),
                 skillIcon: skMeta ? skMeta.icon : '⚡', skillName: skMeta ? skMeta.name : '超能力',
-                handName: ev.name || '独享底池', isWinner: true, hpPot: state.hpPot
+                handName: ev.name || '独享底池', isWinner: true, hpPot: state.hpPot,
+                hpNetDelta: (w.chips + state.hpPot + (w.hpSpentSkill || 0)) - (w._handStartChips ?? w.chips),
+                hpAfter: Math.max(0, w.chips + state.hpPot + (w.hpSpentSkill || 0))
               }
             };
             state.tableMessage = `👑 第 1 名：${w.name} 独享底池 +${state.hpPot} HP！`;
@@ -16014,13 +16041,34 @@
             bestToWorst.forEach((p, idx) => {
               rMap[p.id] = (idx > 0 && res.map[p.id].score === res.map[bestToWorst[idx - 1].id].score) ? rMap[bestToWorst[idx - 1].id] : (idx + 1);
             });
+            const projS = {}; contenders.forEach(p => projS[p.id] = 0);
+            const pShare = Math.floor(state.hpPot / res.ws.length);
+            let pRem = state.hpPot - pShare * res.ws.length;
+            const pWon = {};
+            res.ws.forEach(wid => {
+              const g = pShare + (pRem > 0 ? 1 : 0); if (pRem > 0) pRem--;
+              projS[wid] += g + (state.players[wid].hpSpentSkill || 0); pWon[wid] = g;
+            });
+            contenders.forEach(p => {
+              if (!p.eggplantHalfStake) return;
+              if (res.ws.includes(p.id)) contenders.forEach(l => { if (!res.ws.includes(l.id)) { projS[l.id] -= 1; projS[p.id] += 1; } });
+              else projS[p.id] -= 1;
+            });
+            contenders.forEach(p => { if (p.sharedFateTargetId !== null && pWon[p.sharedFateTargetId]) projS[p.id] += pWon[p.sharedFateTargetId]; });
+
             const items = worstToBest.map(p => {
               const skMeta = typeof getSkillMeta === 'function' ? getSkillMeta(p.assignedSkillId) : null;
+              const ev = res.map[p.id];
+              const b5 = (ev && Array.isArray(ev.best5) && ev.best5.length === 5) ? ev.best5 : [...(p.cards || []), ...state.community].slice(0, 5);
+              const finHp = p.chips + (projS[p.id] || 0);
               return {
                 rank: rMap[p.id], total: contenders.length, playerId: p.id, name: p.name,
                 cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+                best5: b5.map(c => ({ rank: c.rank, suit: c.suit, fromHole: (p.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit) })),
                 skillIcon: skMeta ? skMeta.icon : '⚡', skillName: skMeta ? skMeta.name : '超能力',
-                handName: res.map[p.id].name, isWinner: res.ws.includes(p.id), hpPot: state.hpPot
+                handName: ev ? ev.name : '比牌', isWinner: res.ws.includes(p.id), hpPot: state.hpPot,
+                hpNetDelta: finHp - (p._handStartChips ?? p.chips),
+                hpAfter: Math.max(0, finHp)
               };
             });
 
@@ -16261,46 +16309,81 @@
         stage.classList.add('rank-stage-pop');
 
         const cardEl = document.getElementById('hp-ranking-card');
-        const modeEl = document.getElementById('hp-rank-mode-tag');
+        const ruleEl = document.getElementById('hp-rank-rule-banner');
         const progEl = document.getElementById('hp-rank-progress');
         const badgeEl = document.getElementById('hp-rank-badge');
         const nameEl = document.getElementById('hp-rank-player-name');
+        const deltaEl = document.getElementById('hp-rank-hp-delta');
         const cardsEl = document.getElementById('hp-rank-cards');
         const skillEl = document.getElementById('hp-rank-skill');
         const handEl = document.getElementById('hp-rank-hand');
+        const afterEl = document.getElementById('hp-rank-hp-after');
         const dotsEl = document.getElementById('hp-rank-dots');
 
         if (cardEl) {
           cardEl.className = it.isWinner
-            ? 'rounded-3xl bg-gradient-to-b from-amber-950/98 via-slate-950/98 to-slate-950/98 border-2 border-amber-300 shadow-[0_0_65px_rgba(251,191,36,0.65)] p-5 sm:p-7 min-h-[250px] sm:min-h-[280px] flex flex-col justify-center text-center space-y-3.5 backdrop-blur-md'
-            : 'rounded-3xl bg-slate-950/98 border-2 border-purple-400/85 shadow-[0_0_60px_rgba(0,0,0,0.95)] p-5 sm:p-7 min-h-[250px] sm:min-h-[280px] flex flex-col justify-center text-center space-y-3.5 backdrop-blur-md';
+            ? 'rounded-3xl bg-gradient-to-b from-amber-950/98 via-slate-950/98 to-slate-950/98 border-2 border-amber-300 shadow-[0_0_65px_rgba(251,191,36,0.65)] p-4 sm:p-6 min-h-[290px] sm:min-h-[320px] flex flex-col justify-center text-center space-y-3 backdrop-blur-md'
+            : 'rounded-3xl bg-slate-950/98 border-2 border-purple-400/85 shadow-[0_0_65px_rgba(0,0,0,0.95)] p-4 sm:p-6 min-h-[290px] sm:min-h-[320px] flex flex-col justify-center text-center space-y-3 backdrop-blur-md';
         }
-        if (modeEl) modeEl.textContent = rev.isReversed ? '💣 倒转乾坤 · 比小排名' : '🏆 终局排名揭晓';
+        if (ruleEl) {
+          if (rev.isReversed) {
+            ruleEl.textContent = '💣 本局规则：比小决胜（倒转乾坤生效 · 牌越小越强！）';
+            ruleEl.className = 'w-full py-1.5 px-3 rounded-xl bg-rose-950/95 border border-rose-400/80 text-xs sm:text-sm font-black text-rose-200 tracking-wide animate-pulse';
+          } else {
+            ruleEl.textContent = '🔥 本局规则：比大决胜（牌型越大越强）';
+            ruleEl.className = 'w-full py-1.5 px-3 rounded-xl bg-emerald-950/90 border border-emerald-400/60 text-xs sm:text-sm font-black text-emerald-200 tracking-wide';
+          }
+        }
         if (progEl) progEl.textContent = `第 ${rev.currentIndex + 1} / ${rev.total} 位`;
         if (badgeEl) {
           if (it.isWinner) {
-            badgeEl.textContent = `👑 第 ${it.rank} 名 · 本手赢家 (+${it.hpPot || 0} HP 池)`;
-            badgeEl.className = 'text-2xl sm:text-3xl font-black text-amber-300 tracking-wide';
+            badgeEl.textContent = `👑 第 ${it.rank} 名 · 本手赢家`;
+            badgeEl.className = 'text-xl sm:text-2xl font-black text-amber-300 tracking-wide';
           } else if (it.rank === it.total) {
             badgeEl.textContent = `💀 第 ${it.rank} 名（垫底）`;
-            badgeEl.className = 'text-2xl sm:text-3xl font-black text-rose-400 tracking-wide';
+            badgeEl.className = 'text-xl sm:text-2xl font-black text-rose-400 tracking-wide';
           } else {
             badgeEl.textContent = `🎖️ 第 ${it.rank} 名`;
-            badgeEl.className = 'text-2xl sm:text-3xl font-black text-sky-300 tracking-wide';
+            badgeEl.className = 'text-xl sm:text-2xl font-black text-sky-300 tracking-wide';
           }
         }
         if (nameEl) nameEl.textContent = it.name || '玩家';
+
+        // Animated HP Delta badge (💔 -X HP / ❤️ +X HP / 保本)
+        if (deltaEl) {
+          const d = Number(it.hpNetDelta) || 0;
+          deltaEl.classList.remove('hp-loss-anim', 'hp-gain-anim');
+          void deltaEl.offsetWidth;
+          if (d > 0) {
+            deltaEl.textContent = `❤️ +${d} HP`;
+            deltaEl.className = 'px-3 py-1 rounded-xl bg-emerald-600/90 border border-emerald-300 text-white text-base sm:text-lg font-black shadow-[0_0_18px_rgba(16,185,129,0.7)] hp-gain-anim';
+          } else if (d < 0) {
+            deltaEl.textContent = `💔 ${d} HP`;
+            deltaEl.className = 'px-3 py-1 rounded-xl bg-rose-600/95 border border-rose-300 text-white text-base sm:text-lg font-black shadow-[0_0_18px_rgba(244,63,94,0.75)] hp-loss-anim';
+          } else {
+            deltaEl.textContent = '❤️ 0 HP';
+            deltaEl.className = 'px-3 py-1 rounded-xl bg-slate-800 border border-slate-500 text-slate-200 text-sm sm:text-base font-black';
+          }
+        }
+
+        // Combined 5-Card Best Hand (Hole + Community with 手牌/公牌 tags)
         if (cardsEl) {
-          cardsEl.innerHTML = (it.cards || []).map(c => {
+          const five = (Array.isArray(it.best5) && it.best5.length > 0) ? it.best5 : (it.cards || []);
+          cardsEl.innerHTML = five.map(c => {
             const isRed = (c.suit === '♥' || c.suit === '♦');
-            return `<div class="w-16 h-24 sm:w-20 sm:h-28 rounded-2xl bg-white border-2 ${it.isWinner ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.55)]' : 'border-slate-300 shadow-xl'} flex flex-col items-center justify-center leading-none gap-1">
-              <span class="text-2xl sm:text-3xl font-black ${isRed ? 'text-rose-600' : 'text-slate-900'}">${fmtRank(c.rank)}</span>
-              <span class="text-2xl sm:text-3xl ${isRed ? 'text-rose-600' : 'text-slate-900'}">${c.suit}</span>
+            const tag = c.fromHole
+              ? '<span class="px-1 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black leading-none">手牌</span>'
+              : '<span class="px-1 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-bold leading-none">公牌</span>';
+            return `<div class="h-20 sm:h-24 rounded-xl bg-white border-2 ${c.fromHole ? 'border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.5)]' : 'border-slate-300 shadow-md'} flex flex-col items-center justify-between py-1 px-0.5 leading-none">
+              ${tag}
+              <span class="text-lg sm:text-xl font-black ${isRed ? 'text-rose-600' : 'text-slate-900'}">${fmtRank(c.rank)}</span>
+              <span class="text-lg sm:text-xl ${isRed ? 'text-rose-600' : 'text-slate-900'}">${c.suit}</span>
             </div>`;
           }).join('');
         }
-        if (skillEl) skillEl.textContent = `⚡ 技能：${it.skillIcon || '⚡'} ${it.skillName || '无'}`;
+        if (skillEl) skillEl.textContent = `⚡ ${it.skillIcon || '⚡'} ${it.skillName || '无技能'}`;
         if (handEl) handEl.textContent = `牌型：${it.handName || '比牌'}`;
+        if (afterEl) afterEl.textContent = `剩余 ❤️${it.hpAfter ?? 0} HP`;
         if (dotsEl) {
           dotsEl.innerHTML = Array.from({ length: rev.total }, (_, di) =>
             `<span class="w-2.5 h-2.5 rounded-full ${di === rev.currentIndex ? 'bg-amber-400 scale-125' : (di < rev.currentIndex ? 'bg-emerald-400/80' : 'bg-slate-700')}"></span>`
@@ -16316,7 +16399,10 @@
 
         const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
         if (!isHp) {
-          renderHpRankingStage();
+          if (phase !== 'skill') {
+          if (pickerModal && !pickerModal.classList.contains('hidden')) pickerModal.classList.add('hidden');
+        }
+        renderHpRankingStage();
           renderUnifiedResurrectModal(true, myIdx);
           return;
         }
@@ -16371,7 +16457,7 @@
             bannerCd.textContent = secLeft + 's';
             const fill = document.getElementById('shot-clock-fill');
             if (fill) {
-              const maxSec = phase === 'entry' ? 20 : 15;
+              const maxSec = phase === 'entry' ? 20 : 30;
               fill.style.width = Math.max(0, Math.min(100, (secLeft / maxSec) * 100)) + '%';
             }
             if (phase === 'entry') {
@@ -16380,8 +16466,8 @@
             } else {
               const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
               bannerTxt.textContent = skMeta
-                ? `⚡ 技能回合(15秒)：${skMeta.icon}${skMeta.name} — ${skMeta.desc}（也可点【跳过技能】直接比牌）`
-                : '⚡ 技能回合(15秒)：点【使用技能】或【跳过技能】进入最后两张牌！';
+                ? `⚡ 技能回合(操作中自动延长)：${skMeta.icon}${skMeta.name} — ${skMeta.desc}（也可点【跳过技能】直接比牌）`
+                : '⚡ 技能回合：请点【使用技能】完成操作，或点【跳过技能】直接进入下一阶段！';
             }
           }
         }
@@ -16437,9 +16523,15 @@
             sendSkill({});
             return;
           }
+          const markOperating = () => {
+            if (state.mode === 'online') wsSend({ type: 'hpSkillOperating' });
+            else state.hpPhaseSecondsLeft = Math.max(state.hpPhaseSecondsLeft || 0, 25);
+          };
           if (sk === 'bruno_wild') {
+            markOperating();
             openBruno4WheelModal((cards) => sendSkill({ brunoCards: cards }));
           } else if (['surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes'].includes(sk)) {
+            markOperating();
             openHpSkillPicker(sk, me, sendSkill);
           } else {
             sendSkill({});
