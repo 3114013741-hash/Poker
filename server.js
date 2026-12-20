@@ -2997,7 +2997,7 @@ class PokerRoom {
   }
 
   getHpSkillCost(skillId) {
-    const FREE_SET = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
+    const FREE_SET = new Set(['true_man_1v1', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
     return FREE_SET.has(skillId) ? 0 : 1;
   }
 
@@ -3169,7 +3169,7 @@ class PokerRoom {
     this.hpPendingSkills = {};
 
     const HP_SKILL_POOL = [
-      'true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half',
+      'true_man_1v1', 'eggplant_possess', 'surrender_half',
       'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
       'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift'
     ];
@@ -3545,7 +3545,6 @@ class PokerRoom {
 
     const SKILL_LABEL_MAP = {
       true_man_1v1: { icon: '🥊', name: '真男人1V1' },
-      clairvoyance: { icon: '🔭', name: '透视眼' },
       eggplant_possess: { icon: '🍆', name: '茄子附体' },
       surrender_half: { icon: '🏳️', name: '投降输一半' },
       bruno_wild: { icon: '🎰', name: '变身布鲁诺' },

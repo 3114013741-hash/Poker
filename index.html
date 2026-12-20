@@ -3053,7 +3053,6 @@
     const AI_DIFF_LABELS = { novice: '🌱 新手', ev_gto: '📘 GTO教科书', bracelet: '🏆 金手链得主' };
     const SUPERPOWER_SKILLS = [
       { id: 'true_man_1v1', icon: '🥊', name: '真男人1V1', short: '真男人1V1', cost: 0, color: '#ef4444', desc: '免费 · 随机抽1名对手用技能前手牌+3张翻牌模拟单挑：赢+1HP，输直接弃牌' },
-      { id: 'clairvoyance', icon: '🔭', name: '透视眼', short: '透视眼', cost: 0, color: '#0ea5e9', desc: '免费 · 提前看穿最后2张公共牌；可选择弃牌退场（不退回入场1HP）' },
       { id: 'eggplant_possess', icon: '🍆', name: '茄子附体', short: '茄子附体', cost: 0, color: '#d946ef', desc: '免费 · 抽到即触发血怒双倍：赢牌额外吸每个输家1HP，输牌额外-1HP' },
       { id: 'surrender_half', icon: '🏳️', name: '投降输一半', short: '投降退血', cost: 0, color: '#10b981', desc: '免费 · 看完3张翻牌后使用可立即撤退并退回入场消耗的1HP' },
       { id: 'bruno_wild', icon: '🎰', name: '变身布鲁诺', short: '布鲁诺转盘', cost: 0, color: '#eab308', desc: '免费 · 4联转盘（花色→点数→花色→点数，3秒自动抽）随机重塑两张手牌' },
@@ -12390,9 +12389,10 @@
       const ALL_V10_PAGES = [homeScreen, legacySubpage, pageTexas, pageTourney, pageSolo].filter(Boolean);
 
       function showOnlyPage(target) {
-        ALL_V10_PAGES.forEach(p => p.classList.add('hidden'));
+        const alreadyVisible = !!(target && !target.classList.contains('hidden'));
+        ALL_V10_PAGES.forEach(p => { if (p !== target) p.classList.add('hidden'); });
         if (target) target.classList.remove('hidden');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!alreadyVisible) window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       // 1. Global Nickname Sync (stored in localStorage, mirrored everywhere; online requires custom unique name)
@@ -12464,15 +12464,16 @@
 
       // Helper: when online waiting box becomes visible (room created/joined), show legacySubpage with only waiting box visible
       if (onlineWaitingBox) {
+        let wasWaitingVisible = !onlineWaitingBox.classList.contains('hidden');
         const wObs = new MutationObserver(() => {
           const waitingVisible = !onlineWaitingBox.classList.contains('hidden');
-          if (waitingVisible) {
+          if (waitingVisible && !wasWaitingVisible) {
             showOnlyPage(legacySubpage);
             const titleEl = document.getElementById('v9-subpage-title');
             if (titleEl) titleEl.textContent = '联机房间等候室（可查看成员与添加人机）';
-            // Hide legacy top clutter when inside waiting room
             if (onlineSetupBox) onlineSetupBox.classList.add('hidden');
           }
+          wasWaitingVisible = waitingVisible;
         });
         wObs.observe(onlineWaitingBox, { attributes: true, attributeFilter: ['class'] });
       }
@@ -15407,9 +15408,9 @@
       const RANKS_WHEEL = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
       const RANK_LBL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
       const fmtRank = r => RANK_LBL[r] || String(r);
-      const FREE_HP_SKILLS = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
+      const FREE_HP_SKILLS = new Set(['true_man_1v1', 'eggplant_possess', 'surrender_half', 'bruno_wild']);
       const HP_SKILL_POOL = [
-        'true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half',
+        'true_man_1v1', 'eggplant_possess', 'surrender_half',
         'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
         'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift'
       ];
