@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#7f1d1d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="金麟德州" />
+  <link id="app-touch-icon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="app-favicon" rel="icon" type="image/png" href="" />
   <title>金麟德州 · AI 策略竞技训练平台（纯虚拟积分）</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
@@ -1055,6 +1060,7 @@
         <button id="btn-ai-coach-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/45 text-amber-300 text-[11px] font-bold transition" title="自由开关 AI 智能辅助打牌与复盘">AI辅助: 关</button>
         <button id="btn-online-resync" class="hidden px-2 py-1 rounded-lg bg-sky-950/85 hover:bg-sky-900 border border-sky-500/50 text-sky-200 text-[11px] font-bold transition" title="手动重连并同步最新牌局">🔄 重连</button>
         <button id="btn-rules" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">赛制</button>
+        <button id="btn-header-icon-guide" type="button" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-emerald-500/45 text-emerald-200 text-[11px] font-bold transition" title="生成桌面App图标与使用说明">📱图标/说明</button>
         <button id="btn-bgm-switch" class="px-2 py-1 rounded-lg bg-gradient-to-r from-red-950/90 to-amber-950/80 hover:from-red-900 hover:to-amber-900 border border-amber-400/40 text-amber-200 text-[11px] font-bold transition shadow-sm" title="切换背景音乐">配乐: 关</button>
         <button id="btn-mute" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition" title="音效与语音开关">音效</button>
         <button id="v9-landscape-hint" type="button" class="px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-400/45 text-amber-200 text-[11px] font-bold transition">横屏</button>
@@ -1094,6 +1100,7 @@
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-v9-home-eggplant" type="button" class="px-2.5 py-1.5 rounded-xl bg-purple-900/80 hover:bg-purple-800 border border-purple-400/50 text-purple-100 text-[11px] font-extrabold shadow transition active:scale-95">抽茄子 +1000</button>
             <button id="btn-v9-home-review" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/40 text-amber-200 text-[11px] font-extrabold shadow transition active:scale-95">复盘库</button>
+            <button id="btn-v9-home-icon-guide" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/50 text-emerald-200 text-[11px] font-extrabold shadow transition active:scale-95">📱 图标与说明</button>
             <button id="btn-v12-owner-auth" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-400/50 text-amber-200 text-[11px] font-extrabold shadow transition active:scale-95">🔑 房主验证</button>
             <button id="btn-v9-home-account" type="button" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-stone-950 text-[11px] font-black shadow transition active:scale-95">云账户</button>
           </div>
@@ -2951,13 +2958,13 @@
     };
     const SEAT_POSITIONS = [
       { left: 50, top: 90 }, // 0: Bottom Center (You)
-      { left: 17, top: 80 }, // 1: Bottom-Left
-      { left: 7,  top: 53 }, // 2: Mid-Left
-      { left: 12, top: 27 }, // 3: Upper-Left
-      { left: 22, top: 13 }, // 4: Top-Left (wide clearance from center Dealer)
-      { left: 78, top: 13 }, // 5: Top-Right (wide clearance from center Dealer)
-      { left: 88, top: 27 }, // 6: Upper-Right
-      { left: 83, top: 78 }  // 7: Bottom-Right
+      { left: 15, top: 82 }, // 1: Bottom-Left
+      { left: 8,  top: 59 }, // 2: Mid-Left
+      { left: 10, top: 35 }, // 3: Upper-Left (clear of Top-Left cards at showdown)
+      { left: 23, top: 10 }, // 4: Top-Left (wide clearance from Dealer & Upper-Left)
+      { left: 77, top: 10 }, // 5: Top-Right (wide clearance from Dealer & Upper-Right)
+      { left: 90, top: 35 }, // 6: Upper-Right (clear of Top-Right cards at showdown)
+      { left: 85, top: 80 }  // 7: Bottom-Right
     ];
     function getWsUrl() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -9093,7 +9100,9 @@
       for (let i = 0; i < n; i++) {
         const p = state.players[i];
         const relIdx = (i - anchorIdx + n) % n;
-        const pos = SEAT_POSITIONS[seatMap[relIdx]];
+        const seatSlot = seatMap[relIdx];
+        const pos = SEAT_POSITIONS[seatSlot];
+        const isTopRowSeat = (seatSlot === 4 || seatSlot === 5);
         const isTurn = !state.handOver && !state.runItPrompt.active && state.turnIdx === i;
         const isWinner = state.winnerIds.includes(p.id);
         const isMe = state.mode === 'online' ? (i === net.myPlayerIdx) : (isSoloAi && i === 0);
@@ -9126,12 +9135,19 @@
 
         const myPlayerObj = getMySeatIdx() >= 0 ? state.players[getMySeatIdx()] : null;
         const localPeeks = (myPlayerObj && myPlayerObj.peekedOpponentCards && myPlayerObj.peekedOpponentCards[p.id]) ? myPlayerObj.peekedOpponentCards[p.id] : [];
+        let anyFaceUp = false;
         const cardsBlock = p.cards.length >= 1 && !p.eliminated
-          ? `<div class="flex items-center -space-x-2 mb-0.5">${p.cards.map((c, ci) => {
+          ? `<div class="relative z-30 flex items-center ${p.cards.length >= 3 ? '-space-x-2.5' : '-space-x-2'} ${isTopRowSeat ? 'mt-0.5' : 'mb-0.5'}">${p.cards.map((c, ci) => {
               const isFaceUp = state.mode === 'online' ? (!!c) : (showAllCards || rev.includes(ci) || localPeeks.includes(ci));
+              if (isFaceUp) anyFaceUp = true;
               return cardHTML(c, isFaceUp, '', c && state.winningCardIds.has(c.id));
             }).join('')}</div>`
           : '';
+        // Ensure showdown / face-up cards always render above folded or adjacent seats' name boxes
+        if (p.eliminated || p.folded) seatDiv.style.zIndex = '8';
+        else if (anyFaceUp && !isMe) seatDiv.style.zIndex = '28';
+        else if (isTurn || isWinner) seatDiv.style.zIndex = '20';
+        else seatDiv.style.zIndex = '12';
 
         const betBadge = p.bet > 0
           ? `<div class="chip-pill px-2 py-0.5 rounded-full text-[10px] font-mono font-bold text-amber-300 shadow">🪙 ${fmtAmount(p.bet)}</div>`
@@ -9150,9 +9166,8 @@
           : '';
         const walletHint = isMe ? '<span class="text-[9px] text-amber-300/90" title="点击头像存取金币">💰</span>' : '';
 
-        seatDiv.innerHTML = `
-          ${cardsBlock}
-          <div class="relative w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1 text-center shadow-lg">
+        const nameCardHtml = `
+          <div class="relative z-10 w-24 sm:w-32 rounded-xl bg-slate-950/90 border ${isWinner ? 'border-emerald-400 seat-winner' : isTurn ? 'border-amber-400 seat-active' : 'border-slate-700/80'} px-2 py-1 text-center shadow-lg">
             <div class="flex items-center justify-center gap-1">
               <span class="text-[11px] sm:text-xs font-bold ${isMe ? 'text-emerald-300' : 'text-white'} truncate">${crown}${escapeHtml(p.name)}</span>
               ${walletHint}
@@ -9163,9 +9178,10 @@
               ? `<div class="text-[10px] font-semibold ${p.disconnected ? 'text-amber-300' : p.allIn ? 'text-purple-300' : p.folded ? 'text-rose-400' : 'text-emerald-300'} truncate">${escapeHtml(p.lastAction)}</div>`
               : (vpipStr ? `<div class="text-[9px] text-slate-500 font-mono">${vpipStr}</div>` : '')}
             ${skillBtnHtml}
-          </div>
-          ${betBadge}
-        `;
+          </div>`;
+        seatDiv.innerHTML = isTopRowSeat
+          ? `${nameCardHtml}${cardsBlock}${betBadge}`
+          : `${cardsBlock}${nameCardHtml}${betBadge}`;
         if (showSkillBtn) {
           const sBtn = seatDiv.querySelector('.seat-skill-btn');
           if (sBtn) {
@@ -14521,6 +14537,268 @@
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', normalizeCloseButtons);
       else normalizeCloseButtons();
+    })();
+  </script>
+
+  <!-- V23.4 App Icon Generator & Usage Guide Modal -->
+  <div id="app-icon-guide-modal" class="hidden fixed inset-0 z-[95] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-xl max-h-[88vh] overflow-y-auto rounded-2xl bg-slate-950 border border-amber-500/45 shadow-2xl p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800 sticky top-0 bg-slate-950/95 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📱</span>
+          <h3 class="text-sm sm:text-base font-black text-amber-200">生成手机桌面 App 图标 & 使用说明</h3>
+        </div>
+        <button id="btn-close-icon-guide" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">关闭</button>
+      </div>
+
+      <!-- Part 1: Live 512x512 App Icon Generator -->
+      <div class="rounded-xl bg-slate-900/90 border border-amber-500/30 p-3.5 space-y-3">
+        <div class="text-xs font-extrabold text-amber-300">一、自定义生成高清 App 图标（512×512）</div>
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <div class="shrink-0 flex flex-col items-center gap-1.5">
+            <canvas id="app-icon-preview-canvas" width="512" height="512" class="w-28 h-28 sm:w-32 sm:h-32 rounded-[26px] shadow-xl border border-amber-400/40"></canvas>
+            <span class="text-[10px] text-slate-400">圆角主屏幕预览</span>
+          </div>
+          <div class="flex-1 w-full space-y-2.5">
+            <div>
+              <label class="text-[11px] text-slate-300 font-bold block mb-1">选择图标风格</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" data-icon-theme="crimson_spade" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border-2 border-amber-400 bg-red-950/70 text-amber-200 text-[11px] font-bold">♠️ 金麟红金</button>
+                <button type="button" data-icon-theme="eggplant" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">🍆 茄子荷官</button>
+                <button type="button" data-icon-theme="superpower" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">⚡ 超能力紫电</button>
+                <button type="button" data-icon-theme="trophy_gold" class="app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold">🏆 黑金锦标赛</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-300 font-bold block mb-1">图标底部文字（建议 2–4 字）</label>
+              <input id="app-icon-title-input" type="text" maxlength="6" value="金麟德州" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div class="flex flex-wrap gap-2 pt-0.5">
+              <button id="btn-apply-app-icon" type="button" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs shadow transition">✨ 设为桌面图标</button>
+              <button id="btn-download-app-icon" type="button" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow transition">⬇️ 下载高清 PNG</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Part 2: Add to Home Screen Guide -->
+      <div class="rounded-xl bg-slate-900/90 border border-sky-500/30 p-3.5 space-y-2.5 text-xs text-slate-200 leading-relaxed">
+        <div class="text-xs font-extrabold text-sky-300">二、如何添加到手机桌面（全屏 App 体验）</div>
+        <div class="space-y-1.5">
+          <div class="font-bold text-amber-200">🍎 iPhone / iPad（推荐 Safari 浏览器）：</div>
+          <ol class="list-decimal pl-4 space-y-1 text-[11px] text-slate-300">
+            <li>先在上方选好喜欢的图标风格，点击「✨ 设为桌面图标」。</li>
+            <li>确保使用系统自带 <strong>Safari</strong> 打开本网页（若在微信内，请点右上角 <strong>···</strong> →「在默认浏览器中打开」）。</li>
+            <li>点击 Safari 底部中间的 <strong>「分享 ⬆️」</strong> 按钮。</li>
+            <li>下滑找到并点击 <strong>「添加到主屏幕」</strong> → 点右上角 <strong>「添加」</strong>，桌面就会出现独立 App 图标，点击即可全屏进入。</li>
+          </ol>
+        </div>
+        <div class="space-y-1.5 pt-1">
+          <div class="font-bold text-emerald-300">🤖 Android（Chrome / Edge / 系统浏览器）：</div>
+          <ol class="list-decimal pl-4 space-y-1 text-[11px] text-slate-300">
+            <li>在 Chrome 或 Edge 中打开本页面，点击右上角 <strong>「⋮」</strong> 菜单。</li>
+            <li>选择 <strong>「添加到主屏幕」</strong> 或 <strong>「安装应用」</strong> → 确认后即可在桌面生成图标。</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- Part 3: Full Usage Instructions -->
+      <div class="rounded-xl bg-slate-900/90 border border-purple-500/30 p-3.5 space-y-2.5 text-[11px] text-slate-300 leading-relaxed">
+        <div class="text-xs font-extrabold text-purple-300">三、平台玩法与功能使用说明</div>
+        <ul class="space-y-1.5 list-disc pl-4">
+          <li><strong class="text-white">多人联机开房（2–8 人）：</strong>在大厅先填好通用昵称，进入「德州模式」或「锦标赛」点击创建房间，把生成的<strong>房间号</strong>发给好友即可输入加入；等候室可点击空位自由添加不同难度人机（新手 / GTO教科书 / 金手链）。</li>
+          <li><strong class="text-white">盲注与超能力规则：</strong>常规德州与超能力德州统一 <strong>100 / 200</strong> 盲注、<strong>10,000</strong> 带入封顶；超能力模式每手随机抽取 12 种专属技能（搓牌、强制亮牌 2 选 1、倒转乾坤奇偶反转、巧克力护体、布鲁诺等），点自己头像旁技能按钮发动。</li>
+          <li><strong class="text-white">AI 策略辅助：</strong>单机普通德州、传奇职业赛与锦标赛入局后自动按需加载 AI 模型（带进度条不卡大厅），实时提示胜率、赔率、自身牌力与连续超池读牌分析；多人常规桌与超能力模式为保公平自动关闭 AI 辅助。</li>
+          <li><strong class="text-white">金币钱包与娱乐小游戏：</strong>大厅、牌桌顶部聊天旁、猜大小与 21 点界面均可随时点击 <strong>「抽茄子 +1000」</strong> 免费补充虚拟积分；牌局中点击<strong>自己的头像</strong>可随时从永久钱包补充桌上积分。</li>
+          <li><strong class="text-white">复盘库 & 横屏：</strong>系统自动记录对局关键手牌至本地复盘库供复盘学习；手机端点击顶部 <strong>「横屏」</strong> 可切换全屏横屏视野，多人桌摊牌阶段更清晰。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initAppIconGeneratorV234() {
+      const STORAGE_ICON_KEY = 'txholdem_app_icon_cfg_v1';
+      let currentTheme = 'crimson_spade';
+      let currentTitle = '金麟德州';
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_ICON_KEY) || 'null');
+        if (saved && saved.theme) currentTheme = saved.theme;
+        if (saved && saved.title) currentTitle = saved.title;
+      } catch (_) {}
+
+      function drawAppIconToCanvas(canvas, theme, title) {
+        if (!canvas) return '';
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        // Background gradients by theme
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        if (theme === 'eggplant') {
+          grad.addColorStop(0, '#4c1d95');
+          grad.addColorStop(0.55, '#2e1065');
+          grad.addColorStop(1, '#0f172a');
+        } else if (theme === 'superpower') {
+          grad.addColorStop(0, '#312e81');
+          grad.addColorStop(0.5, '#6d28d9');
+          grad.addColorStop(1, '#0f172a');
+        } else if (theme === 'trophy_gold') {
+          grad.addColorStop(0, '#292524');
+          grad.addColorStop(0.55, '#1c1917');
+          grad.addColorStop(1, '#09090b');
+        } else {
+          grad.addColorStop(0, '#991b1b');
+          grad.addColorStop(0.55, '#450a0a');
+          grad.addColorStop(1, '#0c0a09');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle radial glow
+        const glow = ctx.createRadialGradient(W * 0.5, H * 0.38, 20, W * 0.5, H * 0.42, W * 0.48);
+        glow.addColorStop(0, theme === 'superpower' ? 'rgba(192,132,252,0.38)' : 'rgba(251,191,36,0.32)');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
+        // Inner gold border
+        ctx.strokeStyle = theme === 'superpower' ? 'rgba(216,180,254,0.75)' : 'rgba(251,191,36,0.78)';
+        ctx.lineWidth = 14;
+        const r = 72;
+        ctx.beginPath();
+        ctx.moveTo(28 + r, 28);
+        ctx.arcTo(W - 28, 28, W - 28, H - 28, r);
+        ctx.arcTo(W - 28, H - 28, 28, H - 28, r);
+        ctx.arcTo(28, H - 28, 28, 28, r);
+        ctx.arcTo(28, 28, W - 28, 28, r);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Center emblem
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (theme === 'eggplant') {
+          ctx.font = '210px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+          ctx.fillText('🍆', W / 2, H * 0.42);
+        } else if (theme === 'superpower') {
+          ctx.font = '210px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+          ctx.fillText('⚡', W / 2, H * 0.42);
+        } else if (theme === 'trophy_gold') {
+          ctx.font = '205px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+          ctx.fillText('🏆', W / 2, H * 0.41);
+        } else {
+          // Metallic gold spade
+          const sg = ctx.createLinearGradient(0, 90, 0, 320);
+          sg.addColorStop(0, '#fef08a');
+          sg.addColorStop(0.5, '#f59e0b');
+          sg.addColorStop(1, '#b45309');
+          ctx.fillStyle = sg;
+          ctx.font = 'bold 235px serif';
+          ctx.fillText('♠', W / 2, H * 0.41);
+          // Mini A badge
+          ctx.fillStyle = '#0c0a09';
+          ctx.font = '900 72px Inter, sans-serif';
+          ctx.fillText('A', W / 2, H * 0.41);
+        }
+
+        // Bottom title
+        const label = (title || '金麟德州').trim().slice(0, 6);
+        ctx.fillStyle = '#fef3c7';
+        ctx.shadowColor = 'rgba(0,0,0,0.75)';
+        ctx.shadowBlur = 12;
+        ctx.font = '900 72px "PingFang SC","Microsoft YaHei",sans-serif';
+        ctx.fillText(label, W / 2, H * 0.80);
+        ctx.shadowBlur = 0;
+
+        try { return canvas.toDataURL('image/png'); } catch (_) { return ''; }
+      }
+
+      function applyIconToDocument(dataUrl, title) {
+        if (!dataUrl) return;
+        const touch = document.getElementById('app-touch-icon');
+        const fav = document.getElementById('app-favicon');
+        if (touch) touch.href = dataUrl;
+        if (fav) fav.href = dataUrl;
+        const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (metaTitle && title) metaTitle.setAttribute('content', title);
+      }
+
+      const previewCanvas = document.getElementById('app-icon-preview-canvas');
+      const titleInput = document.getElementById('app-icon-title-input');
+      const modal = document.getElementById('app-icon-guide-modal');
+
+      function refreshPreview(applyLive) {
+        const t = (titleInput && titleInput.value.trim()) || currentTitle || '金麟德州';
+        currentTitle = t;
+        const url = drawAppIconToCanvas(previewCanvas, currentTheme, currentTitle);
+        if (applyLive) applyIconToDocument(url, currentTitle);
+        return url;
+      }
+
+      // Initialize icon immediately on page load so Safari Add-to-Home-Screen picks it up automatically
+      if (titleInput) titleInput.value = currentTitle;
+      refreshPreview(true);
+
+      const updateThemeButtons = () => {
+        document.querySelectorAll('.app-icon-theme-btn').forEach(btn => {
+          const active = btn.dataset.iconTheme === currentTheme;
+          btn.className = active
+            ? 'app-icon-theme-btn px-2 py-1.5 rounded-lg border-2 border-amber-400 bg-amber-500/20 text-amber-200 text-[11px] font-black'
+            : 'app-icon-theme-btn px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 text-[11px] font-bold';
+        });
+      };
+      updateThemeButtons();
+
+      document.querySelectorAll('.app-icon-theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTheme = btn.dataset.iconTheme || 'crimson_spade';
+          updateThemeButtons();
+          refreshPreview(true);
+        });
+      });
+      if (titleInput) {
+        titleInput.addEventListener('input', () => refreshPreview(true));
+      }
+
+      const openModal = () => {
+        if (!modal) return;
+        updateThemeButtons();
+        refreshPreview(true);
+        modal.classList.remove('hidden');
+      };
+      const closeModal = () => { if (modal) modal.classList.add('hidden'); };
+
+      ['btn-v9-home-icon-guide', 'btn-header-icon-guide'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.addEventListener('click', openModal);
+      });
+      const closeBtn = document.getElementById('btn-close-icon-guide');
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      const applyBtn = document.getElementById('btn-apply-app-icon');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', () => {
+          refreshPreview(true);
+          try { localStorage.setItem(STORAGE_ICON_KEY, JSON.stringify({ theme: currentTheme, title: currentTitle })); } catch (_) {}
+          if (typeof showToast === 'function') showToast('📱 已应用为当前页面桌面图标！请按下方步骤「添加到主屏幕」', 'emerald');
+        });
+      }
+      const dlBtn = document.getElementById('btn-download-app-icon');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const url = refreshPreview(true);
+          if (!url) return;
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${currentTitle || '金麟德州'}_AppIcon_512.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          if (typeof showToast === 'function') showToast('⬇️ 已开始下载 512×512 高清 App 图标', 'amber');
+        });
+      }
     })();
   </script>
 </body>
