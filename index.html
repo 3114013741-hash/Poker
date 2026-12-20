@@ -3518,6 +3518,7 @@
       hpWinTarget: 20,
       tourneyResurrectQueue: [],
       tourneyResurrectState: {},
+      hpRankingReveal: null,
       phase: 'preflop',
       handNumber: 0,
       dealerIdx: -1,
@@ -4333,6 +4334,7 @@
         state.hpWinTarget = msg.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
         state.tourneyResurrectQueue = msg.tourneyResurrectQueue || [];
         state.tourneyResurrectState = msg.tourneyResurrectState || {};
+        state.hpRankingReveal = msg.hpRankingReveal || null;
         state.handOver = msg.handOver;
         state.tournamentOver = msg.tournamentOver;
         state.winnerIds = msg.winnerIds;
@@ -15214,6 +15216,33 @@
     })();
   </script>
 
+  <!-- V24.3 CENTER-TABLE RANKING REVEAL STAGE (Last Place -> 1st Place: Final Hole Cards + Skill) -->
+  <style>
+    @keyframes rankCardPop {
+      0% { opacity: 0; transform: translate(-50%, -44%) scale(0.88); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .rank-stage-pop {
+      animation: rankCardPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+  <div id="hp-ranking-stage" class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[86] w-[90vw] max-w-sm pointer-events-none">
+    <div id="hp-ranking-card" class="rounded-2xl bg-slate-950/95 border-2 border-amber-400/80 shadow-[0_0_40px_rgba(0,0,0,0.85)] p-4 sm:p-5 text-center space-y-3 backdrop-blur-md">
+      <div class="flex items-center justify-between text-[11px] font-black">
+        <span id="hp-rank-mode-tag" class="px-2 py-0.5 rounded-full bg-purple-900/80 text-amber-200 border border-amber-400/40">🏆 终局排名揭晓</span>
+        <span id="hp-rank-progress" class="text-slate-300 font-mono">1 / 4</span>
+      </div>
+      <div id="hp-rank-badge" class="text-lg sm:text-xl font-black text-amber-300 tracking-wide">🎖️ 第 4 名</div>
+      <div id="hp-rank-player-name" class="text-2xl font-black text-white truncate">玩家</div>
+      <div id="hp-rank-cards" class="flex items-center justify-center gap-2 py-1"></div>
+      <div class="flex items-center justify-center gap-2 flex-wrap">
+        <span id="hp-rank-skill" class="px-2.5 py-1 rounded-xl bg-purple-950/90 border border-purple-400/50 text-xs font-black text-purple-200">⚡ 技能</span>
+        <span id="hp-rank-hand" class="px-2.5 py-1 rounded-xl bg-slate-900 border border-amber-400/40 text-xs font-black text-amber-300">牌型</span>
+      </div>
+      <div id="hp-rank-dots" class="flex items-center justify-center gap-1.5 pt-1"></div>
+    </div>
+  </div>
+
   <!-- V24.0 BRUNO 4-WHEEL RESHAPE MODAL (花色→点数→花色→点数, 3s Auto-Spin) -->
   <div id="bruno-wheel-modal" class="hidden fixed inset-0 z-[97] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-amber-400/75 shadow-2xl p-5 text-center space-y-4">
@@ -15243,22 +15272,45 @@
     </div>
   </div>
 
-  <!-- V24.0 DICE RESURRECTION MODAL (0 HP -> 2 Consecutive Big/Small Guesses -> 5 HP Revive!) -->
+  <!-- V24.2 UNIFIED SINGLE-DIE RESURRECTION MODAL (1-3小 / 4-6大, Shake Animation, Retry Until 2 Consecutive Hits) -->
+  <style>
+    @keyframes diceShakeRoll {
+      0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      15% { transform: translate(-7px, -5px) rotate(-18deg) scale(1.08); }
+      30% { transform: translate(7px, 4px) rotate(16deg) scale(1.12); }
+      45% { transform: translate(-6px, 5px) rotate(-14deg) scale(1.06); }
+      60% { transform: translate(6px, -6px) rotate(20deg) scale(1.1); }
+      75% { transform: translate(-5px, 3px) rotate(-12deg) scale(1.05); }
+      90% { transform: translate(4px, -3px) rotate(10deg) scale(1.02); }
+      100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    }
+    .die-rolling-anim {
+      animation: diceShakeRoll 0.28s linear infinite;
+      box-shadow: 0 0 28px rgba(251, 191, 36, 0.65);
+    }
+  </style>
   <div id="hp-resurrect-modal" class="hidden fixed inset-0 z-[98] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-rose-500/80 shadow-2xl p-5 text-center space-y-4">
-      <div class="text-lg font-black text-rose-300">💀 生命值归零 · 命运骰子复活</div>
-      <p class="text-xs text-slate-300 leading-relaxed">连续猜中 <strong class="text-amber-300">2 次大小</strong> 即可 <strong class="text-emerald-300">5 HP 满血复活</strong>！（围骰算猜错淘汰）</p>
+    <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-amber-400/80 shadow-2xl p-5 text-center space-y-4">
+      <div id="hp-resurrect-title" class="text-lg font-black text-amber-300">🎲 单骰子复活挑战</div>
+      <p id="hp-resurrect-desc" class="text-xs text-slate-300 leading-relaxed">
+        猜单个骰子大小（<strong class="text-sky-300">1–3 小</strong> / <strong class="text-rose-300">4–6 大</strong>），连续猜中 <strong class="text-amber-300">2 次</strong> 即可复活（猜错连胜清零，可继续猜直到成功）！
+      </p>
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-amber-400/40 text-xs font-black text-amber-300">
         当前连胜进度：<span id="hp-resurrect-streak">0 / 2</span>
       </div>
-      <div id="hp-resurrect-dice" class="flex items-center justify-center gap-3 text-3xl py-2">🎲 🎲 🎲</div>
-      <div id="hp-resurrect-msg" class="text-xs font-bold text-amber-200 min-h-[18px]">请选择猜大或猜小</div>
+      <div class="flex flex-col items-center justify-center gap-2 py-2">
+        <div id="hp-resurrect-dice-box" class="w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-950 border-2 border-amber-300/70 flex items-center justify-center shadow-xl transition-all">
+          <span id="hp-resurrect-dice" class="text-6xl leading-none select-none">🎲</span>
+        </div>
+        <div id="hp-resurrect-die-badge" class="text-xs font-black text-slate-400 min-h-[18px]">等待摇骰子...</div>
+      </div>
+      <div id="hp-resurrect-msg" class="text-xs font-bold text-amber-200 min-h-[20px]">请选择猜大 (4–6) 或猜小 (1–3)</div>
       <div class="grid grid-cols-2 gap-3">
-        <button id="btn-hp-res-big" type="button" class="py-3 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 text-white font-black text-sm shadow-lg">
-          🔴 猜大 (11–18)
+        <button id="btn-hp-res-big" type="button" class="py-3 rounded-xl bg-gradient-to-b from-rose-500 to-rose-700 hover:from-rose-400 hover:to-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm shadow-lg transition">
+          🔴 猜大 (4–6)
         </button>
-        <button id="btn-hp-res-small" type="button" class="py-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 text-white font-black text-sm shadow-lg">
-          🔵 猜小 (3–10)
+        <button id="btn-hp-res-small" type="button" class="py-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm shadow-lg transition">
+          🔵 猜小 (1–3)
         </button>
       </div>
     </div>
@@ -15860,15 +15912,82 @@
         }
 
         state.community = [...state.plannedBoard];
-        state.phase = 'showdown';
-        state.handOver = true;
+        state.phase = 'river';
+        state.hpPhase = 'final_reveal';
+        state.hpRankingReveal = null;
         const contenders = entered.filter(p => !p.folded);
-        if (contenders.length === 1) {
-          contenders[0].chips += state.hpPot;
-          if (contenders[0].hpSpentSkill > 0) { contenders[0].chips += contenders[0].hpSpentSkill; logs.push(`⚡${contenders[0].name}获胜返还+${contenders[0].hpSpentSkill}HP`); }
-          state.winnerIds = [contenders[0].id];
-          logs.push(`🏆 ${contenders[0].name} 独享 +${state.hpPot} HP`);
-        } else if (contenders.length >= 2) {
+        if (contenders.length === 0) {
+          state.handOver = true;
+          state.phase = 'showdown';
+          state.hpPhase = 'showdown';
+          state.hpPot = 0;
+          state.tableMessage = '本手无人进入比牌，开启下一手';
+          renderAll();
+          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+          return;
+        }
+        state.tableMessage = '🃏 最后两张公共牌已发出！全员查看终局牌面（2秒后按排名依次亮牌）...';
+        renderAll();
+
+        const finalizeSoloPost = () => {
+          const winTarget = state.players.length <= 5 ? 15 : 20;
+          const v20 = state.players.find(p => !p.eliminated && p.chips >= winTarget);
+          if (v20) {
+            renderAll();
+            state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2400);
+            return;
+          }
+          let humanNeedRes = false;
+          for (const p of state.players) {
+            if (!p.eliminated && p.chips <= 0) {
+              p.chips = 0;
+              if (p.isAI) {
+                p.chips = 5;
+              } else {
+                humanNeedRes = true;
+                state.hpResurrectQueue = [0];
+                state.hpResurrectState = { 0: { streak: 0, lastDie: null, lastHit: null, revived: false, rollSeq: 0, lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 5 HP 复活（猜错继续）！' } };
+              }
+            }
+          }
+          if (humanNeedRes) {
+            state.hpPhase = 'resurrect';
+            renderAll();
+            return;
+          }
+          renderAll();
+          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2600);
+        };
+
+        state.aiTimerId = setTimeout(() => {
+          if (contenders.length === 1) {
+            const w = contenders[0];
+            const skMeta = typeof getSkillMeta === 'function' ? getSkillMeta(w.assignedSkillId) : null;
+            const ev = evaluatePlayerShowdownHand(w.cards, state.community, false);
+            state.hpPhase = 'ranking';
+            state.hpRankingReveal = {
+              active: true, isReversed: false, currentIndex: 0, total: 1,
+              item: {
+                rank: 1, total: 1, playerId: w.id, name: w.name,
+                cards: (w.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+                skillIcon: skMeta ? skMeta.icon : '⚡', skillName: skMeta ? skMeta.name : '超能力',
+                handName: ev.name || '独享底池', isWinner: true, hpPot: state.hpPot
+              }
+            };
+            state.tableMessage = `👑 第 1 名：${w.name} 独享底池 +${state.hpPot} HP！`;
+            renderAll();
+            state.aiTimerId = setTimeout(() => {
+              state.hpRankingReveal = null;
+              state.phase = 'showdown'; state.handOver = true; state.hpPhase = 'showdown';
+              w.chips += state.hpPot;
+              if (w.hpSpentSkill > 0) w.chips += w.hpSpentSkill;
+              state.winnerIds = [w.id];
+              state.hpPot = 0;
+              finalizeSoloPost();
+            }, 2400);
+            return;
+          }
+
           const isRev = contenders.filter(p => p.reverseBombActive).length % 2 === 1;
           const evalAll = (brd) => {
             const map = {}; let best = isRev ? Infinity : -1; let ws = [];
@@ -15880,209 +15999,260 @@
             }
             return { map, ws };
           };
+
+          const runSoloRanking = (res) => {
+            const worstToBest = [...contenders].sort((a, b) => isRev ? (res.map[b.id].score - res.map[a.id].score) : (res.map[a.id].score - res.map[b.id].score));
+            const bestToWorst = [...worstToBest].reverse();
+            const rMap = {};
+            bestToWorst.forEach((p, idx) => {
+              rMap[p.id] = (idx > 0 && res.map[p.id].score === res.map[bestToWorst[idx - 1].id].score) ? rMap[bestToWorst[idx - 1].id] : (idx + 1);
+            });
+            const items = worstToBest.map(p => {
+              const skMeta = typeof getSkillMeta === 'function' ? getSkillMeta(p.assignedSkillId) : null;
+              return {
+                rank: rMap[p.id], total: contenders.length, playerId: p.id, name: p.name,
+                cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+                skillIcon: skMeta ? skMeta.icon : '⚡', skillName: skMeta ? skMeta.name : '超能力',
+                handName: res.map[p.id].name, isWinner: res.ws.includes(p.id), hpPot: state.hpPot
+              };
+            });
+
+            let sIdx = 0;
+            const step = () => {
+              if (sIdx >= items.length) {
+                state.hpRankingReveal = null;
+                state.phase = 'showdown'; state.handOver = true; state.hpPhase = 'showdown';
+                const share = Math.floor(state.hpPot / res.ws.length);
+                let rem = state.hpPot - share * res.ws.length;
+                const wonMap = {};
+                res.ws.forEach(wid => {
+                  const g = share + (rem > 0 ? 1 : 0); if (rem > 0) rem--;
+                  state.players[wid].chips += g;
+                  if (state.players[wid].hpSpentSkill > 0) state.players[wid].chips += state.players[wid].hpSpentSkill;
+                  wonMap[wid] = g;
+                });
+                state.winnerIds = [...res.ws];
+                contenders.forEach(p => {
+                  if (!p.eggplantHalfStake) return;
+                  if (res.ws.includes(p.id)) contenders.forEach(l => { if (!res.ws.includes(l.id)) { l.chips -= 1; p.chips += 1; } });
+                  else p.chips -= 1;
+                });
+                contenders.forEach(p => {
+                  if (p.sharedFateTargetId !== null && wonMap[p.sharedFateTargetId]) p.chips += wonMap[p.sharedFateTargetId];
+                });
+                logs.push(`🏆 ${res.ws.map(id => state.players[id].name).join('、')} 赢走 ${state.hpPot} HP`);
+                state.hpPot = 0;
+                state.tableMessage = logs.join(' ｜ ');
+                finalizeSoloPost();
+                return;
+              }
+              const it = items[sIdx];
+              state.hpPhase = 'ranking';
+              state.hpRankingReveal = { active: true, isReversed: isRev, currentIndex: sIdx, total: items.length, item: it };
+              state.tableMessage = it.isWinner ? `👑 第 ${it.rank} 名：${it.name} 夺得本手冠军！` : `🎖️ 第 ${it.rank} 名：${it.name}（${it.handName}）`;
+              renderAll();
+              const hold = it.isWinner ? 2800 : 2200;
+              sIdx++;
+              state.aiTimerId = setTimeout(step, hold);
+            };
+            step();
+          };
+
           let res = evalAll(state.community);
           if (contenders.some(p => p.heavenShiftArmed && !res.ws.includes(p.id))) {
             state.community = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`)).slice(0, 5);
             res = evalAll(state.community);
             logs.push('🔄乾坤大挪移重发5张公共牌！');
+            state.tableMessage = '🔄 乾坤大挪移触发！5张公共牌全重发（2秒后揭晓排名）...';
+            renderAll();
+            state.aiTimerId = setTimeout(() => runSoloRanking(res), 2000);
+          } else {
+            runSoloRanking(res);
           }
-          const share = Math.floor(state.hpPot / res.ws.length);
-          let rem = state.hpPot - share * res.ws.length;
-          const wonMap = {};
-          res.ws.forEach(wid => {
-            const g = share + (rem > 0 ? 1 : 0); if (rem > 0) rem--;
-            state.players[wid].chips += g;
-            if (state.players[wid].hpSpentSkill > 0) { state.players[wid].chips += state.players[wid].hpSpentSkill; logs.push(`⚡${state.players[wid].name}获胜返还+${state.players[wid].hpSpentSkill}HP`); }
-            wonMap[wid] = g;
-          });
-          state.winnerIds = [...res.ws];
-          logs.push(`🏆 ${res.ws.map(id => state.players[id].name).join('、')} 赢走 ${state.hpPot} HP`);
-          contenders.forEach(p => {
-            if (!p.eggplantHalfStake) return;
-            if (res.ws.includes(p.id)) contenders.forEach(l => { if (!res.ws.includes(l.id)) { l.chips -= 1; p.chips += 1; } });
-            else p.chips -= 1;
-          });
-          contenders.forEach(p => {
-            if (p.sharedFateTargetId !== null && wonMap[p.sharedFateTargetId]) p.chips += wonMap[p.sharedFateTargetId];
-          });
-        }
-        state.hpPot = 0;
-        state.tableMessage = logs.join(' ｜ ') || '本手结束';
+        }, 2000);
+      }
 
-        // Check 20 HP instant win
-        const winTarget = state.players.length <= 5 ? 15 : 20;
-        const v20 = state.players.find(p => !p.eliminated && p.chips >= winTarget);
-        if (v20) {
-          renderAll();
-          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2800);
-          return;
-        }
+      const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      let resAnimActive = false;
+      let resAnimInterval = null;
+      let resLastRenderedSeq = -1;
+      let resPendingResult = null;
+      let resAnimMinDone = false;
 
-        // Check <= 0 HP resurrection
-        let humanNeedRes = false;
-        for (const p of state.players) {
-          if (!p.eliminated && p.chips <= 0) {
-            p.chips = 0;
-            if (p.isAI) {
-              let ok = true;
-              for (let i = 0; i < 2; i++) {
-                const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6), d3 = 1 + Math.floor(Math.random() * 6);
-                if ((d1 === d2 && d2 === d3) || (Math.random() < 0.5) !== (d1 + d2 + d3 >= 11)) { ok = false; break; }
-              }
-              if (ok) p.chips = 5; else p.eliminated = true;
-            } else {
-              humanNeedRes = true;
-              state.hpResurrectQueue = [0];
-              state.hpResurrectState = { 0: { streak: 0, lastDice: null, lastMsg: '连续猜中 2 次大小即可 5 HP 满血复活！' } };
-            }
-          }
+      function settleDiceRollVisual(st) {
+        if (resAnimInterval) { clearInterval(resAnimInterval); resAnimInterval = null; }
+        const box = document.getElementById('hp-resurrect-dice-box');
+        const dEl = document.getElementById('hp-resurrect-dice');
+        const badgeEl = document.getElementById('hp-resurrect-die-badge');
+        const sEl = document.getElementById('hp-resurrect-streak');
+        const mEl = document.getElementById('hp-resurrect-msg');
+        const bBig = document.getElementById('btn-hp-res-big');
+        const bSmall = document.getElementById('btn-hp-res-small');
+
+        if (box) box.classList.remove('die-rolling-anim');
+        const dieVal = Number(st.lastDie) || 1;
+        const isBig = dieVal >= 4;
+        if (dEl) dEl.textContent = DIE_FACES[dieVal - 1] || '🎲';
+        if (badgeEl) {
+          badgeEl.textContent = `开出 ${dieVal} 点 · ${isBig ? '大 (4–6)' : '小 (1–3)'}`;
+          badgeEl.className = st.lastHit ? 'text-xs font-black text-emerald-300 min-h-[18px]' : 'text-xs font-black text-rose-400 min-h-[18px]';
         }
-        if (humanNeedRes) {
-          state.hpPhase = 'resurrect';
-          renderAll();
-          return;
+        if (sEl) sEl.textContent = `${st.streak || 0} / 2`;
+        if (mEl) {
+          mEl.textContent = st.lastMsg || '';
+          mEl.className = st.lastHit ? 'text-xs font-bold text-emerald-300 min-h-[20px]' : 'text-xs font-bold text-rose-300 min-h-[20px]';
         }
-        renderAll();
-        state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 4800);
+        resLastRenderedSeq = st.rollSeq || 0;
+        resAnimActive = false;
+        resPendingResult = null;
+        if (!st.revived) {
+          if (bBig) bBig.disabled = false;
+          if (bSmall) bSmall.disabled = false;
+        }
+      }
+
+      function startDiceRollAnimation(guess) {
+        if (resAnimActive) return false;
+        resAnimActive = true;
+        resAnimMinDone = false;
+        resPendingResult = null;
+        const box = document.getElementById('hp-resurrect-dice-box');
+        const dEl = document.getElementById('hp-resurrect-dice');
+        const badgeEl = document.getElementById('hp-resurrect-die-badge');
+        const mEl = document.getElementById('hp-resurrect-msg');
+        const bBig = document.getElementById('btn-hp-res-big');
+        const bSmall = document.getElementById('btn-hp-res-small');
+
+        if (bBig) bBig.disabled = true;
+        if (bSmall) bSmall.disabled = true;
+        if (box) box.classList.add('die-rolling-anim');
+        if (badgeEl) {
+          badgeEl.textContent = `已押【${guess === 'big' ? '大 4–6' : '小 1–3'}】· 摇骰中...`;
+          badgeEl.className = 'text-xs font-black text-amber-300 min-h-[18px]';
+        }
+        if (mEl) {
+          mEl.textContent = '🎲 命运骰子剧烈摇动中...';
+          mEl.className = 'text-xs font-bold text-amber-200 min-h-[20px]';
+        }
+        if (resAnimInterval) clearInterval(resAnimInterval);
+        resAnimInterval = setInterval(() => {
+          if (dEl) dEl.textContent = DIE_FACES[Math.floor(Math.random() * 6)];
+        }, 75);
+
+        setTimeout(() => {
+          resAnimMinDone = true;
+          if (resPendingResult) settleDiceRollVisual(resPendingResult);
+        }, 900);
+        return true;
       }
 
       window.soloHpResurrectGuess = function (guess) {
         if (state.hpPhase !== 'resurrect' || !state.hpResurrectQueue.includes(0)) return;
         const me = state.players[0];
-        const st = state.hpResurrectState[0] || { streak: 0 };
-        const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6), d3 = 1 + Math.floor(Math.random() * 6);
-        const sum = d1 + d2 + d3, isTriple = (d1 === d2 && d2 === d3), isBig = sum >= 11;
-        const hit = !isTriple && ((guess === 'big' && isBig) || (guess === 'small' && !isBig));
-        st.lastDice = [d1, d2, d3];
+        const st = state.hpResurrectState[0] || { streak: 0, rollSeq: 0 };
+        if (st.revived) return;
+        const die = 1 + Math.floor(Math.random() * 6);
+        const isBig = die >= 4;
+        const hit = (guess === 'big' && isBig) || (guess === 'small' && !isBig);
+        st.lastDie = die;
+        st.lastHit = hit;
+        st.rollSeq = (st.rollSeq || 0) + 1;
         if (hit) {
           st.streak = (st.streak || 0) + 1;
           if (st.streak >= 2) {
             me.chips = 5;
-            st.lastMsg = `🎉 开出 ${sum} 点连中 2 次！5 HP 满血复活！`;
-            state.hpResurrectQueue = [];
-            state.hpPhase = 'showdown';
-            state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+            st.revived = true;
+            st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！5 HP 满血复活！`;
+            setTimeout(() => {
+              state.hpResurrectQueue = [];
+              state.hpPhase = 'showdown';
+              renderAll();
+              state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 1500);
+            }, 1800);
           } else {
-            st.lastMsg = `✅ 第 1 次猜中（${sum} 点·${isBig ? '大' : '小'}），再中 1 次即复活！`;
+            st.lastMsg = `✅ 开出 ${die} 点（${isBig ? '大' : '小'}）猜中第 1 次！再猜中 1 次即可复活！`;
           }
         } else {
-          me.chips = 0; me.eliminated = true;
-          st.lastMsg = `💀 开出 ${sum} 点，复活失败淘汰出局`;
-          state.hpResurrectQueue = [];
-          state.hpPhase = 'showdown';
-          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+          st.streak = 0;
+          st.lastMsg = `❌ 开出 ${die} 点（${isBig ? '大' : '小'}）猜错了！连胜清零，请继续猜大小`;
         }
         state.hpResurrectState[0] = st;
-        renderAll();
+        resPendingResult = st;
+        if (resAnimMinDone) settleDiceRollVisual(st);
       };
 
-      // ===== Sync HP UI Bar + Dice Resurrection Modal on every renderActionControls =====
-      function syncHpActionBarUI() {
-        if (typeof state === 'undefined') return;
-        const isHp = state.gameFormat === 'superpower';
-        if (actionBar) actionBar.classList.toggle('hidden', isHp);
-        if (hpBar) hpBar.classList.toggle('hidden', !isHp);
-        const myIdxEarly = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
-        if (!isHp) {
-          // Check Online Tournament Single-Die Resurrection Modal
-          const resModalT = document.getElementById('hp-resurrect-modal');
-          const needTourneyRes = state.gameFormat === 'tournament' && Array.isArray(state.tourneyResurrectQueue) && state.tourneyResurrectQueue.includes(myIdxEarly);
-          if (resModalT) {
-            resModalT.classList.toggle('hidden', !needTourneyRes);
-            if (needTourneyRes) {
-              const st = (state.tourneyResurrectState && state.tourneyResurrectState[myIdxEarly]) || { streak: 0, lastDie: null, reviveChips: 1000, lastMsg: '单骰子猜大小，连中 2 次复活！' };
-              const titleEl = resModalT.querySelector('.text-lg');
-              const descEl = resModalT.querySelector('p');
-              const sEl = document.getElementById('hp-resurrect-streak');
-              const dEl = document.getElementById('hp-resurrect-dice');
-              const mEl = document.getElementById('hp-resurrect-msg');
-              const bBig = document.getElementById('btn-hp-res-big');
-              const bSmall = document.getElementById('btn-hp-res-small');
-              if (titleEl) titleEl.textContent = '🎲 锦标赛归零 · 单骰子复活赛';
-              if (descEl) descEl.innerHTML = `连续猜中 <strong class="text-amber-300">2 次单骰子大小</strong>（1–3小 / 4–6大）即可复活，复活积分等于当前场上最少积分（<strong class="text-emerald-300">${fmtNum(st.reviveChips || 0)}</strong>）！`;
-              if (sEl) sEl.textContent = `${st.streak || 0} / 2`;
-              if (dEl) dEl.textContent = st.lastDie ? `🎲 [ ${st.lastDie} 点 ]` : '🎲';
-              if (mEl) mEl.textContent = st.lastMsg || '请选择猜大或猜小';
-              if (bBig) bBig.textContent = '🔴 猜大 (4–6)';
-              if (bSmall) bSmall.textContent = '🔵 猜小 (1–3)';
-            }
-          }
-          return;
-        }
+      function renderUnifiedResurrectModal(isTourney, myIdx) {
+        // V24.3 Center-Table Ranking Reveal Stage
+        const stage = document.getElementById('hp-ranking-stage');
+        const rev = state.hpRankingReveal;
+        if (stage) {
+          const showRank = !!(rev && rev.active && rev.item);
+          stage.classList.toggle('hidden', !showRank);
+          if (showRank) {
+            const it = rev.item;
+            const key = `${state.handNumber}_${rev.currentIndex}_${it.playerId}`;
+            if (stage.dataset.lastKey !== key) {
+              stage.dataset.lastKey = key;
+              stage.classList.remove('rank-stage-pop');
+              void stage.offsetWidth;
+              stage.classList.add('rank-stage-pop');
 
-        const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
-        const me = state.players && state.players[myIdx];
-        const phase = state.hpPhase || 'idle';
+              const cardEl = document.getElementById('hp-ranking-card');
+              const modeEl = document.getElementById('hp-rank-mode-tag');
+              const progEl = document.getElementById('hp-rank-progress');
+              const badgeEl = document.getElementById('hp-rank-badge');
+              const nameEl = document.getElementById('hp-rank-player-name');
+              const cardsEl = document.getElementById('hp-rank-cards');
+              const skillEl = document.getElementById('hp-rank-skill');
+              const handEl = document.getElementById('hp-rank-hand');
+              const dotsEl = document.getElementById('hp-rank-dots');
 
-        if (btnAct) {
-          const canAct = !state.handOver && phase === 'entry' && me && !me.eliminated && !me.hpEntryDone && me.chips >= 1;
-          btnAct.disabled = !canAct;
-          btnAct.textContent = (me && me.hpEntryDone && !me.folded) ? '✅ 已入局 (-1 HP)' : '⚔️ 行动 (-1 HP)';
-        }
-
-        if (btnSkill) {
-          const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
-          const cost = skMeta ? (skMeta.cost || 0) : 0;
-          const canSkill = !state.handOver && phase === 'skill' && me && !me.eliminated && !me.folded && !me.hpSkillDone;
-          btnSkill.disabled = !canSkill;
-          if (skMeta && phase === 'skill') {
-            if (me.hpLastStand && cost > 0) {
-              btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(背水免费)`;
-            } else {
-              btnSkill.textContent = `${skMeta.icon} 使用${skMeta.short}(${cost ? '-1HP' : '免费'})`;
+              if (cardEl) {
+                cardEl.className = it.isWinner
+                  ? 'rounded-2xl bg-gradient-to-b from-amber-950/95 via-slate-950/95 to-slate-950/95 border-2 border-amber-300 shadow-[0_0_50px_rgba(251,191,36,0.55)] p-4 sm:p-5 text-center space-y-3 backdrop-blur-md'
+                  : 'rounded-2xl bg-slate-950/95 border-2 border-purple-400/75 shadow-[0_0_40px_rgba(0,0,0,0.85)] p-4 sm:p-5 text-center space-y-3 backdrop-blur-md';
+              }
+              if (modeEl) modeEl.textContent = rev.isReversed ? '💣 倒转乾坤 · 比小排名' : '🏆 终局排名揭晓';
+              if (progEl) progEl.textContent = `第 ${rev.currentIndex + 1} / ${rev.total} 位`;
+              if (badgeEl) {
+                if (it.isWinner) {
+                  badgeEl.textContent = `👑 第 ${it.rank} 名 · 本手赢家 (+${it.hpPot || 0} HP 池)`;
+                  badgeEl.className = 'text-lg sm:text-xl font-black text-amber-300 tracking-wide';
+                } else if (it.rank === it.total) {
+                  badgeEl.textContent = `💀 第 ${it.rank} 名（垫底）`;
+                  badgeEl.className = 'text-lg sm:text-xl font-black text-rose-400 tracking-wide';
+                } else {
+                  badgeEl.textContent = `🎖️ 第 ${it.rank} 名`;
+                  badgeEl.className = 'text-lg sm:text-xl font-black text-sky-300 tracking-wide';
+                }
+              }
+              if (nameEl) nameEl.textContent = it.name || '玩家';
+              if (cardsEl) {
+                cardsEl.innerHTML = (it.cards || []).map(c => {
+                  const isRed = (c.suit === '♥' || c.suit === '♦');
+                  return `<div class="w-12 h-16 sm:w-14 sm:h-20 rounded-xl bg-white border-2 ${it.isWinner ? 'border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.5)]' : 'border-slate-300 shadow-lg'} flex flex-col items-center justify-center leading-tight">
+                    <span class="text-base sm:text-lg font-black ${isRed ? 'text-rose-600' : 'text-slate-900'}">${fmtRank(c.rank)}</span>
+                    <span class="text-lg sm:text-xl ${isRed ? 'text-rose-600' : 'text-slate-900'}">${c.suit}</span>
+                  </div>`;
+                }).join('');
+              }
+              if (skillEl) skillEl.textContent = `⚡ 技能：${it.skillIcon || '⚡'} ${it.skillName || '无'}`;
+              if (handEl) handEl.textContent = `牌型：${it.handName || '比牌'}`;
+              if (dotsEl) {
+                dotsEl.innerHTML = Array.from({ length: rev.total }, (_, di) =>
+                  `<span class="w-2 h-2 rounded-full ${di === rev.currentIndex ? 'bg-amber-400 scale-125' : (di < rev.currentIndex ? 'bg-emerald-400/80' : 'bg-slate-700')}"></span>`
+                ).join('');
+              }
             }
           } else {
-            btnSkill.textContent = (me && me.hpSkillDone) ? '✅ 技能已锁定' : '⚡ 使用技能';
+            stage.dataset.lastKey = '';
           }
         }
 
-        if (btnFold) {
-          const canFold = !state.handOver && me && !me.eliminated && !me.folded && ((phase === 'entry' && !me.hpEntryDone) || (phase === 'skill' && !me.hpSkillDone));
-          btnFold.disabled = !canFold;
-        }
-
-        if (banner && bannerTxt && bannerCd) {
-          const showBanner = !state.handOver && (phase === 'entry' || phase === 'skill') && me && !me.eliminated && !me.folded;
-          banner.classList.toggle('hidden', !showBanner);
-          if (showBanner) {
-            bannerCd.textContent = (state.hpPhaseSecondsLeft || 0) + 's';
-            if (phase === 'entry') {
-              const tgtHp = state.hpWinTarget || (state.players && state.players.length <= 5 ? 15 : 20);
-              bannerTxt.textContent = `❤️ 起手阶段：点【行动 (-1 HP)】入局或【弃牌】保血（先到 ${tgtHp} HP 直接获胜）`;
-            } else {
-              const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
-              bannerTxt.textContent = skMeta
-                ? `⚡ 必用技能回合：${skMeta.icon} ${skMeta.name} — ${skMeta.desc}`
-                : '⚡ 技能回合：所有人必须点击【使用技能】后才发最后2张牌！';
-            }
-          }
-        }
-
-        const resModal = document.getElementById('hp-resurrect-modal');
-        const needRes = phase === 'resurrect' && Array.isArray(state.hpResurrectQueue) && state.hpResurrectQueue.includes(myIdx);
-        if (resModal) {
-          resModal.classList.toggle('hidden', !needRes);
-          if (needRes) {
-            const st = (state.hpResurrectState && state.hpResurrectState[myIdx]) || { streak: 0, lastDice: null, lastMsg: '请猜大或猜小' };
-            const sEl = document.getElementById('hp-resurrect-streak');
-            const dEl = document.getElementById('hp-resurrect-dice');
-            const mEl = document.getElementById('hp-resurrect-msg');
-            const titleEl = resModal.querySelector('.text-lg');
-            const descEl = resModal.querySelector('p');
-            const bBig = document.getElementById('btn-hp-res-big');
-            const bSmall = document.getElementById('btn-hp-res-small');
-            if (titleEl) titleEl.textContent = '💀 生命值归零 · 命运骰子复活';
-            if (descEl) descEl.innerHTML = '连续猜中 <strong class="text-amber-300">2 次大小</strong> 即可 <strong class="text-emerald-300">5 HP 满血复活</strong>！（围骰算猜错淘汰）';
-            if (bBig) bBig.textContent = '🔴 猜大 (11–18)';
-            if (bSmall) bSmall.textContent = '🔵 猜小 (3–10)';
-            if (sEl) sEl.textContent = `${st.streak || 0} / 2`;
-            if (dEl) dEl.textContent = Array.isArray(st.lastDice) ? st.lastDice.map(v => `[${v}]`).join(' ') : '🎲 🎲 🎲';
-            if (mEl) mEl.textContent = st.lastMsg || '请猜大或猜小';
-          }
-        }
+        renderUnifiedResurrectModal(false, myIdx);
       }
 
-      if (typeof renderActionControls === 'function') {
+            if (typeof renderActionControls === 'function') {
         const origRenderControls = renderActionControls;
         window.renderActionControls = renderActionControls = function () {
           origRenderControls();
@@ -16135,16 +16305,14 @@
 
       const btnResBig = document.getElementById('btn-hp-res-big');
       const btnResSmall = document.getElementById('btn-hp-res-small');
-      if (btnResBig) btnResBig.addEventListener('click', () => {
-        if (state.gameFormat === 'tournament') wsSend({ type: 'tourneyResurrectGuess', guess: 'big' });
-        else if (state.mode === 'online') wsSend({ type: 'hpResurrectGuess', guess: 'big' });
-        else window.soloHpResurrectGuess('big');
-      });
-      if (btnResSmall) btnResSmall.addEventListener('click', () => {
-        if (state.gameFormat === 'tournament') wsSend({ type: 'tourneyResurrectGuess', guess: 'small' });
-        else if (state.mode === 'online') wsSend({ type: 'hpResurrectGuess', guess: 'small' });
-        else window.soloHpResurrectGuess('small');
-      });
+      function triggerResurrectGuess(guess) {
+        if (!startDiceRollAnimation(guess)) return;
+        if (state.gameFormat === 'tournament') wsSend({ type: 'tourneyResurrectGuess', guess });
+        else if (state.mode === 'online') wsSend({ type: 'hpResurrectGuess', guess });
+        else window.soloHpResurrectGuess(guess);
+      }
+      if (btnResBig) btnResBig.addEventListener('click', () => triggerResurrectGuess('big'));
+      if (btnResSmall) btnResSmall.addEventListener('click', () => triggerResurrectGuess('small'));
     })();
   </script>
 </body>

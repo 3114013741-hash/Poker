@@ -2124,9 +2124,13 @@ class PokerRoom {
     this.hpPhaseSecondsLeft = 15;
     this.hpPendingSkills = {};
     this.hpResurrectQueue = [];
-    this.hpResurrectState = {}; // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
+    this.hpResurrectState = {};
+    if (this.hpRevealTimerId) { clearTimeout(this.hpRevealTimerId); this.hpRevealTimerId = null; }
+    this.hpRankingReveal = null; // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
     this.tourneyResurrectQueue = [];
     this.tourneyResurrectState = {};
+    this.hpRevealTimerId = null;
+    this.hpRankingReveal = null;
     this.phase = 'preflop';
     this.handNumber = 0;
     this.dealerIdx = -1;
@@ -2311,6 +2315,7 @@ class PokerRoom {
         hpWinTarget: this.players.length <= 5 ? 15 : 20,
         tourneyResurrectQueue: this.tourneyResurrectQueue || [],
         tourneyResurrectState: this.tourneyResurrectState || {},
+        hpRankingReveal: this.hpRankingReveal || null,
         handOver: this.handOver,
         tournamentOver: this.tournamentOver,
         winnerIds: this.winnerIds,
@@ -2341,6 +2346,7 @@ class PokerRoom {
     if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
     if (this.autoNextHandId) { clearTimeout(this.autoNextHandId); this.autoNextHandId = null; }
     if (this.finishTimerId) { clearTimeout(this.finishTimerId); this.finishTimerId = null; }
+    if (this.hpRevealTimerId) { clearTimeout(this.hpRevealTimerId); this.hpRevealTimerId = null; }
   }
 
   handleJoin(ws, clientId, rawName, isCreator = false, buyInGold = 0) {
@@ -3438,119 +3444,259 @@ class PokerRoom {
       }
     }
 
-    // 3. Deal final 2 community cards all at once!
+    // 3. V24.3 Dramatic Showdown Flow:
+    //    Step A: Deal final 2 community cards & give everyone 2.0s to inspect the final 5-card board
+    //    Step B: Reveal all showdown contenders in center of table from LAST place -> 1st place (final hole cards + skill)
+    //    Step C: Settle HP pot, Eggplant blood-fury, Shared Fate, winner skill refund & post-showdown
     this.community = [...this.plannedBoard];
-    this.phase = 'showdown';
-    this.handOver = true;
+    this.phase = 'river';
+    this.hpPhase = 'final_reveal';
+    this.hpRankingReveal = null;
     this.broadcastSfx('deal');
 
     const contenders = entered.filter(p => !p.folded);
     if (contenders.length === 0) {
+      this.handOver = true;
+      this.phase = 'showdown';
+      this.hpPhase = 'showdown';
       this.hpPot = 0;
       this.tableMessage = (logs.length ? logs.join(' ｜ ') + ' ｜ ' : '') + '本手无人进入比牌，开启下一手';
       this.finalizeHpPostShowdown();
       return;
     }
 
-    if (contenders.length === 1) {
-      const w = contenders[0];
-      w.chips += this.hpPot;
-      if (w.hpSpentSkill > 0) {
-        w.chips += w.hpSpentSkill;
-        logs.push(`⚡${w.name}获胜返还技能消耗+${w.hpSpentSkill}HP`);
-      }
-      w.stats.wins++;
-      this.winnerIds = [w.id];
-      logs.push(`🏆 ${w.name} 独享底池 +${this.hpPot} HP`);
-      this.hpPot = 0;
-      this.tableMessage = logs.join(' ｜ ');
-      this.broadcastSfx('win');
-      this.finalizeHpPostShowdown();
-      return;
-    }
-
-    // Standard Texas Hold'em showdown (+ reverse_bomb odd/even + heaven_shift)
-    const revCnt = contenders.filter(p => p.reverseBombActive).length;
-    const isReversed = revCnt % 2 === 1;
-    if (isReversed) logs.push(`💣倒转乾坤(×${revCnt})比小决胜`);
-    else if (revCnt >= 2) logs.push(`💣倒转乾坤(×${revCnt})负负得正比大`);
-
-    const evalContenders = (brd) => {
-      const map = {};
-      let best = isReversed ? Infinity : -1;
-      let ws = [];
-      for (const p of contenders) {
-        const ev = evaluatePlayerShowdownHand(p.cards, brd, isReversed);
-        map[p.id] = ev;
-        if (isReversed ? ev.score < best : ev.score > best) { best = ev.score; ws = [p.id]; }
-        else if (ev.score === best) ws.push(p.id);
-      }
-      return { map, ws };
+    const SKILL_LABEL_MAP = {
+      true_man_1v1: { icon: '🥊', name: '真男人1V1' },
+      clairvoyance: { icon: '🔭', name: '透视眼' },
+      eggplant_possess: { icon: '🍆', name: '茄子附体' },
+      surrender_half: { icon: '🏳️', name: '投降输一半' },
+      bruno_wild: { icon: '🎰', name: '变身布鲁诺' },
+      reverse_bomb: { icon: '💣', name: '倒转乾坤' },
+      shared_fate: { icon: '🦗', name: '一根绳蚂蚱' },
+      holmes: { icon: '🕵️', name: '福尔摩斯' },
+      steal_swap: { icon: '🤏', name: '顺手牵羊' },
+      rub_card: { icon: '🃏', name: '赌圣搓牌' },
+      chocolate_shield: { icon: '🍫', name: '巧克力护体' },
+      heaven_shift: { icon: '🔄', name: '乾坤大挪移' }
     };
 
-    let res = evalContenders(this.community);
-    const losingShifters = contenders.filter(p => p.heavenShiftArmed && !res.ws.includes(p.id));
-    if (losingShifters.length > 0 && !this._heavenShiftTriggered) {
-      this._heavenShiftTriggered = true;
-      const freshPool = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`));
-      this.community = freshPool.slice(0, 5);
-      res = evalContenders(this.community);
-      logs.push('🔄乾坤大挪移触发·5张公共牌全重发！');
-    }
+    this.tableMessage = `🃏 最后两张公共牌已发出！全员查看终局牌面（2秒后按排名依次亮牌）...`;
+    this.broadcastGameState();
 
-    const winIds = res.ws;
-    const share = Math.floor(this.hpPot / winIds.length);
-    let rem = this.hpPot - share * winIds.length;
-    const wonHpMap = {};
-    this.winningCardIds = new Set();
-    for (const wid of winIds) {
-      const gain = share + (rem > 0 ? 1 : 0);
-      if (rem > 0) rem--;
-      const wp = this.players[wid];
-      wp.chips += gain;
-      if (wp.hpSpentSkill > 0) {
-        wp.chips += wp.hpSpentSkill;
-        logs.push(`⚡${wp.name}获胜返还技能+${wp.hpSpentSkill}HP`);
+    // Wait 2.0s so everyone clearly sees the final 2 cards before ranking reveal!
+    this.hpRevealTimerId = setTimeout(() => {
+      if (this.tournamentOver) return;
+
+      // Single contender left -> still show 1st place card & skill briefly before settling
+      if (contenders.length === 1) {
+        const w = contenders[0];
+        const sk = SKILL_LABEL_MAP[w.assignedSkillId] || { icon: '⚡', name: '超能力' };
+        const ev = evaluatePlayerShowdownHand(w.cards, this.community, false);
+        this.hpPhase = 'ranking';
+        this.hpRankingReveal = {
+          active: true,
+          isReversed: false,
+          currentIndex: 0,
+          total: 1,
+          item: {
+            rank: 1,
+            total: 1,
+            playerId: w.id,
+            name: w.name,
+            cards: (w.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+            skillId: w.assignedSkillId,
+            skillIcon: sk.icon,
+            skillName: sk.name,
+            handName: ev.name || '独享底池',
+            isWinner: true,
+            hpPot: this.hpPot
+          }
+        };
+        this.tableMessage = `👑 第 1 名：${w.name}（${sk.icon}${sk.name}）独享底池 +${this.hpPot} HP！`;
+        this.broadcastSfx('win');
+        this.broadcastGameState();
+
+        this.hpRevealTimerId = setTimeout(() => {
+          this.hpRankingReveal = null;
+          this.phase = 'showdown';
+          this.handOver = true;
+          this.hpPhase = 'showdown';
+          w.chips += this.hpPot;
+          if (w.hpSpentSkill > 0) {
+            w.chips += w.hpSpentSkill;
+            logs.push(`⚡${w.name}获胜返还技能消耗+${w.hpSpentSkill}HP`);
+          }
+          w.stats.wins++;
+          this.winnerIds = [w.id];
+          logs.push(`🏆 ${w.name} 独享底池 +${this.hpPot} HP`);
+          this.hpPot = 0;
+          this.tableMessage = logs.join(' ｜ ');
+          this.finalizeHpPostShowdown();
+        }, 2400);
+        return;
       }
-      wp.stats.wins++;
-      wp.stats.sdWins++;
-      wonHpMap[wid] = gain;
-      (res.map[wid].best5 || []).forEach(c => c && c.id && this.winningCardIds.add(c.id));
-    }
-    this.winnerIds = [...winIds];
-    const winNames = winIds.map(id => this.players[id].name).join('、');
-    logs.push(`🏆 ${winNames}(${res.map[winIds[0]].name}) 赢走 ${this.hpPot} HP`);
 
-    // Eggplant blood-fury double
-    for (const p of contenders) {
-      if (!p.eggplantHalfStake) continue;
-      if (winIds.includes(p.id)) {
-        let sucked = 0;
-        for (const l of contenders) {
-          if (!winIds.includes(l.id)) { l.chips -= 1; p.chips += 1; sucked++; }
+      // Multi-contender evaluation (+ reverse_bomb odd/even + heaven_shift)
+      const revCnt = contenders.filter(p => p.reverseBombActive).length;
+      const isReversed = revCnt % 2 === 1;
+      if (isReversed) logs.push(`💣倒转乾坤(×${revCnt})比小决胜`);
+      else if (revCnt >= 2) logs.push(`💣倒转乾坤(×${revCnt})负负得正比大`);
+
+      const evalContenders = (brd) => {
+        const map = {};
+        let best = isReversed ? Infinity : -1;
+        let ws = [];
+        for (const p of contenders) {
+          const ev = evaluatePlayerShowdownHand(p.cards, brd, isReversed);
+          map[p.id] = ev;
+          if (isReversed ? ev.score < best : ev.score > best) { best = ev.score; ws = [p.id]; }
+          else if (ev.score === best) ws.push(p.id);
         }
-        if (sucked > 0) logs.push(`🍆${p.name}血怒额外吸血+${sucked}HP`);
-        this.broadcastAll({ type: 'eggplantWinFx', winnerName: p.name });
+        return { map, ws };
+      };
+
+      const startRankingSequence = (res) => {
+        const winIds = res.ws;
+        // Sort contenders from WORST (last place) to BEST (1st place)
+        const worstToBest = [...contenders].sort((a, b) => {
+          const sa = res.map[a.id].score;
+          const sb = res.map[b.id].score;
+          return isReversed ? (sb - sa) : (sa - sb);
+        });
+
+        // Compute true rank (1 = best, ties share rank)
+        const bestToWorst = [...worstToBest].reverse();
+        const rankMap = {};
+        bestToWorst.forEach((p, idx) => {
+          if (idx > 0 && res.map[p.id].score === res.map[bestToWorst[idx - 1].id].score) {
+            rankMap[p.id] = rankMap[bestToWorst[idx - 1].id];
+          } else {
+            rankMap[p.id] = idx + 1;
+          }
+        });
+
+        const revealItems = worstToBest.map(p => {
+          const sk = SKILL_LABEL_MAP[p.assignedSkillId] || { icon: '⚡', name: '无技能' };
+          return {
+            rank: rankMap[p.id],
+            total: contenders.length,
+            playerId: p.id,
+            name: p.name,
+            cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+            skillId: p.assignedSkillId,
+            skillIcon: sk.icon,
+            skillName: sk.name,
+            handName: res.map[p.id].name,
+            isWinner: winIds.includes(p.id),
+            hpPot: this.hpPot
+          };
+        });
+
+        let stepIdx = 0;
+        const showNextRank = () => {
+          if (this.tournamentOver) return;
+          if (stepIdx >= revealItems.length) {
+            // All ranks revealed -> settle HP and move to post-showdown
+            this.hpRankingReveal = null;
+            this.phase = 'showdown';
+            this.handOver = true;
+            this.hpPhase = 'showdown';
+
+            const share = Math.floor(this.hpPot / winIds.length);
+            let rem = this.hpPot - share * winIds.length;
+            const wonHpMap = {};
+            this.winningCardIds = new Set();
+            for (const wid of winIds) {
+              const gain = share + (rem > 0 ? 1 : 0);
+              if (rem > 0) rem--;
+              const wp = this.players[wid];
+              wp.chips += gain;
+              if (wp.hpSpentSkill > 0) {
+                wp.chips += wp.hpSpentSkill;
+                logs.push(`⚡${wp.name}获胜返还技能+${wp.hpSpentSkill}HP`);
+              }
+              wp.stats.wins++;
+              wp.stats.sdWins++;
+              wonHpMap[wid] = gain;
+              (res.map[wid].best5 || []).forEach(c => c && c.id && this.winningCardIds.add(c.id));
+            }
+            this.winnerIds = [...winIds];
+            const winNames = winIds.map(id => this.players[id].name).join('、');
+            logs.push(`🏆 ${winNames}(${res.map[winIds[0]].name}) 赢走 ${this.hpPot} HP`);
+
+            // Eggplant blood-fury double
+            for (const p of contenders) {
+              if (!p.eggplantHalfStake) continue;
+              if (winIds.includes(p.id)) {
+                let sucked = 0;
+                for (const l of contenders) {
+                  if (!winIds.includes(l.id)) { l.chips -= 1; p.chips += 1; sucked++; }
+                }
+                if (sucked > 0) logs.push(`🍆${p.name}血怒额外吸血+${sucked}HP`);
+                this.broadcastAll({ type: 'eggplantWinFx', winnerName: p.name });
+              } else {
+                p.chips -= 1;
+                logs.push(`🍆${p.name}血怒落败额外-1HP`);
+              }
+            }
+
+            // Shared fate: if bound target won, gain exact same HP!
+            for (const p of contenders) {
+              if (p.sharedFateTargetId !== null && wonHpMap[p.sharedFateTargetId]) {
+                const bonus = wonHpMap[p.sharedFateTargetId];
+                p.chips += bonus;
+                logs.push(`🦗${p.name}抱大腿同享 +${bonus} HP`);
+              }
+            }
+
+            this.hpPot = 0;
+            this.tableMessage = logs.join(' ｜ ');
+            this.finalizeHandLog(this.tableMessage);
+            this.broadcastSfx('win');
+            this.finalizeHpPostShowdown();
+            return;
+          }
+
+          const item = revealItems[stepIdx];
+          this.hpPhase = 'ranking';
+          this.hpRankingReveal = {
+            active: true,
+            isReversed,
+            currentIndex: stepIdx,
+            total: revealItems.length,
+            item
+          };
+          this.tableMessage = item.isWinner
+            ? `👑 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）夺得本手冠军！`
+            : `🎖️ 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）`;
+          this.broadcastSfx(item.isWinner ? 'win' : 'deal');
+          this.broadcastGameState();
+
+          const holdMs = item.isWinner ? 2800 : 2200;
+          stepIdx++;
+          this.hpRevealTimerId = setTimeout(showNextRank, holdMs);
+        };
+
+        showNextRank();
+      };
+
+      let res = evalContenders(this.community);
+      const losingShifters = contenders.filter(p => p.heavenShiftArmed && !res.ws.includes(p.id));
+      if (losingShifters.length > 0 && !this._heavenShiftTriggered) {
+        this._heavenShiftTriggered = true;
+        const freshPool = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`));
+        this.community = freshPool.slice(0, 5);
+        res = evalContenders(this.community);
+        logs.push('🔄乾坤大挪移触发·5张公共牌全重发！');
+        this.tableMessage = '🔄 乾坤大挪移触发！5张公共牌全部重发（2秒后揭晓排名）...';
+        this.broadcastToast('🔄 乾坤大挪移触发！全新5张公共牌降临！', 'amber');
+        this.broadcastSfx('deal');
+        this.broadcastGameState();
+        this.hpRevealTimerId = setTimeout(() => startRankingSequence(res), 2000);
       } else {
-        p.chips -= 1;
-        logs.push(`🍆${p.name}血怒落败额外-1HP`);
+        startRankingSequence(res);
       }
-    }
-
-    // Shared fate: if bound target won, gain exact same HP!
-    for (const p of contenders) {
-      if (p.sharedFateTargetId !== null && wonHpMap[p.sharedFateTargetId]) {
-        const bonus = wonHpMap[p.sharedFateTargetId];
-        p.chips += bonus;
-        logs.push(`🦗${p.name}抱大腿同享 +${bonus} HP`);
-      }
-    }
-
-    this.hpPot = 0;
-    this.tableMessage = logs.join(' ｜ ');
-    this.finalizeHandLog(this.tableMessage);
-    this.broadcastSfx('win');
-    this.finalizeHpPostShowdown();
+    }, 2000);
   }
 
   finalizeHpPostShowdown() {
@@ -3565,25 +3711,25 @@ class PokerRoom {
       return;
     }
 
-    // 2. Check anyone <= 0 HP -> Dice Resurrection (AI auto-rolls; humans get interactive modal)
+    // 2. Check anyone <= 0 HP -> Single-Die Resurrection (1-3小 / 4-6大, retry until 2 consecutive hits)
     const zeroHumans = [];
     for (const p of this.players) {
       if (!p.eliminated && p.chips <= 0) {
         if (p.isAI || p.disconnected) {
-          const ok = this.rollAiResurrect();
-          if (ok) {
-            p.chips = 5;
-            this.broadcastToast(`🎲 ${p.name} 骰子连中 2 次大小，5 HP 满血复活！`, 'emerald');
-          } else {
-            p.chips = 0;
-            p.eliminated = true;
-            this.eliminationOrder.push(p);
-            this.broadcastToast(`💀 ${p.name} 复活失败，淘汰出局！`, 'rose');
-          }
+          const rolls = this.rollSingleDieUntilTwoStreak();
+          p.chips = 5;
+          this.broadcastToast(`🎲 ${p.name} 单骰子挑战 ${rolls} 次后连中 2 次大小，5 HP 满血复活！`, 'emerald');
         } else {
           p.chips = 0;
           zeroHumans.push(p.id);
-          this.hpResurrectState[p.id] = { streak: 0, lastDice: null, lastMsg: '连续猜中 2 次大小即可 5 HP 满血复活！' };
+          this.hpResurrectState[p.id] = {
+            streak: 0,
+            lastDie: null,
+            lastHit: null,
+            revived: false,
+            rollSeq: 0,
+            lastMsg: '单骰子猜大小（1–3小 / 4–6大），连续猜中 2 次即 5 HP 复活（猜错清零继续）！'
+          };
         }
       }
     }
@@ -3603,72 +3749,78 @@ class PokerRoom {
       }, 3200);
       return;
     }
-    this.autoNextHandId = setTimeout(() => this.startNewHand(), 6200);
+    this.autoNextHandId = setTimeout(() => this.startNewHand(), 2600);
   }
 
-  rollAiResurrect() {
-    for (let i = 0; i < 2; i++) {
-      const d1 = 1 + crypto.randomInt(0, 6), d2 = 1 + crypto.randomInt(0, 6), d3 = 1 + crypto.randomInt(0, 6);
-      if (d1 === d2 && d2 === d3) return false;
+  rollSingleDieUntilTwoStreak() {
+    let streak = 0;
+    let rolls = 0;
+    while (streak < 2 && rolls < 50) {
+      rolls++;
+      const die = 1 + crypto.randomInt(0, 6);
       const guessBig = crypto.randomInt(0, 2) === 0;
-      if (guessBig !== (d1 + d2 + d3 >= 11)) return false;
+      if (guessBig === (die >= 4)) streak++;
+      else streak = 0;
     }
-    return true;
+    return rolls;
   }
 
   handleHpResurrectGuess(playerIdx, guess) {
     if (this.hpPhase !== 'resurrect' || !this.hpResurrectQueue.includes(playerIdx)) return;
     const p = this.players[playerIdx];
-    const st = this.hpResurrectState[playerIdx] || { streak: 0 };
-    const d1 = 1 + crypto.randomInt(0, 6), d2 = 1 + crypto.randomInt(0, 6), d3 = 1 + crypto.randomInt(0, 6);
-    const sum = d1 + d2 + d3;
-    const isTriple = (d1 === d2 && d2 === d3);
-    const isBig = sum >= 11;
-    const hit = !isTriple && ((guess === 'big' && isBig) || (guess === 'small' && !isBig));
+    const st = this.hpResurrectState[playerIdx] || { streak: 0, rollSeq: 0 };
+    if (st.revived) return;
 
-    st.lastDice = [d1, d2, d3];
+    const die = 1 + crypto.randomInt(0, 6);
+    const isBig = die >= 4; // 1-3 小, 4-6 大
+    const hit = (guess === 'big' && isBig) || (guess === 'small' && !isBig);
+
+    st.lastDie = die;
+    st.lastHit = hit;
+    st.rollSeq = (st.rollSeq || 0) + 1;
+
     if (hit) {
       st.streak = (st.streak || 0) + 1;
       if (st.streak >= 2) {
         p.chips = 5;
-        st.lastMsg = `🎉 开出 ${sum} 点，连中 2 次！5 HP 满血复活！`;
-        this.hpResurrectQueue = this.hpResurrectQueue.filter(id => id !== playerIdx);
-        this.broadcastToast(`🎲 ${p.name} 连续猜中 2 次大小，5 HP 满血复活！`, 'emerald');
+        st.revived = true;
+        st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连续猜中 2 次！5 HP 满血复活！`;
+        this.hpResurrectState[playerIdx] = st;
+        this.broadcastToast(`🎲 ${p.name} 单骰子连中 2 次大小，5 HP 满血复活！`, 'emerald');
+        this.broadcastGameState();
+        setTimeout(() => {
+          this.hpResurrectQueue = this.hpResurrectQueue.filter(id => id !== playerIdx);
+          this.broadcastGameState();
+          if (this.hpResurrectQueue.length === 0) {
+            this.autoNextHandId = setTimeout(() => this.startNewHand(), 1600);
+          }
+        }, 1800);
+        return;
       } else {
-        st.lastMsg = `✅ 第 1 次猜中（${sum} 点 · ${isBig ? '大' : '小'}）！再猜中 1 次即可复活！`;
+        st.lastMsg = `✅ 开出 ${die} 点（${isBig ? '大' : '小'}）猜中第 1 次！再猜中 1 次即可复活！`;
       }
     } else {
-      p.chips = 0;
-      p.eliminated = true;
-      this.eliminationOrder.push(p);
-      st.lastMsg = `💀 开出 ${sum} 点（${isTriple ? '围骰' : (isBig ? '大' : '小')}），复活失败淘汰出局`;
-      this.hpResurrectQueue = this.hpResurrectQueue.filter(id => id !== playerIdx);
-      this.broadcastToast(`💀 ${p.name} 骰子复活失败，淘汰出局！`, 'rose');
+      st.streak = 0;
+      st.lastMsg = `❌ 开出 ${die} 点（${isBig ? '大' : '小'}）猜错了！连胜清零，请继续猜大小`;
     }
     this.hpResurrectState[playerIdx] = st;
     this.broadcastGameState();
-
-    if (this.hpResurrectQueue.length === 0) {
-      const alive = this.players.filter(pl => !pl.eliminated && pl.chips > 0);
-      if (alive.length <= 1) {
-        this.finishTimerId = setTimeout(() => {
-          this.finishHpMatch(alive[0] || this.players[0], alive[0] ? `🏆 ${alive[0].name} 赢得血战超能力冠军！` : '对局结束');
-        }, 2500);
-      } else {
-        this.autoNextHandId = setTimeout(() => this.startNewHand(), 2600);
-      }
-    }
   }
-
 
   handleTourneyResurrectGuess(playerIdx, guess) {
     if (this.gameFormat !== 'tournament' || !this.tourneyResurrectQueue.includes(playerIdx)) return;
     const p = this.players[playerIdx];
-    const st = this.tourneyResurrectState[playerIdx] || { streak: 0, reviveChips: Math.max(this.bb * 10, 1000) };
+    const st = this.tourneyResurrectState[playerIdx] || { streak: 0, rollSeq: 0, reviveChips: Math.max(this.bb * 10, 1000) };
+    if (st.revived) return;
+
     const die = 1 + crypto.randomInt(0, 6);
     const isBig = die >= 4; // 1-3 小, 4-6 大
     const hit = (guess === 'big' && isBig) || (guess === 'small' && !isBig);
+
     st.lastDie = die;
+    st.lastHit = hit;
+    st.rollSeq = (st.rollSeq || 0) + 1;
+
     if (hit) {
       st.streak = (st.streak || 0) + 1;
       if (st.streak >= 2) {
@@ -3677,33 +3829,30 @@ class PokerRoom {
         p.chips = minChips;
         p.eliminated = false;
         st.reviveChips = minChips;
-        st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连中 2 次！以 ${fmtNum(minChips)} 满血复活！`;
-        this.tourneyResurrectQueue = this.tourneyResurrectQueue.filter(id => id !== playerIdx);
+        st.revived = true;
+        st.lastMsg = `🎉 开出 ${die} 点（${isBig ? '大' : '小'}），连中 2 次！以 ${fmtNum(minChips)} 复活！`;
+        this.tourneyResurrectState[playerIdx] = st;
         this.broadcastToast(`🎲 ${p.name} 单骰子连中 2 次大小，以全场最少积分 ${fmtNum(minChips)} 复活！`, 'emerald');
+        this.broadcastGameState();
+        setTimeout(() => {
+          this.tourneyResurrectQueue = this.tourneyResurrectQueue.filter(id => id !== playerIdx);
+          this.broadcastGameState();
+          if (this.tourneyResurrectQueue.length === 0) {
+            this.autoNextHandId = setTimeout(() => {
+              if (this.handOver && !this.tournamentOver) this.startNewHand();
+            }, 1600);
+          }
+        }, 1800);
+        return;
       } else {
-        st.lastMsg = `✅ 第 1 次猜中（开出 ${die} 点 · ${isBig ? '大' : '小'}）！再猜中 1 次即复活！`;
+        st.lastMsg = `✅ 开出 ${die} 点（${isBig ? '大' : '小'}）猜中第 1 次！再猜中 1 次即可复活！`;
       }
     } else {
-      p.chips = 0;
-      p.eliminated = true;
-      this.eliminationOrder.push(p);
-      st.lastMsg = `💀 开出 ${die} 点（${isBig ? '大' : '小'}），复活失败淘汰出局`;
-      this.tourneyResurrectQueue = this.tourneyResurrectQueue.filter(id => id !== playerIdx);
-      this.broadcastToast(`💀 ${p.name} 单骰子复活失败，惨遭淘汰！`, 'rose');
+      st.streak = 0;
+      st.lastMsg = `❌ 开出 ${die} 点（${isBig ? '大' : '小'}）猜错了！连胜清零，请继续猜大小`;
     }
     this.tourneyResurrectState[playerIdx] = st;
     this.broadcastGameState();
-
-    if (this.tourneyResurrectQueue.length === 0) {
-      const survivors = this.players.filter(pl => !pl.eliminated && pl.chips > 0);
-      if (survivors.length <= 1) {
-        this.finishTimerId = setTimeout(() => this.finishTournament(survivors[0]), 1800);
-      } else {
-        this.autoNextHandId = setTimeout(() => {
-          if (this.handOver && !this.tournamentOver) this.startNewHand();
-        }, 2600);
-      }
-    }
   }
 
   finishHpMatch(champion, reasonText) {
@@ -4530,27 +4679,19 @@ class PokerRoom {
       for (const p of newlyBusted) {
         p.chips = 0;
         if (p.isAI || p.disconnected) {
-          let ok = true;
-          for (let i = 0; i < 2; i++) {
-            const die = 1 + crypto.randomInt(0, 6);
-            const guessBig = crypto.randomInt(0, 2) === 0;
-            if (guessBig !== (die >= 4)) { ok = false; break; }
-          }
-          if (ok) {
-            p.chips = minAliveChips;
-            this.broadcastToast(`🎲 ${p.name} 单骰子连中 2 次大小，以全场最少积分 ${fmtNum(minAliveChips)} 奇迹复活！`, 'emerald');
-          } else {
-            p.eliminated = true;
-            this.eliminationOrder.push(p);
-            this.broadcastToast(`💀 ${p.name} 单骰子复活失败，惨遭淘汰！`, 'rose');
-          }
+          const rolls = this.rollSingleDieUntilTwoStreak();
+          p.chips = minAliveChips;
+          this.broadcastToast(`🎲 ${p.name} 单骰子挑战 ${rolls} 次后连中 2 次大小，以全场最少积分 ${fmtNum(minAliveChips)} 复活！`, 'emerald');
         } else {
           humanQueue.push(p.id);
           this.tourneyResurrectState[p.id] = {
             streak: 0,
             lastDie: null,
+            lastHit: null,
+            revived: false,
+            rollSeq: 0,
             reviveChips: minAliveChips,
-            lastMsg: `单骰子猜大小（1–3小 / 4–6大），连中 2 次以 ${fmtNum(minAliveChips)} 复活！`
+            lastMsg: `单骰子猜大小（1–3小 / 4–6大），连中 2 次以 ${fmtNum(minAliveChips)} 复活（猜错继续）！`
           };
         }
       }
