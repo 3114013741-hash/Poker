@@ -3003,7 +3003,7 @@ class PokerRoom {
     this.hpMode = true;
     this.hpPhase = 'entry';
     this.hpPot = 0;
-    this.hpPhaseSecondsLeft = 15;
+    this.hpPhaseSecondsLeft = 20;
     this.hpPendingSkills = {};
     this.hpResurrectQueue = [];
     this.hpResurrectState = {};
@@ -3226,6 +3226,15 @@ class PokerRoom {
       p.lastAction = '弃牌退出';
       this.hpPendingSkills[p.id] = { action: 'fold' };
       this.broadcastSfx('fold');
+      this.checkHpSkillComplete();
+      return;
+    }
+
+    if (msg.action === 'skip') {
+      p.hpSkillDone = true;
+      p.lastAction = '⏭️ 跳过技能';
+      this.hpPendingSkills[p.id] = { action: 'skip' };
+      this.broadcastSfx('check');
       this.checkHpSkillComplete();
       return;
     }
