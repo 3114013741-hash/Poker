@@ -2126,7 +2126,8 @@ class PokerRoom {
     this.hpResurrectQueue = [];
     this.hpResurrectState = {};
     if (this.hpRevealTimerId) { clearTimeout(this.hpRevealTimerId); this.hpRevealTimerId = null; }
-    this.hpRankingReveal = null; // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
+    this.hpRankingReveal = null;
+    this.hpDuelFx = null; // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
     this.tourneyResurrectQueue = [];
     this.tourneyResurrectState = {};
     this.hpRevealTimerId = null;
@@ -2316,6 +2317,7 @@ class PokerRoom {
         tourneyResurrectQueue: this.tourneyResurrectQueue || [],
         tourneyResurrectState: this.tourneyResurrectState || {},
         hpRankingReveal: this.hpRankingReveal || null,
+        hpDuelFx: this.hpDuelFx || null,
         handOver: this.handOver,
         tournamentOver: this.tournamentOver,
         winnerIds: this.winnerIds,
@@ -2689,7 +2691,7 @@ class PokerRoom {
     }
 
     if (msg.type === 'useSkill') {
-      if (!this.started) return;
+      if (!this.started || this.gameFormat === 'superpower') return;
       this.handleUseSkill(clientId, msg);
       return;
     }
@@ -2863,22 +2865,25 @@ class PokerRoom {
         }
       }
 
-      // 1.5 V24.0 HP Superpower phase timers (15s blind entry / skill countdown)
+      // 1.5 V24.6 HP Superpower clockwise turn-by-turn timer (paused during 1v1 duel animation)
       if (this.gameFormat === 'superpower' && !this.handOver && (this.hpPhase === 'entry' || this.hpPhase === 'skill')) {
-        this.hpPhaseSecondsLeft = Math.max(0, (this.hpPhaseSecondsLeft || 0) - 1);
-        this.broadcastAll({
-          type: 'tick',
-          blindLevel: this.blindLevel,
-          sb: this.sb,
-          bb: this.bb,
-          blindSecondsLeft: this.blindSecondsLeft,
-          turnSecondsLeft: this.hpPhaseSecondsLeft,
-          hpPhase: this.hpPhase,
-          hpPhaseSecondsLeft: this.hpPhaseSecondsLeft
-        });
-        if (this.hpPhaseSecondsLeft <= 0) {
-          if (this.hpPhase === 'entry') this.forceFinishHpEntry();
-          else if (this.hpPhase === 'skill') this.forceFinishHpSkillPhase();
+        if (this.hpDuelFx && this.hpDuelFx.active) return;
+        if (this.turnIdx >= 0 && this.players[this.turnIdx] && !this.players[this.turnIdx].isAI) {
+          this.hpPhaseSecondsLeft = Math.max(0, (this.hpPhaseSecondsLeft || 0) - 1);
+          this.broadcastAll({
+            type: 'tick',
+            blindLevel: this.blindLevel,
+            sb: this.sb,
+            bb: this.bb,
+            blindSecondsLeft: this.blindSecondsLeft,
+            turnSecondsLeft: this.hpPhaseSecondsLeft,
+            hpPhase: this.hpPhase,
+            hpPhaseSecondsLeft: this.hpPhaseSecondsLeft
+          });
+          if (this.hpPhaseSecondsLeft <= 0) {
+            if (this.hpPhase === 'entry') this.handleHpEntry(this.turnIdx, 'fold');
+            else if (this.hpPhase === 'skill') this.handleHpSkillSubmit(this.turnIdx, { action: 'skip' });
+          }
         }
         return;
       }
@@ -3072,29 +3077,55 @@ class PokerRoom {
       }
     }
 
-    this.tableMessage = `❤️ 第 ${this.handNumber} 手 · 起手入局阶段：看手牌后点【行动 (-1 HP)】入局或【弃牌】(${this.hpPhaseSecondsLeft}s)`;
+    this.hpDuelFx = null;
+    this.advanceHpEntryTurn(this.dealerIdx);
+  }
+
+  findNextHpActor(fromIdx, phase) {
+    const n = this.players.length;
+    for (let step = 1; step <= n; step++) {
+      const idx = (fromIdx + step + n) % n;
+      const p = this.players[idx];
+      if (!p || p.eliminated || p.folded) continue;
+      if (phase === 'entry' && !p.hpEntryDone) return idx;
+      if (phase === 'skill' && !p.hpSkillDone) return idx;
+    }
+    return -1;
+  }
+
+  advanceHpEntryTurn(afterIdx) {
+    if (this.hpPhase !== 'entry' || this.handOver) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
+    const nextIdx = this.findNextHpActor(afterIdx, 'entry');
+    if (nextIdx === -1) {
+      this.turnIdx = -1;
+      this.checkHpEntryComplete();
+      return;
+    }
+    this.turnIdx = nextIdx;
+    this.hpPhaseSecondsLeft = 20;
+    const cur = this.players[nextIdx];
+    this.tableMessage = `❤️ 第 ${this.handNumber} 手 · 轮到【${cur.name}】决定是否入局（-1 HP 或 弃牌）`;
     this.broadcastSfx('deal');
     this.broadcastGameState();
 
-    // Auto-decide AI players after a short realistic delay
-    this.aiTimerId = setTimeout(() => {
-      if (this.hpPhase !== 'entry' || this.handOver) return;
-      for (const p of this.players) {
-        if (!p.folded && !p.hpEntryDone && (p.isAI || p.disconnected)) {
-          const [a, b] = p.cards;
-          const hi = Math.max(a.rank, b.rank);
-          const want = p.chips >= 1 && (a.rank === b.rank || hi >= 11 || a.suit === b.suit || Math.random() < 0.65);
-          this.handleHpEntry(p.id, want ? 'enter' : 'fold', true);
-        }
-      }
-      this.checkHpEntryComplete();
-    }, 900);
+    if (cur.isAI || cur.disconnected) {
+      this.aiTimerId = setTimeout(() => {
+        if (this.hpPhase !== 'entry' || this.handOver || this.turnIdx !== nextIdx) return;
+        const [a, b] = cur.cards;
+        const hi = Math.max(a.rank, b.rank);
+        const want = cur.chips >= 1 && (a.rank === b.rank || hi >= 11 || a.suit === b.suit || Math.random() < 0.65);
+        this.handleHpEntry(nextIdx, want ? 'enter' : 'fold');
+      }, 750);
+    }
   }
 
-  handleHpEntry(playerIdx, choice, silent = false) {
+  handleHpEntry(playerIdx, choice) {
     if (this.hpPhase !== 'entry' || this.handOver) return;
+    if (playerIdx !== this.turnIdx) return; // Strict clockwise turn order!
     const p = this.players[playerIdx];
     if (!p || p.eliminated || p.hpEntryDone) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
     p.hpEntryDone = true;
     if (choice === 'enter' && p.chips >= 1) {
       p.chips -= 1;
@@ -3108,28 +3139,12 @@ class PokerRoom {
       p.folded = true;
       p.lastAction = '弃牌保血';
     }
-    if (!silent) {
-      this.broadcastSfx(choice === 'enter' ? 'chips' : 'fold');
-      this.checkHpEntryComplete();
-    }
-  }
-
-  forceFinishHpEntry() {
-    for (const p of this.players) {
-      if (!p.eliminated && !p.hpEntryDone) {
-        this.handleHpEntry(p.id, 'fold', true);
-      }
-    }
-    this.checkHpEntryComplete();
+    this.broadcastSfx(choice === 'enter' ? 'chips' : 'fold');
+    this.advanceHpEntryTurn(playerIdx);
   }
 
   checkHpEntryComplete() {
     if (this.hpPhase !== 'entry' || this.handOver) return;
-    const allDone = this.players.every(p => p.eliminated || p.hpEntryDone);
-    if (!allDone) {
-      this.broadcastGameState();
-      return;
-    }
     const entered = this.players.filter(p => !p.eliminated && !p.folded);
     if (entered.length <= 1) {
       if (entered.length === 1) {
@@ -3151,7 +3166,6 @@ class PokerRoom {
     this.phase = 'flop';
     this.community = [this.plannedBoard[0], this.plannedBoard[1], this.plannedBoard[2]];
     this.hpPhase = 'skill';
-    this.hpPhaseSecondsLeft = 30;
     this.hpPendingSkills = {};
 
     const HP_SKILL_POOL = [
@@ -3165,7 +3179,7 @@ class PokerRoom {
       p.hpSkillDone = false;
       p.hpSkillOperating = false;
       p.skillUsedThisHand = false;
-      p.lastAction = '⚡ 暗选技能中...';
+      p.lastAction = '等待技能回合';
       if (p.assignedSkillId === 'clairvoyance') {
         p.clairvoyanceCards = [
           { label: '转牌', card: this.plannedBoard[3] },
@@ -3177,19 +3191,31 @@ class PokerRoom {
       }
     }
 
-    this.tableMessage = `⚡ 3张翻牌已发！进入【15秒暗选技能回合】，请点【使用技能】或【弃牌】`;
     this.broadcastSfx('deal');
+    this.advanceHpSkillTurn(this.dealerIdx);
+  }
+
+  advanceHpSkillTurn(afterIdx) {
+    if (this.hpPhase !== 'skill' || this.handOver) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
+    const nextIdx = this.findNextHpActor(afterIdx, 'skill');
+    if (nextIdx === -1) {
+      this.turnIdx = -1;
+      this.resolveHpSkillsAndShowdown();
+      return;
+    }
+    this.turnIdx = nextIdx;
+    this.hpPhaseSecondsLeft = 30;
+    const cur = this.players[nextIdx];
+    this.tableMessage = `⚡ 3张翻牌已发！轮到【${cur.name}】决定：使用技能 / 跳过技能 / 弃牌`;
     this.broadcastGameState();
 
-    this.aiTimerId = setTimeout(() => {
-      if (this.hpPhase !== 'skill' || this.handOver) return;
-      for (const p of entered) {
-        if (p.isAI || p.disconnected) {
-          this.autoSubmitHpSkillForPlayer(p);
-        }
-      }
-      this.checkHpSkillComplete();
-    }, 1600);
+    if (cur.isAI || cur.disconnected) {
+      this.aiTimerId = setTimeout(() => {
+        if (this.hpPhase !== 'skill' || this.handOver || this.turnIdx !== nextIdx) return;
+        this.autoSubmitHpSkillForPlayer(cur);
+      }, 950);
+    }
   }
 
   autoSubmitHpSkillForPlayer(p) {
@@ -3198,66 +3224,114 @@ class PokerRoom {
     const cost = this.getHpSkillCost(sk);
     const effectiveCost = p.hpLastStand ? 0 : cost;
     if (effectiveCost > 0 && p.chips < effectiveCost) {
-      this.hpPendingSkills[p.id] = { action: 'skip_last_stand' };
-      p.hpSkillDone = true;
-      p.lastAction = '⚔️ 背水一战(就绪)';
+      this.handleHpSkillSubmit(p.id, { action: 'skip' });
       return;
     }
     const opps = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id);
     const randOpp = opps.length > 0 ? opps[crypto.randomInt(0, opps.length)] : null;
     if (sk === 'surrender_half') {
       const ev = evaluateBestHand([...p.cards, ...this.community]);
-      this.hpPendingSkills[p.id] = { action: 'use', retreat: ev.category === 0 };
+      this.handleHpSkillSubmit(p.id, { action: 'use', retreat: ev.category === 0 });
     } else if (sk === 'clairvoyance') {
       const fullEv = evaluateBestHand([...p.cards, ...this.plannedBoard]);
-      this.hpPendingSkills[p.id] = { action: fullEv.category === 0 ? 'fold' : 'use' };
+      this.handleHpSkillSubmit(p.id, { action: fullEv.category === 0 ? 'fold' : 'use' });
     } else if (sk === 'rub_card') {
       const repIdx = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
       const wantRank = this.community[0] ? this.community[0].rank : 14;
       const wantSuit = SUITS[crypto.randomInt(0, 4)];
-      this.hpPendingSkills[p.id] = { action: 'use', replaceIdx: repIdx, targetRank: wantRank, targetSuit: wantSuit };
+      this.handleHpSkillSubmit(p.id, { action: 'use', replaceIdx: repIdx, targetRank: wantRank, targetSuit: wantSuit });
     } else if (sk === 'steal_swap' || sk === 'shared_fate' || sk === 'holmes') {
-      this.hpPendingSkills[p.id] = { action: 'use', targetId: randOpp ? randOpp.id : -1 };
+      this.handleHpSkillSubmit(p.id, { action: 'use', targetId: randOpp ? randOpp.id : -1 });
     } else {
-      this.hpPendingSkills[p.id] = { action: 'use' };
+      this.handleHpSkillSubmit(p.id, { action: 'use' });
     }
-    p.hpSkillDone = true;
-    p.hpSkillOperating = false;
-    p.lastAction = '✅ 技能已锁定';
   }
 
   handleHpSkillSubmit(playerIdx, msg) {
     if (this.hpPhase !== 'skill' || this.handOver) return;
+    if (playerIdx !== this.turnIdx) return; // Strict clockwise turn order!
     const p = this.players[playerIdx];
     if (!p || p.eliminated || p.folded || p.hpSkillDone) return;
+    if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
     const sk = p.assignedSkillId;
     const cost = this.getHpSkillCost(sk);
 
     if (msg.action === 'fold') {
       p.folded = true;
       p.hpSkillDone = true;
+      p.hpSkillOperating = false;
       p.lastAction = '弃牌退出';
       this.hpPendingSkills[p.id] = { action: 'fold' };
       this.broadcastSfx('fold');
-      this.checkHpSkillComplete();
+      this.advanceHpSkillTurn(playerIdx);
       return;
     }
 
     if (msg.action === 'skip') {
       p.hpSkillDone = true;
+      p.hpSkillOperating = false;
       p.lastAction = '⏭️ 跳过技能';
       this.hpPendingSkills[p.id] = { action: 'skip' };
       this.broadcastSfx('check');
-      this.checkHpSkillComplete();
+      this.advanceHpSkillTurn(playerIdx);
       return;
     }
 
     const effectiveCost = p.hpLastStand ? 0 : cost;
     if (effectiveCost > 0 && p.chips < effectiveCost) {
       p.hpSkillDone = true;
-      p.lastAction = '⚔️ 背水一战(就绪)';
-      this.hpPendingSkills[p.id] = { action: 'skip_last_stand' };
-      this.checkHpSkillComplete();
+      p.hpSkillOperating = false;
+      p.lastAction = '⏭️ 跳过技能';
+      this.hpPendingSkills[p.id] = { action: 'skip' };
+      this.advanceHpSkillTurn(playerIdx);
+      return;
+    }
+
+    // Immediate dramatic 1v1 duel animation when 真男人 1V1 is used!
+    if (sk === 'true_man_1v1') {
+      p.hpSkillDone = true;
+      p.hpSkillOperating = false;
+      p.skillUsedThisHand = true;
+      this.hpPendingSkills[p.id] = { action: 'resolved_duel' };
+      const opps = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id);
+      if (opps.length > 0) {
+        const target = opps[crypto.randomInt(0, opps.length)];
+        const myEv = evaluateBestHand([...p.preSkillCards, ...this.community]);
+        const opEv = evaluateBestHand([...target.preSkillCards, ...this.community]);
+        let result = 'tie';
+        if (myEv.score > opEv.score) {
+          result = 'win';
+          p.chips += 1;
+          p.lastAction = '🥊 1V1胜(+1HP)';
+        } else if (myEv.score < opEv.score) {
+          result = 'lose';
+          p.folded = true;
+          p.lastAction = '🥊 1V1负(弃牌)';
+        } else {
+          p.lastAction = '🥊 1V1平局';
+        }
+        this.hpDuelFx = {
+          active: true,
+          id: `duel_${this.handNumber}_${p.id}_${Date.now()}`,
+          attackerName: p.name,
+          defenderName: target.name,
+          attackerCards: (p.preSkillCards || p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+          defenderCards: (target.preSkillCards || target.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+          flopCards: this.community.map(c => ({ rank: c.rank, suit: c.suit })),
+          attackerHandName: myEv.name,
+          defenderHandName: opEv.name,
+          result
+        };
+        this.tableMessage = `🥊 真男人 1V1：${p.name} 单挑 ${target.name}！`;
+        this.broadcastSfx(result === 'win' ? 'win' : 'boom');
+        this.broadcastGameState();
+        this.hpRevealTimerId = setTimeout(() => {
+          this.hpDuelFx = null;
+          this.advanceHpSkillTurn(playerIdx);
+        }, 3000);
+        return;
+      }
+      this.advanceHpSkillTurn(playerIdx);
       return;
     }
 
@@ -3273,28 +3347,10 @@ class PokerRoom {
       stealFaceUp: !!msg.stealFaceUp
     };
     p.hpSkillDone = true;
+    p.hpSkillOperating = false;
     p.lastAction = '✅ 技能已锁定';
     this.broadcastSfx('chips');
-    this.checkHpSkillComplete();
-  }
-
-  forceFinishHpSkillPhase() {
-    for (const p of this.players) {
-      if (!p.eliminated && !p.folded && !p.hpSkillDone) {
-        this.autoSubmitHpSkillForPlayer(p);
-      }
-    }
-    this.checkHpSkillComplete();
-  }
-
-  checkHpSkillComplete() {
-    if (this.hpPhase !== 'skill' || this.handOver) return;
-    const active = this.players.filter(p => !p.eliminated && !p.folded);
-    if (!active.every(p => p.hpSkillDone)) {
-      this.broadcastGameState();
-      return;
-    }
-    this.resolveHpSkillsAndShowdown();
+    this.advanceHpSkillTurn(playerIdx);
   }
 
   resolveHpSkillsAndShowdown() {
