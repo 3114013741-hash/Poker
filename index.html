@@ -282,6 +282,25 @@
     .eggplant-bubble-pop {
       animation: eggplantBubbleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
+    @keyframes sbSettlePopIn {
+      0% { opacity: 0; transform: scale(0.65) translateY(14px); }
+      65% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes sbSettleLoseShake {
+      0% { opacity: 0; transform: scale(0.75); }
+      35% { opacity: 1; transform: scale(1.03) translateX(-6px); }
+      55% { transform: scale(1) translateX(6px); }
+      75% { transform: scale(1) translateX(-4px); }
+      100% { opacity: 1; transform: scale(1) translateX(0); }
+    }
+    @keyframes sbSettleFadeOut {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.92) translateY(-8px); }
+    }
+    .sb-settle-win-anim { animation: sbSettlePopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .sb-settle-lose-anim { animation: sbSettleLoseShake 0.46s ease-out forwards; }
+    .sb-settle-out-anim { animation: sbSettleFadeOut 0.32s ease-in forwards; }
   
     /* === LUXURY CASINO UI POLISH === */
     .poker-felt {
@@ -2114,8 +2133,14 @@
         </div>
       </div>
 
-      <!-- V24.0 HP Superpower 3-Button Action Bar -->
+      <!-- V26.0 HP Superpower 4-Step Progress + 3-Button Action Bar -->
       <div id="hp-action-bar" class="hidden space-y-2">
+        <div id="hp-phase-stepper" class="grid grid-cols-4 gap-1 text-[10px] sm:text-[11px] font-black">
+          <div data-hp-step="entry" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-400 text-center truncate transition">① 入场</div>
+          <div data-hp-step="skill" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-400 text-center truncate transition">② 翻牌3选1</div>
+          <div data-hp-step="turn_bet" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-400 text-center truncate transition">③ 转牌加压</div>
+          <div data-hp-step="river_bet" class="px-1.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-400 text-center truncate transition">④ 河牌决胜</div>
+        </div>
         <div id="hp-skill-banner" class="hidden px-3 py-1.5 rounded-xl bg-purple-950/85 border border-amber-400/60 text-xs font-extrabold text-amber-200 flex items-center justify-between gap-2">
           <span id="hp-skill-banner-text">⚡ 本回合必须使用技能！</span>
           <span id="hp-skill-countdown" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-mono text-[11px] font-black">15s</span>
@@ -2238,8 +2263,15 @@
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌围骰: <strong id="sb-tot-triple" class="text-amber-300">0</strong></div>
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押大: <strong id="sb-tot-big" class="text-rose-300">0</strong></div>
       </div>
-      <!-- 3 Dice Display Arena (V20.0 3D Ivory SVG Die Faces) -->
-      <div class="rounded-2xl p-4 flex flex-col items-center gap-3 border border-amber-400/45 shadow-inner" style="background: radial-gradient(ellipse at 50% 40%, #154d39 0%, #0b2d21 65%, #061812 100%);">
+      <!-- 3 Dice Display Arena (V20.0 3D Ivory SVG Die Faces + V25.7 Per-Hand Settlement Animation) -->
+      <div class="relative overflow-hidden rounded-2xl p-4 flex flex-col items-center gap-3 border border-amber-400/45 shadow-inner" style="background: radial-gradient(ellipse at 50% 40%, #154d39 0%, #0b2d21 65%, #061812 100%);">
+        <div id="sb-settle-overlay" class="hidden absolute inset-0 z-20 flex items-center justify-center p-3 bg-black/65 backdrop-blur-[2px] cursor-pointer" title="点击关闭提示">
+          <div id="sb-settle-card" class="w-full max-w-[300px] rounded-2xl px-4 py-3 text-center shadow-2xl border-2 space-y-1">
+            <div id="sb-settle-badge" class="text-sm font-black tracking-wide"></div>
+            <div id="sb-settle-amount" class="text-2xl sm:text-3xl font-black font-mono tracking-tight"></div>
+            <div id="sb-settle-detail" class="text-[11px] font-bold opacity-90"></div>
+          </div>
+        </div>
         <div id="sb-dice-row" class="flex items-center justify-center gap-4 sm:gap-5 py-1">
           <div id="sb-die-0" class="w-16 h-16 flex items-center justify-center select-none"><svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md" aria-label="骰子1点"><defs><linearGradient id="dieIvory1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="55%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#ded4be"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="13" fill="url(#dieIvory1)" stroke="#d4af37" stroke-width="2.5"/><rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/><circle cx="32" cy="32" r="8.2" fill="#dc2626" /></svg></div>
           <div id="sb-die-1" class="w-16 h-16 flex items-center justify-center select-none"><svg viewBox="0 0 64 64" class="w-full h-full drop-shadow-md" aria-label="骰子4点"><defs><linearGradient id="dieIvory4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fffdf7"/><stop offset="55%" stop-color="#f7f1e3"/><stop offset="100%" stop-color="#ded4be"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="13" fill="url(#dieIvory4)" stroke="#d4af37" stroke-width="2.5"/><rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1.2"/><circle cx="20" cy="20" r="5.6" fill="#dc2626" /><circle cx="44" cy="20" r="5.6" fill="#dc2626" /><circle cx="20" cy="44" r="5.6" fill="#dc2626" /><circle cx="44" cy="44" r="5.6" fill="#dc2626" /></svg></div>
@@ -9885,8 +9917,23 @@
     document.getElementById('btn-close-stats').addEventListener('click', () => el.statsModal.classList.add('hidden'));
 
     el.btnNextHand.addEventListener('click', () => {
-      if (state.mode === 'online') wsSend({ type: 'nextHand' });
-      else startNewHand();
+      if (state.mode === 'online') { wsSend({ type: 'nextHand' }); return; }
+      if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
+      if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
+      if (state.gameFormat === 'superpower' && state.tournamentOver) {
+        state.handNumber = 0;
+        state.tournamentOver = false;
+        state.handOver = false;
+        (state.players || []).forEach(p => {
+          p.chips = 12;
+          p.eliminated = false;
+          p.folded = false;
+          p.hpLastStand = false;
+          p.lastAction = '';
+        });
+        if (typeof window.startSoloHpHand === 'function') { window.startSoloHpHand(); return; }
+      }
+      startNewHand();
     });
 
     el.btnRevealHand.addEventListener('click', () => {
@@ -11367,6 +11414,53 @@
         refreshSicboUI();
       });
 
+      window._sbSettleTimers = window._sbSettleTimers || [];
+      window.playSicboSettleAnim = function (net, totalBet, payout, label, isTriple) {
+        const ov = document.getElementById('sb-settle-overlay');
+        const card = document.getElementById('sb-settle-card');
+        const badge = document.getElementById('sb-settle-badge');
+        const amt = document.getElementById('sb-settle-amount');
+        const det = document.getElementById('sb-settle-detail');
+        if (!ov || !card || !badge || !amt || !det) return;
+        window._sbSettleTimers.forEach(t => clearTimeout(t));
+        window._sbSettleTimers = [];
+        ov.classList.remove('hidden');
+        card.classList.remove('sb-settle-win-anim', 'sb-settle-lose-anim', 'sb-settle-out-anim');
+        void card.offsetWidth;
+        if (net > 0) {
+          card.className = 'w-full max-w-[300px] rounded-2xl px-4 py-3 text-center shadow-2xl border-2 space-y-1 bg-gradient-to-b from-emerald-900/95 via-emerald-950/95 to-stone-950 border-amber-300 text-amber-100 sb-settle-win-anim';
+          badge.textContent = isTriple ? '🔥 围骰暴击大奖！' : '🏆 本局赢了！';
+          amt.className = 'text-2xl sm:text-3xl font-black font-mono tracking-tight text-amber-300 drop-shadow';
+          amt.textContent = `+${net.toLocaleString()} 金币`;
+          try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('win'); } catch (_) {}
+          try { if (typeof confetti === 'function') confetti({ particleCount: isTriple ? 90 : 35, spread: 60, origin: { y: 0.52 } }); } catch (_) {}
+        } else if (net === 0) {
+          card.className = 'w-full max-w-[300px] rounded-2xl px-4 py-3 text-center shadow-2xl border-2 space-y-1 bg-gradient-to-b from-sky-900/95 to-slate-950 border-sky-400 text-sky-100 sb-settle-win-anim';
+          badge.textContent = '🤝 本局打平（保本）';
+          amt.className = 'text-2xl sm:text-3xl font-black font-mono tracking-tight text-sky-300';
+          amt.textContent = '±0 金币';
+        } else {
+          card.className = 'w-full max-w-[300px] rounded-2xl px-4 py-3 text-center shadow-2xl border-2 space-y-1 bg-gradient-to-b from-rose-950/95 via-red-950/95 to-stone-950 border-rose-500/90 text-rose-100 sb-settle-lose-anim';
+          badge.textContent = isTriple ? '💀 围骰通杀 · 本局输了' : '💸 本局输了';
+          amt.className = 'text-2xl sm:text-3xl font-black font-mono tracking-tight text-rose-400';
+          amt.textContent = `${net.toLocaleString()} 金币`;
+          try { if (typeof SoundFX !== 'undefined' && SoundFX.play) SoundFX.play('fold'); } catch (_) {}
+        }
+        const betStr = Number.isFinite(totalBet) && totalBet > 0 ? `押 ${totalBet.toLocaleString()} → 返 ${(payout || 0).toLocaleString()} ｜ ` : '';
+        det.textContent = `${betStr}${label || ''}`;
+        ov.onclick = () => {
+          window._sbSettleTimers.forEach(t => clearTimeout(t));
+          window._sbSettleTimers = [];
+          ov.classList.add('hidden');
+        };
+        const t1 = setTimeout(() => {
+          card.classList.remove('sb-settle-win-anim', 'sb-settle-lose-anim');
+          card.classList.add('sb-settle-out-anim');
+        }, 1900);
+        const t2 = setTimeout(() => { ov.classList.add('hidden'); }, 2250);
+        window._sbSettleTimers.push(t1, t2);
+      };
+
       const btnSbRoll = document.getElementById('btn-sb-roll');
       if (btnSbRoll) btnSbRoll.addEventListener('click', () => {
         if (sbRolling) return;
@@ -11438,6 +11532,9 @@
           const histStr = window._sbStats.hist.join(' ');
           const streakStr = streak >= 2 ? ` · 当前${streak}连${window._sbStats.hist[0]}` : '';
           document.getElementById('sb-result-text').textContent = `${label} ｜ ${net >= 0 ? `净赢 +${net.toLocaleString()}` : `本局 ${net.toLocaleString()}`} （${st.rolls}局 胜率${wr}% · 大${st.big}/小${st.small}/围${st.triple}${streakStr} ｜ 近12局: ${histStr}）`;
+          if (typeof window.playSicboSettleAnim === 'function') {
+            window.playSicboSettleAnim(net, totalBet, payout, label, isTriple);
+          }
           sbBets = { small: 0, triple: 0, big: 0 };
           sbRolling = false;
           refreshSicboUI();
@@ -12010,6 +12107,7 @@
             const net = (m.payout || 0) - (m.spent || 0);
             if (m.spent > 0 && typeof showToast === 'function') {
               showToast(`联机猜大小结算：${net >= 0 ? `净赢 +${net}` : `本局 ${net}`} 🪙积分`, net >= 0 ? 'emerald' : 'rose');
+            if (typeof window.playSicboSettleAnim === 'function') window.playSicboSettleAnim(net, 0, 0, '联机猜大小开奖', false);
             }
           }
           if (m.type === 'bj_state' && mpBjMode === 'online') {
@@ -15419,6 +15517,20 @@
   </div>
 
   <!-- V24.0 BRUNO 4-WHEEL RESHAPE MODAL (花色→点数→花色→点数, 3s Auto-Spin) -->
+  <!-- V25.8 SOLO AUTO-PAUSE OVERLAY (Freezes timers when app/tab is backgrounded) -->
+  <div id="solo-pause-overlay" class="hidden fixed inset-0 z-[99] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-slate-950 border-2 border-emerald-400/70 shadow-2xl p-6 text-center space-y-4">
+      <div class="text-4xl">⏸️</div>
+      <div class="space-y-1">
+        <h3 class="text-lg font-black text-white">人机对局已自动暂停</h3>
+        <p id="solo-pause-desc" class="text-xs text-slate-300 leading-relaxed">检测到你切出页面，已冻结倒计时与人机行动，不会自动弃牌。</p>
+      </div>
+      <button id="btn-solo-resume" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">
+        ▶️ 继续对局
+      </button>
+    </div>
+  </div>
+
   <div id="bruno-wheel-modal" class="hidden fixed inset-0 z-[97] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-slate-950 border-2 border-amber-400/75 shadow-2xl p-5 text-center space-y-4">
       <div class="flex items-center justify-between">
@@ -15486,6 +15598,59 @@
         </button>
         <button id="btn-hp-res-small" type="button" class="py-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-400 hover:to-sky-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-sm shadow-lg transition">
           🔵 猜小 (1–3)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V26.0: Sequential Skill Feed Banner (Flop -> Turn) -->
+  <div id="hp-skill-feed-banner" class="hidden fixed inset-x-0 top-24 sm:top-28 z-[94] flex justify-center px-4 pointer-events-none">
+    <div class="max-w-md w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-950/95 via-slate-950/95 to-indigo-950/95 border-2 border-amber-400/85 shadow-[0_0_32px_rgba(251,191,36,0.35)] text-center space-y-1">
+      <div id="hp-skill-feed-badge" class="text-[10px] font-black tracking-widest text-amber-300 uppercase">⚡ 翻牌超能力结算</div>
+      <div id="hp-skill-feed-text" class="text-sm font-black text-white leading-snug"></div>
+    </div>
+  </div>
+
+  <!-- V26.0: Flop Skill 3-Choose-1 Draft Modal -->
+  <div id="hp-skill-draft-modal" class="hidden fixed inset-0 z-[95] bg-black/82 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-950 border-2 border-amber-400/80 shadow-2xl p-4 sm:p-5 space-y-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-black tracking-wider text-amber-300">⚡ 翻牌超能力 · 3 选 1</div>
+          <h3 class="text-base font-black text-white">结合翻牌局势，挑选本手超能力</h3>
+        </div>
+        <button id="btn-hp-draft-close" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">查看桌面</button>
+      </div>
+      <div id="hp-draft-board-strip" class="rounded-xl bg-slate-900/95 border border-slate-700/80 p-2.5 space-y-1.5"></div>
+      <div id="hp-draft-cards" class="space-y-2.5"></div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-hp-draft-skip" type="button" class="py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 border border-sky-400/50 text-white font-black text-xs shadow transition">
+          ⏭️ 跳过不用技能 (0 HP)
+        </button>
+        <button id="btn-hp-draft-fold" type="button" class="py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600/60 text-stone-200 font-bold text-xs shadow transition">
+          🏳️ 弃牌退场止损
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- V26.0: Per-Hand Settlement Ledger Modal (No Auto-Next-Hand in Solo!) -->
+  <div id="hp-hand-summary-modal" class="hidden fixed inset-0 z-[96] bg-black/82 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-950 border-2 border-emerald-400/75 shadow-2xl p-4 sm:p-5 space-y-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div id="hp-sum-kicker" class="text-[11px] font-black tracking-wider text-amber-300">第 1 / 10 手结算账单</div>
+          <h3 id="hp-sum-headline" class="text-lg font-black text-white leading-tight">🏆 本手结算</h3>
+        </div>
+        <div id="hp-sum-delta-pill" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 font-mono text-sm font-black">+0 HP</div>
+      </div>
+      <div id="hp-sum-body" class="space-y-2.5 text-xs text-slate-200"></div>
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button id="btn-hp-sum-table" type="button" class="col-span-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 font-bold text-xs transition">
+          👁️ 看牌桌
+        </button>
+        <button id="btn-hp-sum-next" type="button" class="col-span-2 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">
+          ▶️ 准备好了 · 进入下一手
         </button>
       </div>
     </div>
@@ -15863,9 +16028,70 @@
       // ===== SOLO MODE HP SUPERPOWER ENGINE (100% parity with server.js!) =====
       let soloHpTimer = null;
       let soloPending = {};
-      function clearSoloHpTimer() {
+      let soloHandSeq = 0;
+      let soloPausedCallbacks = [];
+
+      function clearSoloHpTimer(clearAsync = false) {
         if (soloHpTimer) { clearInterval(soloHpTimer); soloHpTimer = null; }
+        if (clearAsync) {
+          if (state.aiTimerId) { clearTimeout(state.aiTimerId); state.aiTimerId = null; }
+          if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
+          soloPausedCallbacks = [];
+        }
       }
+
+      function scheduleSoloNextHand(delayMs) {
+        if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
+        const seqSnap = soloHandSeq;
+        state.autoNextHandId = setTimeout(() => {
+          state.autoNextHandId = null;
+          if (seqSnap !== soloHandSeq) return; // Stale timer from a previous hand!
+          if (!state.handOver || state.tournamentOver) return;
+          if (state._soloPaused || document.hidden) {
+            soloPausedCallbacks.push(() => { if (seqSnap === soloHandSeq && state.handOver && !state.tournamentOver) window.startSoloHpHand(); });
+            return;
+          }
+          window.startSoloHpHand();
+        }, delayMs);
+      }
+
+      function isSoloHpActiveTable() {
+        const gs = document.getElementById('game-screen');
+        return state && state.mode !== 'online' && state.gameFormat === 'superpower' && !state.tournamentOver && gs && !gs.classList.contains('hidden');
+      }
+
+      function pauseSoloHpGame() {
+        if (!isSoloHpActiveTable() || state._soloPaused) return;
+        state._soloPaused = true;
+      }
+
+      function showSoloPauseOverlayIfNeeded() {
+        const ov = document.getElementById('solo-pause-overlay');
+        const desc = document.getElementById('solo-pause-desc');
+        if (!ov) return;
+        if (state._soloPaused && isSoloHpActiveTable()) {
+          if (desc) desc.textContent = `检测到你切出页面，已冻结第 ${state.handNumber || 1} 手倒计时（剩余 ${state.hpPhaseSecondsLeft || 0}s）与人机行动，不会自动弃牌。`;
+          ov.classList.remove('hidden');
+        } else {
+          ov.classList.add('hidden');
+        }
+      }
+
+      function resumeSoloHpGame() {
+        state._soloPaused = false;
+        const ov = document.getElementById('solo-pause-overlay');
+        if (ov) ov.classList.add('hidden');
+        const q = soloPausedCallbacks.splice(0);
+        q.forEach(fn => { try { fn(); } catch (_) {} });
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pauseSoloHpGame();
+        else showSoloPauseOverlayIfNeeded();
+      });
+      window.addEventListener('pagehide', () => pauseSoloHpGame());
+      const btnSoloResume = document.getElementById('btn-solo-resume');
+      if (btnSoloResume) btnSoloResume.addEventListener('click', resumeSoloHpGame);
 
       function soloApplyHpDelta(p, delta) {
         if (!p) return 0;
@@ -15875,31 +16101,37 @@
       }
 
       window.startSoloHpHand = function () {
-        clearSoloHpTimer();
+        clearSoloHpTimer(true);
+        soloHandSeq++;
+        state._soloPaused = false;
+        const _pOv = document.getElementById('solo-pause-overlay');
+        if (_pOv) _pOv.classList.add('hidden');
+        const _btnNext = document.getElementById('btn-next-hand');
+        if (_btnNext) _btnNext.textContent = '进入下一手 →';
         const alive = state.players.filter(p => !p.eliminated && p.chips > 0);
         const winTarget = state.players.length <= 5 ? 30 : 40;
         state.hpWinTarget = winTarget;
         const victor = alive.find(p => p.chips >= winTarget);
-        if (victor) {
+        const finishSoloMatch = (msg) => {
           state.handOver = true;
           state.tournamentOver = true;
-          state.tableMessage = `🏆 ${victor.name} 生命值达到 ${victor.chips} HP，强制获胜！`;
+          state.hpPhase = 'showdown';
+          state.tableMessage = msg;
           renderAll();
+          const b = document.getElementById('btn-next-hand');
+          if (b) { b.classList.remove('hidden'); b.textContent = '🔄 再来一局（12 HP 重开）'; }
+        };
+        if (victor) {
+          finishSoloMatch(`🏆 ${victor.name} 生命值达到 ${victor.chips} HP，提前夺冠！`);
           return;
         }
         if (state.handNumber >= 10) {
           const leader = [...alive].sort((a, b) => b.chips - a.chips)[0] || state.players[0];
-          state.handOver = true;
-          state.tournamentOver = true;
-          state.tableMessage = `🏆 10 手对局已满！按当前血量强制结算，${leader.name} 以 ${leader.chips} HP 夺冠！`;
-          renderAll();
+          finishSoloMatch(`🏆 10 手对局已满！按当前血量强制结算，${leader.name} 以 ${leader.chips} HP 夺冠！`);
           return;
         }
         if (alive.length <= 1) {
-          state.handOver = true;
-          state.tournamentOver = true;
-          state.tableMessage = alive[0] ? `🏆 ${alive[0].name} 存活夺冠！` : '对局结束';
-          renderAll();
+          finishSoloMatch(alive[0] ? `🏆 ${alive[0].name} 存活夺冠！` : '对局结束');
           return;
         }
         state.handNumber = (state.handNumber || 0) + 1;
@@ -15936,6 +16168,7 @@
           p.lastAction = p.eliminated ? '已淘汰' : '';
           p.revealedCardIndices = [];
           p.assignedSkillId = null;
+          p.skillChoices = [];
           p.skillUsedThisHand = false;
           p.hpEntryDone = p.folded;
           p.hpSkillDone = false;
@@ -15990,6 +16223,13 @@
         }
         state.hpDuelFx = null;
         state.hpShowdownFx = null;
+        state.hpHandSummary = null;
+        const _sumM = document.getElementById('hp-hand-summary-modal');
+        if (_sumM) _sumM.classList.add('hidden');
+        const _drfM = document.getElementById('hp-skill-draft-modal');
+        if (_drfM) _drfM.classList.add('hidden');
+        const _feedB = document.getElementById('hp-skill-feed-banner');
+        if (_feedB) _feedB.classList.add('hidden');
         state.hpRemovedBoardIndices = [];
         state.hpBloodBattleCasterIds = [];
         advanceSoloEntryTurn(lastBlindIdx);
@@ -16033,10 +16273,11 @@
             const [a, b] = cur.cards;
             const want = (cur.hpLastStand || cur.chips >= 1) && (a.rank === b.rank || Math.max(a.rank, b.rank) >= 11 || a.suit === b.suit || Math.random() < 0.65);
             window.soloHpEntry(nextIdx, want ? 'enter' : 'fold');
-          }, 600);
+          }, 1050);
         } else {
           soloHpTimer = setInterval(() => {
             if (state.handOver || state.hpPhase !== 'entry' || state.turnIdx !== nextIdx) { clearSoloHpTimer(); return; }
+            if (state._soloPaused || document.hidden) return;
             state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
             const cd = document.getElementById('hp-skill-countdown');
             if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
@@ -16062,14 +16303,54 @@
         advanceSoloEntryTurn(idx);
       };
 
+      function buildAndShowSoloHandSummary(winnersList, keyLogs, customHeadline) {
+        const me = state.players && state.players[0];
+        const winTarget = state.players.length <= 5 ? 30 : 40;
+        const champ = state.players.find(p => !p.eliminated && p.chips >= winTarget)
+          || (state.handNumber >= 10 ? [...state.players].filter(p => !p.eliminated).sort((a, b) => b.chips - a.chips)[0] : null);
+        const tournamentOver = !!(state.players.find(p => !p.eliminated && p.chips >= winTarget) || state.handNumber >= 10);
+        if (tournamentOver) state.tournamentOver = true;
+        const myStart = me ? (me._handStartChips ?? me.chips) : 12;
+        const myEnd = me ? me.chips : 0;
+        const myDelta = myEnd - myStart;
+        const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
+        const iWon = Array.isArray(state.winnerIds) && state.winnerIds.includes(0);
+        const myStatus = iWon ? '🏆 本手获胜' : (me && me.folded ? '🏳️ 弃牌退场' : '💔 本手落败');
+        state.hpHandSummary = {
+          handNumber: state.handNumber || 1,
+          maxHands: 10,
+          winTarget,
+          tournamentOver,
+          championName: champ ? champ.name : '',
+          championHp: champ ? champ.chips : 0,
+          headline: customHeadline || (tournamentOver ? `🏆 本场结束 · ${champ ? champ.name : ''} 夺冠` : myStatus),
+          winners: winnersList || [],
+          myStartHp: myStart,
+          myEndHp: myEnd,
+          myNetDelta: myDelta,
+          myEntrySpent: me ? (me.hpSpentEntry || 0) : 0,
+          mySkillSpent: me ? (me.hpSpentSkill || 0) : 0,
+          myBetExtra: me ? Math.max(0, (me.bet || 0) - (me.hpSpentEntry || 0)) : 0,
+          mySkillText: skMeta ? `${skMeta.icon} ${skMeta.name}` : '未使用技能',
+          myStatus,
+          keyLogs: (keyLogs || []).slice(-4)
+        };
+        renderAll();
+        openHpHandSummaryModal(state.hpHandSummary);
+      }
+
       function checkSoloHpEntryComplete() {
         const entered = state.players.filter(p => !p.eliminated && !p.folded);
         if (entered.length <= 1) {
-          if (entered.length === 1) { entered[0].chips += state.hpPot; entered[0].bet = 0; }
+          if (entered.length === 1) { entered[0].chips += state.hpPot; entered[0].bet = 0; state.winnerIds = [entered[0].id]; }
           state.hpPot = 0; state.handOver = true; state.hpPhase = 'showdown';
-          state.tableMessage = entered.length === 1 ? `其他玩家均弃牌，退回 ${entered[0].name} 的血量` : '全员弃牌，开启下一手';
-          renderAll();
-          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2000);
+          const msg = entered.length === 1 ? `其他玩家均弃牌，退回 ${entered[0].name} 的血量` : '全员弃牌，本手无胜负';
+          state.tableMessage = msg;
+          buildAndShowSoloHandSummary(
+            entered.length === 1 ? [{ name: entered[0].name, handName: '对手全弃' }] : [],
+            [msg],
+            entered.length === 1 ? `🏳️ 其他人全弃 · ${entered[0].name} 收回入场血量` : '🏳️ 全员弃牌 · 本手结束'
+          );
           return;
         }
         state.phase = 'flop';
@@ -16078,24 +16359,36 @@
         soloPending = {};
         for (const p of entered) {
           p.preSkillCards = [...p.cards];
-          p.assignedSkillId = HP_SKILL_POOL[Math.floor(Math.random() * HP_SKILL_POOL.length)];
+          // V26.0: Deal 3 unique candidate skills (3-Choose-1)
+          const poolCopy = [...HP_SKILL_POOL];
+          const picks = [];
+          for (let k = 0; k < 3 && poolCopy.length > 0; k++) {
+            const ri = Math.floor(Math.random() * poolCopy.length);
+            picks.push(poolCopy.splice(ri, 1)[0]);
+          }
+          p.skillChoices = picks;
+          p.assignedSkillId = null;
           p.hpSkillDone = false;
-          p.lastAction = '等待技能回合';
-          if (p.assignedSkillId === 'clairvoyance') {
+          p.lastAction = '等待 3 选 1';
+          if (picks.includes('clairvoyance')) {
             p.clairvoyanceCards = [{ label: '转牌', card: state.plannedBoard[3] }, { label: '河牌', card: state.plannedBoard[4] }];
           }
-          if (p.assignedSkillId === 'eggplant_possess') p.eggplantHalfStake = true;
         }
         for (const p of entered) {
           p.clairvoyanceIntel = null;
           p.sharedFatePeeks = null;
-          if (p.assignedSkillId === 'clairvoyance') {
+          if (Array.isArray(p.skillChoices) && p.skillChoices.includes('clairvoyance')) {
             p.clairvoyanceIntel = entered.filter(x => x.id !== p.id).map(x => {
-              const sm = typeof getSkillMeta === 'function' ? getSkillMeta(x.assignedSkillId) : null;
-              return { name: x.name, skillText: sm ? `${sm.icon} ${sm.name}` : '⚡ 超能力' };
+              const txt = x.assignedSkillId
+                ? ((typeof getSkillMeta === 'function' && getSkillMeta(x.assignedSkillId)) ? `${getSkillMeta(x.assignedSkillId).icon}${getSkillMeta(x.assignedSkillId).name}` : '⚡超能力')
+                : (x.skillChoices || []).map(id => {
+                    const sm = typeof getSkillMeta === 'function' ? getSkillMeta(id) : null;
+                    return sm ? `${sm.icon}${sm.name}` : id;
+                  }).join(' / ');
+              return { name: x.name, skillText: txt || '⚡ 候选超能力' };
             });
           }
-          if (p.assignedSkillId === 'shared_fate') {
+          if (Array.isArray(p.skillChoices) && p.skillChoices.includes('shared_fate')) {
             p.sharedFatePeeks = entered.filter(x => x.id !== p.id && x.cards && x.cards.length).map(x => {
               const c = x.cards[Math.floor(Math.random() * x.cards.length)];
               return { playerId: x.id, name: x.name, chips: x.chips, card: { rank: c.rank, suit: c.suit } };
@@ -16114,19 +16407,36 @@
         state.turnIdx = nextIdx;
         state.hpPhaseSecondsLeft = 30;
         const cur = state.players[nextIdx];
-        state.tableMessage = `⚡ 3张翻牌已发！轮到【${cur.name}】决定：使用技能 / 跳过技能 / 弃牌退场`;
+        state.tableMessage = `⚡ 翻牌已发！轮到【${cur.name}】从 3 个候选中选 1 个技能（或跳过 / 弃牌）`;
         renderAll();
         if (cur.isAI) {
           state.aiTimerId = setTimeout(() => {
             if (state.hpPhase !== 'skill' || state.handOver || state.turnIdx !== nextIdx) return;
-            const cost = cur.hpLastStand ? 0 : getHpCost(cur.assignedSkillId);
+            const evNow = evaluateBestHand([...cur.cards, ...state.community]);
+            let chosen = cur.assignedSkillId;
+            if (!chosen && Array.isArray(cur.skillChoices) && cur.skillChoices.length > 0) {
+              const affordable = cur.skillChoices.filter(id => {
+                const c = cur.hpLastStand ? 0 : getHpCost(id);
+                return c === 0 || cur.chips >= c;
+              });
+              if (!affordable.length) { window.soloHpSkillSubmit(nextIdx, { action: 'skip' }); return; }
+              const pref = evNow.category >= 2
+                ? ['blood_battle', 'true_man_1v1', 'eggplant_possess', 'pass_toll', 'chocolate_shield', 'lightning', 'still_water', 'burn_bridge']
+                : (evNow.category === 0
+                  ? ['bruno_wild', 'reverse_bomb', 'heaven_shift', 'surrender_half', 'clairvoyance', 'peace_dove', 'rub_card', 'steal_swap', 'indulgence']
+                  : ['clairvoyance', 'rub_card', 'burn_bridge', 'holmes', 'shared_fate', 'indulgence', 'still_water', 'scapegoat', 'lightning']);
+              chosen = pref.find(id => affordable.includes(id)) || affordable[Math.floor(Math.random() * affordable.length)];
+            }
+            if (!chosen) { window.soloHpSkillSubmit(nextIdx, { action: 'skip' }); return; }
+            const cost = cur.hpLastStand ? 0 : getHpCost(chosen);
             if (cost > 0 && cur.chips < cost) { window.soloHpSkillSubmit(nextIdx, { action: 'skip' }); return; }
             const opps = state.players.filter(x => !x.eliminated && !x.folded && x.id !== cur.id);
             const randOpp = opps[Math.floor(Math.random() * opps.length)];
             window.soloHpSkillSubmit(nextIdx, {
               action: 'use',
-              retreat: (cur.assignedSkillId === 'surrender_half' && evaluateBestHand([...cur.cards, ...state.community]).category === 0) ||
-                       (cur.assignedSkillId === 'clairvoyance' && evaluateBestHand([...cur.cards, ...state.plannedBoard]).category === 0),
+              chosenSkillId: chosen,
+              retreat: (chosen === 'surrender_half' && evNow.category === 0) ||
+                       (chosen === 'clairvoyance' && evaluateBestHand([...cur.cards, ...state.plannedBoard]).category === 0),
               targetId: randOpp ? randOpp.id : -1,
               replaceIdx: 0,
               targetRank: state.community[0] ? state.community[0].rank : 14,
@@ -16134,10 +16444,11 @@
               boardIdx: (() => { let bi = 0, bs = -1; for (let k = 0; k < Math.min(3, state.community.length); k++) { const sc = (cur.cards.some(c => c.rank === state.community[k].rank) ? 20 : 0) + state.community[k].rank; if (sc > bs) { bs = sc; bi = k; } } return bi; })(),
               guessSuit: cur.cards[0] ? cur.cards[0].suit : '♠'
             });
-          }, 750);
+          }, 1150);
         } else {
           soloHpTimer = setInterval(() => {
             if (state.handOver || state.hpPhase !== 'skill' || state.turnIdx !== nextIdx) { clearSoloHpTimer(); return; }
+            if (state._soloPaused || document.hidden) return;
             state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
             const cd = document.getElementById('hp-skill-countdown');
             if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
@@ -16169,6 +16480,12 @@
           advanceSoloSkillTurn(idx);
           return;
         }
+        if (msg.chosenSkillId && Array.isArray(p.skillChoices) && p.skillChoices.includes(msg.chosenSkillId)) {
+          p.assignedSkillId = msg.chosenSkillId;
+        } else if (!p.assignedSkillId && Array.isArray(p.skillChoices) && p.skillChoices.length > 0) {
+          p.assignedSkillId = p.skillChoices[0];
+        }
+        if (p.assignedSkillId === 'eggplant_possess') p.eggplantHalfStake = true;
         if (p.assignedSkillId === 'surrender_half' && msg.retreat) {
           p.hpSkillDone = true; p.skillUsedThisHand = true; p.folded = true;
           p.chips += p.hpSpentEntry; state.hpPot = Math.max(0, state.hpPot - p.hpSpentEntry); p.bet = 0;
@@ -16226,8 +16543,9 @@
             if (mE.score > oE.score) {
               result = 'win'; p.chips += 1; t.folded = true; t.hpSkillDone = true; delete soloPending[t.id];
               t.lastAction = '🥊 八角笼KO出局';
-              if (t.assignedSkillId && t.assignedSkillId !== 'true_man_1v1') {
-                p.assignedSkillId = t.assignedSkillId; p.hpSkillDone = false; p.skillUsedThisHand = false; repeatMe = true;
+              const tStolen = t.assignedSkillId || (Array.isArray(t.skillChoices) ? t.skillChoices.find(id => id !== 'true_man_1v1') : null);
+              if (tStolen && tStolen !== 'true_man_1v1') {
+                p.assignedSkillId = tStolen; p.hpSkillDone = false; p.skillUsedThisHand = false; repeatMe = true;
                 const sm = typeof getSkillMeta === 'function' ? getSkillMeta(p.assignedSkillId) : null;
                 stolenSkillText = sm ? `${sm.icon} ${sm.name}` : p.assignedSkillId;
                 if (p.assignedSkillId === 'eggplant_possess') p.eggplantHalfStake = true;
@@ -16284,7 +16602,7 @@
               state.hpPot = 0; state.handOver = true; state.phase = 'showdown';
               state.tableMessage = `🤝 ${sf.name} 发动【一根绳蚂蚱】·仅剩两人触发「握手言和」！退回双方血量开下局`;
               renderAll();
-              state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 3200);
+              scheduleSoloNextHand(3200);
               return;
             }
           }
@@ -16411,19 +16729,45 @@
           }
         }
 
-        // Deal Turn (4th card) -> Turn Betting Round!
-        state.community = state.plannedBoard.slice(0, 4);
-        state.phase = 'turn';
-        state.hpRankingReveal = null;
+        // V26.0: Play sequential Skill Feed Banner (1150ms each, up to 4 logs) before dealing Turn!
         state._soloSkillLogs = logs;
-        const turnCont = entered.filter(p => !p.folded);
-        if (turnCont.length >= 2) {
-          startSoloBetRound('turn_bet');
-          return;
+        const proceedToTurn = () => {
+          const fb = document.getElementById('hp-skill-feed-banner');
+          if (fb) fb.classList.add('hidden');
+          if (state.handOver) return;
+          state.community = state.plannedBoard.slice(0, 4);
+          state.phase = 'turn';
+          state.hpRankingReveal = null;
+          const turnCont = entered.filter(p => !p.folded);
+          if (turnCont.length >= 2) {
+            startSoloBetRound('turn_bet');
+            return;
+          }
+          state.community = [...state.plannedBoard];
+          state.phase = 'river';
+          startSoloFinalRevealAndRanking();
+        };
+        const feedLogs = logs.slice(0, 4);
+        const fb = document.getElementById('hp-skill-feed-banner');
+        const fbTxt = document.getElementById('hp-skill-feed-text');
+        const fbBadge = document.getElementById('hp-skill-feed-badge');
+        if (feedLogs.length > 0 && fb && fbTxt) {
+          let fi = 0;
+          const showNextFeed = () => {
+            if (state.handOver) { fb.classList.add('hidden'); return; }
+            if (fi >= feedLogs.length) { proceedToTurn(); return; }
+            if (fbBadge) fbBadge.textContent = `⚡ 翻牌超能力结算 (${fi + 1}/${feedLogs.length})`;
+            fbTxt.textContent = feedLogs[fi];
+            fb.classList.remove('hidden');
+            state.tableMessage = feedLogs[fi];
+            renderAll();
+            fi++;
+            state.aiTimerId = setTimeout(showNextFeed, 1150);
+          };
+          showNextFeed();
+        } else {
+          state.aiTimerId = setTimeout(proceedToTurn, 450);
         }
-        state.community = [...state.plannedBoard];
-        state.phase = 'river';
-        startSoloFinalRevealAndRanking();
       }
 
       function startSoloBetRound(roundPhase) {
@@ -16531,7 +16875,7 @@
             state.aiTimerId = setTimeout(() => {
               if ((state.hpPhase !== 'turn_bet' && state.hpPhase !== 'river_bet') || state.handOver || state.turnIdx !== nextIdx) return;
               window.soloHpRiverAction(nextIdx, state.hpRiverRaised ? 'call' : 'raise');
-            }, 700);
+            }, 1050);
           } else if (cur.isAI) {
             state.aiTimerId = setTimeout(() => {
               if ((state.hpPhase !== 'turn_bet' && state.hpPhase !== 'river_bet') || state.handOver || state.turnIdx !== nextIdx) return;
@@ -16540,10 +16884,11 @@
               const ev = evaluatePlayerShowdownHand(cur.cards, state.community, isRevNow, state.hpRemovedBoardIndices);
               if (state.hpRiverRaised) window.soloHpRiverAction(nextIdx, (cur.hpLastStand || cur.chips === 0 || (isRevNow ? ev.category <= 1 : ev.category >= 1) || Math.random() < 0.35) ? 'call' : 'fold');
               else window.soloHpRiverAction(nextIdx, ((cur.hpLastStand || cur.chips >= 1) && ((isRevNow ? ev.category === 0 : ev.category >= 2) || Math.random() < 0.22)) ? 'raise' : 'check');
-            }, 750);
+            }, 1150);
           } else {
             soloHpTimer = setInterval(() => {
               if (state.handOver || (state.hpPhase !== 'turn_bet' && state.hpPhase !== 'river_bet') || state.turnIdx !== nextIdx) { clearSoloHpTimer(); return; }
+              if (state._soloPaused || document.hidden) return;
               state.hpPhaseSecondsLeft = Math.max(0, state.hpPhaseSecondsLeft - 1);
               const cd = document.getElementById('hp-skill-countdown');
               if (cd) cd.textContent = state.hpPhaseSecondsLeft + 's';
@@ -16610,20 +16955,18 @@
         const contenders = entered.filter(p => !p.folded);
         if (contenders.length === 0) {
           state.handOver = true; state.phase = 'showdown'; state.hpPhase = 'showdown'; state.hpPot = 0;
-          state.tableMessage = '本手无人进入比牌，开启下一手';
-          renderAll();
-          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2200);
+          state.tableMessage = '本手无人进入比牌，请点击进入下一手';
+          buildAndShowSoloHandSummary([], logs, '🏳️ 本手无人比牌 · 请确认进入下一手');
           return;
         }
         state.tableMessage = '🃏 5张公共牌已全部发出！全员查看终局牌面（2秒后按排名依次亮牌）...';
         renderAll();
 
-        const finalizeSoloPost = () => {
+        const finalizeSoloPost = (winnersInfo) => {
           const winTarget = state.players.length <= 5 ? 30 : 40;
           const v20 = state.players.find(p => !p.eliminated && p.chips >= winTarget);
           if (v20 || state.handNumber >= 10) {
-            renderAll();
-            state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2400);
+            buildAndShowSoloHandSummary(winnersInfo || [], logs);
             return;
           }
           let humanNeedRes = false;
@@ -16639,8 +16982,8 @@
             }
           }
           if (humanNeedRes) { state.hpPhase = 'resurrect'; renderAll(); return; }
-          renderAll();
-          state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 2600);
+          // V26.0: Never auto-advance in Solo — show Per-Hand Settlement Ledger Modal & wait for user click!
+          buildAndShowSoloHandSummary(winnersInfo || [], logs);
         };
 
         state.aiTimerId = setTimeout(() => {
@@ -16676,7 +17019,7 @@
               // V25.5: eggplant passive 3-in-1 (no showdown suck)
               if (w.hpSpentSkill > 0) w.chips += w.hpSpentSkill;
               state.winnerIds = [w.id]; state.hpPot = 0;
-              finalizeSoloPost();
+              finalizeSoloPost([{ name: w.name, handName: ev.name || '独享底池' }]);
             }, 2400);
             return;
           }
@@ -16786,7 +17129,8 @@
             logs.push(`🏆 ${finalRes.ws.map(id => state.players[id].name).join('、')} 赢走 ${state.hpPot} HP`);
             state.hpPot = 0;
             state.tableMessage = logs.join(' ｜ ');
-            finalizeSoloPost();
+            const _wInfo = finalRes.ws.map(id => ({ name: state.players[id].name, handName: (finalRes.map[id] && finalRes.map[id].name) ? finalRes.map[id].name : '获胜' }));
+            finalizeSoloPost(_wInfo);
           };
           const runSoloSeq = (items, roundTag, isPreShift, onDone) => {
             let sIdx = 0;
@@ -16951,7 +17295,7 @@
               state.hpResurrectQueue = [];
               state.hpPhase = 'showdown';
               renderAll();
-              state.autoNextHandId = setTimeout(() => window.startSoloHpHand(), 1500);
+              scheduleSoloNextHand(1500);
             }, 1800);
           } else {
             st.lastMsg = `✅ 开出 ${die} 点（${isBig ? '大' : '小'}）猜中第 1 次！再猜中 1 次即可复活！`;
@@ -17304,6 +17648,200 @@
         }
       }
 
+      let lastAutoDraftKey = '';
+
+      function openHpHandSummaryModal(sum) {
+        const modal = document.getElementById('hp-hand-summary-modal');
+        if (!modal || !sum) return;
+        const kicker = document.getElementById('hp-sum-kicker');
+        const head = document.getElementById('hp-sum-headline');
+        const pill = document.getElementById('hp-sum-delta-pill');
+        const body = document.getElementById('hp-sum-body');
+        const btnNext = document.getElementById('btn-hp-sum-next');
+        const btnTbl = document.getElementById('btn-hp-sum-table');
+
+        if (kicker) kicker.textContent = `超能力德州 · 第 ${sum.handNumber}/${sum.maxHands} 手结算账单（先到 ${sum.winTarget} HP 夺冠）`;
+        if (head) head.textContent = sum.headline || sum.myStatus;
+        if (pill) {
+          const d = sum.myNetDelta || 0;
+          pill.textContent = (d > 0 ? '+' : '') + d + ' HP';
+          pill.className = d > 0
+            ? 'px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/70 text-emerald-300 font-mono text-sm font-black shrink-0'
+            : (d < 0
+              ? 'px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/70 text-rose-300 font-mono text-sm font-black shrink-0'
+              : 'px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 font-mono text-sm font-black shrink-0');
+        }
+        const winLine = (sum.winners && sum.winners.length)
+          ? sum.winners.map(w => `<span class="text-amber-300 font-black">${w.name}</span>（${w.handName}）`).join('、')
+          : '无胜出者';
+        const logsHtml = (sum.keyLogs && sum.keyLogs.length)
+          ? `<div class="rounded-xl bg-slate-900/90 border border-slate-700/80 p-2.5 space-y-1">
+              <div class="text-[10px] font-black text-purple-300 uppercase tracking-wider">⚡ 本手关键事件</div>
+              ${sum.keyLogs.map(l => `<div class="text-[11px] text-slate-200 leading-relaxed">• ${l}</div>`).join('')}
+            </div>`
+          : '';
+        if (body) {
+          body.innerHTML = `
+            ${sum.tournamentOver ? `<div class="rounded-xl bg-amber-500/15 border border-amber-400/70 p-2.5 text-center text-amber-200 font-black">👑 本场冠军：${sum.championName}（${sum.championHp} HP）</div>` : ''}
+            <div class="rounded-xl bg-slate-900/90 border border-slate-700/80 p-3 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">本手赢家</span>
+                <span class="text-right">${winLine}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-400">你的血量变化</span>
+                <span class="font-mono font-black text-white">${sum.myStartHp} HP → <span class="${sum.myNetDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${sum.myEndHp} HP</span></span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-800 text-center">
+                <div class="rounded-lg bg-slate-950/90 p-1.5">
+                  <div class="text-[10px] text-slate-400">入场</div>
+                  <div class="font-mono font-black text-slate-200">-${sum.myEntrySpent} HP</div>
+                </div>
+                <div class="rounded-lg bg-slate-950/90 p-1.5">
+                  <div class="text-[10px] text-slate-400">技能消耗</div>
+                  <div class="font-mono font-black text-purple-300">-${sum.mySkillSpent} HP</div>
+                </div>
+                <div class="rounded-lg bg-slate-950/90 p-1.5">
+                  <div class="text-[10px] text-slate-400">转/河加压</div>
+                  <div class="font-mono font-black text-amber-300">-${sum.myBetExtra} HP</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800">
+                <span class="text-slate-400">你本手技能</span>
+                <span class="font-bold text-purple-200">${sum.mySkillText}</span>
+              </div>
+            </div>
+            ${logsHtml}
+          `;
+        }
+        if (btnNext) {
+          btnNext.textContent = sum.tournamentOver ? '🔄 本场结束 · 再来一局 (12 HP)' : '▶️ 准备好了 · 进入下一手';
+          btnNext.onclick = () => {
+            modal.classList.add('hidden');
+            state.hpHandSummary = null;
+            if (sum.tournamentOver) {
+              state.tournamentOver = false;
+              state.handNumber = 0;
+              state.players.forEach(p => { p.chips = 12; p.eliminated = false; p.folded = false; p.bet = 0; p.lastAction = ''; });
+            }
+            if (typeof window.startSoloHpHand === 'function') window.startSoloHpHand();
+          };
+        }
+        if (btnTbl) {
+          btnTbl.onclick = () => modal.classList.add('hidden');
+        }
+        modal.classList.remove('hidden');
+      }
+
+      function executeChosenHpSkill(sk, me, chosenSkillId) {
+        const cost = getHpCost(sk);
+        const sendSkill = (payload) => {
+          const out = { action: 'use', ...payload };
+          if (chosenSkillId) out.chosenSkillId = chosenSkillId;
+          if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', ...out });
+          else window.soloHpSkillSubmit(0, out);
+        };
+        if (cost > 0 && !me.hpLastStand && me.chips < cost) {
+          if (typeof showToast === 'function') showToast('血量不足，无法发动该技能', 'amber');
+          return;
+        }
+        const markOperating = () => {
+          if (state.mode === 'online') wsSend({ type: 'hpSkillOperating' });
+          else state.hpPhaseSecondsLeft = Math.max(state.hpPhaseSecondsLeft || 0, 25);
+        };
+        if (sk === 'bruno_wild') {
+          markOperating();
+          openBruno4WheelModal((cards) => sendSkill({ brunoCards: cards }));
+        } else if (['clairvoyance', 'surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes', 'peace_dove', 'true_man_1v1', 'burn_bridge'].includes(sk)) {
+          markOperating();
+          openHpSkillPicker(sk, me, sendSkill);
+        } else {
+          sendSkill({});
+        }
+      }
+
+      function openHpSkillDraftModal(me) {
+        const modal = document.getElementById('hp-skill-draft-modal');
+        const strip = document.getElementById('hp-draft-board-strip');
+        const cardsBox = document.getElementById('hp-draft-cards');
+        const btnClose = document.getElementById('btn-hp-draft-close');
+        const btnSkip = document.getElementById('btn-hp-draft-skip');
+        const btnFoldDraft = document.getElementById('btn-hp-draft-fold');
+        if (!modal || !cardsBox || !me || !Array.isArray(me.skillChoices) || !me.skillChoices.length) return;
+
+        const mkPillCard = (c) => {
+          const isR = (c.suit === '♥' || c.suit === '♦');
+          return `<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-white border border-slate-300 font-black text-xs shadow-sm ${isR ? 'text-rose-600' : 'text-slate-900'}">${fmtRank(c.rank)}${c.suit}</span>`;
+        };
+        const flopNow = (state.community || []).slice(0, 3);
+        const myEv = (typeof evaluateBestHand === 'function' && me.cards && me.cards.length && flopNow.length >= 3)
+          ? evaluateBestHand([...me.cards, ...flopNow]) : null;
+        if (strip) {
+          strip.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-400 font-bold">你的底牌</span>
+                ${(me.cards || []).map(mkPillCard).join('')}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-400 font-bold">翻牌</span>
+                ${flopNow.map(mkPillCard).join('')}
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800">
+              <span class="text-sky-300 font-bold">当前牌型：${myEv ? myEv.name : '翻牌阶段'}</span>
+              <span class="text-rose-300 font-mono font-black">当前血量：${me.chips} HP${me.hpLastStand ? '（背水免费）' : ''}</span>
+            </div>
+          `;
+        }
+
+        cardsBox.innerHTML = me.skillChoices.map((skId) => {
+          const meta = (typeof getSkillMeta === 'function' && getSkillMeta(skId)) || { icon: '⚡', name: skId, desc: '发动该超能力' };
+          const rawCost = getHpCost(skId);
+          const effCost = me.hpLastStand ? 0 : rawCost;
+          const canAfford = effCost === 0 || me.chips >= effCost;
+          const badge = effCost === 0
+            ? (rawCost > 0 ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-black">背水免费</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 text-[10px] font-black">免费 0 HP</span>')
+            : (canAfford ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 text-[10px] font-black">消耗 1 HP</span>' : '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/60 text-rose-300 text-[10px] font-black">血量不足</span>');
+          const extraTag = skId === 'eggplant_possess' ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-purple-600/40 text-purple-200 text-[10px] font-black">选定即被动触发</span>' : '';
+          return `
+            <button type="button" data-draft-sk="${skId}" ${canAfford ? '' : 'disabled'}
+              class="w-full text-left p-3 rounded-xl border-2 transition ${canAfford ? 'bg-slate-900/95 hover:bg-purple-950/70 border-purple-400/50 hover:border-amber-400 active:scale-[0.99]' : 'bg-slate-900/50 border-slate-800 opacity-45 cursor-not-allowed'}">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="text-sm font-black text-white">${meta.icon} ${meta.name}${extraTag}</div>
+                ${badge}
+              </div>
+              <div class="text-[11px] text-slate-300 leading-relaxed">${meta.desc}</div>
+            </button>
+          `;
+        }).join('');
+
+        cardsBox.querySelectorAll('[data-draft-sk]').forEach(btn => {
+          btn.onclick = () => {
+            const picked = btn.dataset.draftSk;
+            modal.classList.add('hidden');
+            executeChosenHpSkill(picked, me, picked);
+          };
+        });
+
+        if (btnClose) btnClose.onclick = () => modal.classList.add('hidden');
+        if (btnSkip) {
+          btnSkip.onclick = () => {
+            modal.classList.add('hidden');
+            if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', action: 'skip' });
+            else window.soloHpSkillSubmit(0, { action: 'skip' });
+          };
+        }
+        if (btnFoldDraft) {
+          btnFoldDraft.onclick = () => {
+            modal.classList.add('hidden');
+            if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', action: 'fold' });
+            else window.soloHpSkillSubmit(0, { action: 'fold' });
+          };
+        }
+        modal.classList.remove('hidden');
+      }
+
       function syncHpActionBarUI() {
         if (typeof state === 'undefined') return;
         const isHp = state.gameFormat === 'superpower';
@@ -17325,6 +17863,29 @@
 
         const me = state.players && state.players[myIdx];
         const phase = state.hpPhase || 'idle';
+
+        // V26.0: Sync 4-Step Phase Stepper
+        const stepperEl = document.getElementById('hp-phase-stepper');
+        if (stepperEl) {
+          const stepOrder = ['entry', 'skill', 'turn_bet', 'river_bet'];
+          const curStepKey = (phase === 'final_reveal' || phase === 'ranking' || phase === 'showdown') ? 'river_bet' : phase;
+          const curStepIdx = stepOrder.indexOf(curStepKey);
+          stepperEl.querySelectorAll('[data-hp-step]').forEach((el) => {
+            const k = el.dataset.hpStep;
+            const i = stepOrder.indexOf(k);
+            if (i === curStepIdx) {
+              el.className = 'px-1.5 py-1 rounded-lg bg-gradient-to-r from-amber-500/30 to-purple-500/30 border border-amber-400 text-amber-200 text-center truncate shadow transition';
+            } else if (curStepIdx > i && i >= 0) {
+              el.className = 'px-1.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 text-center truncate transition';
+            } else {
+              el.className = 'px-1.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-slate-500 text-center truncate transition';
+            }
+          });
+        }
+        const draftModalEl = document.getElementById('hp-skill-draft-modal');
+        if (phase !== 'skill' && draftModalEl && !draftModalEl.classList.contains('hidden')) {
+          draftModalEl.classList.add('hidden');
+        }
 
         const isMyHpTurn = (state.turnIdx === myIdx) && !(state.hpDuelFx && state.hpDuelFx.active) && !(state.hpLightningFx && state.hpLightningFx.active) && !(state.hpShowdownFx && state.hpShowdownFx.active);
         const curActorName = (state.turnIdx >= 0 && state.players && state.players[state.turnIdx]) ? state.players[state.turnIdx].name : '';
@@ -17369,6 +17930,7 @@
             btnSkill.textContent = state.hpRiverRaised ? '🩸 本轮已加压' : ((me && me.indulgenceActive) ? '🎭 乐不思蜀加压(0HP)' : (isBBRaiseFree ? '🩸 血战转牌免费(0HP)' : ((me && me.hpLastStand) ? '⚔️ 背水加压(0HP)' : '🩸 加压 (-1 HP)')));
           } else {
             const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
+            const hasChoices = !!(me && Array.isArray(me.skillChoices) && me.skillChoices.length > 0);
             const cost = skMeta ? (skMeta.cost || 0) : 0;
             const canSkill = isMyHpTurn && !state.handOver && phase === 'skill' && me && !me.eliminated && !me.folded && !me.hpSkillDone;
             btnSkill.disabled = !canSkill;
@@ -17378,8 +17940,18 @@
               } else {
                 btnSkill.textContent = `${skMeta.icon} ${skMeta.short}(${cost ? '-1HP' : '免费'})`;
               }
+            } else if (phase === 'skill' && hasChoices && !me.hpSkillDone) {
+              btnSkill.textContent = isMyHpTurn ? '⚡ 3选1 选技能' : '⚡ 翻牌 3选1';
             } else {
               btnSkill.textContent = (me && me.hpSkillDone) ? '✅ 技能已锁定' : '⚡ 使用技能';
+            }
+            // Auto-open 3-Choose-1 draft modal once per hand when it becomes my turn
+            if (canSkill && !me.assignedSkillId && hasChoices) {
+              const dk = `${state.handNumber || 0}_${me.id}_${me.skillChoices.join(',')}`;
+              if (lastAutoDraftKey !== dk) {
+                lastAutoDraftKey = dk;
+                openHpSkillDraftModal(me);
+              }
             }
           }
         }
@@ -17424,8 +17996,8 @@
             } else {
               const skMeta = (me && me.assignedSkillId && typeof getSkillMeta === 'function') ? getSkillMeta(me.assignedSkillId) : null;
               bannerTxt.textContent = skMeta
-                ? `⚡ 技能回合(操作中自动延长)：${skMeta.icon}${skMeta.name} — ${skMeta.desc}（也可点【跳过技能】直接比牌）`
-                : '⚡ 技能回合：请点【使用技能】完成操作，或点【跳过技能】直接进入下一阶段！';
+                ? `⚡ 技能回合(操作中自动延长)：${skMeta.icon}${skMeta.name} — ${skMeta.desc}（也可点【跳过技能】直接进入转牌）`
+                : '⚡ 翻牌 3 选 1：点击【3选1 选技能】结合翻牌局势挑选超能力，或点【跳过技能】直接进入转牌！';
             }
           }
         }
@@ -17483,30 +18055,13 @@
           }
           const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
           const me = state.players && state.players[myIdx];
-          if (!me || !me.assignedSkillId) return;
-          const sk = me.assignedSkillId;
-          const cost = getHpCost(sk);
-          const sendSkill = (payload) => {
-            if (state.mode === 'online') wsSend({ type: 'hpSkillSubmit', action: 'use', ...payload });
-            else window.soloHpSkillSubmit(0, { action: 'use', ...payload });
-          };
-          if (cost > 0 && !me.hpLastStand && me.chips < cost) {
-            sendSkill({});
+          if (!me) return;
+          if (!me.assignedSkillId && Array.isArray(me.skillChoices) && me.skillChoices.length > 0) {
+            openHpSkillDraftModal(me);
             return;
           }
-          const markOperating = () => {
-            if (state.mode === 'online') wsSend({ type: 'hpSkillOperating' });
-            else state.hpPhaseSecondsLeft = Math.max(state.hpPhaseSecondsLeft || 0, 25);
-          };
-          if (sk === 'bruno_wild') {
-            markOperating();
-            openBruno4WheelModal((cards) => sendSkill({ brunoCards: cards }));
-          } else if (['clairvoyance', 'surrender_half', 'shared_fate', 'steal_swap', 'rub_card', 'holmes', 'peace_dove', 'true_man_1v1', 'burn_bridge'].includes(sk)) {
-            markOperating();
-            openHpSkillPicker(sk, me, sendSkill);
-          } else {
-            sendSkill({});
-          }
+          if (!me.assignedSkillId) return;
+          executeChosenHpSkill(me.assignedSkillId, me, me.assignedSkillId);
         });
       }
 

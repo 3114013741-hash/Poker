@@ -2286,6 +2286,7 @@ class PokerRoom {
           revealedCardIndices: rev,
           skillUsedThisHand: idx === myIdx ? !!p.skillUsedThisHand : false,
           assignedSkillId: idx === myIdx ? (p.assignedSkillId || null) : null,
+          skillChoices: idx === myIdx ? (Array.isArray(p.skillChoices) ? p.skillChoices : []) : [],
           aiAssistantActive: idx === myIdx ? !!p.aiAssistantActive : false,
           eggplantHalfStake: !!p.eggplantHalfStake,
           eggplantFlop: (idx === myIdx || this.hpPhase === 'ranking' || this.hpPhase === 'showdown') && Array.isArray(p.eggplantFlop) ? p.eggplantFlop.map(c => ({ rank: c.rank, suit: c.suit })) : [],
@@ -3135,6 +3136,7 @@ class PokerRoom {
       p.lastAction = p.eliminated ? '已淘汰' : '';
       p.revealedCardIndices = [];
       p.assignedSkillId = null;
+      p.skillChoices = [];
       p.skillUsedThisHand = false;
       p.hpEntryDone = p.folded;
       p.hpSkillDone = false;
@@ -3305,19 +3307,24 @@ class PokerRoom {
     ];
     for (const p of entered) {
       p.preSkillCards = [...p.cards];
-      p.assignedSkillId = HP_SKILL_POOL[crypto.randomInt(0, HP_SKILL_POOL.length)];
+      // V26.0: Deal 3 unique candidate skills (3-Choose-1) to reduce pure RNG and boost strategy
+      const poolCopy = [...HP_SKILL_POOL];
+      const picks = [];
+      for (let k = 0; k < 3 && poolCopy.length > 0; k++) {
+        const ri = crypto.randomInt(0, poolCopy.length);
+        picks.push(poolCopy.splice(ri, 1)[0]);
+      }
+      p.skillChoices = picks;
+      p.assignedSkillId = null;
       p.hpSkillDone = false;
       p.hpSkillOperating = false;
       p.skillUsedThisHand = false;
-      p.lastAction = '等待技能回合';
-      if (p.assignedSkillId === 'clairvoyance') {
+      p.lastAction = '等待 3 选 1';
+      if (picks.includes('clairvoyance')) {
         p.clairvoyanceCards = [
           { label: '转牌', card: this.plannedBoard[3] },
           { label: '河牌', card: this.plannedBoard[4] }
         ];
-      }
-      if (p.assignedSkillId === 'eggplant_possess') {
-        p.eggplantHalfStake = true;
       }
     }
 
@@ -3327,17 +3334,25 @@ class PokerRoom {
       shared_fate: '🦗 一根绳蚂蚱', holmes: '🕵️ 福尔摩斯', steal_swap: '🤏 顺手牵羊',
       rub_card: '🃏 赌圣搓牌', chocolate_shield: '🍫 巧克力护体', heaven_shift: '🔄 乾坤大挪移',
       blood_battle: '🩸 血战到底', still_water: '🧊 静水监狱', pass_toll: '💸 过路费',
-      peace_dove: '🕊️ 和平鸽', lightning: '⚡ 闪电', scapegoat: '🐐 替罪羊'
+      peace_dove: '🕊️ 和平鸽', lightning: '⚡ 闪电', scapegoat: '🐐 替罪羊',
+      indulgence: '🎭 乐不思蜀', burn_bridge: '🌉 过河拆桥'
     };
     for (const p of entered) {
       p.clairvoyanceIntel = null;
       p.sharedFatePeeks = null;
-      if (p.assignedSkillId === 'clairvoyance') {
+      if (Array.isArray(p.skillChoices) && p.skillChoices.includes('clairvoyance')) {
         p.clairvoyanceIntel = entered
           .filter(x => x.id !== p.id)
-          .map(x => ({ name: x.name, skillText: _SK_NAMES[x.assignedSkillId] || '⚡ 超能力' }));
+          .map(x => ({
+            name: x.name,
+            skillText: x.assignedSkillId
+              ? (_SK_NAMES[x.assignedSkillId] || '⚡ 超能力')
+              : (Array.isArray(x.skillChoices) && x.skillChoices.length
+                ? x.skillChoices.map(id => _SK_NAMES[id] || id).join(' / ')
+                : '⚡ 候选超能力')
+          }));
       }
-      if (p.assignedSkillId === 'shared_fate') {
+      if (Array.isArray(p.skillChoices) && p.skillChoices.includes('shared_fate')) {
         p.sharedFatePeeks = entered
           .filter(x => x.id !== p.id && x.cards && x.cards.length > 0)
           .map(x => {
@@ -3369,20 +3384,41 @@ class PokerRoom {
     this.turnIdx = nextIdx;
     this.hpPhaseSecondsLeft = 30;
     const cur = this.players[nextIdx];
-    this.tableMessage = `⚡ 3张翻牌已发！轮到【${cur.name}】决定：使用技能 / 跳过技能 / 弃牌退场`;
+    this.tableMessage = `⚡ 翻牌已发！轮到【${cur.name}】从 3 个候选中选 1 个技能（或跳过 / 弃牌）`;
     this.broadcastGameState();
 
     if (cur.isAI || cur.disconnected) {
       this.aiTimerId = setTimeout(() => {
         if (this.hpPhase !== 'skill' || this.handOver || this.turnIdx !== nextIdx) return;
         this.autoSubmitHpSkillForPlayer(cur);
-      }, 900);
+      }, 1150);
     }
   }
 
   autoSubmitHpSkillForPlayer(p) {
     if (!p || p.folded || p.hpSkillDone) return;
-    const sk = p.assignedSkillId;
+    const evNow = evaluateBestHand([...(p.cards || []), ...(this.community || [])]);
+    let sk = p.assignedSkillId;
+    if (!sk && Array.isArray(p.skillChoices) && p.skillChoices.length > 0) {
+      const affordable = p.skillChoices.filter(id => {
+        const c = p.hpLastStand ? 0 : this.getHpSkillCost(id);
+        return c === 0 || p.chips >= c;
+      });
+      if (!affordable.length) {
+        this.handleHpSkillSubmit(p.id, { action: 'skip' });
+        return;
+      }
+      const pref = evNow.category >= 2
+        ? ['blood_battle', 'true_man_1v1', 'eggplant_possess', 'pass_toll', 'chocolate_shield', 'lightning', 'still_water', 'burn_bridge']
+        : (evNow.category === 0
+          ? ['bruno_wild', 'reverse_bomb', 'heaven_shift', 'surrender_half', 'clairvoyance', 'peace_dove', 'rub_card', 'steal_swap', 'indulgence']
+          : ['clairvoyance', 'rub_card', 'burn_bridge', 'holmes', 'shared_fate', 'indulgence', 'still_water', 'scapegoat', 'lightning']);
+      sk = pref.find(id => affordable.includes(id)) || affordable[crypto.randomInt(0, affordable.length)];
+    }
+    if (!sk) {
+      this.handleHpSkillSubmit(p.id, { action: 'skip' });
+      return;
+    }
     const cost = this.getHpSkillCost(sk);
     const effectiveCost = p.hpLastStand ? 0 : cost;
     if (effectiveCost > 0 && p.chips < effectiveCost) {
@@ -3392,16 +3428,15 @@ class PokerRoom {
     const opps = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id);
     const randOpp = opps.length > 0 ? opps[crypto.randomInt(0, opps.length)] : null;
     if (sk === 'surrender_half') {
-      const ev = evaluateBestHand([...p.cards, ...this.community]);
-      this.handleHpSkillSubmit(p.id, { action: 'use', retreat: ev.category === 0 });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, retreat: evNow.category === 0 });
     } else if (sk === 'clairvoyance') {
       const fullEv = evaluateBestHand([...p.cards, ...this.plannedBoard]);
-      this.handleHpSkillSubmit(p.id, { action: 'use', retreat: fullEv.category === 0 });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, retreat: fullEv.category === 0 });
     } else if (sk === 'rub_card') {
       const repIdx = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
       const wantRank = this.community[0] ? this.community[0].rank : 14;
       const wantSuit = SUITS[crypto.randomInt(0, 4)];
-      this.handleHpSkillSubmit(p.id, { action: 'use', replaceIdx: repIdx, targetRank: wantRank, targetSuit: wantSuit });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, replaceIdx: repIdx, targetRank: wantRank, targetSuit: wantSuit });
     } else if (sk === 'burn_bridge') {
       let bestBi = 0, bestSc = -1;
       for (let bi = 0; bi < Math.min(3, this.community.length); bi++) {
@@ -3409,16 +3444,16 @@ class PokerRoom {
         const sc = (p.cards.some(c => c.rank === fc.rank) ? 20 : 0) + fc.rank;
         if (sc > bestSc) { bestSc = sc; bestBi = bi; }
       }
-      this.handleHpSkillSubmit(p.id, { action: 'use', boardIdx: bestBi });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, boardIdx: bestBi });
     } else if (sk === 'holmes') {
       const cnt = { '♠': 0, '♥': 0, '♦': 0, '♣': 0 };
       (p.cards || []).forEach(c => { if (c && cnt[c.suit] !== undefined) cnt[c.suit]++; });
       const bestSuit = SUITS.reduce((a, b) => cnt[b] > cnt[a] ? b : a, p.cards[0] ? p.cards[0].suit : '♠');
-      this.handleHpSkillSubmit(p.id, { action: 'use', guessSuit: bestSuit });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, guessSuit: bestSuit });
     } else if (sk === 'steal_swap' || sk === 'shared_fate' || sk === 'peace_dove' || sk === 'true_man_1v1') {
-      this.handleHpSkillSubmit(p.id, { action: 'use', targetId: randOpp ? randOpp.id : -1 });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk, targetId: randOpp ? randOpp.id : -1 });
     } else {
-      this.handleHpSkillSubmit(p.id, { action: 'use' });
+      this.handleHpSkillSubmit(p.id, { action: 'use', chosenSkillId: sk });
     }
   }
 
@@ -3428,6 +3463,16 @@ class PokerRoom {
     const p = this.players[playerIdx];
     if (!p || p.eliminated || p.folded || p.hpSkillDone) return;
     if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
+    if (msg.action !== 'fold' && msg.action !== 'skip') {
+      if (msg.chosenSkillId && Array.isArray(p.skillChoices) && p.skillChoices.includes(msg.chosenSkillId)) {
+        p.assignedSkillId = msg.chosenSkillId;
+      } else if (!p.assignedSkillId && Array.isArray(p.skillChoices) && p.skillChoices.length > 0) {
+        p.assignedSkillId = p.skillChoices[0];
+      }
+      if (p.assignedSkillId === 'eggplant_possess') {
+        p.eggplantHalfStake = true;
+      }
+    }
     const sk = p.assignedSkillId;
     const cost = this.getHpSkillCost(sk);
 
@@ -3567,8 +3612,9 @@ class PokerRoom {
           target.hpSkillDone = true;
           delete this.hpPendingSkills[target.id];
           target.lastAction = '🥊 八角笼KO出局';
-          if (target.assignedSkillId && target.assignedSkillId !== 'true_man_1v1') {
-            const stolenId = target.assignedSkillId;
+          const targetStolenCand = target.assignedSkillId || (Array.isArray(target.skillChoices) ? target.skillChoices.find(id => id !== 'true_man_1v1') : null);
+          if (targetStolenCand && targetStolenCand !== 'true_man_1v1') {
+            const stolenId = targetStolenCand;
             p.assignedSkillId = stolenId;
             p.hpSkillDone = false;
             p.skillUsedThisHand = false;
@@ -3636,7 +3682,9 @@ class PokerRoom {
       brunoCards: Array.isArray(msg.brunoCards) ? msg.brunoCards : null,
       holmesChoices: Array.isArray(msg.holmesChoices) ? msg.holmesChoices : null,
       stealFaceUp: !!msg.stealFaceUp,
-      myCardIdx: msg.myCardIdx !== undefined ? Number(msg.myCardIdx) : -1
+      myCardIdx: msg.myCardIdx !== undefined ? Number(msg.myCardIdx) : -1,
+      boardIdx: msg.boardIdx !== undefined ? Number(msg.boardIdx) : 0,
+      guessSuit: msg.guessSuit || '♠'
     };
     p.hpSkillDone = true;
     p.hpSkillOperating = false;
