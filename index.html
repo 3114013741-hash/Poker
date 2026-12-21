@@ -31,18 +31,7 @@
     button, input {
       touch-action: manipulation;
     }
-    .felt-table {
-      background:
-        radial-gradient(ellipse 68% 58% at 50% 48%, #6d96ab 0%, #4b748a 56%, #2f5164 100%);
-      box-shadow:
-        inset 0 0 48px rgba(10, 22, 34, 0.52),
-        inset 0 2px 16px rgba(255, 255, 255, 0.16),
-        0 0 0 12px #3c4550,
-        0 0 0 15px #1f252d,
-        0 0 0 17px rgba(148, 163, 184, 0.36),
-        0 26px 65px rgba(0, 0, 0, 0.82);
-      position: relative;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     .felt-inner-ring {
       position: absolute;
       inset: 12px 18px;
@@ -333,36 +322,12 @@
         radial-gradient(ellipse 80% 50% at 50% 0%, rgba(153, 27, 27, 0.28) 0%, transparent 65%),
         radial-gradient(circle at 50% 35%, #1c1012 0%, #090607 100%) !important;
     }
-    .felt-table {
-      background:
-        radial-gradient(ellipse 72% 62% at 50% 48%, #7f1d1d 0%, #4c1115 56%, #24080a 100%) !important;
-      box-shadow:
-        inset 0 0 60px rgba(0, 0, 0, 0.72),
-        inset 0 2px 18px rgba(245, 194, 107, 0.22),
-        0 0 0 10px #1a1210,
-        0 0 0 13px #c89b3c,
-        0 0 0 16px #2a1d14,
-        0 0 0 18px rgba(217, 170, 78, 0.45),
-        0 28px 75px rgba(0, 0, 0, 0.92) !important;
-      position: relative;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     .felt-inner-ring {
       border: 1.5px solid rgba(217, 170, 78, 0.48) !important;
       box-shadow: inset 0 0 0 4px rgba(127, 29, 29, 0.35), 0 0 18px rgba(217, 170, 78, 0.14) !important;
     }
-    .felt-table::before {
-      content: 'MIND SPORTS ARENA';
-      position: absolute;
-      top: 18%;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 11px;
-      letter-spacing: 0.38em;
-      font-weight: 800;
-      color: rgba(217, 170, 78, 0.22);
-      pointer-events: none;
-      white-space: nowrap;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     @keyframes cardFlip3D {
       0% { transform: perspective(600px) rotateY(90deg) scale(0.86); opacity: 0.2; }
       60% { transform: perspective(600px) rotateY(-8deg) scale(1.03); opacity: 1; }
@@ -428,18 +393,7 @@
       overflow-x: hidden;
     }
     /* Reference Image 1 Deep Emerald Velvet Felt + Obsidian Leather Armrest + Champagne Gold Rim */
-    .felt-table {
-      background:
-        radial-gradient(ellipse at 50% 38%, #216850 0%, #164e3c 44%, #0f382b 78%, #09251c 100%) !important;
-      border: 14px solid #16181c !important;
-      box-shadow:
-        inset 0 0 0 2.5px rgba(212, 175, 55, 0.85),
-        inset 0 0 0 5px rgba(10, 12, 15, 0.75),
-        inset 0 0 65px rgba(0, 0, 0, 0.65),
-        0 0 0 2px rgba(212, 175, 55, 0.32),
-        0 26px 65px rgba(0, 0, 0, 0.88) !important;
-      position: relative;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     .felt-inner-ring {
       border: 1.5px solid rgba(212, 175, 55, 0.38) !important;
       box-shadow: inset 0 0 24px rgba(212, 175, 55, 0.08) !important;
@@ -690,14 +644,7 @@
       background: linear-gradient(165deg, #0a0f18 0%, #101826 55%, #090d14 100%) !important;
     }
     /* Clean Mind-Sports Strategy Table (Deep Ocean-Slate instead of bright casino felt) */
-    .felt-table, .poker-felt {
-      background: radial-gradient(ellipse at 50% 42%, #1b3847 0%, #132835 55%, #0c1a24 100%) !important;
-      border: 10px solid #1e293b !important;
-      box-shadow:
-        inset 0 0 0 1.5px rgba(148, 163, 184, 0.28),
-        inset 0 0 55px rgba(0, 0, 0, 0.55),
-        0 20px 55px rgba(0, 0, 0, 0.72) !important;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     .felt-inner-ring {
       border: 1px solid rgba(148, 163, 184, 0.22) !important;
       box-shadow: none !important;
@@ -856,13 +803,7 @@
     }
 
     /* === PSEUDO-3D PERSPECTIVE TEXAS HOLD'EM TABLE === */
-    #poker-table.v22-table-3d-host {
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      overflow: visible !important;
-      position: relative;
-    }
+    /* [V32.0 purged legacy 2D felt rule] */
     .v22-table-3d-stage {
       position: absolute;
       inset: -10px -8px -22px -8px;
@@ -1016,117 +957,104 @@
   </style>
 
 <!-- V29_VELVET3D_HEAD_START -->
-<style id="v31-velvet-table-style">
+<style id="v32-true-3d-table-style">
   /* =========================================================================
-   * V31.1 TRUE ARCHITECTURAL 3D VELVET CASINO TABLES (HIGH-SPECIFICITY FIX)
+   * V32.0 GROUND-UP TRUE 3D PERSPECTIVE CASINO TABLE (ZERO ZOMBIE 2D CSS)
    * ========================================================================= */
 
-  /* 1. Texas Hold'em Real Velvet Green Table (#poker-table.felt-table.v22-table-3d-host beats 1-1-0 transparent override!) */
-  #poker-table.felt-table.v22-table-3d-host,
-  #poker-table.v22-table-3d-host {
-    background:
-      radial-gradient(ellipse 68% 58% at 50% 42%, #1c8a5e 0%, #0f5c3e 48%, #073623 84%, #041f14 100%) !important;
-    border: 6px solid #4a2312 !important;
-    box-shadow:
-      inset 0 0 46px rgba(0, 0, 0, 0.72),
-      inset 0 2px 18px rgba(251, 191, 36, 0.24),
-      0 0 0 3px #d4a648,
-      0 0 0 11px #1d120c,
-      0 0 0 13px rgba(217, 170, 78, 0.45),
-      0 24px 60px rgba(0, 0, 0, 0.90) !important;
+  /* 1. Texas Hold'em Table Container: Pure transparent 3D stage host (NO 2D borders, NO ::before/::after!) */
+  #poker-table {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
     position: relative !important;
     overflow: visible !important;
   }
-  /* Hide legacy crooked pseudo-3D sticker stage so #poker-table itself IS the grounded 3D surface */
-  #poker-table > .v22-table-3d-stage {
+  #poker-table::before,
+  #poker-table::after {
+    content: none !important;
     display: none !important;
   }
-  /* Inner gold felt betting ring cleanly hugging the oval table */
-  #poker-table.felt-table.v22-table-3d-host::before {
-    content: "";
+
+  /* Full-bleed high-DPI 3D Perspective Canvas extending slightly beyond rail for extruded 3D thickness & cast shadow */
+  #v32-holdem-3d-canvas {
     position: absolute;
-    inset: 12px 16px;
-    border-radius: 9999px;
-    border: 1.5px solid rgba(245, 198, 92, 0.48);
-    box-shadow: inset 0 0 0 4px rgba(255, 240, 180, 0.06);
+    left: -10%;
+    top: -18%;
+    width: 120%;
+    height: 142%;
     pointer-events: none;
-    z-index: 1;
-  }
-  /* Subtle overhead velvet spotlight sheen */
-  #poker-table.felt-table.v22-table-3d-host::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: radial-gradient(ellipse 56% 42% at 50% 34%, rgba(255, 250, 220, 0.12) 0%, transparent 72%);
-    pointer-events: none;
-    z-index: 1;
+    z-index: 0;
   }
 
-  /* Centered Recessed Community Card Tray ON the Green Velvet Felt */
+  /* Keep all interactive table UI cleanly layered above the 3D canvas */
+  #poker-table > *:not(#v32-holdem-3d-canvas) {
+    position: relative;
+    z-index: 10;
+  }
+  #poker-table > #dealer-eggplant-box {
+    position: absolute !important;
+    z-index: 20 !important;
+    transform: translateX(-50%) scale(0.84);
+    transform-origin: 50% 85%;
+  }
+
+  /* 3D Perspective-Tilted Community Card Tray resting directly on the 3D felt plane */
   #community-wrap {
     position: relative !important;
     z-index: 12 !important;
-    margin-top: 6px;
+    margin-top: 8px;
     padding: 8px 14px;
     border-radius: 14px;
-    background: rgba(3, 24, 16, 0.42);
-    border: 1px solid rgba(245, 198, 92, 0.34);
-    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.50);
+    background: rgba(3, 22, 14, 0.42);
+    border: 1px solid rgba(234, 188, 86, 0.34);
+    box-shadow:
+      inset 0 3px 12px rgba(0, 0, 0, 0.56),
+      0 6px 18px rgba(0, 0, 0, 0.36);
+    transform: perspective(860px) rotateX(11deg);
+    transform-origin: 50% 50%;
     min-width: 224px;
     justify-content: center;
   }
   #community-cards > *, #community-cards-2 > * {
-    box-shadow: 0 7px 14px rgba(0, 0, 0, 0.58), 0 2px 4px rgba(0, 0, 0, 0.40) !important;
+    box-shadow: 0 9px 18px rgba(0, 0, 0, 0.65), 0 2px 5px rgba(0, 0, 0, 0.48) !important;
   }
 
-  /* 2. Show Hand Velvet Table (.sh-casino-table) */
-  #v27-sh-overlay .sh-casino-table {
-    background:
-      radial-gradient(ellipse 72% 62% at 50% 45%, #167650 0%, #0c4d33 56%, #062a1b 100%) !important;
-    border: 4px solid #4a2312 !important;
-    box-shadow:
-      inset 0 0 44px rgba(0, 0, 0, 0.65),
-      inset 0 0 0 2px rgba(245, 198, 92, 0.42),
-      0 0 0 2px rgba(217, 170, 78, 0.55),
-      0 18px 46px rgba(0, 0, 0, 0.80) !important;
+  /* 2. Blackjack True 3D Semicircular Table Canvas Stage */
+  .v32-bj-3d-stage {
+    position: absolute;
+    inset: -14px -16px -28px -16px;
+    pointer-events: none;
+    z-index: 0;
   }
-  #v27-sh-overlay .sh-card {
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.52) !important;
+  #v32-bj-3d-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
-
-  /* 3. Blackjack Luxurious 3D Mahogany + Gold + Emerald Velvet Table (#blackjack-modal) */
-  #blackjack-modal .v22-bj-3d-slab {
-    background: linear-gradient(180deg, #6e351a 0%, #441e0d 46%, #240f06 86%, #3c1b0c 100%) !important;
-    border: 2px solid rgba(234, 188, 86, 0.78) !important;
-    box-shadow:
-      inset 0 2px 4px rgba(255, 226, 158, 0.35),
-      inset 0 -5px 10px rgba(0, 0, 0, 0.85),
-      0 10px 0 #1f0d05,
-      0 16px 0 #3a1a0c,
-      0 22px 0 #120703,
-      0 34px 56px rgba(0, 0, 0, 0.90) !important;
-  }
-  #blackjack-modal .v22-bj-3d-felt {
-    background:
-      radial-gradient(ellipse 64% 46% at 50% 24%, rgba(255, 244, 196, 0.14) 0%, transparent 62%),
-      radial-gradient(ellipse 76% 66% at 50% 42%, #198259 0%, #0d5237 56%, #052619 100%) !important;
-    border: 1.5px solid rgba(245, 198, 92, 0.52) !important;
-    box-shadow:
-      inset 0 0 44px rgba(0, 0, 0, 0.68),
-      inset 0 0 0 3px rgba(245, 198, 92, 0.22) !important;
-  }
-  #blackjack-modal .v22-bj-3d-arc {
-    border-color: rgba(245, 198, 92, 0.48) !important;
-  }
-  /* Guarantee crisp bright ivory-white face-up Blackjack cards even if Tailwind gradient utilities are absent */
+  /* Guarantee crisp bright ivory-white face-up Blackjack cards */
   #blackjack-modal .v31-bj-face {
     background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
     border: 1.5px solid #cbd5e1 !important;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 #ffffff !important;
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.58), inset 0 1px 0 #ffffff !important;
   }
 
-  /* 4. Sic Bo Velvet Green & Gold VIP Table (#sicbo-modal) */
+  /* 3. Show Hand & Sic Bo Matching Deep Emerald-Mahogany-Gold Luxury Table */
+  #v27-sh-overlay .sh-casino-table {
+    background:
+      radial-gradient(ellipse 72% 62% at 50% 45%, #167650 0%, #0c4d33 56%, #062a1b 100%) !important;
+    border: 5px solid #4a2312 !important;
+    box-shadow:
+      inset 0 0 46px rgba(0, 0, 0, 0.68),
+      inset 0 0 0 2px rgba(245, 198, 92, 0.44),
+      0 8px 0 #261006,
+      0 14px 0 #150904,
+      0 24px 54px rgba(0, 0, 0, 0.86) !important;
+  }
+  #v27-sh-overlay .sh-card {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.54) !important;
+  }
   #sicbo-modal > div {
     background:
       radial-gradient(ellipse 80% 60% at 50% 28%, rgba(16, 86, 58, 0.96) 0%, rgba(7, 42, 28, 0.98) 65%, rgba(6, 22, 16, 0.99) 100%) !important;
@@ -1134,7 +1062,7 @@
     box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.60), 0 24px 64px rgba(0, 0, 0, 0.90) !important;
   }
 
-  /* === TIDY 3D STACKED CASINO CHIPS TRAY (GROUNDED IN POT ZONE, ZERO OVERLAP) === */
+  /* Inline pot chip tray for Show Hand (Hold'em renders true 3D chips directly on the 3D table canvas!) */
   .v31-chip-tray {
     display: inline-flex;
     align-items: flex-end;
@@ -1144,17 +1072,9 @@
     height: 22px;
     padding-bottom: 1px;
   }
-  .v31-chip-col {
-    position: relative;
-    width: 16px;
-    height: 20px;
-  }
+  .v31-chip-col { position: relative; width: 16px; height: 20px; }
   .v31-chip-disc {
-    position: absolute;
-    left: 0;
-    width: 16px;
-    height: 8px;
-    border-radius: 9999px;
+    position: absolute; left: 0; width: 16px; height: 8px; border-radius: 9999px;
     border: 1.5px dashed rgba(255, 255, 255, 0.72);
     box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), 0 3px 5px rgba(0, 0, 0, 0.45);
   }
@@ -1164,7 +1084,7 @@
   .v31-chip-purple { background: linear-gradient(180deg, #8b5cf6, #4c1d95); border-color: #ddd6fe; }
   .v31-chip-gold   { background: linear-gradient(180deg, #fbbf24, #b45309); border-color: #fef3c7; }
 
-  /* === SNAPPY 3D CARD FLIP & DEAL ANIMATIONS (NO SLUGGISH DELAY) === */
+  /* === SNAPPY 3D CARD FLIP & DEAL ANIMATIONS === */
   @keyframes v29CardDealIn {
     0%   { opacity: 0; transform: translateY(-28px) scale(0.84) rotate(-6deg); }
     100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
@@ -2112,22 +2032,8 @@
       <!-- V23.2: 猜大小 & 抽茄子 & 横屏按钮已移至顶部聊天栏旁，彻底避免遮挡上方两家座位与荷官 -->
       <!-- Pokerist-Style Steel-Blue Oval Texas Hold'em Table -->
       <div id="poker-table" class="felt-table v22-table-3d-host w-[94%] sm:w-[86%] h-[288px] sm:h-[372px] rounded-[9999px] flex flex-col items-center justify-center px-5 pt-7 sm:pt-9">
-        <!-- V22.0 Pseudo-3D Perspective Poker Table Body -->
-        <div class="v22-table-3d-stage" aria-hidden="true">
-          <div class="v22-table-3d-slab">
-            <div class="v22-table-3d-felt">
-              <div class="v22-table-3d-ring"></div>
-              <div class="v22-table-3d-sheen"></div>
-            </div>
-          </div>
-        </div>
-        <div class="felt-inner-ring hidden"></div>
-        <!-- Subtle Pokerist Felt Watermark -->
-        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-[0.14] select-none">
-          <span class="text-xl sm:text-3xl font-black italic tracking-[0.22em] text-amber-200 uppercase">STRATEGY ARENA</span>
-          <span class="text-[10px] sm:text-xs font-bold tracking-[0.34em] text-amber-100/90 mt-0.5">MIND SPORTS ARENA · TEXAS HOLD'EM</span>
-        </div>
-
+        <!-- V32.0 True 3D Perspective Casino Table Canvas -->
+        <canvas id="v32-holdem-3d-canvas" aria-hidden="true"></canvas>
         <!-- Seated Full-Character Eggplant Casino Dealer behind Top-Center Rail -->
         <button id="dealer-eggplant-box" type="button" title="茄子荷官（点击也可抽一鞭子！）"
           class="absolute -top-[48px] sm:-top-[68px] left-1/2 -translate-x-1/2 z-20 flex flex-col items-center cursor-pointer group focus:outline-none">
@@ -2712,18 +2618,9 @@
 
       <!-- 3D Perspective Blackjack Felt Table Arena -->
       <div class="v22-bj-3d-arena relative w-full px-3 sm:px-7 pt-5 pb-6 sm:pt-6 sm:pb-8 flex flex-col justify-between gap-3.5 min-h-[370px] sm:min-h-[430px]">
-        <!-- Tilted 3D Tabletop Layer -->
-        <div class="v22-bj-3d-stage" aria-hidden="true">
-          <div class="v22-bj-3d-slab">
-            <div class="v22-bj-3d-felt">
-              <div class="v22-bj-3d-arc"></div>
-              <div class="v22-bj-3d-print">
-                <span>BLACKJACK PAYS 3 TO 2</span>
-                <span>DEALER MUST STAND ON ALL 17</span>
-              </div>
-              <div class="v22-bj-3d-sheen"></div>
-            </div>
-          </div>
+        <!-- V32.0 True 3D Perspective Semicircular Blackjack Table Canvas -->
+        <div class="v32-bj-3d-stage" aria-hidden="true">
+          <canvas id="v32-bj-3d-canvas"></canvas>
         </div>
 
         <!-- Dealer Zone (Far Top Curve of 3D Table) -->
@@ -21078,8 +20975,508 @@
 <script>
 (function() {
   /* =========================================================================
-   * V31.1 VELVET FX: SMART DIFF CARD FLIP + INLINE POT CHIPS + ALL-IN FX
-   * (Original Sic Bo multi-face dice rolling preserved untouched)
+   * V32.0 TRUE 3D PERSPECTIVE CASINO TABLE ENGINE (ZERO EXTERNAL CDN)
+   * Real 3D camera projection: extruded mahogany skirt, padded leather rail,
+   * gold inner bezel, micro-textured emerald velvet felt, 3D stacked pot chips.
+   * ========================================================================= */
+
+  // Generate reusable procedural baize felt micro-grain pattern once
+  let feltGrainPattern = null;
+  function getFeltGrain(ctx) {
+    if (feltGrainPattern) return feltGrainPattern;
+    const tile = document.createElement('canvas');
+    tile.width = 96; tile.height = 96;
+    const tctx = tile.getContext('2d');
+    const img = tctx.createImageData(96, 96);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = (Math.random() - 0.5) * 28;
+      img.data[i]     = n > 0 ? 255 : 0;
+      img.data[i + 1] = n > 0 ? 255 : 0;
+      img.data[i + 2] = n > 0 ? 240 : 0;
+      img.data[i + 3] = Math.abs(n);
+    }
+    tctx.putImageData(img, 0, 0);
+    feltGrainPattern = ctx.createPattern(tile, 'repeat');
+    return feltGrainPattern;
+  }
+
+  // Stadium-oval 2D contour point in local table coordinates (rx, ry in [-1..1])
+  function stadiumPoints(rx, ry, straightHalf, segments) {
+    const pts = [];
+    const r = ry;
+    const s = Math.max(0, Math.min(straightHalf, rx - r));
+    for (let i = 0; i < segments; i++) {
+      const t = (i / segments) * Math.PI * 2;
+      const cos = Math.cos(t), sin = Math.sin(t);
+      const x = (cos >= 0 ? s : -s) + cos * (rx - s);
+      const y = sin * r;
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+
+  // True 3D perspective camera projection:
+  // Table lies in XY plane (y < 0 = far dealer side, y > 0 = near player side), z = height (+up, -down)
+  function makeProjector(w, h, opts) {
+    const pitch = (opts.pitchDeg || 38) * Math.PI / 180;
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const camDist = opts.camDist || 4.1;
+    const fov = opts.fov || (Math.min(w, h) * 1.48);
+    const cx = w * 0.5;
+    const cy = h * (opts.centerYRatio || 0.48);
+
+    return function proj(x, y, z) {
+      // Rotate world point around X axis by camera pitch
+      const yRot = y * cosP - z * sinP;
+      const zRot = y * sinP + z * cosP;
+      const depth = camDist - zRot;
+      const scale = fov / Math.max(0.5, depth);
+      return {
+        x: cx + x * scale,
+        y: cy + yRot * scale,
+        s: scale
+      };
+    };
+  }
+
+  function traceLoop(ctx, pts2d) {
+    if (!pts2d.length) return;
+    ctx.beginPath();
+    ctx.moveTo(pts2d[0].x, pts2d[0].y);
+    for (let i = 1; i < pts2d.length; i++) ctx.lineTo(pts2d[i].x, pts2d[i].y);
+    ctx.closePath();
+  }
+
+  // Draw a true 3D cylindrical casino chip at world (wx, wy, wz)
+  function draw3DChip(ctx, proj, wx, wy, wz, colorTop, colorSide, stripeColor) {
+    const r = 0.046;
+    const thickness = 0.017;
+    const bot = proj(wx, wy, wz);
+    const top = proj(wx, wy, wz + thickness);
+    const rx = r * bot.s;
+    const ry = r * bot.s * 0.62;
+
+    // Grounded contact shadow on felt (only for bottom chip)
+    if (wz < 0.004) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(bot.x + 2, bot.y + 2.5, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Extruded cylinder side wall
+    ctx.fillStyle = colorSide;
+    ctx.beginPath();
+    ctx.ellipse(bot.x, bot.y, rx, ry, 0, 0, Math.PI);
+    ctx.lineTo(top.x - rx, top.y);
+    ctx.ellipse(top.x, top.y, rx, ry, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Top face bevel
+    ctx.fillStyle = colorTop;
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed white/gold casino inlay ring on top face
+    ctx.save();
+    ctx.strokeStyle = stripeColor;
+    ctx.lineWidth = Math.max(1.2, rx * 0.16);
+    ctx.setLineDash([Math.max(2, rx * 0.36), Math.max(2, rx * 0.28)]);
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Specular rim highlight
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(top.x, top.y, rx * 0.95, ry * 0.95, 0, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  }
+
+  let currentHoldemPot = 0;
+
+  function renderHoldem3DTable() {
+    const canvas = document.getElementById('v32-holdem-3d-canvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.round(rect.width);
+    const h = Math.round(rect.height);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Responsive aspect ratio (portrait mobile vs widescreen desktop)
+    const isNarrow = w < 520;
+    const rx = isNarrow ? 1.24 : 1.56;
+    const ry = isNarrow ? 0.86 : 0.80;
+    const straight = isNarrow ? 0.44 : 0.78;
+    const proj = makeProjector(w, h, {
+      pitchDeg: isNarrow ? 40 : 42,
+      camDist: isNarrow ? 3.35 : 3.45,
+      fov: Math.min(w * (isNarrow ? 1.16 : 0.96), h * 1.48),
+      centerYRatio: 0.45
+    });
+
+    const N = 128;
+    const outerContour = stadiumPoints(rx, ry, straight, N);
+    const woodOuter = outerContour.map(([x, y]) => proj(x * 1.03, y * 1.03, 0.0));
+    const woodBottom = outerContour.map(([x, y]) => proj(x * 1.03, y * 1.03, -0.24));
+    const railOuter = outerContour.map(([x, y]) => proj(x, y, 0.06));
+    const railInner = stadiumPoints(rx * 0.87, ry * 0.83, straight * 0.92, N).map(([x, y]) => proj(x, y, 0.055));
+    const feltEdge = stadiumPoints(rx * 0.855, ry * 0.81, straight * 0.91, N).map(([x, y]) => proj(x, y, 0.0));
+    const goldTrack = stadiumPoints(rx * 0.74, ry * 0.67, straight * 0.86, N).map(([x, y]) => proj(x, y, 0.002));
+
+    // 1. Grounded Studio Floor Cast Shadow beneath 3D table pedestal
+    ctx.save();
+    const shadowPts = outerContour.map(([x, y]) => proj(x * 1.06, y * 1.06, -0.25));
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+    ctx.shadowBlur = 42;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    traceLoop(ctx, shadowPts);
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Extruded 3D Mahogany Wood Side Skirt (real vertical thickness!)
+    // Render front half (y >= -0.05) quads with directional shading
+    for (let i = 0; i < N; i++) {
+      const next = (i + 1) % N;
+      const yMid = (outerContour[i][1] + outerContour[next][1]) * 0.5;
+      if (yMid < -0.18) continue;
+      const xMid = (outerContour[i][0] + outerContour[next][0]) * 0.5;
+      // Directional warm spotlight brightness along front rim
+      const light = Math.max(0.22, 1.0 - Math.abs(xMid) / (rx * 1.25));
+      const rCol = Math.round(48 + light * 58);
+      const gCol = Math.round(20 + light * 24);
+      const bCol = Math.round(10 + light * 12);
+      ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
+      ctx.beginPath();
+      ctx.moveTo(woodOuter[i].x, woodOuter[i].y);
+      ctx.lineTo(woodOuter[next].x, woodOuter[next].y);
+      ctx.lineTo(woodBottom[next].x, woodBottom[next].y);
+      ctx.lineTo(woodBottom[i].x, woodBottom[i].y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Brushed champagne-gold molding strip along bottom edge of mahogany skirt
+    ctx.save();
+    ctx.strokeStyle = 'rgba(218, 174, 78, 0.55)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i <= N; i++) {
+      const idx = i % N;
+      if (outerContour[idx][1] >= 0.0) {
+        if (!started) { ctx.moveTo(woodBottom[idx].x, woodBottom[idx].y); started = true; }
+        else ctx.lineTo(woodBottom[idx].x, woodBottom[idx].y);
+      } else {
+        started = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Top Mahogany Rim Lip (underneath leather armrest)
+    const rimGrad = ctx.createLinearGradient(0, h * 0.14, 0, h * 0.86);
+    rimGrad.addColorStop(0, '#4f2411');
+    rimGrad.addColorStop(0.5, '#6b3319');
+    rimGrad.addColorStop(1, '#2c1207');
+    ctx.fillStyle = rimGrad;
+    traceLoop(ctx, woodOuter);
+    ctx.fill();
+
+    // 4. Padded 3D Espresso/Black Leather Armrest Rail
+    const railGrad = ctx.createLinearGradient(0, h * 0.12, 0, h * 0.86);
+    railGrad.addColorStop(0, '#3a2a24');
+    railGrad.addColorStop(0.28, '#231916');
+    railGrad.addColorStop(0.65, '#15100e');
+    railGrad.addColorStop(1, '#2b201b');
+    ctx.fillStyle = railGrad;
+    traceLoop(ctx, railOuter);
+    ctx.fill();
+
+    // Soft leather armrest top specular sheen
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 232, 198, 0.22)';
+    ctx.lineWidth = 2.4;
+    traceLoop(ctx, railOuter);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Recessed Inner Gold Bezel Wall (connecting raised leather rail down to sunken felt)
+    ctx.save();
+    const bevelGrad = ctx.createLinearGradient(0, h * 0.16, 0, h * 0.82);
+    bevelGrad.addColorStop(0, '#9a7125');
+    bevelGrad.addColorStop(0.45, '#f0ca6e');
+    bevelGrad.addColorStop(1, '#7a561a');
+    ctx.fillStyle = bevelGrad;
+    traceLoop(ctx, railInner);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Sunken Emerald-Jade Velvet Playing Felt (Clipped cleanly to feltEdge)
+    ctx.save();
+    traceLoop(ctx, feltEdge);
+    ctx.clip();
+
+    const centerPt = proj(0, -0.06, 0);
+    const feltGrad = ctx.createRadialGradient(
+      centerPt.x, centerPt.y, 12,
+      centerPt.x, centerPt.y, w * 0.52
+    );
+    feltGrad.addColorStop(0, '#1e8c60');
+    feltGrad.addColorStop(0.42, '#116343');
+    feltGrad.addColorStop(0.78, '#083b27');
+    feltGrad.addColorStop(1, '#042216');
+    ctx.fillStyle = feltGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Procedural baize wool cloth micro-texture
+    const grain = getFeltGrain(ctx);
+    if (grain) {
+      ctx.globalAlpha = 0.26;
+      ctx.fillStyle = grain;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+
+    // Overhead warm chandelier spotlight pool
+    const spotGrad = ctx.createRadialGradient(
+      centerPt.x, centerPt.y - h * 0.06, 6,
+      centerPt.x, centerPt.y, w * 0.36
+    );
+    spotGrad.addColorStop(0, 'rgba(255, 248, 214, 0.15)');
+    spotGrad.addColorStop(0.6, 'rgba(255, 248, 214, 0.04)');
+    spotGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = spotGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Inner rail ambient occlusion shadow cast onto the sunken felt
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.68)';
+    ctx.lineWidth = 18;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 16;
+    traceLoop(ctx, feltEdge);
+    ctx.stroke();
+    ctx.restore();
+
+    // 7. Properly Perspective-Projected Inner Gold Betting Track
+    ctx.save();
+    ctx.strokeStyle = 'rgba(242, 198, 96, 0.38)';
+    ctx.lineWidth = 1.6;
+    traceLoop(ctx, goldTrack);
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle perspective-tilted center felt emblem
+    ctx.save();
+    const emPt = proj(0, -0.02, 0.002);
+    ctx.translate(emPt.x, emPt.y);
+    ctx.scale(1, 0.72);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(245, 212, 130, 0.11)';
+    ctx.font = `900 ${isNarrow ? 15 : 22}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('TEXAS HOLD’EM · GTO ARENA', 0, -10);
+    ctx.font = `700 ${isNarrow ? 9 : 11}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText('ROYAL VELVET 3D TABLE', 0, 8);
+    ctx.restore();
+
+    // 8. Real 3D Perspective Stacked Casino Chips resting on the felt near Pot Zone
+    if (currentHoldemPot > 0) {
+      const denoms = [
+        { v: 1000, top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' },
+        { v: 500,  top: '#8b5cf6', side: '#4c1d95', stripe: '#ede9fe' },
+        { v: 100,  top: '#334155', side: '#0f172a', stripe: '#fde68a' },
+        { v: 25,   top: '#10b981', side: '#065f46', stripe: '#d1fae5' },
+        { v: 5,    top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }
+      ];
+      let rem = currentHoldemPot;
+      const stacks = [];
+      for (const d of denoms) {
+        if (rem >= d.v && stacks.length < 4) {
+          const cnt = Math.min(6, Math.floor(rem / d.v));
+          rem -= cnt * d.v;
+          stacks.push({ ...d, cnt });
+        }
+      }
+      if (!stacks.length) stacks.push({ top: '#ef4444', side: '#991b1b', stripe: '#fee2e2', cnt: 2 });
+      const baseX = isNarrow ? 0.44 : 0.52;
+      const baseY = -0.32;
+      stacks.forEach((st, sIdx) => {
+        const sx = baseX + sIdx * 0.105;
+        const sy = baseY + (sIdx % 2 === 0 ? 0 : 0.04);
+        for (let c = 0; c < st.cnt; c++) {
+          draw3DChip(ctx, proj, sx, sy, c * 0.017, st.top, st.side, st.stripe);
+        }
+      });
+    }
+
+    ctx.restore(); // end felt clip
+  }
+
+  // Semicircular 3D Perspective Blackjack Table Renderer
+  function renderBlackjack3DTable() {
+    const canvas = document.getElementById('v32-bj-3d-canvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 40 || rect.height < 40) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const w = Math.round(rect.width);
+    const h = Math.round(rect.height);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Build D-shaped casino Blackjack table contour (flat dealer top, curved player bottom)
+    function bjPoints(rx, ry, segs) {
+      const pts = [];
+      const topY = -ry * 0.78;
+      // Top flat edge with rounded corners
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        pts.push([-rx * 0.90 + t * rx * 1.80, topY]);
+      }
+      // Right-to-bottom-to-left semicircular player arc
+      for (let i = 1; i < segs; i++) {
+        const ang = (i / segs) * Math.PI; // 0 -> PI (right to left through bottom)
+        const x = Math.cos(ang) * rx;
+        const y = topY + Math.sin(ang) * (ry * 1.78);
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    const proj = makeProjector(w, h, {
+      pitchDeg: 30,
+      camDist: 4.3,
+      fov: Math.min(w * 1.38, h * 1.48),
+      centerYRatio: 0.45
+    });
+
+    const outerRaw = bjPoints(1.26, 0.94, 72);
+    const woodOuter = outerRaw.map(([x, y]) => proj(x * 1.03, y * 1.03, 0));
+    const woodBot   = outerRaw.map(([x, y]) => proj(x * 1.03, y * 1.03, -0.17));
+    const railOuter = outerRaw.map(([x, y]) => proj(x, y, 0.05));
+    const feltRaw   = bjPoints(1.10, 0.80, 72);
+    const feltEdge  = feltRaw.map(([x, y]) => proj(x, y, 0));
+    const goldArc   = bjPoints(0.94, 0.66, 60).map(([x, y]) => proj(x, y, 0.002));
+
+    // Cast shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.86)';
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = 'rgba(0,0,0,0.70)';
+    traceLoop(ctx, woodBot);
+    ctx.fill();
+    ctx.restore();
+
+    // Extruded mahogany front wall
+    const N = outerRaw.length;
+    for (let i = 0; i < N; i++) {
+      const next = (i + 1) % N;
+      if (outerRaw[i][1] < -0.3) continue;
+      const xMid = (outerRaw[i][0] + outerRaw[next][0]) * 0.5;
+      const light = Math.max(0.24, 1.0 - Math.abs(xMid) / 1.5);
+      ctx.fillStyle = `rgb(${Math.round(52 + light * 58)},${Math.round(22 + light * 24)},${Math.round(10 + light * 12)})`;
+      ctx.beginPath();
+      ctx.moveTo(woodOuter[i].x, woodOuter[i].y);
+      ctx.lineTo(woodOuter[next].x, woodOuter[next].y);
+      ctx.lineTo(woodBot[next].x, woodBot[next].y);
+      ctx.lineTo(woodBot[i].x, woodBot[i].y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Leather armrest
+    const rGrad = ctx.createLinearGradient(0, 0, 0, h);
+    rGrad.addColorStop(0, '#3e2c25');
+    rGrad.addColorStop(0.5, '#1d1411');
+    rGrad.addColorStop(1, '#2b1e18');
+    ctx.fillStyle = rGrad;
+    traceLoop(ctx, railOuter);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(234, 188, 86, 0.62)';
+    ctx.lineWidth = 2;
+    traceLoop(ctx, railOuter);
+    ctx.stroke();
+
+    // Sunken Emerald Velvet Felt
+    ctx.save();
+    traceLoop(ctx, feltEdge);
+    ctx.clip();
+    const cPt = proj(0, 0, 0);
+    const fGrad = ctx.createRadialGradient(cPt.x, cPt.y * 0.8, 12, cPt.x, cPt.y, Math.max(w, h) * 0.62);
+    fGrad.addColorStop(0, '#1d8a5e');
+    fGrad.addColorStop(0.45, '#105c3e');
+    fGrad.addColorStop(0.85, '#073321');
+    fGrad.addColorStop(1, '#041f14');
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    const grain = getFeltGrain(ctx);
+    if (grain) {
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = grain;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+
+    // Inner rail shadow
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = 16;
+    traceLoop(ctx, feltEdge);
+    ctx.stroke();
+
+    // Gold betting arc
+    ctx.strokeStyle = 'rgba(242, 198, 96, 0.42)';
+    ctx.lineWidth = 1.6;
+    traceLoop(ctx, goldArc);
+    ctx.stroke();
+
+    // Perspective felt printing
+    ctx.save();
+    const tPt = proj(0, 0.08, 0.002);
+    ctx.translate(tPt.x, tPt.y);
+    ctx.scale(1, 0.78);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(245, 212, 130, 0.16)';
+    ctx.font = '900 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText('BLACKJACK PAYS 3 TO 2', 0, -6);
+    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+    ctx.fillText('DEALER MUST STAND ON ALL 17', 0, 10);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function renderAll3DTables() {
+    renderHoldem3DTable();
+    renderBlackjack3DTable();
+  }
+
+  /* =========================================================================
+   * FULLSCREEN ALL-IN IMPACT FX (VelvetFX)
    * ========================================================================= */
   const fxCanvas = document.getElementById('v29-fx-canvas');
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
@@ -21098,7 +21495,7 @@
     fxCanvas.height = Math.floor(window.innerHeight * dpr);
     if (fxCtx) fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  window.addEventListener('resize', resizeFx);
+  window.addEventListener('resize', () => { resizeFx(); renderAll3DTables(); });
 
   function playAllInSound() {
     try {
@@ -21251,9 +21648,9 @@
     playAllInSound();
     if (!fxRaf) fxRaf = requestAnimationFrame(stepFx);
   }
-  window.VelvetFX = { triggerAllIn };
+  window.VelvetFX = { triggerAllIn, renderAll3DTables };
 
-  /* === TIDY INLINE POT CHIP STACKS (GROUNDED INSIDE POT BADGE) === */
+  /* === SYNC 3D POT CHIPS & SHOW HAND CHIP TRAY === */
   function buildChipTrayHtml(pot) {
     if (!pot || pot <= 0) return '';
     const denoms = [
@@ -21281,22 +21678,33 @@
     }).join('');
   }
 
-  function syncPotTrays() {
+  let lastHoldemCanvasKey = '';
+  let lastBjCanvasKey = '';
+  function sync3DAndPots() {
+    // 1. Hold'em 3D canvas pot & visibility sync
     const potEl = document.getElementById('pot-amount');
-    if (potEl && potEl.parentElement) {
-      let tray = document.getElementById('v31-holdem-pot-chips');
-      if (!tray) {
-        tray = document.createElement('span');
-        tray.id = 'v31-holdem-pot-chips';
-        tray.className = 'v31-chip-tray';
-        potEl.parentElement.appendChild(tray);
-      }
-      const val = parseInt((potEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0;
-      if (tray.dataset.lastPot !== String(val)) {
-        tray.dataset.lastPot = String(val);
-        tray.innerHTML = buildChipTrayHtml(val);
+    const val = potEl ? (parseInt((potEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0) : 0;
+    const hCanvas = document.getElementById('v32-holdem-3d-canvas');
+    if (hCanvas) {
+      const r = hCanvas.getBoundingClientRect();
+      const key = `${Math.round(r.width)}x${Math.round(r.height)}:${val}`;
+      if (r.width > 40 && key !== lastHoldemCanvasKey) {
+        lastHoldemCanvasKey = key;
+        currentHoldemPot = val;
+        renderHoldem3DTable();
       }
     }
+    // 2. Blackjack 3D canvas visibility sync
+    const bCanvas = document.getElementById('v32-bj-3d-canvas');
+    if (bCanvas) {
+      const r = bCanvas.getBoundingClientRect();
+      const key = `${Math.round(r.width)}x${Math.round(r.height)}`;
+      if (r.width > 40 && key !== lastBjCanvasKey) {
+        lastBjCanvasKey = key;
+        renderBlackjack3DTable();
+      }
+    }
+    // 3. Show Hand inline pot chip tray
     const shPotEl = document.getElementById('sh-pot-val');
     if (shPotEl && shPotEl.parentElement) {
       let shTray = document.getElementById('v31-sh-pot-chips');
@@ -21306,15 +21714,15 @@
         shTray.className = 'v31-chip-tray';
         shPotEl.parentElement.appendChild(shTray);
       }
-      const val = parseInt((shPotEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0;
-      if (shTray.dataset.lastPot !== String(val)) {
-        shTray.dataset.lastPot = String(val);
-        shTray.innerHTML = buildChipTrayHtml(val);
+      const shVal = parseInt((shPotEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0;
+      if (shTray.dataset.lastPot !== String(shVal)) {
+        shTray.dataset.lastPot = String(shVal);
+        shTray.innerHTML = buildChipTrayHtml(shVal);
       }
     }
   }
 
-  /* === SMART DIFF-BASED CARD FLIP (ONLY NEWLY DEALT REAL CARDS FLIP, ZERO PLACEHOLDER LAG) === */
+  /* === SMART DIFF-BASED CARD FLIP (ONLY NEWLY DEALT REAL CARDS FLIP) === */
   function observeRealCards(id, maxStaggerMs) {
     const container = document.getElementById(id);
     if (!container) return;
@@ -21344,7 +21752,6 @@
         newlyDealt.forEach((el, i) => {
           el.classList.remove('v29-anim-flip');
           void el.offsetWidth;
-          // Single card (Turn/River/Hit) flips with 0ms delay; multi-card flop uses tight 45ms micro-stagger
           el.style.animationDelay = (newlyDealt.length === 1 ? 0 : Math.min(i * 45, maxStaggerMs)) + 'ms';
           el.classList.add('v29-anim-flip');
         });
@@ -21354,7 +21761,7 @@
     new MutationObserver(checkAndFlip).observe(container, { childList: true });
   }
 
-  function initV31() {
+  function initV32() {
     observeRealCards('community-cards', 110);
     observeRealCards('community-cards-2', 110);
     observeRealCards('bj-dealer-cards', 90);
@@ -21405,18 +21812,18 @@
     const sbRoll = document.getElementById('btn-sb-roll');
     if (sbRoll) {
       sbRoll.addEventListener('click', () => {
-        // Original Sic Bo multi-face rolling dice animation runs cleanly untouched!
         if (window.__v28Ch && window.__v28Ch.active && window.__v28Ch.stack === 0) {
           window.VelvetFX.triggerAllIn(10000, '猜大小挑战赛 · 全压开骰！');
         }
       }, true);
     }
 
-    setInterval(syncPotTrays, 350);
+    renderAll3DTables();
+    setInterval(sync3DAndPots, 300);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV31);
-  else initV31();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV32);
+  else initV32();
 })();
 </script>
 <!-- V29_VELVET3D_BODY_END -->
