@@ -12389,7 +12389,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
-      document.querySelectorAll('.v9-mode-card').forEach(card => {
+      document.querySelectorAll('.v9-mode-card[data-v9-mode]').forEach(card => {
         card.addEventListener('click', () => openV9Mode(card.dataset.v9Mode));
       });
 
@@ -12709,11 +12709,12 @@
       }
 
       // 2. Override 6 Home Mode Cards with True V10 Flows (capture phase so it runs before V9 handler)
-      document.querySelectorAll('.v9-mode-card').forEach(card => {
+      document.querySelectorAll('.v9-mode-card[data-v9-mode]').forEach(card => {
         card.addEventListener('click', (e) => {
+          const mode = card.dataset.v9Mode;
+          if (!mode) return;
           e.stopImmediatePropagation();
           syncGlobalNameEverywhere();
-          const mode = card.dataset.v9Mode;
           if (mode === 'cash') {
             showOnlyPage(pageTexas);
           } else if (mode === 'tournament') {
@@ -17941,6 +17942,7 @@
         if (hpBar) hpBar.classList.toggle('hidden', !isHp);
 
         const myIdx = typeof getMySeatIdx === 'function' ? getMySeatIdx() : 0;
+        const phase = state.hpPhase || 'idle';
         if (!isHp) {
           if (phase !== 'skill') {
           if (pickerModal && !pickerModal.classList.contains('hidden')) pickerModal.classList.add('hidden');
@@ -17954,7 +17956,6 @@
         }
 
         const me = state.players && state.players[myIdx];
-        const phase = state.hpPhase || 'idle';
 
         // V26.0: Sync 4-Step Phase Stepper
         const stepperEl = document.getElementById('hp-phase-stepper');
