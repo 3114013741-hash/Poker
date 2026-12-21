@@ -4384,6 +4384,29 @@ class PokerRoom {
     }
   }
 
+  rollSingleDieUntilTwoStreak() {
+    let streak = 0;
+    let rolls = 0;
+    while (streak < 2 && rolls < 200) {
+      rolls++;
+      const die = 1 + crypto.randomInt(0, 6);
+      const guessBig = crypto.randomInt(0, 2) === 1;
+      const isBig = die >= 4;
+      if (guessBig === isBig) streak++;
+      else streak = 0;
+    }
+    return rolls;
+  }
+
+  getWsByPlayerId(playerId) {
+    const p = this.players && this.players[playerId];
+    if (!p || !this.clients) return null;
+    for (const [ws, info] of this.clients.entries()) {
+      if (info && info.name === p.name) return ws;
+    }
+    return null;
+  }
+
   finishHpMatch(champion, reasonText) {
     this.tournamentOver = true;
     this.handOver = true;
