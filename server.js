@@ -2291,9 +2291,9 @@ class PokerRoom {
           eggplantHalfStake: !!p.eggplantHalfStake,
           eggplantFlop: (idx === myIdx || this.hpPhase === 'ranking' || this.hpPhase === 'showdown') && Array.isArray(p.eggplantFlop) ? p.eggplantFlop.map(c => ({ rank: c.rank, suit: c.suit })) : [],
           killingIntentActive: idx === myIdx ? !!p.killingIntentActive : false,
-          clairvoyanceCards: idx === myIdx ? (p.clairvoyanceCards || null) : null,
-          clairvoyanceIntel: idx === myIdx ? (p.clairvoyanceIntel || null) : null,
-          sharedFatePeeks: idx === myIdx ? (p.sharedFatePeeks || null) : null,
+          clairvoyanceCards: (idx === myIdx && p.assignedSkillId === 'clairvoyance') ? (p.clairvoyanceCards || null) : null,
+          clairvoyanceIntel: (idx === myIdx && p.assignedSkillId === 'clairvoyance') ? (p.clairvoyanceIntel || null) : null,
+          sharedFatePeeks: (idx === myIdx && p.assignedSkillId === 'shared_fate') ? (p.sharedFatePeeks || null) : null,
           hpRiverActed: !!p.hpRiverActed,
           forceRevealTargets: idx === myIdx ? (p.forceRevealTargets || []) : [],
           heavenShiftArmed: idx === myIdx ? !!p.heavenShiftArmed : false,
@@ -2809,8 +2809,13 @@ class PokerRoom {
       if (!this.started || this.gameFormat !== 'superpower' || this.hpPhase !== 'skill') return;
       const idx = this.players.findIndex(pl => pl.peerId === clientId);
       if (idx !== -1 && this.players[idx] && !this.players[idx].hpSkillDone) {
-        this.players[idx].hpSkillOperating = true;
-        this.players[idx].lastAction = '⚙️ 操作技能中...';
+        const pl = this.players[idx];
+        if (msg.chosenSkillId && Array.isArray(pl.skillChoices) && pl.skillChoices.includes(msg.chosenSkillId)) {
+          pl.assignedSkillId = msg.chosenSkillId;
+          if (pl.assignedSkillId === 'eggplant_possess') pl.eggplantHalfStake = true;
+        }
+        pl.hpSkillOperating = true;
+        pl.lastAction = '⚙️ 操作技能中...';
         this.hpPhaseSecondsLeft = Math.max(this.hpPhaseSecondsLeft || 0, 25);
         this.broadcastGameState();
       }
@@ -8468,6 +8473,449 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, perMessageDeflate: false });
 
+
+// =========================================================================
+// V27.1: 港式沙蟹（梭哈）权威联机房间 (ShowHandRoom, sh_* routes)
+// =========================================================================
+const SH_SUITS = ['♠', '♥', '♦', '♣'];
+const SH_SUIT_RANK = { '♠': 4, '♥': 3, '♦': 2, '♣': 1 };
+const SH_RANKS = [7, 8, 9, 10, 11, 12, 13, 14];
+const SH_RANK_LBL = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const shFmtRank = r => SH_RANK_LBL[r] || String(r);
+const shFmtCard = c => c ? `${shFmtRank(c.rank)}${c.suit}` : '?';
+const SH_ANTE = 100;
+const SH_SKILL_STEP = 1200;
+const SH_BANK_NOTE_VAL = 2000;
+const SH_CHARS = {
+  god: { id: 'god', name: '赌神', side: '正派', skillName: '液晶透视' },
+  saint: { id: 'saint', name: '赌圣', side: '正派', skillName: '特异搓牌' },
+  king: { id: 'king', name: '赌王', side: '反派', skillName: '袖口换牌' },
+  boss: { id: 'boss', name: '仇笑痴', side: '反派', skillName: '强行掀底' },
+  french: { id: 'french', name: '法国赌神', side: '反派', skillName: '偷天换明' },
+  dajun: { id: 'dajun', name: '大军', side: '反派', skillName: '发功破招' }
+};
+const SH_CHAR_IDS = Object.keys(SH_CHARS);
+
+function shMakeDeck32() {
+  const d = [];
+  for (const s of SH_SUITS) for (const r of SH_RANKS) d.push({ rank: r, suit: s });
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+
+function shEval5(cards) {
+  if (!cards || cards.length < 5) return { cat: 0, score: 0, name: '散牌' };
+  const rs = cards.map(c => c.rank).sort((a, b) => b - a);
+  const cnt = {};
+  for (const r of rs) cnt[r] = (cnt[r] || 0) + 1;
+  const groups = Object.entries(cnt).map(([r, c]) => ({ r: +r, c })).sort((a, b) => b.c - a.c || b.r - a.r);
+  const flush = cards.every(c => c.suit === cards[0].suit);
+  const uniq = [...new Set(rs)];
+  const straight = uniq.length === 5 && (uniq[0] - uniq[4] === 4);
+  const highSuit = Math.max(...cards.map(c => SH_SUIT_RANK[c.suit] || 0));
+  let cat = 0, name = '散牌';
+  if (straight && flush) { cat = 8; name = rs[0] === 14 ? '皇家同花顺' : '同花顺'; }
+  else if (groups[0].c === 4) { cat = 7; name = '四条（铁支）'; }
+  else if (groups[0].c === 3 && groups[1].c === 2) { cat = 6; name = '葫芦'; }
+  else if (flush) { cat = 5; name = '同花'; }
+  else if (straight) { cat = 4; name = '顺子'; }
+  else if (groups[0].c === 3) { cat = 3; name = '三条'; }
+  else if (groups[0].c === 2 && groups[1].c === 2) { cat = 2; name = '两对'; }
+  else if (groups[0].c === 2) { cat = 1; name = '一对'; }
+  let score = cat * 1e11;
+  groups.forEach((g, idx) => { score += g.r * Math.pow(20, 4 - idx) * 10; });
+  score += highSuit;
+  return { cat, score, name };
+}
+
+function shEvalVisible(cards) {
+  if (!cards || !cards.length) return { score: 0 };
+  const cnt = {};
+  for (const c of cards) cnt[c.rank] = (cnt[c.rank] || 0) + 1;
+  const groups = Object.entries(cnt).map(([r, c]) => ({ r: +r, c })).sort((a, b) => b.c - a.c || b.r - a.r);
+  const g0 = groups[0];
+  let mult = 0;
+  if (g0.c === 4) mult = 400000;
+  else if (g0.c === 3) mult = 300000;
+  else if (g0.c === 2 && groups[1] && groups[1].c === 2) mult = 200000;
+  else if (g0.c === 2) mult = 100000;
+  const top = cards.reduce((a, b) => (b.rank > a.rank || (b.rank === a.rank && SH_SUIT_RANK[b.suit] > SH_SUIT_RANK[a.suit]) ? b : a));
+  return { score: mult + g0.r * 100 + (SH_SUIT_RANK[top.suit] || 0) };
+}
+
+class ShowHandRoom {
+  constructor(code) {
+    this.code = code;
+    this.players = [];
+    this.phase = 'lobby';
+    this.handNumber = 0;
+    this.street = 2;
+    this.deck = [];
+    this.pot = 0;
+    this.currentBet = 0;
+    this.turnIdx = -1;
+    this.logs = [];
+    this.lastSummary = null;
+    this.timer = null;
+  }
+
+  addPlayer(ws, name, charId) {
+    const id = this.players.length;
+    const picked = SH_CHARS[charId] ? charId : SH_CHAR_IDS.find(c => !this.players.some(p => p.charId === c)) || 'god';
+    const p = {
+      id, ws, name: (name || SH_CHARS[picked].name).slice(0, 12), charId: picked,
+      isHost: id === 0, isAI: false, stack: 1500, preTaskDone: false,
+      needsChore: false, choreTarget: null, bankNoteLeft: true, bankNoteUsedThisHand: false,
+      skillMilestone: 2700, stickerTurns: 0, stickerText: '',
+      teaPayerTargetId: null, bodyguardTargetId: null, muzzledNextHand: false, muzzledNow: false,
+      cards: [], holeExposed: false, skillUsed: false, skillSealed: false,
+      cheatedThisHand: false, caughtThisHand: false, catchAttemptedBy: {}, peekedMap: {},
+      bet: 0, totalBet: 0, folded: false, allIn: false, acted: false, lastAction: '', startStackHand: 1500
+    };
+    this.players.push(p);
+    this.broadcast();
+    return p;
+  }
+
+  fillAIAndStart() {
+    while (this.players.length < 4) {
+      const used = new Set(this.players.map(p => p.charId));
+      const cId = SH_CHAR_IDS.find(c => !used.has(c)) || SH_CHAR_IDS[this.players.length % SH_CHAR_IDS.length];
+      const id = this.players.length;
+      const st = [1000, 1500, 2000][crypto.randomInt(0, 3)];
+      this.players.push({
+        id, ws: null, name: SH_CHARS[cId].name, charId: cId,
+        isHost: false, isAI: true, stack: st, preTaskDone: true,
+        needsChore: false, choreTarget: null, bankNoteLeft: true, bankNoteUsedThisHand: false,
+        skillMilestone: st + SH_SKILL_STEP, stickerTurns: 0, stickerText: '',
+        teaPayerTargetId: null, bodyguardTargetId: null, muzzledNextHand: false, muzzledNow: false,
+        cards: [], holeExposed: false, skillUsed: false, skillSealed: false,
+        cheatedThisHand: false, caughtThisHand: false, catchAttemptedBy: {}, peekedMap: {},
+        bet: 0, totalBet: 0, folded: false, allIn: false, acted: false, lastAction: '', startStackHand: st
+      });
+    }
+    this.startHand();
+  }
+
+  addLog(msg) { this.logs.push(msg); if (this.logs.length > 24) this.logs.shift(); }
+
+  getRichest(excludeId = -1) {
+    const cands = this.players.filter(p => p.id !== excludeId);
+    return [...(cands.length ? cands : this.players)].sort((a, b) => b.stack - a.stack)[0];
+  }
+
+  startHand() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    const waitH = this.players.find(p => !p.isAI && (p.stack <= 0 || p.needsChore));
+    if (waitH) { this.phase = 'waiting_revive'; this.broadcast(); return; }
+    this.handNumber++;
+    this.phase = 'playing';
+    this.street = 2;
+    this.deck = shMakeDeck32();
+    this.pot = 0;
+    this.currentBet = 0;
+    this.logs = [];
+    this.lastSummary = null;
+
+    for (const p of this.players) {
+      if (p.isAI && p.stack <= 0) {
+        const boss = this.getRichest(p.id);
+        p.stack = [1000, 1200, 1500][crypto.randomInt(0, 3)];
+        this.addLog(`👟 ${p.name} 给 ${boss.name} 擦完皮鞋，重获 ${p.stack} 积分回桌`);
+      }
+      p.cards = []; p.holeExposed = false; p.skillUsed = false; p.skillSealed = false;
+      p.cheatedThisHand = false; p.caughtThisHand = false; p.catchAttemptedBy = {}; p.peekedMap = {};
+      p.bet = 0; p.totalBet = 0; p.folded = false; p.allIn = false; p.acted = false;
+      p.bankNoteUsedThisHand = false; p.lastAction = '';
+      p.muzzledNow = p.muzzledNextHand; p.muzzledNextHand = false;
+      if (p.stickerTurns > 0) p.stickerTurns--;
+      p.startStackHand = p.stack;
+    }
+
+    for (const p of this.players) {
+      const payer = this.players.find(x => x.id === p.teaPayerTargetId);
+      if (payer && payer.id !== p.id && payer.stack >= SH_ANTE) {
+        payer.stack -= SH_ANTE; payer.totalBet += SH_ANTE; this.pot += SH_ANTE;
+        p.lastAction = `🍵 ${payer.name}代交`;
+        this.addLog(`🍵 ${payer.name} 替 ${p.name} 交了 ${SH_ANTE} 茶位底注`);
+        p.teaPayerTargetId = null;
+      } else {
+        const a = Math.min(p.stack, SH_ANTE);
+        p.stack -= a; p.totalBet += a; this.pot += a; p.teaPayerTargetId = null;
+      }
+    }
+    for (const p of this.players) { p.cards.push(this.deck.pop()); p.cards.push(this.deck.pop()); }
+    this.addLog(`第 ${this.handNumber} 手开局：已发 1 暗 1 明，底池 ${this.pot} 积分`);
+    this.turnIdx = this.pickFirstActor();
+    this.broadcast();
+    this.maybeScheduleAI();
+  }
+
+  pickFirstActor() {
+    let bestI = -1, bestS = -1;
+    for (let i = 0; i < this.players.length; i++) {
+      const p = this.players[i];
+      if (p.folded || p.allIn) continue;
+      const sc = shEvalVisible(p.cards.slice(1)).score;
+      if (sc > bestS) { bestS = sc; bestI = i; }
+    }
+    return bestI;
+  }
+
+  nextActorIdx(fromI) {
+    const n = this.players.length;
+    for (let s = 1; s <= n; s++) {
+      const i = (fromI + s) % n;
+      const p = this.players[i];
+      if (p && !p.folded && !p.allIn && !p.acted) return i;
+    }
+    return -1;
+  }
+
+  advanceTurn(afterI) {
+    const alive = this.players.filter(p => !p.folded);
+    if (alive.length <= 1) { this.finishHand(); return; }
+    const nxt = this.nextActorIdx(afterI);
+    if (nxt !== -1) { this.turnIdx = nxt; this.broadcast(); this.maybeScheduleAI(); return; }
+    if (this.street >= 5 || alive.every(p => p.allIn || p.stack <= 0)) {
+      while (this.street < 5) { this.street++; alive.forEach(p => p.cards.length < 5 && p.cards.push(this.deck.pop())); }
+      this.finishHand(); return;
+    }
+    this.street++;
+    this.currentBet = 0;
+    this.players.forEach(p => { p.bet = 0; p.acted = p.folded || p.allIn; });
+    alive.forEach(p => p.cards.push(this.deck.pop()));
+    this.addLog(`发第 ${this.street} 张明牌！明牌最大者先表态`);
+    this.turnIdx = this.pickFirstActor();
+    if (this.turnIdx === -1) this.finishHand();
+    else { this.broadcast(); this.maybeScheduleAI(); }
+  }
+
+  handleAction(pIdx, action, amount = 200) {
+    if (this.phase !== 'playing' || pIdx !== this.turnIdx) return;
+    const p = this.players[pIdx];
+    if (!p || p.folded || p.allIn) return;
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    const toCall = Math.max(0, this.currentBet - p.bet);
+    if (action === 'fold') {
+      p.folded = true; p.acted = true; p.lastAction = '弃牌';
+      this.addLog(`🏳️ ${p.name} 弃牌`);
+    } else if (action === 'check_call') {
+      const pay = Math.min(p.stack, toCall);
+      p.stack -= pay; p.bet += pay; p.totalBet += pay; this.pot += pay;
+      if (p.stack === 0) p.allIn = true;
+      p.acted = true; p.lastAction = toCall === 0 ? '过牌' : `跟注 ${pay}`;
+      this.addLog(toCall === 0 ? `✋ ${p.name} 过牌` : `✅ ${p.name} 跟注 ${pay}`);
+    } else if (action === 'raise') {
+      if (p.muzzledNow) return this.handleAction(pIdx, 'check_call');
+      const add = Math.max(200, Math.min(600, Number(amount) || 200));
+      const pay = Math.min(p.stack, (this.currentBet + add) - p.bet);
+      p.stack -= pay; p.bet += pay; p.totalBet += pay; this.pot += pay;
+      if (p.bet > this.currentBet) {
+        this.currentBet = p.bet;
+        this.players.forEach(o => { if (o.id !== p.id && !o.folded && !o.allIn) o.acted = false; });
+      }
+      if (p.stack === 0) p.allIn = true;
+      p.acted = true; p.lastAction = `加压 +${pay}`;
+      this.addLog(`🔥 ${p.name} 加压至 ${this.currentBet}`);
+    } else if (action === 'allin') {
+      if (p.muzzledNow) return this.handleAction(pIdx, 'check_call');
+      const pay = p.stack; p.stack = 0; p.bet += pay; p.totalBet += pay; this.pot += pay; p.allIn = true;
+      if (p.bet > this.currentBet) {
+        this.currentBet = p.bet;
+        this.players.forEach(o => { if (o.id !== p.id && !o.folded && !o.allIn) o.acted = false; });
+      }
+      p.acted = true; p.lastAction = '全下';
+      this.addLog(`💥 ${p.name} 喊出 SHOW HAND 全下（${pay} 积分）！`);
+    }
+    this.advanceTurn(pIdx);
+  }
+
+  handleBankNote(pIdx) {
+    if (this.phase !== 'playing') return;
+    const p = this.players[pIdx];
+    if (!p || p.folded || !p.bankNoteLeft) return;
+    p.bankNoteLeft = false; p.bankNoteUsedThisHand = true; p.stack += SH_BANK_NOTE_VAL; p.allIn = false;
+    p.lastAction = '拍出银行本票';
+    this.addLog(`🏦 ${p.name} 拍出【瑞士银行本票】+${SH_BANK_NOTE_VAL} 积分！「我有一张瑞士银行本票，值两千万！」`);
+    this.broadcast({ fx: { type: 'bankNote', name: p.name } });
+  }
+
+  handleUseSkill(pIdx, payload = {}) {
+    if (this.phase !== 'playing') return;
+    const p = this.players[pIdx];
+    if (!p || p.folded || p.skillUsed || p.skillSealed) return;
+    p.skillUsed = true;
+    const opps = this.players.filter(x => x.id !== p.id && !x.folded);
+    let t = opps.find(x => x.id === Number(payload.targetId)) || opps[0];
+    if (['boss', 'french', 'dajun'].includes(p.charId) && t) {
+      const guard = opps.find(x => x.id === t.bodyguardTargetId);
+      if (guard && guard.id !== p.id) {
+        this.addLog(`🛡️ ${guard.name} 替 ${t.name} 挡了一刀！`);
+        t.bodyguardTargetId = null; t = guard;
+      }
+    }
+    if (p.charId === 'god' && t) {
+      p.peekedMap[t.id] = { ...t.cards[0] };
+      p.lastAction = `透视 ${t.name}`;
+      this.addLog(`👓 ${p.name} 发动【液晶透视】，暗中窥探了 ${t.name} 的暗牌`);
+    } else if (p.charId === 'saint') {
+      const good = Math.random() < 0.65;
+      if (good) {
+        const idx = this.deck.findIndex(c => c.rank >= 13 || p.cards.slice(1).some(m => m.rank === c.rank));
+        if (idx >= 0) { const n = this.deck.splice(idx, 1)[0]; this.deck.push(p.cards[0]); p.cards[0] = n; }
+        p.lastAction = '搓牌成功'; this.addLog(`✨ ${p.name} 发动【特异搓牌】，发功成功！`);
+      } else if (this.deck.length) {
+        const n = this.deck.splice(crypto.randomInt(0, this.deck.length), 1)[0]; this.deck.push(p.cards[0]); p.cards[0] = n;
+        p.lastAction = '搓牌失手'; this.addLog(`💦 ${p.name} 发动【特异搓牌】，结果失手搓歪了！`);
+      }
+    } else if (p.charId === 'king' && this.deck.length) {
+      const idx = this.deck.findIndex(c => c.rank >= 12 || p.cards.slice(1).some(m => m.rank === c.rank));
+      const n = this.deck.splice(idx >= 0 ? idx : 0, 1)[0]; this.deck.push(p.cards[0]); p.cards[0] = n;
+      p.cheatedThisHand = true; p.lastAction = '袖口微动';
+      this.addLog(`🎩 ${p.name} 动作似乎有点可疑...`);
+    } else if (p.charId === 'boss' && t) {
+      t.holeExposed = true; p.lastAction = `掀翻 ${t.name}`;
+      this.addLog(`🔥 ${p.name} 发动【强行掀底】，亮出 ${t.name} 的暗牌 ${shFmtCard(t.cards[0])}！`);
+    } else if (p.charId === 'french' && t && p.cards.length >= 2 && t.cards.length >= 2) {
+      const myI = p.cards.length - 1, opI = t.cards.length - 1;
+      const tmp = p.cards[myI]; p.cards[myI] = t.cards[opI]; t.cards[opI] = tmp;
+      p.lastAction = `换明牌 ${t.name}`;
+      this.addLog(`🃏 ${p.name} 与 ${t.name} 对调了明牌 ${shFmtCard(t.cards[opI])} ⇄ ${shFmtCard(p.cards[myI])}！`);
+    } else if (p.charId === 'dajun' && t) {
+      t.skillSealed = true; p.lastAction = `封禁 ${t.name}`;
+      this.addLog(`⚡ ${p.name} 发动【发功破招】，封禁 ${t.name} 本局技能！`);
+    }
+    this.broadcast();
+  }
+
+  handleCatchCheater(pIdx, targetId) {
+    if (this.phase !== 'playing') return;
+    const acc = this.players[pIdx];
+    const t = this.players.find(x => x.id === Number(targetId) && !x.folded && x.id !== acc.id);
+    if (!acc || !t || acc.folded || acc.catchAttemptedBy[t.id]) return;
+    acc.catchAttemptedBy[t.id] = true;
+    if (t.cheatedThisHand) {
+      t.caughtThisHand = true; t.folded = true; t.holeExposed = true;
+      const fine = Math.min(t.stack, 200); t.stack -= fine; acc.stack += fine;
+      this.addLog(`🚨 ${acc.name} 当场抓包 ${t.name} 出千！判负并赔付 ${fine} 积分！`);
+    } else {
+      const fine = Math.min(acc.stack, 200); acc.stack -= fine; t.stack += fine;
+      this.addLog(`❌ ${acc.name} 诬告 ${t.name} 抓错老千，反赔 ${fine} 积分！`);
+    }
+    if (this.players.filter(p => !p.folded).length <= 1) this.finishHand();
+    else this.broadcast();
+  }
+
+  handleBossPrivilege(pIdx, privType, targetId) {
+    const p = this.players[pIdx];
+    const t = this.players.find(x => x.id === Number(targetId) && x.id !== p.id);
+    if (!p || !t) return;
+    if (privType === 'tea') { p.teaPayerTargetId = t.id; this.addLog(`🍵 大佬特权：${p.name} 指定 ${t.name} 下一手代交茶位底注！`); }
+    else if (privType === 'guard') { p.bodyguardTargetId = t.id; this.addLog(`🛡️ 大佬特权：${p.name} 指定 ${t.name} 当下一手保镖挡刀！`); }
+    else if (privType === 'muzzle') { t.muzzledNextHand = true; this.addLog(`🤐 大佬特权：${p.name} 封嘴 ${t.name}，下一手不准加压！`); }
+    else if (privType === 'sticker') { t.stickerTurns = 3; t.stickerText = '大慈善家'; this.addLog(`😎 大佬特权：${p.name} 给 ${t.name} 贴上【大慈善家】贴纸 3 局！`); }
+    else if (privType === 'shoe') { this.addLog(`👟 大佬特权：${p.name} 赏了 ${t.name} 一次现场擦皮鞋！`); }
+    this.broadcast();
+  }
+
+  finishHand() {
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+    this.phase = 'summary'; this.turnIdx = -1;
+    const alive = this.players.filter(p => !p.folded);
+    const evalMap = {}; alive.forEach(p => evalMap[p.id] = shEval5(p.cards));
+    let winners = [];
+    if (alive.length === 1) winners = [alive[0]];
+    else {
+      let best = -1;
+      for (const p of alive) {
+        if (evalMap[p.id].score > best) { best = evalMap[p.id].score; winners = [p]; }
+        else if (evalMap[p.id].score === best) winners.push(p);
+      }
+    }
+    const share = Math.floor(this.pot / Math.max(1, winners.length));
+    let rem = this.pot - share * winners.length;
+    winners.forEach(w => { w.stack += share + (rem > 0 ? 1 : 0); if (rem > 0) rem--; });
+
+    const triggers = [];
+    for (const p of this.players) {
+      if (p.stack >= p.skillMilestone) {
+        p.skillMilestone += SH_SKILL_STEP;
+        triggers.push({ playerId: p.id, name: p.name });
+      }
+      if (p.stack <= 0 && !p.isAI) {
+        p.needsChore = true;
+        const boss = this.getRichest(p.id);
+        p.choreTarget = { name: boss.name, charId: boss.charId };
+      }
+    }
+    this.lastSummary = {
+      handNumber: this.handNumber, pot: this.pot,
+      winners: winners.map(w => ({ id: w.id, name: w.name, charId: w.charId, handName: alive.length === 1 ? '对手全弃' : evalMap[w.id].name })),
+      players: this.players.map(p => ({
+        id: p.id, name: p.name, charId: p.charId, folded: p.folded, cards: p.cards,
+        handName: p.folded ? '已弃牌' : (alive.length === 1 ? '独享底池' : evalMap[p.id].name),
+        delta: p.stack - p.startStackHand, stack: p.stack
+      })),
+      logs: this.logs.slice(-5),
+      bossTriggers: triggers
+    };
+    this.pot = 0;
+    this.broadcast();
+  }
+
+  maybeScheduleAI() {
+    if (this.phase !== 'playing' || this.turnIdx < 0) return;
+    const p = this.players[this.turnIdx];
+    if (!p || !p.isAI || p.folded || p.allIn) return;
+    this.timer = setTimeout(() => {
+      if (this.phase !== 'playing' || this.turnIdx !== p.id) return;
+      if (!p.skillUsed && !p.skillSealed && this.street >= 3 && Math.random() < 0.52) this.handleUseSkill(p.id, {});
+      const ev = shEval5(p.cards.length >= 5 ? p.cards : [...p.cards, ...this.deck.slice(0, 5 - p.cards.length)]);
+      const toCall = Math.max(0, this.currentBet - p.bet);
+      if (p.stack <= 0) this.handleAction(p.id, 'check_call');
+      else if (ev.cat >= 2 && !p.muzzledNow && Math.random() < 0.45) this.handleAction(p.id, p.stack <= 400 ? 'allin' : 'raise', 200);
+      else if (toCall === 0) this.handleAction(p.id, 'check_call');
+      else if (ev.cat >= 1 || toCall <= 200 || Math.random() < 0.35) this.handleAction(p.id, 'check_call');
+      else this.handleAction(p.id, 'fold');
+    }, 950);
+  }
+
+  serializeFor(viewerId) {
+    const viewer = this.players[viewerId];
+    return {
+      type: 'sh_state', roomCode: this.code, viewerId, phase: this.phase,
+      handNumber: this.handNumber, street: this.street, pot: this.pot,
+      currentBet: this.currentBet, turnIdx: this.turnIdx, logs: this.logs, lastSummary: this.lastSummary,
+      players: this.players.map(p => {
+        const isMe = p.id === viewerId;
+        const peeked = viewer && viewer.peekedMap && viewer.peekedMap[p.id];
+        const showHole = isMe || p.holeExposed || this.phase === 'summary';
+        return {
+          id: p.id, name: p.name, charId: p.charId, isHost: p.isHost, isAI: p.isAI,
+          stack: p.stack, bankNoteLeft: p.bankNoteLeft, skillMilestone: p.skillMilestone,
+          stickerTurns: p.stickerTurns, stickerText: p.stickerText, muzzledNow: p.muzzledNow,
+          skillUsed: p.skillUsed, skillSealed: p.skillSealed,
+          needsChore: isMe ? p.needsChore : false, choreTarget: isMe ? p.choreTarget : null,
+          bet: p.bet, folded: p.folded, allIn: p.allIn, lastAction: p.lastAction,
+          holeExposed: p.holeExposed, peekedHole: !showHole && peeked ? peeked : null,
+          cards: p.cards.map((c, idx) => (idx === 0 && !showHole ? null : c))
+        };
+      })
+    };
+  }
+
+  broadcast(extra = {}) {
+    for (const p of this.players) {
+      if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify({ ...this.serializeFor(p.id), ...extra }));
+    }
+  }
+}
+const shRooms = new Map();
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.missedPings = 0;
@@ -8593,6 +9041,62 @@ wss.on('connection', (ws) => {
     if (msg.type === 'bj_action' && ws.bjCode) {
       const room = bjRooms.get(ws.bjCode);
       if (room) room.handleAction(ws.bjClientId, msg.action);
+      return;
+    }
+
+
+    // V27.1: 港式沙蟹（梭哈）联机路由 (sh_*)
+    if (typeof msg.type === 'string' && msg.type.startsWith('sh_')) {
+      if (msg.type === 'sh_createRoom') {
+        const hostSec = String(msg.hostSecret || '').trim();
+        if (HOST_URL_SECRET && hostSec !== HOST_URL_SECRET) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'sh_error', message: '请通过开发者专属开房链接进入后创建沙蟹房间（好友输入房间号即可加入）' }));
+          return;
+        }
+        const code = String(crypto.randomInt(1000, 9999));
+        const r = new ShowHandRoom(code);
+        shRooms.set(code, r);
+        const p = r.addPlayer(ws, msg.name, msg.charId);
+        ws.shRoom = r; ws.shPlayerId = p.id;
+        return;
+      }
+      if (msg.type === 'sh_joinRoom') {
+        const r = shRooms.get(String(msg.code || '').trim());
+        if (!r || r.players.length >= 4) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'sh_error', message: '沙蟹房间不存在或已满（最多4人）' }));
+          return;
+        }
+        const p = r.addPlayer(ws, msg.name, msg.charId);
+        ws.shRoom = r; ws.shPlayerId = p.id;
+        return;
+      }
+      const r = ws.shRoom;
+      const pid = ws.shPlayerId;
+      if (!r || pid === undefined || pid < 0) return;
+      if (msg.type === 'sh_preTaskDone') {
+        const p = r.players[pid];
+        if (p) {
+          p.stack = Math.max(1000, Math.min(2000, Number(msg.stack) || 1000));
+          p.preTaskDone = true; p.needsChore = false;
+          p.skillMilestone = p.stack + SH_SKILL_STEP;
+          r.addLog(`💰 ${p.name} 完成前置任务，带入 ${p.stack} 虚拟积分`);
+          r.broadcast();
+        }
+      } else if (msg.type === 'sh_startGame' && pid === 0) {
+        r.fillAIAndStart();
+      } else if (msg.type === 'sh_nextHand') {
+        r.startHand();
+      } else if (msg.type === 'sh_action') {
+        r.handleAction(pid, msg.action, msg.amount);
+      } else if (msg.type === 'sh_useSkill') {
+        r.handleUseSkill(pid, msg);
+      } else if (msg.type === 'sh_bankNote') {
+        r.handleBankNote(pid);
+      } else if (msg.type === 'sh_catchCheater') {
+        r.handleCatchCheater(pid, msg.targetId);
+      } else if (msg.type === 'sh_bossPrivilege') {
+        r.handleBossPrivilege(pid, msg.privType, msg.targetId);
+      }
       return;
     }
 
