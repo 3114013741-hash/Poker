@@ -1014,185 +1014,167 @@
       backdrop-filter: blur(4px);
     }
   </style>
+
 <!-- V29_VELVET3D_HEAD_START -->
-<script>
-  (function loadThreeCdn(){
-    if (window.THREE) return;
-    var s = document.createElement('script');
-    s.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
-    s.async = true;
-    s.onerror = function(){
-      var s2 = document.createElement('script');
-      s2.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
-      s2.async = true;
-      document.head.appendChild(s2);
-    };
-    document.head.appendChild(s);
-  })();
-</script>
-<style id="v29-velvet3d-style">
-  /* === V29.0 VELVET 3D TABLE HOST & OVERLAYS === */
-  .v29-3d-canvas-host {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    pointer-events: none !important;
-    z-index: 0 !important;
-    overflow: hidden !important;
-    border-radius: inherit !important;
-  }
-  .v29-3d-canvas-host canvas {
-    width: 100% !important;
-    height: 100% !important;
-    display: block !important;
-    pointer-events: none !important;
-  }
-  /* When Three.js 3D table is mounted, fade flat CSS felt slightly so real 3D velvet & chips shine */
-  #poker-table.v29-3d-active {
-    background: transparent !important;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
-  }
-  #poker-table.v29-3d-active > .v22-table-3d-stage {
-    opacity: 0.08 !important;
-    transition: opacity 0.35s ease;
-  }
-  #poker-table.v29-3d-active > *:not(.v29-3d-canvas-host):not(.v22-table-3d-stage) {
-    position: relative;
-    z-index: 2;
-  }
+<style id="v31-velvet-table-style">
+  /* =========================================================================
+   * V31.0 TRUE ARCHITECTURAL 3D VELVET POKER TABLE (ZERO BACKGROUND STICKERS)
+   * ========================================================================= */
 
-  /* Show Hand 3D Velvet Table integration */
-  #v27-sh-overlay .sh-casino-table.v29-3d-active {
-    background: radial-gradient(ellipse at 50% 50%, rgba(10, 56, 38, 0.42) 0%, rgba(4, 24, 16, 0.78) 100%) !important;
-    border-color: rgba(212, 168, 83, 0.55) !important;
-    overflow: hidden;
-  }
-  #v27-sh-overlay .sh-casino-table.v29-3d-active > *:not(.v29-3d-canvas-host) {
-    position: relative;
-    z-index: 2;
-  }
-  #v27-sh-overlay .sh-casino-table.v29-3d-active .sh-center-pot {
-    background: rgba(5, 22, 16, 0.68) !important;
-    backdrop-filter: blur(4px);
-    border-color: rgba(245, 198, 92, 0.35) !important;
-  }
-
-  /* Blackjack 3D Velvet Table integration */
-  .v29-bj-3d-parent.v29-3d-active > .v22-bj-3d-stage {
-    opacity: 0.10 !important;
-    transition: opacity 0.35s ease;
-  }
-  .v29-bj-3d-parent.v29-3d-active > *:not(.v29-3d-canvas-host):not(.v22-bj-3d-stage) {
-    position: relative;
-    z-index: 2;
-  }
-
-  /* Sic Bo 3D Velvet Table integration */
-  .v29-sb-3d-parent {
+  /* 1. Texas Hold'em Real Velvet Green Table (#poker-table) */
+  #poker-table {
+    background:
+      radial-gradient(ellipse 68% 60% at 50% 44%, #187d55 0%, #0e573a 52%, #073322 86%, #041f14 100%) !important;
+    box-shadow:
+      inset 0 0 46px rgba(0, 0, 0, 0.72),
+      inset 0 2px 16px rgba(251, 191, 36, 0.22),
+      0 0 0 8px #3f1d0f,
+      0 0 0 11px #c99a3b,
+      0 0 0 18px #1a110d,
+      0 0 0 20px rgba(217, 170, 78, 0.42),
+      0 26px 64px rgba(0, 0, 0, 0.88) !important;
     position: relative !important;
-    overflow: hidden;
+    overflow: visible !important;
   }
-  .v29-sb-3d-parent.v29-3d-active {
-    background: linear-gradient(180deg, rgba(10, 38, 28, 0.88) 0%, rgba(7, 24, 18, 0.94) 100%) !important;
-    border-color: rgba(245, 198, 92, 0.62) !important;
+  /* Hide legacy tilted CSS slab so the table itself IS the true coordinate surface */
+  #poker-table > .v22-table-3d-stage {
+    display: none !important;
   }
-  .v29-sb-3d-parent.v29-3d-active > *:not(.v29-3d-canvas-host) {
-    position: relative;
-    z-index: 2;
-  }
-
-  /* === 3D CAMERA ANGLE TOGGLE PILL === */
-  #v29-cam-toggle {
-    position: fixed;
-    right: 12px;
-    bottom: 72px;
-    z-index: 9990;
-    display: none;
-    align-items: center;
-    gap: 5px;
-    padding: 6px 11px;
+  /* Inner gold felt betting line cleanly hugging the oval table */
+  #poker-table::before {
+    content: "";
+    position: absolute;
+    inset: 14px 20px;
     border-radius: 9999px;
-    background: rgba(11, 18, 30, 0.86);
-    border: 1px solid rgba(245, 198, 92, 0.55);
-    color: #fde68a;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(8px);
-    cursor: pointer;
-    transition: transform 0.15s ease, background 0.15s ease;
+    border: 1.5px solid rgba(245, 198, 92, 0.44);
+    box-shadow: inset 0 0 0 4px rgba(255, 240, 180, 0.06);
+    pointer-events: none;
+    z-index: 1;
   }
-  #v29-cam-toggle:hover { background: rgba(22, 34, 52, 0.95); transform: translateY(-1px); }
-  #v29-cam-toggle:active { transform: scale(0.96); }
+  /* Subtle overhead velvet spotlight sheen */
+  #poker-table::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(ellipse 56% 42% at 50% 34%, rgba(255, 250, 220, 0.10) 0%, transparent 72%);
+    pointer-events: none;
+    z-index: 1;
+  }
 
-  /* === V29.0 CARD DEAL-IN & 3D FLIP ANIMATIONS (ALL MODES) === */
+  /* Centered Recessed Community Card Tray ON the Green Velvet Felt */
+  #community-wrap {
+    position: relative !important;
+    z-index: 12 !important;
+    margin-top: 6px;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(3, 24, 16, 0.34);
+    border: 1px solid rgba(245, 198, 92, 0.30);
+    box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+    min-width: 224px;
+    justify-content: center;
+  }
+  #community-cards > *, #community-cards-2 > * {
+    box-shadow: 0 7px 14px rgba(0, 0, 0, 0.58), 0 2px 4px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  /* 2. Show Hand Velvet Table (.sh-casino-table) */
+  #v27-sh-overlay .sh-casino-table {
+    background:
+      radial-gradient(ellipse 72% 62% at 50% 45%, #167650 0%, #0c4d33 56%, #062a1b 100%) !important;
+    border: 4px solid #4a2312 !important;
+    box-shadow:
+      inset 0 0 44px rgba(0, 0, 0, 0.65),
+      inset 0 0 0 2px rgba(245, 198, 92, 0.42),
+      0 0 0 2px rgba(217, 170, 78, 0.55),
+      0 18px 46px rgba(0, 0, 0, 0.8) !important;
+  }
+  #v27-sh-overlay .sh-card {
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.52) !important;
+  }
+
+  /* 3. Blackjack Velvet Green Table (#blackjack-modal) */
+  #blackjack-modal .v22-bj-3d-felt {
+    background:
+      radial-gradient(ellipse 74% 64% at 50% 40%, #167650 0%, #0b4a31 58%, #052619 100%) !important;
+    box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.68), inset 0 0 0 2px rgba(245, 198, 92, 0.35) !important;
+  }
+
+  /* 4. Sic Bo Velvet Green & Gold VIP Table (#sicbo-modal) */
+  #sicbo-modal > div {
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 28%, rgba(16, 86, 58, 0.96) 0%, rgba(7, 42, 28, 0.98) 65%, rgba(6, 22, 16, 0.99) 100%) !important;
+    border: 2px solid rgba(245, 198, 92, 0.68) !important;
+    box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.6), 0 24px 64px rgba(0, 0, 0, 0.9) !important;
+  }
+
+  /* === TIDY 3D STACKED CASINO CHIPS TRAY (GROUNDED IN POT ZONE, ZERO OVERLAP) === */
+  .v31-chip-tray {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 5px;
+    margin-left: 8px;
+    vertical-align: middle;
+    height: 22px;
+    padding-bottom: 1px;
+  }
+  .v31-chip-col {
+    position: relative;
+    width: 16px;
+    height: 20px;
+  }
+  .v31-chip-disc {
+    position: absolute;
+    left: 0;
+    width: 16px;
+    height: 8px;
+    border-radius: 9999px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.72);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.65), 0 3px 5px rgba(0, 0, 0, 0.45);
+  }
+  .v31-chip-red    { background: linear-gradient(180deg, #ef4444, #991b1b); border-color: #fecaca; }
+  .v31-chip-green  { background: linear-gradient(180deg, #10b981, #065f46); border-color: #a7f3d0; }
+  .v31-chip-purple { background: linear-gradient(180deg, #8b5cf6, #4c1d95); border-color: #ddd6fe; }
+  .v31-chip-gold   { background: linear-gradient(180deg, #27272a, #09090b); border-color: #fbbf24; }
+
+  @keyframes v31ChipPop {
+    0%   { opacity: 0; transform: translateY(-14px) scale(0.7); }
+    70%  { opacity: 1; transform: translateY(1px) scale(1.06); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .v31-chip-col { animation: v31ChipPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* === CARD DEAL-IN, 3D FLIP & DICE TUMBLE ANIMATIONS === */
   @keyframes v29CardDealIn {
-    0% {
-      opacity: 0;
-      transform: translate3d(58px, -68px, 0) scale(0.58) rotateZ(14deg) rotateY(-38deg);
-      filter: brightness(1.3);
-    }
-    65% {
-      opacity: 1;
-      transform: translate3d(-2px, 3px, 0) scale(1.03) rotateZ(-1.5deg) rotateY(4deg);
-      filter: brightness(1.06);
-    }
-    100% {
-      opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1) rotateZ(0deg) rotateY(0deg);
-      filter: brightness(1);
-    }
+    0%   { opacity: 0; transform: translate3d(38px, -46px, 0) scale(0.68) rotateZ(9deg); }
+    70%  { opacity: 1; transform: translate3d(-1px, 2px, 0) scale(1.02) rotateZ(-1deg); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotateZ(0deg); }
   }
   @keyframes v29CardFlip3D {
-    0% {
-      transform: perspective(800px) rotateY(180deg) scale(0.92);
-      filter: brightness(0.75);
-    }
-    52% {
-      transform: perspective(800px) rotateY(82deg) scale(1.08) translateY(-6px);
-      filter: brightness(1.45) drop-shadow(0 0 12px rgba(251, 191, 36, 0.75));
-    }
-    100% {
-      transform: perspective(800px) rotateY(0deg) scale(1) translateY(0);
-      filter: brightness(1);
-    }
+    0%   { transform: perspective(800px) rotateY(180deg) scale(0.92); filter: brightness(0.8); }
+    52%  { transform: perspective(800px) rotateY(84deg) scale(1.07) translateY(-5px); filter: brightness(1.35) drop-shadow(0 0 10px rgba(251, 191, 36, 0.7)); }
+    100% { transform: perspective(800px) rotateY(0deg) scale(1) translateY(0); filter: brightness(1); }
   }
   @keyframes v29DiceTumble {
-    0%   { transform: translateY(-22px) rotate3d(1, 1, 0, 0deg) scale(0.85); }
-    25%  { transform: translateY(6px) rotate3d(1, 0.4, 0.8, 175deg) scale(1.12); }
-    50%  { transform: translateY(-14px) rotate3d(0.3, 1, 0.5, 340deg) scale(0.96); }
-    75%  { transform: translateY(4px) rotate3d(0.8, 0.2, 1, 515deg) scale(1.06); }
-    90%  { transform: translateY(-4px) rotate3d(0.2, 0.8, 0.2, 700deg) scale(1.01); }
+    0%   { transform: translateY(-20px) rotate3d(1, 1, 0, 0deg) scale(0.86); }
+    30%  { transform: translateY(5px) rotate3d(1, 0.4, 0.8, 190deg) scale(1.1); }
+    65%  { transform: translateY(-10px) rotate3d(0.3, 1, 0.5, 420deg) scale(0.97); }
     100% { transform: translateY(0) rotate3d(0, 0, 0, 720deg) scale(1); }
   }
   @keyframes v29TableShake {
     0%, 100% { transform: translate3d(0, 0, 0); }
-    15% { transform: translate3d(-6px, 4px, 0); }
-    30% { transform: translate3d(6px, -4px, 0); }
-    45% { transform: translate3d(-5px, -3px, 0); }
-    60% { transform: translate3d(4px, 4px, 0); }
-    75% { transform: translate3d(-3px, 2px, 0); }
+    20% { transform: translate3d(-5px, 3px, 0); }
+    40% { transform: translate3d(5px, -3px, 0); }
+    60% { transform: translate3d(-4px, -2px, 0); }
+    80% { transform: translate3d(3px, 2px, 0); }
   }
+  .v29-anim-deal { animation: v29CardDealIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .v29-anim-flip { animation: v29CardFlip3D 0.46s cubic-bezier(0.2, 0.85, 0.3, 1) both; transform-style: preserve-3d; }
+  .v29-anim-dice { animation: v29DiceTumble 0.70s cubic-bezier(0.25, 0.9, 0.35, 1) both; }
+  .v29-shake     { animation: v29TableShake 0.32s ease-in-out both; }
 
-  .v29-anim-deal {
-    animation: v29CardDealIn 0.40s cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: transform, opacity;
-  }
-  .v29-anim-flip {
-    animation: v29CardFlip3D 0.48s cubic-bezier(0.2, 0.85, 0.3, 1) both;
-    transform-style: preserve-3d;
-    will-change: transform, filter;
-  }
-  .v29-anim-dice {
-    animation: v29DiceTumble 0.72s cubic-bezier(0.25, 0.9, 0.35, 1) both;
-  }
-  .v29-shake {
-    animation: v29TableShake 0.34s ease-in-out both;
-  }
-
-  /* === FULLSCREEN ALL-IN IMPACT FX CANVAS & BANNER === */
+  /* === FULLSCREEN ALL-IN IMPACT FX === */
   #v29-fx-canvas {
     position: fixed;
     inset: 0;
@@ -1206,22 +1188,19 @@
     position: fixed;
     left: 50%;
     top: 38%;
-    transform: translate(-50%, -50%) scale(0.7);
+    transform: translate(-50%, -50%) scale(0.72);
     z-index: 9999;
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
     text-align: center;
-    padding: 14px 32px;
+    padding: 14px 30px;
     border-radius: 18px;
-    background: linear-gradient(135deg, rgba(16, 10, 14, 0.92), rgba(74, 12, 24, 0.90), rgba(16, 10, 14, 0.92));
+    background: linear-gradient(135deg, rgba(16, 10, 14, 0.93), rgba(74, 12, 24, 0.91), rgba(16, 10, 14, 0.93));
     border: 2px solid rgba(251, 191, 36, 0.88);
-    box-shadow: 0 0 42px rgba(225, 29, 72, 0.65), 0 0 18px rgba(251, 191, 36, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    box-shadow: 0 0 42px rgba(225, 29, 72, 0.65), 0 0 18px rgba(251, 191, 36, 0.55);
   }
-  #v29-allin-banner.show {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
+  #v29-allin-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   #v29-allin-title {
     font-size: clamp(26px, 6vw, 42px);
     font-weight: 900;
@@ -1229,7 +1208,6 @@
     background: linear-gradient(180deg, #fff7cc 0%, #fbbf24 52%, #f97316 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 3px 10px rgba(225, 29, 72, 0.75));
     line-height: 1.1;
   }
   #v29-allin-sub {
@@ -1237,7 +1215,6 @@
     font-size: 13px;
     font-weight: 800;
     color: #fecdd3;
-    letter-spacing: 0.04em;
   }
 </style>
 <!-- V29_VELVET3D_HEAD_END -->
@@ -1281,6 +1258,7 @@
         <button id="btn-account-status" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-amber-500/25 to-red-900/60 hover:from-amber-500/40 hover:to-red-800/70 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold transition shadow" title="云端账户（🪙虚拟积分与20手复盘永久存硬盘）"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg><span id="hdr-account-label">🪙登录存积分</span></button>
         <button id="btn-career-review" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-amber-500/35 text-amber-200 text-[11px] font-bold transition" title="生涯战绩与AI复盘室"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span>复盘室</span></button>
         <button id="btn-v19-puzzles" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gradient-to-r from-emerald-950/90 to-teal-950/90 hover:from-emerald-900 hover:to-teal-900 border border-emerald-400/50 text-emerald-200 text-[11px] font-bold transition shadow" title="240题 GTO 残局闯关与错题本"><span>🎯 残局</span></button>
+        <!-- V30_TOP_BTNS_START --><button id="btn-v30-gto-view" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-amber-400/55 text-amber-200 text-[11px] font-bold transition shadow" title="切换 GTO 策略视角（混合频率/EV/SPR/听牌阻隔/对手画像）"><span>🧭 策略视角</span></button><button id="btn-v30-5d-review" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-emerald-400/55 text-emerald-200 text-[11px] font-bold transition shadow" title="打开五维能力雷达图与逐手 GTO 复盘"><span>📊 五维复盘</span></button><!-- V30_TOP_BTNS_END -->
         <button id="btn-v19-exploit-toggle" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-purple-400/50 text-purple-200 text-[11px] font-bold transition" title="开启后金手链大师将按你的历史倾向动态针对性进化">🧠 进化对抗: 关</button>
         <button id="btn-stats" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">数据</button>
         <button id="btn-history" class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-900/90 hover:bg-stone-800 border border-stone-700 text-stone-200 text-[11px] font-medium transition">记录</button>
@@ -6585,8 +6563,17 @@
         }
       }
 
-      const trials = comm.length === 5 ? 40 : 48;
-      const oppCount = Math.min(2, activeOpp);
+      const _eqCacheKey = [
+        state.handNumber || 0, state.phase || '', activeOpp,
+        validHole.map(c => c.id).join(','),
+        comm.map(c => c.id).join(',')
+      ].join('|');
+      if (window.__v30EqCache && window.__v30EqCache.key === _eqCacheKey) {
+        return window.__v30EqCache.val;
+      }
+
+      const trials = comm.length === 5 ? 200 : 240;
+      const oppCount = Math.min(4, activeOpp);
       const needBoard = 5 - comm.length;
       let wins = 0;
 
@@ -6613,7 +6600,7 @@
 
       const rawEq = wins / trials;
       const extraOppAdj = activeOpp > 2 ? Math.pow(0.92, Math.min(4, activeOpp - 2)) : 1;
-      return Math.max(0.05, Math.min(0.98, rawEq * extraOppAdj));
+      const _v30EqFinal = (Math.max(0.05, Math.min(0.98, rawEq * extraOppAdj))); window.__v30EqCache = { key: _eqCacheKey, val: _v30EqFinal }; return _v30EqFinal;
     }
 
     // Level-3/4 Opponent Range, Bet-Sizing & Action-Line Reader
@@ -6731,8 +6718,28 @@
         };
       }
 
+      // 4) 河牌偷鸡狂魔 (高频率河牌进攻 -> 宽跟抓鸡)
+      if (riverOpp >= 4 && riverAggRate >= 0.56) {
+        return {
+          bluffShift: -0.12, valShift: -0.04, callShift: -0.15,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
+          maniacType: 'river_bluff_maniac', foldToCbetRate, riverAggRate, tag: '河牌偷鸡狂(宽跟抓鸡)'
+        };
+      }
+      // 5) 紧弱岩石 (超低入池率 -> 积极偷盲与持续施压)
+      if (hands >= 8 && vpip <= 0.17) {
+        return {
+          bluffShift: +0.18, valShift: -0.02, callShift: +0.08,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
+          maniacType: 'nit_rock', foldToCbetRate, riverAggRate, tag: '紧弱岩石(高频偷盲)'
+        };
+      }
+
       const pf = st.postFacedBet || 0;
       if (pf < 6) {
+        if (hands >= 6 && vpip >= 0.52) {
+          return { bluffShift: -0.20, valShift: +0.15, callShift: -0.04, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'calling_station', foldToCbetRate, riverAggRate, tag: '松弱跟注站(少诈唬重价值)' };
+        }
         return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', foldToCbetRate, riverAggRate, tag: '观察中' };
       }
       const postFold = (st.postFoldedToBet || 0) / pf;
@@ -19374,6 +19381,13 @@
       storyRunoutAndShowdown();
       return;
     }
+    const _s2Me = sh.players[0], _s2Ai = sh.players[1];
+    if (_s2Ai && _s2Me && _s2Ai.charId === 'dajun' && !_s2Ai.skillUsed && !_s2Ai.skillSealed && !_s2Me.skillUsed) {
+      const heroUp = _s2Me.cards[1];
+      if ((heroUp && heroUp.rank >= 11) || Math.random() < 0.55) {
+        storyUseSkill(1);
+      }
+    }
     sh.turnIdx = pickStoryFirstActor();
     if (sh.turnIdx === -1) { storyRunoutAndShowdown(); return; }
     syncRaiseSliderBounds();
@@ -19397,6 +19411,12 @@
     sh.players.forEach(p => { p.bet = 0; p.acted = p.folded || p.allIn; });
     alive.forEach(p => p.cards.push(sh.deck.pop()));
     shAddLog(`发第 ${sh.street} 张明牌！`);
+    if (sh.street === 3) {
+      const _me = sh.players[0], _ai = sh.players[1];
+      if (_ai && _me && _ai.charId === 'dajun' && !_ai.skillUsed && !_ai.skillSealed && !_me.skillUsed) {
+        storyUseSkill(1);
+      }
+    }
     sh.turnIdx = pickStoryFirstActor();
     if (sh.turnIdx === -1) { storyRunoutAndShowdown(); return; }
     syncRaiseSliderBounds();
@@ -19609,8 +19629,20 @@
 
       // 2. Character-specific Tactical Skill Timing
       if (!ai.skillUsed && !ai.skillSealed) {
-        if (ai.charId === 'dajun' && (sh.street === 2 && heroVisEv.score > shEvalVis(ai.cards.slice(1)).score || sh.street >= 3)) {
+        if (ai.charId === 'dajun' && !hero.skillUsed && sh.street >= 2) {
           storyUseSkill(1);
+        } else if (ai.charId === 'dajun' && hero.skillUsed && sh.street >= 3 && sh.street <= 4) {
+          // Hero already spent skill: pivot Dajun to Psychic Swap on his weakest visible card instead of wasting silence!
+          ai.skillUsed = true;
+          const vis = ai.cards.slice(1);
+          if (vis.length && sh.deck.length) {
+            let minIdx = 1;
+            for (let k = 2; k < ai.cards.length; k++) if (ai.cards[k].rank < ai.cards[minIdx].rank) minIdx = k;
+            const oldC = ai.cards[minIdx];
+            ai.cards[minIdx] = sh.deck.pop();
+            shAddLog(`👁️ 大军见你已交技能，发动【特异改牌】将自己最弱明牌 ${shCardStr(oldC)} 换成 ${shCardStr(ai.cards[minIdx])}！`);
+            shFx('👁️ 大军 · 特异改牌！', '封技转攻，强行改写自身弱牌', 1600);
+          }
         } else if (ai.charId === 'french' && sh.street >= 3 && sh.street <= 4 && aiFullEv.cat <= 2) {
           storyUseSkill(1);
         } else if (ai.charId === 'sakura' && sh.street === 3) {
@@ -19662,8 +19694,12 @@
           else storyAct(1, 'raise', Math.min(ai.stack, sz));
         }
       } else if (toCall === 0) {
-        if ((eq >= 0.50 || canBluff) && canRaise) {
-          const mult = canBluff ? 0.65 : (0.42 + Math.random() * 0.32);
+        const heroCheckedToMe = !!(hero.acted && !hero.folded && !hero.allIn);
+        const stabProb = heroCheckedToMe ? (0.44 + lvl * 0.06) : (0.22 + lvl * 0.05);
+        const valThresh = heroCheckedToMe ? 0.41 : 0.45;
+        const punishStab = canRaise && (aiVisStrong || myDraws.flushDraw || myDraws.straightDraw || (heroCheckedToMe && sh.street >= 3)) && Math.random() < stabProb;
+        if ((eq >= valThresh || canBluff || punishStab) && canRaise) {
+          const mult = (canBluff || punishStab) ? (0.48 + Math.random() * 0.28) : (0.46 + Math.random() * 0.36);
           storyAct(1, 'raise', Math.min(ai.stack, snap50(sh.pot * mult)));
         } else {
           storyAct(1, 'check_call');
@@ -20119,10 +20155,77 @@
   const fmt = n => Number(n || 0).toLocaleString();
   window.__v28Ch = { active: false, game: null, stack: 10000, hand: 0, maxHands: 10 };
 
-  function getChName(game) {
+  function isGenericPlaceholderName(n) {
+    const s = String(n || '').trim();
+    return !s || /^(江湖客|游客|玩家\s*\d*|赌客|Guest|Player\s*\d*)$/i.test(s);
+  }
+  function getRealPlayerId(game) {
     const inp = $v(game === 'bj' ? 'v28-bj-ch-name' : 'v28-sb-ch-name');
-    const gInp = document.getElementById('v9-global-name') || document.getElementById('sh-inp-name');
-    return ((inp && inp.value) || (gInp && gInp.value) || localStorage.getItem('v28_ch_name') || '江湖客').trim().slice(0, 12);
+    const gInp = document.getElementById('v9-global-name') || document.getElementById('v9-global-nickname') || document.getElementById('sh-inp-name');
+    const cands = [
+      inp && inp.value,
+      gInp && gInp.value,
+      localStorage.getItem('poker_v10_nickname'),
+      localStorage.getItem('v28_ch_name')
+    ];
+    for (const c of cands) {
+      const t = String(c || '').trim().slice(0, 14);
+      if (t && !isGenericPlaceholderName(t)) return t;
+    }
+    return '';
+  }
+  function saveGlobalPlayerId(name) {
+    const clean = String(name || '').trim().slice(0, 14);
+    if (!clean) return;
+    try {
+      localStorage.setItem('poker_v10_nickname', clean);
+      localStorage.setItem('v28_ch_name', clean);
+    } catch (_) {}
+    ['v9-global-name', 'v9-global-nickname', 'sh-inp-name', 'v28-bj-ch-name', 'v28-sb-ch-name'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = clean;
+    });
+  }
+  function getChName(game) {
+    return getRealPlayerId(game);
+  }
+  function askTop10PlayerId(game, score) {
+    return new Promise(resolve => {
+      let m = document.getElementById('v31-top10-name-modal');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'v31-top10-name-modal';
+        m.className = 'fixed inset-0 z-[10000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4';
+        m.innerHTML = `
+          <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-400/75 shadow-2xl p-5 text-center space-y-3.5">
+            <div class="text-3xl">🏆</div>
+            <h3 class="text-lg font-black text-amber-300">恭喜打进全服前十！</h3>
+            <p id="v31-top10-sub" class="text-xs text-slate-300 leading-relaxed"></p>
+            <input id="v31-top10-inp" type="text" maxlength="14" placeholder="请输入你的玩家 ID（如：阿发）"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-amber-400/55 text-white text-sm font-bold text-center focus:outline-none focus:border-amber-300" />
+            <div class="flex gap-2 pt-1">
+              <button id="v31-top10-skip" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">暂不留名</button>
+              <button id="v31-top10-ok" type="button" class="flex-[1.6] py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-sm font-black shadow-lg">确认上榜</button>
+            </div>
+          </div>`;
+        document.body.appendChild(m);
+      }
+      const gLabel = game === 'bj' ? '21点 10手挑战赛' : '猜大小 10手挑战赛';
+      document.getElementById('v31-top10-sub').textContent = `你在「${gLabel}」中拿下 ${Number(score).toLocaleString()} 积分，已进入全服前十！你还没有设置玩家 ID，请取一个名字登榜：`;
+      const inp = document.getElementById('v31-top10-inp');
+      inp.value = '';
+      m.classList.remove('hidden');
+      setTimeout(() => inp.focus(), 60);
+      const done = (val) => { m.classList.add('hidden'); resolve(val); };
+      document.getElementById('v31-top10-ok').onclick = () => {
+        const v = inp.value.trim().slice(0, 14);
+        if (!v) { inp.classList.add('border-rose-500'); inp.focus(); return; }
+        saveGlobalPlayerId(v);
+        done(v);
+      };
+      document.getElementById('v31-top10-skip').onclick = () => done('');
+      inp.onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('v31-top10-ok').click(); };
+    });
   }
 
   async function fetchTop10(game) {
@@ -20254,10 +20357,18 @@
     if (ch.stack <= 0 || ch.hand >= ch.maxHands) {
       const finalScore = ch.stack;
       const finalHands = ch.hand;
-      const name = getChName(game);
-      localStorage.setItem('v28_ch_name', name);
+      let name = getRealPlayerId(game);
       exitNativeChallenge();
-      const res = await submitTop10(game, name, finalScore, finalHands);
+      const curTop10 = await fetchTop10(game);
+      const qualifiesTop10 = finalScore > 0 && (curTop10.length < 10 || finalScore > Number(curTop10[curTop10.length - 1]?.score || 0));
+      if (!name && qualifiesTop10) {
+        name = await askTop10PlayerId(game, finalScore);
+      }
+      let res = { ok: true, top10: curTop10 };
+      if (name) {
+        saveGlobalPlayerId(name);
+        res = await submitTop10(game, name, finalScore, finalHands);
+      }
       const reason = finalScore <= 0 ? '积分归零，挑战结束' : '已完成全部 10 手挑战';
       const rankTxt = res.rank ? `🎉 恭喜登上全服第 ${res.rank} 名！` : '暂未进入前十名，再来一局冲榜！';
       openLbModal(game, res.top10, `${reason}！${name} 最终积分：${fmt(finalScore)} ｜ ${rankTxt}`, true);
@@ -20338,22 +20449,623 @@
 })();
 </script>
 
+
+<!-- V30_GTO_5D_START -->
+<style id="v30-gto-5d-style">
+  #v30-gto-panel {
+    position: fixed;
+    left: 12px;
+    top: 62px;
+    width: min(336px, calc(100vw - 24px));
+    z-index: 9985;
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(10, 17, 29, 0.94), rgba(14, 24, 38, 0.94));
+    border: 1px solid rgba(251, 191, 36, 0.48);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
+    color: #e2e8f0;
+    padding: 12px 13px;
+    font-size: 12px;
+  }
+  .v30-freq-bar {
+    display: flex;
+    height: 18px;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .v30-freq-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 900;
+    color: #0b1120;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: width 0.25s ease;
+  }
+  .v30-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .v30-metric-card {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+    padding: 6px 8px;
+  }
+  #v30-review-modal {
+    z-index: 9992;
+  }
+</style>
+
+<!-- V30.0 GTO Strategy View Floating Drawer -->
+<div id="v30-gto-panel" class="hidden" aria-live="polite">
+  <div class="flex items-center justify-between gap-2 pb-2 border-b border-amber-400/25">
+    <div class="flex items-center gap-1.5">
+      <span class="text-sm">🧭</span>
+      <span class="font-black text-amber-300 tracking-wide text-xs">GTO 策略视角 · 实时推演</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="v30-gto-open-5d" type="button" class="px-2 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-[10px] font-bold text-emerald-200">五维复盘</button>
+      <button id="v30-gto-close" type="button" class="px-1.5 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+    </div>
+  </div>
+
+  <div class="mt-2">
+    <div class="flex items-center justify-between text-[11px] mb-1">
+      <span class="text-slate-300 font-bold">混合策略频率分布</span>
+      <span id="v30-gto-primary" class="font-black text-amber-300">等待轮到行动</span>
+    </div>
+    <div class="v30-freq-bar">
+      <div id="v30-seg-raise" class="v30-freq-seg" style="width:34%;background:linear-gradient(90deg,#f59e0b,#fbbf24);">加注 34%</div>
+      <div id="v30-seg-call" class="v30-freq-seg" style="width:46%;background:linear-gradient(90deg,#10b981,#34d399);">跟/过 46%</div>
+      <div id="v30-seg-fold" class="v30-freq-seg" style="width:20%;background:linear-gradient(90deg,#f43f5e,#fb7185);color:#fff;">弃 20%</div>
+    </div>
+  </div>
+
+  <div class="v30-metric-grid">
+    <div class="v30-metric-card">
+      <div class="text-[10px] text-slate-400">蒙特卡洛胜率 / 赔率</div>
+      <div id="v30-m-eq" class="font-mono font-black text-emerald-300 text-xs mt-0.5">--% / --%</div>
+      <div id="v30-m-ev" class="text-[10px] font-bold text-amber-200">EV: --</div>
+    </div>
+    <div class="v30-metric-card">
+      <div class="text-[10px] text-slate-400">有效 SPR / 位置</div>
+      <div id="v30-m-spr" class="font-mono font-black text-sky-300 text-xs mt-0.5">-- / --</div>
+      <div id="v30-m-spr-note" class="text-[10px] text-slate-300">等待发牌</div>
+    </div>
+    <div class="v30-metric-card">
+      <div class="text-[10px] text-slate-400">听牌 Outs / 阻隔牌</div>
+      <div id="v30-m-outs" class="font-bold text-teal-200 text-[11px] mt-0.5">--</div>
+      <div id="v30-m-blocker" class="text-[10px] text-slate-300 truncate">--</div>
+    </div>
+    <div class="v30-metric-card">
+      <div class="text-[10px] text-slate-400">主要对手动态画像</div>
+      <div id="v30-m-opp-tag" class="font-bold text-purple-300 text-[11px] mt-0.5 truncate">均衡型</div>
+      <div id="v30-m-opp-vpip" class="text-[10px] text-slate-300">VPIP --</div>
+    </div>
+  </div>
+
+  <div id="v30-gto-reason" class="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-400/25 text-[11px] text-amber-100 leading-snug">
+    进入德州牌局后将自动分析当前手牌的混合策略频率、阻隔牌、听牌成牌率与对手动态反制方案。
+  </div>
+</div>
+
+<!-- V30.0 5-Dimension Review Radar Modal -->
+<div id="v30-review-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+  <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 border border-amber-400/55 shadow-2xl p-4 sm:p-5 text-slate-100 space-y-4">
+    <div class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+      <div>
+        <div class="text-[10px] font-extrabold tracking-widest text-amber-400 uppercase">VELVET GTO · 5D PERFORMANCE ANALYTICS</div>
+        <h3 class="text-base sm:text-lg font-black text-white">📊 德州五维复盘与决策审计</h3>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="v30-rev-reset" type="button" class="px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/45 text-[11px] font-bold text-rose-200">清空记录</button>
+        <button id="v30-rev-close" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">关闭</button>
+      </div>
+    </div>
+
+    <!-- Top Summary Row: SVG 5D Radar + Score & Leak Diagnosis -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+      <div class="flex flex-col items-center justify-center rounded-xl bg-slate-900/80 border border-slate-700/70 p-3">
+        <svg id="v30-radar-svg" viewBox="0 0 260 240" class="w-full max-w-[250px] h-auto"></svg>
+      </div>
+      <div class="space-y-2.5">
+        <div class="rounded-xl bg-slate-900/90 border border-amber-400/35 p-3 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">GTO 综合吻合度</div>
+            <div id="v30-rev-score" class="text-3xl font-black font-mono text-amber-300">--</div>
+          </div>
+          <div class="text-right">
+            <div id="v30-rev-rank" class="inline-block px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-xs font-black text-amber-200">待采样</div>
+            <div id="v30-rev-count" class="text-[11px] text-slate-400 mt-1">已审计 0 次决策</div>
+          </div>
+        </div>
+        <div id="v30-rev-dims" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
+        <div id="v30-rev-leak" class="rounded-xl bg-rose-950/40 border border-rose-500/35 p-2.5 text-xs text-rose-100 leading-relaxed">
+          打满 3 次以上决策后，系统将自动诊断你五个维度中的最大漏损并给出针对性提升建议。
+        </div>
+      </div>
+    </div>
+
+    <!-- Hand-by-Hand Decision Audit Log -->
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <div class="text-xs font-black text-slate-200">逐手决策审计日志</div>
+        <div class="flex items-center gap-1.5">
+          <button id="v30-filter-all" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black">全部</button>
+          <button id="v30-filter-leak" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-bold">仅看偏差</button>
+        </div>
+      </div>
+      <div id="v30-rev-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+</div>
+
+<script id="v30-gto-5d-engine">
+(function(){
+  if (window.__V30_INIT__) return;
+  window.__V30_INIT__ = true;
+
+  const LS_KEY = 'v30_holdem_5d_review_v1';
+  const MAX_LOGS = 120;
+  let reviewFilter = 'all';
+  let lastSnapshot = null;
+
+  function loadLogs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) { return []; }
+  }
+  function saveLogs(arr) {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(arr.slice(0, MAX_LOGS))); } catch (_) {}
+  }
+
+  function rankVal(r) {
+    const map = { '2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'T':10,'J':11,'Q':12,'K':13,'A':14 };
+    return map[String(r)] || Number(r) || 0;
+  }
+
+  function analyzeDrawsAndBlockers(hole, comm) {
+    const h = (hole || []).filter(Boolean);
+    const b = (comm || []).filter(Boolean);
+    if (h.length < 2) return { outsText: '等待发牌', blockerText: '--' };
+    if (b.length === 0) {
+      const r1 = rankVal(h[0].rank), r2 = rankVal(h[1].rank);
+      const suited = h[0].suit === h[1].suit;
+      const pair = r1 === r2;
+      const high = Math.max(r1, r2);
+      const outsText = pair ? '暗三听牌 2 Outs (翻牌 11.8%)' : suited ? '同花潜力 (翻牌听花 11%)' : '高张/连张组合';
+      const blockerText = high === 14 ? '持有 A 阻隔对手 AA/AK' : high === 13 ? '持有 K 阻隔对手 KK/AK' : '常规起手范围';
+      return { outsText, blockerText };
+    }
+
+    const all = [...h, ...b];
+    // Flush draw & Nut flush blocker
+    const suitCounts = {};
+    const boardSuits = {};
+    all.forEach(c => { suitCounts[c.suit] = (suitCounts[c.suit] || 0) + 1; });
+    b.forEach(c => { boardSuits[c.suit] = (boardSuits[c.suit] || 0) + 1; });
+    let flushDraw = false, madeFlush = false, nutBlocker = false;
+    Object.keys(suitCounts).forEach(s => {
+      if (suitCounts[s] >= 5) madeFlush = true;
+      else if (suitCounts[s] === 4 && b.length < 5) flushDraw = true;
+    });
+    Object.keys(boardSuits).forEach(s => {
+      if (boardSuits[s] >= 3 && h.some(c => c.suit === s && rankVal(c.rank) === 14)) nutBlocker = true;
+    });
+
+    // Straight draw (OESD / Gutshot)
+    const vals = Array.from(new Set(all.map(c => rankVal(c.rank)))).sort((a,b) => a - b);
+    if (vals.includes(14)) vals.unshift(1);
+    let oesd = false, gutshot = false;
+    if (b.length < 5) {
+      for (let start = 1; start <= 10; start++) {
+        let hit = 0;
+        for (let k = 0; k < 5; k++) if (vals.includes(start + k)) hit++;
+        if (hit === 4) {
+          const hasLow = vals.includes(start), hasHigh = vals.includes(start + 4);
+          if (!hasLow || !hasHigh) oesd = true;
+          else gutshot = true;
+        }
+      }
+    }
+
+    let outs = 0;
+    const tags = [];
+    if (madeFlush) tags.push('已成同花');
+    else if (flushDraw) { outs += 9; tags.push('听同花(9)'); }
+    if (oesd) { outs += 8; tags.push('双头顺(8)'); }
+    else if (gutshot) { outs += 4; tags.push('卡顺(4)'); }
+
+    const mult = b.length === 3 ? 4 : b.length === 4 ? 2 : 0;
+    const drawPct = Math.min(68, outs * mult);
+    const outsText = tags.length
+      ? (outs > 0 ? `${tags.join('+')} · 成牌约 ${drawPct}%` : tags.join(' / '))
+      : (b.length === 5 ? '河牌定型 (无后续抽牌)' : '成牌/高张对抗');
+
+    const topBoard = Math.max(...b.map(c => rankVal(c.rank)));
+    const hasTopBlocker = h.some(c => rankVal(c.rank) === topBoard);
+    const blockerText = nutBlocker
+      ? '⭐ 持有坚果同花 A 阻隔牌 (极佳抓鸡/诈唬)'
+      : hasTopBlocker
+      ? '持有顶对关键张阻隔对手两对/暗三'
+      : '无明显坚果阻隔牌';
+    return { outsText, blockerText };
+  }
+
+  function computeMixedFreq(advice, eq, potOdds, toCall, exProf) {
+    const rec = advice && advice.recAction ? advice.recAction : (toCall > 0 ? 'call' : 'check');
+    const edge = eq - potOdds;
+    let r = 20, c = 50, f = 30;
+    if (toCall === 0) {
+      f = 0;
+      if (rec === 'raise' || rec === 'allin') {
+        r = Math.round(Math.max(45, Math.min(92, 56 + (eq - 0.5) * 90 + (exProf.bluffShift || 0) * 60)));
+      } else {
+        r = Math.round(Math.max(8, Math.min(42, 18 + (eq - 0.45) * 55 + (exProf.bluffShift || 0) * 50)));
+      }
+      c = 100 - r;
+    } else {
+      if (rec === 'allin' || rec === 'raise') {
+        r = Math.round(Math.max(48, Math.min(90, 58 + edge * 95)));
+        c = Math.round(Math.max(8, Math.min(44, 100 - r - 6)));
+        f = Math.max(0, 100 - r - c);
+      } else if (rec === 'call') {
+        r = Math.round(Math.max(6, Math.min(34, 14 + Math.max(0, edge) * 60)));
+        f = Math.round(Math.max(4, Math.min(36, 18 - edge * 75)));
+        c = Math.max(20, 100 - r - f);
+      } else {
+        f = Math.round(Math.max(55, Math.min(94, 72 - edge * 85)));
+        c = Math.round(Math.max(4, Math.min(35, 100 - f - 4)));
+        r = Math.max(0, 100 - f - c);
+      }
+    }
+    const tot = r + c + f || 100;
+    r = Math.round((r / tot) * 100);
+    c = Math.round((c / tot) * 100);
+    f = Math.max(0, 100 - r - c);
+    return { raise: r, call: c, fold: f, rec };
+  }
+
+  function refreshGtoPanel() {
+    const panel = document.getElementById('v30-gto-panel');
+    if (!panel || panel.classList.contains('hidden')) return;
+    if (typeof state === 'undefined' || !state || !Array.isArray(state.players)) return;
+
+    const myIdx = typeof state.mySeat === 'number' && state.mySeat >= 0 ? state.mySeat : 0;
+    const me = state.players[myIdx];
+    if (!me || me.eliminated || !Array.isArray(me.cards) || me.cards.length < 2) {
+      document.getElementById('v30-gto-primary').textContent = '等待发牌';
+      return;
+    }
+
+    const toCall = Math.max(0, (state.currentBet || 0) - (me.bet || 0));
+    const pot = Math.max(state.bb || 20, typeof totalPot === 'function' ? totalPot() : (state.pot || 0));
+    const eq = typeof estimateRealEquity === 'function' ? estimateRealEquity(me) : 0.45;
+    const potOdds = toCall > 0 ? toCall / (pot + toCall) : 0;
+    const eqPct = Math.round(eq * 100);
+    const oddsPct = Math.round(potOdds * 100);
+    const callEv = toCall > 0 ? Math.round(eq * (pot + toCall) - toCall) : Math.round(eq * pot);
+
+    const activeOpps = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && !pl.folded);
+    const primaryOpp = activeOpps.find(pl => pl.id === state._lastRaiserIdx) || activeOpps[0] || null;
+    const exProf = typeof getDynamicExploitProfile === 'function'
+      ? getDynamicExploitProfile(primaryOpp)
+      : { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: 0.28, tag: '均衡型' };
+
+    const effStack = Math.min(me.chips + me.bet, primaryOpp ? (primaryOpp.chips + primaryOpp.bet) : (me.chips + me.bet));
+    const spr = pot > 0 ? (effStack / pot) : 10;
+    const pos = typeof getSeatPositionLabel === 'function' ? getSeatPositionLabel(me.id) : '--';
+
+    let advice = null;
+    try {
+      if (typeof computeTritonCoachAdvice === 'function') advice = computeTritonCoachAdvice(me);
+    } catch (_) {}
+
+    const freq = computeMixedFreq(advice, eq, potOdds, toCall, exProf);
+    const db = analyzeDrawsAndBlockers(me.cards, state.community || []);
+
+    // Update UI
+    const actionMap = { raise: '推荐加注', allin: '推荐全下', call: '推荐跟注', check: '推荐过牌', fold: '推荐弃牌' };
+    document.getElementById('v30-gto-primary').textContent = (advice && advice.shortLabel) ? advice.shortLabel : (actionMap[freq.rec] || '均衡策略');
+
+    const segR = document.getElementById('v30-seg-raise');
+    const segC = document.getElementById('v30-seg-call');
+    const segF = document.getElementById('v30-seg-fold');
+    segR.style.width = freq.raise + '%'; segR.textContent = freq.raise >= 14 ? `加 ${freq.raise}%` : '';
+    segC.style.width = freq.call + '%';  segC.textContent = freq.call >= 14 ? `${toCall > 0 ? '跟' : '过'} ${freq.call}%` : '';
+    segF.style.width = freq.fold + '%';  segF.textContent = freq.fold >= 14 ? `弃 ${freq.fold}%` : '';
+
+    document.getElementById('v30-m-eq').textContent = `${eqPct}% / ${oddsPct}%`;
+    const evEl = document.getElementById('v30-m-ev');
+    evEl.textContent = toCall > 0 ? `跟注 EV: ${callEv >= 0 ? '+' : ''}${callEv}` : `底池权益: ${callEv}`;
+    evEl.className = 'text-[10px] font-bold ' + (callEv >= 0 ? 'text-emerald-300' : 'text-rose-300');
+
+    document.getElementById('v30-m-spr').textContent = `SPR ${spr.toFixed(1)} / ${pos}`;
+    document.getElementById('v30-m-spr-note').textContent = spr < 3 ? '低 SPR：强牌直接打光' : spr < 7 ? '中 SPR：两街价值博弈' : '深 SPR：注重位置与控池';
+
+    document.getElementById('v30-m-outs').textContent = db.outsText;
+    document.getElementById('v30-m-blocker').textContent = db.blockerText;
+
+    document.getElementById('v30-m-opp-tag').textContent = exProf.tag || '均衡型';
+    document.getElementById('v30-m-opp-vpip').textContent = primaryOpp
+      ? `${primaryOpp.name || '对手'} · VPIP ${Math.round((exProf.vpipRate || 0.28) * 100)}%`
+      : '等待对手数据';
+
+    const reasonText = (advice && advice.reason)
+      ? advice.reason
+      : `当前胜率 ${eqPct}% 对比赔率 ${oddsPct}%，面对「${exProf.tag || '均衡型'}」建议优先执行 ${actionMap[freq.rec] || '过牌'}。`;
+    document.getElementById('v30-gto-reason').textContent = reasonText;
+
+    lastSnapshot = {
+      handNumber: state.handNumber || 1,
+      phase: state.phase || 'preflop',
+      hole: me.cards.map(c => c.id).join(' '),
+      board: (state.community || []).map(c => c.id).join(' '),
+      pot, toCall, eqPct, oddsPct, callEv, spr: Number(spr.toFixed(1)),
+      gtoAction: freq.rec,
+      oppTag: exProf.tag || '均衡型',
+      maniacType: exProf.maniacType || 'none',
+      ts: Date.now()
+    };
+  }
+
+  function recordUserAction(actualAction) {
+    if (!lastSnapshot) {
+      // Force capture snapshot even if panel is closed
+      try {
+        const panel = document.getElementById('v30-gto-panel');
+        const wasHidden = panel && panel.classList.contains('hidden');
+        if (wasHidden) panel.classList.remove('hidden');
+        refreshGtoPanel();
+        if (wasHidden) panel.classList.add('hidden');
+      } catch (_) {}
+    }
+    if (!lastSnapshot) return;
+
+    const snap = Object.assign({}, lastSnapshot);
+    const normActual = (actualAction === 'check' || actualAction === 'call')
+      ? (snap.toCall > 0 ? 'call' : 'check')
+      : actualAction;
+    const gto = snap.gtoAction;
+
+    // Grade decision & map to 5D dimensions
+    let grade = 'ok', score = 78, note = '思路合理';
+    if (normActual === gto || (normActual === 'allin' && gto === 'raise') || (normActual === 'raise' && gto === 'allin')) {
+      grade = 'perfect'; score = 100; note = '完全契合 GTO 推荐线';
+    } else if (normActual === 'fold' && gto === 'call' && snap.eqPct < snap.oddsPct + 4) {
+      grade = 'ok'; score = 82; note = '边缘赔率偏保守弃牌，可接受';
+    } else if (normActual === 'call' && gto === 'raise') {
+      grade = 'minor'; score = 68; note = '慢打/错失部分价值或进攻频率';
+    } else if (normActual === 'fold' && (gto === 'raise' || gto === 'allin')) {
+      grade = 'leak'; score = 32; note = '强牌过度弃牌，漏损明显';
+    } else if ((normActual === 'call' || normActual === 'raise' || normActual === 'allin') && gto === 'fold' && snap.callEv < -snap.pot * 0.15) {
+      grade = 'leak'; score = 36; note = '赔率不足硬跟/硬推，负 EV 漏损';
+    } else {
+      grade = 'minor'; score = 64; note = `偏离推荐（建议 ${gto.toUpperCase()}）`;
+    }
+
+    const entry = {
+      id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      hand: snap.handNumber,
+      phase: snap.phase,
+      hole: snap.hole,
+      board: snap.board,
+      eqPct: snap.eqPct,
+      oddsPct: snap.oddsPct,
+      gto,
+      actual: normActual,
+      grade,
+      score,
+      oppTag: snap.oppTag,
+      maniacType: snap.maniacType,
+      note
+    };
+    const logs = loadLogs();
+    logs.unshift(entry);
+    saveLogs(logs);
+  }
+
+  function compute5DScores(logs) {
+    const avg = (arr, fallback) => arr.length ? Math.round(arr.reduce((a,b) => a + b, 0) / arr.length) : fallback;
+    const preflop = logs.filter(x => x.phase === 'preflop').map(x => x.score);
+    const value   = logs.filter(x => x.eqPct >= 58).map(x => x.score);
+    const agg     = logs.filter(x => x.gto === 'raise' || x.gto === 'allin' || x.actual === 'raise' || x.actual === 'allin').map(x => x.score);
+    const odds    = logs.filter(x => x.oddsPct > 0).map(x => x.score);
+    const exploit = logs.filter(x => x.maniacType && x.maniacType !== 'none').map(x => x.score);
+    const overall = avg(logs.map(x => x.score), 0);
+
+    return {
+      overall,
+      dims: [
+        { key: 'preflop', label: '翻前纪律', val: avg(preflop, overall || 70), tip: '收紧前位垃圾牌入池率，后位积极隔离加注' },
+        { key: 'value',   label: '价值压榨', val: avg(value,   overall || 70), tip: '胜率高于 60% 时减少无意义慢打，主动做大底池' },
+        { key: 'agg',     label: '进攻施压', val: avg(agg,     overall || 70), tip: '在有利牌面和有阻隔牌时保持持续下注与加注频率' },
+        { key: 'odds',    label: '赔率弃牌', val: avg(odds,    overall || 70), tip: '严格对照底池赔率与胜率，劣势赔率果断止损' },
+        { key: 'exploit', label: '读人反制', val: avg(exploit, overall || 70), tip: '面对跟注站少诈唬重价值，面对疯狗宽跟抓鸡' }
+      ]
+    };
+  }
+
+  function drawRadarSvg(dims) {
+    const svg = document.getElementById('v30-radar-svg');
+    if (!svg) return;
+    const cx = 130, cy = 122, R = 82;
+    const pt = (i, frac) => {
+      const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      return [cx + Math.cos(ang) * R * frac, cy + Math.sin(ang) * R * frac];
+    };
+    const polyStr = frac => dims.map((_, i) => pt(i, frac).map(n => n.toFixed(1)).join(',')).join(' ');
+    const dataPoly = dims.map((d, i) => pt(i, Math.max(0.12, d.val / 100)).map(n => n.toFixed(1)).join(',')).join(' ');
+
+    let out = '';
+    [0.25, 0.5, 0.75, 1.0].forEach(f => {
+      out += `<polygon points="${polyStr(f)}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
+    });
+    dims.forEach((d, i) => {
+      const [x, y] = pt(i, 1);
+      const [lx, ly] = pt(i, 1.24);
+      out += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>`;
+      out += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="800">${d.label}</text>`;
+    });
+    out += `<polygon points="${dataPoly}" fill="rgba(251,191,36,0.28)" stroke="#fbbf24" stroke-width="2.5"/>`;
+    dims.forEach((d, i) => {
+      const [dx, dy] = pt(i, Math.max(0.12, d.val / 100));
+      out += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4" fill="#34d399" stroke="#0f172a" stroke-width="1.5"/>`;
+    });
+    svg.innerHTML = out;
+  }
+
+  function render5DModal() {
+    const logs = loadLogs();
+    const res = compute5DScores(logs);
+    drawRadarSvg(res.dims);
+
+    const scoreEl = document.getElementById('v30-rev-score');
+    const rankEl = document.getElementById('v30-rev-rank');
+    const cntEl = document.getElementById('v30-rev-count');
+    scoreEl.textContent = logs.length ? (res.overall + ' 分') : '--';
+    cntEl.textContent = `已审计 ${logs.length} 次决策`;
+
+    let tier = '待采样';
+    if (logs.length >= 3) {
+      tier = res.overall >= 88 ? 'S级 · 职业牌手' : res.overall >= 76 ? 'A级 · 盈利常客' : res.overall >= 62 ? 'B级 · 进阶玩家' : 'C级 · 需控漏损';
+    }
+    rankEl.textContent = tier;
+
+    document.getElementById('v30-rev-dims').innerHTML = res.dims.map(d =>
+      `<div class="flex items-center justify-between px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700/70">
+        <span class="text-slate-300">${d.label}</span>
+        <span class="font-mono font-black ${d.val >= 80 ? 'text-emerald-300' : d.val >= 65 ? 'text-amber-300' : 'text-rose-300'}">${d.val}</span>
+      </div>`
+    ).join('');
+
+    const leakEl = document.getElementById('v30-rev-leak');
+    if (logs.length >= 3) {
+      const worst = [...res.dims].sort((a, b) => a.val - b.val)[0];
+      leakEl.innerHTML = `<b class="text-rose-300">🔍 最大提升空间：${worst.label}（${worst.val} 分）</b><br/>建议：${worst.tip}。`;
+    } else {
+      leakEl.textContent = '打满 3 次以上德州决策后，系统将自动诊断你五个维度中的最大漏损并给出针对性建议。';
+    }
+
+    const filtered = reviewFilter === 'leak' ? logs.filter(x => x.grade === 'leak' || x.grade === 'minor') : logs;
+    const listEl = document.getElementById('v30-rev-list');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="text-center py-6 text-xs text-slate-400">暂无匹配决策记录，进德州牌桌打几手就会自动生成复盘日志。</div>';
+    } else {
+      const badge = g => g === 'perfect' ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">完美GTO</span>'
+        : g === 'ok' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">合理</span>'
+        : g === 'minor' ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">轻微偏差</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 font-bold">漏损</span>';
+      listEl.innerHTML = filtered.slice(0, 40).map(it =>
+        `<div class="rounded-xl bg-slate-900/90 border border-slate-700/70 px-3 py-2 text-[11px] flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-200">第 ${it.hand} 手 · ${String(it.phase).toUpperCase()} · 手牌 <b class="text-amber-300">${it.hole}</b>${it.board ? ' | 公牌 ' + it.board : ''}</span>
+            ${badge(it.grade)}
+          </div>
+          <div class="flex items-center justify-between text-slate-300">
+            <span>实际：<b class="text-white">${it.actual.toUpperCase()}</b> vs 推荐：<b class="text-emerald-300">${it.gto.toUpperCase()}</b>（胜率 ${it.eqPct}% / 赔率 ${it.oddsPct}%）</span>
+            <span class="text-purple-300">${it.oppTag}</span>
+          </div>
+          <div class="text-slate-400">${it.note}</div>
+        </div>`
+      ).join('');
+    }
+  }
+
+  function wireV30Ui() {
+    const btnGto = document.getElementById('btn-v30-gto-view');
+    const btn5d = document.getElementById('btn-v30-5d-review');
+    const panel = document.getElementById('v30-gto-panel');
+    const modal = document.getElementById('v30-review-modal');
+
+    if (btnGto && panel) {
+      btnGto.addEventListener('click', () => {
+        panel.classList.toggle('hidden');
+        if (!panel.classList.contains('hidden')) refreshGtoPanel();
+      });
+    }
+    const gtoClose = document.getElementById('v30-gto-close');
+    if (gtoClose && panel) gtoClose.addEventListener('click', () => panel.classList.add('hidden'));
+
+    const open5d = () => {
+      if (!modal) return;
+      render5DModal();
+      modal.classList.remove('hidden');
+    };
+    if (btn5d) btn5d.addEventListener('click', open5d);
+    const gtoOpen5d = document.getElementById('v30-gto-open-5d');
+    if (gtoOpen5d) gtoOpen5d.addEventListener('click', open5d);
+    const revClose = document.getElementById('v30-rev-close');
+    if (revClose && modal) revClose.addEventListener('click', () => modal.classList.add('hidden'));
+
+    const revReset = document.getElementById('v30-rev-reset');
+    if (revReset) revReset.addEventListener('click', () => { saveLogs([]); render5DModal(); });
+
+    const fAll = document.getElementById('v30-filter-all');
+    const fLeak = document.getElementById('v30-filter-leak');
+    if (fAll && fLeak) {
+      fAll.addEventListener('click', () => {
+        reviewFilter = 'all';
+        fAll.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black';
+        fLeak.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-bold';
+        render5DModal();
+      });
+      fLeak.addEventListener('click', () => {
+        reviewFilter = 'leak';
+        fLeak.className = 'px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[11px] font-black';
+        fAll.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-bold';
+        render5DModal();
+      });
+    }
+
+    // Hook Hold'em action buttons to record 5D review decisions silently
+    [
+      ['btn-fold', 'fold'],
+      ['btn-check-call', 'call'],
+      ['btn-raise', 'raise'],
+      ['btn-allin', 'allin']
+    ].forEach(([id, act]) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => recordUserAction(act), true);
+    });
+
+    setInterval(refreshGtoPanel, 650);
+  }
+
+  window.VelvetGTO = {
+    refresh: refreshGtoPanel,
+    open5D: () => { render5DModal(); document.getElementById('v30-review-modal')?.classList.remove('hidden'); },
+    record: recordUserAction,
+    analyzeDrawsAndBlockers
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireV30Ui);
+  else wireV30Ui();
+})();
+</script>
+<!-- V30_GTO_5D_END -->
+
 <!-- V29_VELVET3D_BODY_START -->
 <canvas id="v29-fx-canvas"></canvas>
 <div id="v29-allin-banner" aria-hidden="true">
   <div id="v29-allin-title">ALL-IN 全下</div>
   <div id="v29-allin-sub">光刃爆冲 · 立体圆片溅射</div>
 </div>
-<button id="v29-cam-toggle" type="button" title="切换3D丝绒牌桌视角">🎥 3D 丝绒视角</button>
 
-<script id="v29-velvet3d-engine">
+<script id="v31-velvet-fx-engine">
 (function(){
-  if (window.__V29_INIT__) return;
-  window.__V29_INIT__ = true;
+  if (window.__V31_FX_INIT__) return;
+  window.__V31_FX_INIT__ = true;
 
-  /* =========================================================================
-   * 1. FULLSCREEN ALL-IN IMPACT FX ENGINE (Canvas 2D: Slash Beam + 3D Chip Burst)
-   * ========================================================================= */
+  /* 1. FULLSCREEN ALL-IN IMPACT FX (Canvas 2D) */
   const fxCanvas = document.getElementById('v29-fx-canvas');
   const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
   const fxBanner = document.getElementById('v29-allin-banner');
@@ -20361,19 +21073,14 @@
   const fxSub = document.getElementById('v29-allin-sub');
 
   const CHIP_PALETTE = [
-    { main: '#dc2626', rim: '#fecaca', core: '#7f1d1d' }, // Red 100
-    { main: '#059669', rim: '#a7f3d0', core: '#064e3b' }, // Emerald 500
-    { main: '#7c3aed', rim: '#ddd6fe', core: '#4c1d95' }, // Purple 1000
-    { main: '#1e1b18', rim: '#fbbf24', core: '#09090b' }, // Black-Gold 5000
-    { main: '#d97706', rim: '#fef08a', core: '#78350f' }  // Gold
+    { main: '#dc2626', rim: '#fecaca', core: '#7f1d1d' },
+    { main: '#059669', rim: '#a7f3d0', core: '#064e3b' },
+    { main: '#7c3aed', rim: '#ddd6fe', core: '#4c1d95' },
+    { main: '#1e1b18', rim: '#fbbf24', core: '#09090b' },
+    { main: '#d97706', rim: '#fef08a', core: '#78350f' }
   ];
 
-  let fxParticles = [];
-  let fxSlashes = [];
-  let fxRings = [];
-  let fxRaf = 0;
-  let fxBannerTimer = 0;
-  let fxLastAllInAt = 0;
+  let fxParticles = [], fxSlashes = [], fxRings = [], fxRaf = 0, fxBannerTimer = 0, fxLastAt = 0;
 
   function resizeFx() {
     if (!fxCanvas) return;
@@ -20389,32 +21096,18 @@
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      if (!window.__v29AudioCtx) window.__v29AudioCtx = new AC();
-      const ctx = window.__v29AudioCtx;
+      if (!window.__v31AudioCtx) window.__v31AudioCtx = new AC();
+      const ctx = window.__v31AudioCtx;
       if (ctx.state === 'suspended') ctx.resume();
       const now = ctx.currentTime;
-      // Low impact punch
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
+      const osc = ctx.createOscillator(), g = ctx.createGain();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(160, now);
       osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
-      g.gain.setValueAtTime(0.18, now);
+      g.gain.setValueAtTime(0.16, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
       osc.connect(g); g.connect(ctx.destination);
       osc.start(now); osc.stop(now + 0.38);
-      // Shimmering chip clink cascade
-      [980, 1320, 1760, 2180].forEach((freq, idx) => {
-        const o2 = ctx.createOscillator();
-        const g2 = ctx.createGain();
-        o2.type = 'triangle';
-        const t0 = now + 0.05 + idx * 0.045;
-        o2.frequency.setValueAtTime(freq, t0);
-        g2.gain.setValueAtTime(0.07, t0);
-        g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
-        o2.connect(g2); g2.connect(ctx.destination);
-        o2.start(t0); o2.stop(t0 + 0.2);
-      });
     } catch (_) {}
   }
 
@@ -20422,31 +21115,22 @@
     if (!fxCtx || !fxCanvas) return;
     const W = window.innerWidth, H = window.innerHeight;
     fxCtx.clearRect(0, 0, W, H);
-
-    // 1. Shockwave rings
     for (let i = fxRings.length - 1; i >= 0; i--) {
       const r = fxRings[i];
-      r.radius += r.vr;
-      r.alpha *= 0.91;
+      r.radius += r.vr; r.alpha *= 0.91;
       if (r.alpha < 0.02) { fxRings.splice(i, 1); continue; }
       fxCtx.save();
-      fxCtx.beginPath();
-      fxCtx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      fxCtx.beginPath(); fxCtx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
       fxCtx.strokeStyle = r.color.replace('ALPHA', r.alpha.toFixed(3));
-      fxCtx.lineWidth = r.lw * r.alpha;
-      fxCtx.stroke();
+      fxCtx.lineWidth = r.lw * r.alpha; fxCtx.stroke();
       fxCtx.restore();
     }
-
-    // 2. Crimson-Gold Energy Slash Beams
     for (let i = fxSlashes.length - 1; i >= 0; i--) {
       const s = fxSlashes[i];
-      s.progress += 0.085;
-      s.alpha *= 0.90;
+      s.progress += 0.085; s.alpha *= 0.90;
       if (s.alpha < 0.02) { fxSlashes.splice(i, 1); continue; }
       fxCtx.save();
-      fxCtx.translate(s.x, s.y);
-      fxCtx.rotate(s.angle);
+      fxCtx.translate(s.x, s.y); fxCtx.rotate(s.angle);
       const len = s.len * Math.min(1, s.progress * 1.4);
       const grad = fxCtx.createLinearGradient(-len / 2, 0, len / 2, 0);
       grad.addColorStop(0, 'rgba(251, 191, 36, 0)');
@@ -20462,854 +21146,230 @@
       fxCtx.fill();
       fxCtx.restore();
     }
-
-    // 3. Tumbling 3D Chips & Sparks
     for (let i = fxParticles.length - 1; i >= 0; i--) {
       const p = fxParticles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += p.g;
-      p.vx *= 0.985;
-      p.rot += p.vrot;
-      p.tilt += p.vtilt;
-      p.life -= p.decay;
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= 0.985;
+      p.rot += p.vrot; p.tilt += p.vtilt; p.life -= p.decay;
       if (p.life <= 0 || p.y > H + 80) { fxParticles.splice(i, 1); continue; }
-
       fxCtx.save();
       fxCtx.globalAlpha = Math.min(1, p.life * 1.4);
-      fxCtx.translate(p.x, p.y);
-      fxCtx.rotate(p.rot);
+      fxCtx.translate(p.x, p.y); fxCtx.rotate(p.rot);
       if (p.kind === 'spark') {
         fxCtx.fillStyle = p.color;
-        fxCtx.beginPath();
-        fxCtx.ellipse(0, 0, p.r * 2.4, p.r * 0.65, 0, 0, Math.PI * 2);
-        fxCtx.fill();
+        fxCtx.beginPath(); fxCtx.ellipse(0, 0, p.r * 2.4, p.r * 0.65, 0, 0, Math.PI * 2); fxCtx.fill();
       } else {
         const sy = Math.max(0.28, Math.abs(Math.cos(p.tilt)));
         const r = p.r;
-        // Chip 3D thickness edge
         fxCtx.fillStyle = p.pal.core;
-        fxCtx.beginPath();
-        fxCtx.ellipse(0, 3.2 * (1 - sy * 0.5), r, r * sy, 0, 0, Math.PI * 2);
-        fxCtx.fill();
-        // Chip top face
+        fxCtx.beginPath(); fxCtx.ellipse(0, 3 * (1 - sy * 0.5), r, r * sy, 0, 0, Math.PI * 2); fxCtx.fill();
         fxCtx.fillStyle = p.pal.main;
-        fxCtx.beginPath();
-        fxCtx.ellipse(0, 0, r, r * sy, 0, 0, Math.PI * 2);
-        fxCtx.fill();
-        // Rim dashes
-        fxCtx.strokeStyle = p.pal.rim;
-        fxCtx.lineWidth = Math.max(1.8, r * 0.22);
+        fxCtx.beginPath(); fxCtx.ellipse(0, 0, r, r * sy, 0, 0, Math.PI * 2); fxCtx.fill();
+        fxCtx.strokeStyle = p.pal.rim; fxCtx.lineWidth = Math.max(1.8, r * 0.22);
         fxCtx.setLineDash([r * 0.42, r * 0.42]);
-        fxCtx.beginPath();
-        fxCtx.ellipse(0, 0, r * 0.78, r * 0.78 * sy, 0, 0, Math.PI * 2);
-        fxCtx.stroke();
+        fxCtx.beginPath(); fxCtx.ellipse(0, 0, r * 0.78, r * 0.78 * sy, 0, 0, Math.PI * 2); fxCtx.stroke();
         fxCtx.setLineDash([]);
-        // Center inlay
-        fxCtx.fillStyle = p.pal.rim;
-        fxCtx.beginPath();
-        fxCtx.ellipse(0, 0, r * 0.32, r * 0.32 * sy, 0, 0, Math.PI * 2);
-        fxCtx.fill();
       }
       fxCtx.restore();
     }
-
-    if (fxParticles.length || fxSlashes.length || fxRings.length) {
-      fxRaf = requestAnimationFrame(stepFx);
-    } else {
-      fxRaf = 0;
-      fxCanvas.style.display = 'none';
-    }
-  }
-
-  function startFxLoop() {
-    if (!fxCanvas) return;
-    fxCanvas.style.display = 'block';
-    if (!fxRaf) fxRaf = requestAnimationFrame(stepFx);
+    if (fxParticles.length || fxSlashes.length || fxRings.length) fxRaf = requestAnimationFrame(stepFx);
+    else { fxRaf = 0; fxCanvas.style.display = 'none'; }
   }
 
   window.VelvetFX = {
     triggerAllIn(amount, label) {
       const now = Date.now();
-      if (now - fxLastAllInAt < 750) return;
-      fxLastAllInAt = now;
+      if (now - fxLastAt < 750) return;
+      fxLastAt = now;
       resizeFx();
       const W = window.innerWidth, H = window.innerHeight;
       const cx = W * 0.5, cy = H * 0.44;
-
-      // Slash beams
       fxSlashes.push(
-        { x: cx, y: cy, angle: -0.26, len: Math.max(W, 900) * 1.15, width: 34, progress: 0.15, alpha: 1 },
-        { x: cx, y: cy, angle: 0.18, len: Math.max(W, 900) * 0.95, width: 22, progress: 0.05, alpha: 0.9 }
+        { x: cx, y: cy, angle: -0.26, len: Math.max(W, 900) * 1.15, width: 32, progress: 0.15, alpha: 1 },
+        { x: cx, y: cy, angle: 0.18, len: Math.max(W, 900) * 0.95, width: 20, progress: 0.05, alpha: 0.9 }
       );
-      // Shockwaves
       fxRings.push(
         { x: cx, y: cy, radius: 24, vr: 18, lw: 10, alpha: 0.95, color: 'rgba(251, 191, 36, ALPHA)' },
         { x: cx, y: cy, radius: 14, vr: 12, lw: 14, alpha: 0.85, color: 'rgba(225, 29, 72, ALPHA)' }
       );
-      // 46 tumbling 3D chips
-      for (let i = 0; i < 46; i++) {
-        const ang = (Math.PI * 2 * i) / 46 + (Math.random() - 0.5) * 0.25;
-        const spd = 5 + Math.random() * 14;
+      for (let i = 0; i < 42; i++) {
+        const ang = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.25;
+        const spd = 5 + Math.random() * 13;
         fxParticles.push({
-          kind: 'chip',
-          x: cx + (Math.random() - 0.5) * 44,
-          y: cy + (Math.random() - 0.5) * 28,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 4.5,
-          g: 0.34 + Math.random() * 0.12,
-          r: 10 + Math.random() * 8,
-          rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() - 0.5) * 0.24,
-          tilt: Math.random() * Math.PI,
-          vtilt: 0.12 + Math.random() * 0.18,
-          life: 1.0 + Math.random() * 0.55,
-          decay: 0.015 + Math.random() * 0.008,
+          kind: 'chip', x: cx, y: cy,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 4.5, g: 0.34,
+          r: 10 + Math.random() * 7, rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 0.24,
+          tilt: Math.random() * 3, vtilt: 0.14 + Math.random() * 0.16,
+          life: 1.0 + Math.random() * 0.5, decay: 0.016,
           pal: CHIP_PALETTE[i % CHIP_PALETTE.length]
         });
       }
-      // 36 golden sparks
-      for (let i = 0; i < 36; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 7 + Math.random() * 16;
+      for (let i = 0; i < 30; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = 7 + Math.random() * 15;
         fxParticles.push({
-          kind: 'spark',
-          x: cx, y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 2,
-          g: 0.18,
-          r: 2.5 + Math.random() * 3,
-          rot: ang, vrot: 0, tilt: 0, vtilt: 0,
-          life: 0.7 + Math.random() * 0.4,
-          decay: 0.025,
-          color: i % 2 ? '#fef08a' : '#fb7185'
+          kind: 'spark', x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2,
+          g: 0.18, r: 2.5 + Math.random() * 3, rot: ang, vrot: 0, tilt: 0, vtilt: 0,
+          life: 0.7 + Math.random() * 0.35, decay: 0.025, color: i % 2 ? '#fef08a' : '#fb7185'
         });
       }
-
-      // Impact banner
       if (fxBanner && fxTitle && fxSub) {
         fxTitle.textContent = 'ALL-IN 全下';
         const amtNum = Number(String(amount || '').replace(/[^\d]/g, '')) || 0;
         fxSub.textContent = label || (amtNum > 0 ? ('全押 ' + amtNum.toLocaleString() + ' · 光刃爆冲 + 立体圆片溅射') : '光刃爆冲 · 立体圆片溅射');
         fxBanner.classList.add('show');
         clearTimeout(fxBannerTimer);
-        fxBannerTimer = setTimeout(() => fxBanner.classList.remove('show'), 1450);
+        fxBannerTimer = setTimeout(() => fxBanner.classList.remove('show'), 1400);
       }
-
-      // Subtle shake on active table
-      const activeHost = Velvet3D.getActiveHostEl && Velvet3D.getActiveHostEl();
-      if (activeHost) {
-        activeHost.classList.remove('v29-shake');
-        void activeHost.offsetWidth;
-        activeHost.classList.add('v29-shake');
-      }
-
       playAllInSynth();
-      startFxLoop();
-    },
-
-    burstChips(normX, normY, count) {
-      resizeFx();
-      const cx = window.innerWidth * (normX ?? 0.5);
-      const cy = window.innerHeight * (normY ?? 0.45);
-      const n = count || 18;
-      for (let i = 0; i < n; i++) {
-        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
-        const spd = 4 + Math.random() * 8;
-        fxParticles.push({
-          kind: 'chip',
-          x: cx + (Math.random() - 0.5) * 30,
-          y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 2,
-          g: 0.32,
-          r: 8 + Math.random() * 5,
-          rot: Math.random() * 6,
-          vrot: (Math.random() - 0.5) * 0.2,
-          tilt: Math.random() * 3,
-          vtilt: 0.15,
-          life: 0.9 + Math.random() * 0.35,
-          decay: 0.018,
-          pal: CHIP_PALETTE[i % CHIP_PALETTE.length]
-        });
-      }
-      startFxLoop();
+      fxCanvas.style.display = 'block';
+      if (!fxRaf) fxRaf = requestAnimationFrame(stepFx);
     }
   };
 
-  /* =========================================================================
-   * 2. THREE.JS VELVET 3D POKER TABLE ENGINE (Single Smart-Docked WebGL Context)
-   * ========================================================================= */
-  const camBtn = document.getElementById('v29-cam-toggle');
-  const CAM_MODES = [
-    { id: 'velvet', label: '🎥 3D 丝绒视角', pos: [0, 7.4, 8.2], look: [0, -0.35, 0.2], fov: 36 },
-    { id: 'top',    label: '🎥 3D 俯视视角', pos: [0, 10.6, 4.1], look: [0, -0.2, 0.1], fov: 35 },
-    { id: 'off',    label: '🔋 2D 省电模式', pos: [0, 7.4, 8.2], look: [0, -0.35, 0.2], fov: 36 }
-  ];
-  let camIdx = 0;
-
-  let renderer = null, scene = null, camera = null;
-  let tableGroup = null, potChipGroup = null, flyingGroup = null;
-  let feltMesh = null, feltMat = null, dealerPuck = null, shoeGroup = null;
-  let hostWrap = null, currentMode = null, currentHostEl = null;
-  let activeRaf = 0, lastPotVal = -1;
-  let flyingItems = [];
-  let chipTexCache = null;
-
-  function makeFeltTexture(titleText, accentHex) {
-    const c = document.createElement('canvas');
-    c.width = 1024; c.height = 640;
-    const ctx = c.getContext('2d');
-    // Rich green velvet radial gradient
-    const g = ctx.createRadialGradient(512, 300, 40, 512, 320, 540);
-    g.addColorStop(0, '#197954');
-    g.addColorStop(0.45, '#0f593c');
-    g.addColorStop(0.85, '#083a26');
-    g.addColorStop(1, '#042317');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1024, 640);
-
-    // Subtle woven velvet micro-grain
-    ctx.fillStyle = 'rgba(255,255,255,0.022)';
-    for (let i = 0; i < 2400; i++) {
-      ctx.fillRect((i * 197) % 1024, (i * 353) % 640, 2, 1);
-    }
-
-    // Double gold betting oval rail line
-    ctx.strokeStyle = accentHex || 'rgba(245, 198, 92, 0.42)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(512, 320, 412, 232, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255, 240, 180, 0.16)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(512, 320, 396, 218, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Subtle center emblem watermark
-    ctx.save();
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.11)';
-    ctx.font = '900 42px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(titleText || "VELVET HOLD'EM", 512, 304);
-    ctx.font = '700 18px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
-    ctx.fillText('3D VELVET CLUB ARENA', 512, 344);
-    ctx.restore();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  function makeChipEdgeTexture(mainHex, stripeHex) {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 32;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = mainHex;
-    ctx.fillRect(0, 0, 128, 32);
-    ctx.fillStyle = stripeHex;
-    for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 6, 32);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    return tex;
-  }
-
-  function makeChipTopTexture(mainHex, stripeHex, label) {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = mainHex;
-    ctx.beginPath(); ctx.arc(64, 64, 64, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = stripeHex;
-    ctx.lineWidth = 12;
-    ctx.setLineDash([16, 16]);
-    ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.arc(64, 64, 28, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = stripeHex;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.fillStyle = '#fef3c7';
-    ctx.font = '900 20px monospace';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, 64, 65);
-    return new THREE.CanvasTexture(c);
-  }
-
-  function makeDealerPuckTex() {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fefce8';
-    ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#d97706';
-    ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#1c1917';
-    ctx.font = '900 62px Georgia, serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('D', 64, 68);
-    return new THREE.CanvasTexture(c);
-  }
-
-  function ensureThreeScene() {
-    if (renderer || !window.THREE) return !!renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = false;
-      scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
-      camera.position.set(0, 7.4, 8.2);
-      camera.lookAt(0, -0.35, 0.2);
-
-      // Warm luxury casino lighting
-      const amb = new THREE.AmbientLight(0xdff5ea, 0.88);
-      scene.add(amb);
-      const spot = new THREE.SpotLight(0xfff4d6, 2.2, 32, Math.PI / 3.2, 0.55, 1.0);
-      spot.position.set(0, 11.5, 2.5);
-      scene.add(spot);
-      const rimLight = new THREE.PointLight(0x34d399, 0.65, 20);
-      rimLight.position.set(-5.5, 4.5, -4.0);
-      scene.add(rimLight);
-      const goldLight = new THREE.PointLight(0xfbbf24, 0.55, 20);
-      goldLight.position.set(5.5, 4.2, 3.8);
-      scene.add(goldLight);
-
-      tableGroup = new THREE.Group();
-      scene.add(tableGroup);
-
-      // 1. Outer Padded Leather Rail (oval stretched cylinder)
-      const outerGeo = new THREE.CylinderGeometry(5.55, 5.72, 0.62, 64);
-      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e130e, roughness: 0.62, metalness: 0.14 });
-      const outerMesh = new THREE.Mesh(outerGeo, leatherMat);
-      outerMesh.scale.set(1.18, 1, 0.74);
-      outerMesh.position.y = -0.30;
-      tableGroup.add(outerMesh);
-
-      // 2. Mahogany Wood Inner Rail
-      const woodGeo = new THREE.CylinderGeometry(5.12, 5.22, 0.52, 64);
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x4e2615, roughness: 0.36, metalness: 0.18 });
-      const woodMesh = new THREE.Mesh(woodGeo, woodMat);
-      woodMesh.scale.set(1.18, 1, 0.74);
-      woodMesh.position.y = -0.20;
-      tableGroup.add(woodMesh);
-
-      // 3. Brushed Gold Trim Ring
-      const goldGeo = new THREE.TorusGeometry(4.82, 0.055, 12, 72);
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.28, metalness: 0.82 });
-      const goldRing = new THREE.Mesh(goldGeo, goldMat);
-      goldRing.rotation.x = Math.PI / 2;
-      goldRing.scale.set(1.18, 0.74, 1);
-      goldRing.position.y = 0.05;
-      tableGroup.add(goldRing);
-
-      // 4. Green Velvet Felt Surface
-      const feltGeo = new THREE.CylinderGeometry(4.80, 4.80, 0.12, 64);
-      feltMat = new THREE.MeshStandardMaterial({
-        map: makeFeltTexture("VELVET HOLD'EM"),
-        roughness: 0.88,
-        metalness: 0.04
-      });
-      feltMesh = new THREE.Mesh(feltGeo, feltMat);
-      feltMesh.scale.set(1.18, 1, 0.74);
-      feltMesh.position.y = -0.02;
-      tableGroup.add(feltMesh);
-
-      // 5. 3D Wooden Card Shoe (top-right rail)
-      shoeGroup = new THREE.Group();
-      const shoeBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.92, 0.44, 1.48),
-        new THREE.MeshStandardMaterial({ color: 0x5c2b16, roughness: 0.32, metalness: 0.22 })
-      );
-      shoeGroup.add(shoeBody);
-      const shoeGold = new THREE.Mesh(
-        new THREE.BoxGeometry(0.96, 0.06, 1.52),
-        goldMat
-      );
-      shoeGold.position.y = 0.22;
-      shoeGroup.add(shoeGold);
-      const cardStack = new THREE.Mesh(
-        new THREE.BoxGeometry(0.68, 0.34, 0.96),
-        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 })
-      );
-      cardStack.position.set(0, 0.06, 0.36);
-      cardStack.rotation.x = 0.18;
-      shoeGroup.add(cardStack);
-      shoeGroup.position.set(3.45, 0.24, -1.95);
-      shoeGroup.rotation.y = -0.55;
-      tableGroup.add(shoeGroup);
-
-      // 6. 3D Dealer Button ('D')
-      dealerPuck = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.34, 0.11, 28),
-        [
-          new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.6 }),
-          new THREE.MeshStandardMaterial({ map: makeDealerPuckTex(), roughness: 0.3 }),
-          new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
-        ]
-      );
-      dealerPuck.position.set(-2.55, 0.09, -1.55);
-      tableGroup.add(dealerPuck);
-
-      // 7. Dynamic 3D Pot Chip Stack Group + Flying Group
-      potChipGroup = new THREE.Group();
-      tableGroup.add(potChipGroup);
-      flyingGroup = new THREE.Group();
-      tableGroup.add(flyingGroup);
-
-      // Pre-build chip materials cache
-      chipTexCache = [
-        { val: 5000, main: '#1e1b18', stripe: '#fbbf24', label: '5K' },
-        { val: 1000, main: '#6d28d9', stripe: '#e9d5ff', label: '1K' },
-        { val: 500,  main: '#047857', stripe: '#a7f3d0', label: '500' },
-        { val: 100,  main: '#b91c1c', stripe: '#fecaca', label: '100' }
-      ].map(d => ({
-        val: d.val,
-        mats: [
-          new THREE.MeshStandardMaterial({ map: makeChipEdgeTexture(d.main, d.stripe), roughness: 0.38, metalness: 0.25 }),
-          new THREE.MeshStandardMaterial({ map: makeChipTopTexture(d.main, d.stripe, d.label), roughness: 0.35, metalness: 0.2 }),
-          new THREE.MeshStandardMaterial({ color: d.main })
-        ]
-      }));
-
-      hostWrap = document.createElement('div');
-      hostWrap.className = 'v29-3d-canvas-host';
-      hostWrap.setAttribute('aria-hidden', 'true');
-      hostWrap.appendChild(renderer.domElement);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function rebuildPotChips(amount) {
-    if (!potChipGroup || !window.THREE || !chipTexCache) return;
-    while (potChipGroup.children.length) {
-      const ch = potChipGroup.children.pop();
-      if (ch.geometry) ch.geometry.dispose();
-    }
+  /* 2. TIDY POT CHIP STACKS (RENDERED STRICTLY INSIDE DEDICATED POT TRAYS) */
+  function renderChipStackHtml(amount) {
     const amt = Math.max(0, Math.floor(Number(amount) || 0));
-    if (amt <= 0) return;
-
-    let rem = amt;
-    const stacks = [];
-    chipTexCache.forEach(denom => {
-      const cnt = Math.min(12, Math.floor(rem / denom.val));
-      if (cnt > 0) {
-        stacks.push({ denom, cnt });
-        rem -= cnt * denom.val;
-      }
-    });
-    if (!stacks.length) stacks.push({ denom: chipTexCache[3], cnt: 2 });
-
-    const chipGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.068, 22);
-    const baseOffsets = [
-      [-0.58, 0.35], [0.02, 0.52], [0.62, 0.32], [-0.28, -0.18], [0.34, -0.15]
+    if (amt <= 0) return '';
+    const denoms = [
+      { v: 5000, cls: 'v31-chip-gold' },
+      { v: 1000, cls: 'v31-chip-purple' },
+      { v: 500,  cls: 'v31-chip-green' },
+      { v: 100,  cls: 'v31-chip-red' }
     ];
-    stacks.forEach((st, idx) => {
-      const pos = baseOffsets[idx % baseOffsets.length];
-      for (let k = 0; k < st.cnt; k++) {
-        const m = new THREE.Mesh(chipGeo, st.denom.mats);
-        m.position.set(
-          pos[0] + (Math.sin(k * 1.7 + idx) * 0.014),
-          0.08 + k * 0.070,
-          pos[1] + (Math.cos(k * 1.3 + idx) * 0.014)
-        );
-        m.rotation.y = k * 0.55 + idx;
-        potChipGroup.add(m);
+    let rem = amt, cols = [];
+    for (const d of denoms) {
+      const cnt = Math.min(5, Math.floor(rem / d.v));
+      if (cnt > 0) { cols.push({ cls: d.cls, cnt }); rem -= cnt * d.v; }
+    }
+    if (!cols.length) cols.push({ cls: 'v31-chip-red', cnt: 2 });
+    return cols.slice(0, 4).map(c => {
+      let discs = '';
+      for (let k = 0; k < c.cnt; k++) {
+        discs += `<span class="v31-chip-disc ${c.cls}" style="bottom:${k * 3}px;"></span>`;
       }
-    });
+      return `<span class="v31-chip-col">${discs}</span>`;
+    }).join('');
   }
 
-  function spawnFlyingChip() {
-    if (!flyingGroup || !window.THREE || !chipTexCache) return;
-    const denom = chipTexCache[Math.floor(Math.random() * chipTexCache.length)];
-    const geo = new THREE.CylinderGeometry(0.23, 0.23, 0.065, 18);
-    const mesh = new THREE.Mesh(geo, denom.mats);
-    const sx = (Math.random() - 0.5) * 3.8;
-    const sz = 2.6 + Math.random() * 0.8;
-    mesh.position.set(sx, 0.25, sz);
-    flyingGroup.add(mesh);
-    flyingItems.push({
-      kind: 'chip', mesh, t: 0, dur: 0.42,
-      sx, sy: 0.25, sz,
-      ex: (Math.random() - 0.5) * 0.9, ey: 0.35, ez: 0.25 + (Math.random() - 0.5) * 0.4,
-      peak: 1.55
-    });
-  }
-
-  function spawnFlyingCard(targetNormX, targetNormY) {
-    if (!flyingGroup || !window.THREE || CAM_MODES[camIdx].id === 'off') return;
-    const geo = new THREE.BoxGeometry(0.56, 0.025, 0.80);
-    const mat = [
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35, metalness: 0.2 }),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
-    ];
-    const mesh = new THREE.Mesh(geo, mat);
-    const sx = 3.25, sy = 0.36, sz = -1.75;
-    const ex = ((targetNormX ?? 0.5) - 0.5) * 5.2;
-    const ez = ((targetNormY ?? 0.62) - 0.5) * 3.6;
-    mesh.position.set(sx, sy, sz);
-    flyingGroup.add(mesh);
-    flyingItems.push({
-      kind: 'card', mesh, t: 0, dur: 0.36,
-      sx, sy, sz, ex, ey: 0.14, ez, peak: 1.15
-    });
-  }
-
-  function dockTo(mode, hostEl) {
-    if (CAM_MODES[camIdx].id === 'off') {
-      detach3D();
-      return;
+  function ensureTrayAfter(elId, trayId) {
+    const el = document.getElementById(elId);
+    if (!el || !el.parentElement) return null;
+    let tray = document.getElementById(trayId);
+    if (!tray) {
+      tray = document.createElement('span');
+      tray.id = trayId;
+      tray.className = 'v31-chip-tray';
+      el.parentElement.appendChild(tray);
     }
-    if (!ensureThreeScene()) return;
-    if (currentHostEl && currentHostEl !== hostEl) {
-      currentHostEl.classList.remove('v29-3d-active');
-    }
-    currentMode = mode;
-    currentHostEl = hostEl;
-    if (!hostEl) {
-      detach3D();
-      return;
-    }
-    hostEl.classList.add('v29-3d-active');
-    if (hostWrap.parentElement !== hostEl) {
-      hostEl.insertBefore(hostWrap, hostEl.firstChild);
-    }
-
-    // Mode-specific felt watermark & table proportions
-    const titles = {
-      holdem: "VELVET HOLD'EM",
-      showhand: '港式沙蟹 · SHOW HAND',
-      blackjack: 'VELVET BLACKJACK 21',
-      sicbo: 'VIP ARENA 猜大小'
-    };
-    if (feltMat) {
-      const oldMap = feltMat.map;
-      feltMat.map = makeFeltTexture(titles[mode] || "VELVET HOLD'EM");
-      feltMat.needsUpdate = true;
-      if (oldMap) oldMap.dispose();
-    }
-    if (shoeGroup) shoeGroup.visible = (mode !== 'sicbo');
-    if (dealerPuck) dealerPuck.visible = (mode === 'holdem' || mode === 'showhand');
-
-    resize3D();
-    if (!activeRaf) activeRaf = requestAnimationFrame(renderLoop);
+    return tray;
   }
 
-  function detach3D() {
-    if (currentHostEl) currentHostEl.classList.remove('v29-3d-active');
-    if (hostWrap && hostWrap.parentElement) hostWrap.parentElement.removeChild(hostWrap);
-    currentHostEl = null;
-    currentMode = null;
-    if (activeRaf) { cancelAnimationFrame(activeRaf); activeRaf = 0; }
-  }
-
-  function resize3D() {
-    if (!renderer || !camera || !currentHostEl) return;
-    const rect = currentHostEl.getBoundingClientRect();
-    const w = Math.max(240, Math.floor(rect.width));
-    const h = Math.max(180, Math.floor(rect.height));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  }
-
-  let prevTs = 0;
-  function renderLoop(ts) {
-    if (!renderer || !scene || !camera || !currentHostEl) { activeRaf = 0; return; }
-    const dt = Math.min(0.05, (ts - (prevTs || ts)) / 1000);
-    prevTs = ts;
-
-    // Gentle cinematic camera breathing
-    const preset = CAM_MODES[camIdx];
-    const breatheX = Math.sin(ts * 0.00055) * 0.18;
-    const breatheY = Math.cos(ts * 0.00042) * 0.08;
-    camera.position.x += (preset.pos[0] + breatheX - camera.position.x) * 0.08;
-    camera.position.y += (preset.pos[1] + breatheY - camera.position.y) * 0.08;
-    camera.position.z += (preset.pos[2] - camera.position.z) * 0.08;
-    camera.lookAt(preset.look[0], preset.look[1], preset.look[2]);
-
-    // Animate 3D flying cards & chips
-    for (let i = flyingItems.length - 1; i >= 0; i--) {
-      const it = flyingItems[i];
-      it.t += dt / it.dur;
-      if (it.t >= 1) {
-        flyingGroup.remove(it.mesh);
-        if (it.mesh.geometry) it.mesh.geometry.dispose();
-        flyingItems.splice(i, 1);
-        continue;
+  let lastHoldemPot = -1, lastShPot = -1;
+  function syncPotTrays() {
+    const hpEl = document.getElementById('pot-amount');
+    if (hpEl) {
+      const v = Number(String(hpEl.textContent || '').replace(/[^\d]/g, '')) || 0;
+      if (v !== lastHoldemPot) {
+        lastHoldemPot = v;
+        const tray = ensureTrayAfter('pot-amount', 'v31-holdem-pot-chips');
+        if (tray) tray.innerHTML = renderChipStackHtml(v);
       }
-      const p = 1 - Math.pow(1 - it.t, 3);
-      it.mesh.position.x = it.sx + (it.ex - it.sx) * p;
-      it.mesh.position.z = it.sz + (it.ez - it.sz) * p;
-      it.mesh.position.y = it.sy + (it.ey - it.sy) * p + Math.sin(it.t * Math.PI) * it.peak;
-      it.mesh.rotation.y += (it.kind === 'card' ? 0.28 : 0.18);
-      if (it.kind === 'chip') it.mesh.rotation.x += 0.22;
     }
-
-    renderer.render(scene, camera);
-    activeRaf = requestAnimationFrame(renderLoop);
-  }
-
-  function isVisible(el) {
-    if (!el) return false;
-    if (el.classList.contains('hidden')) return false;
-    const st = window.getComputedStyle(el);
-    return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetWidth > 80 && el.offsetHeight > 80;
-  }
-
-  function detectActiveTable() {
-    // Priority: modals/overlays on top first
-    const sbModal = document.getElementById('sicbo-modal');
-    if (isVisible(sbModal)) {
-      const inner = sbModal.querySelector(':scope > div');
-      if (inner) inner.classList.add('v29-sb-3d-parent');
-      return { mode: 'sicbo', el: inner };
-    }
-    const bjModal = document.getElementById('blackjack-modal');
-    if (isVisible(bjModal)) {
-      const stage = bjModal.querySelector('.v22-bj-3d-stage');
-      const inner = stage ? stage.parentElement : bjModal.querySelector(':scope > div');
-      if (inner) inner.classList.add('v29-bj-3d-parent');
-      return { mode: 'blackjack', el: inner };
-    }
-    const shOverlay = document.getElementById('v27-sh-overlay');
-    if (isVisible(shOverlay)) {
-      const shTable = shOverlay.querySelector('.sh-casino-table');
-      if (isVisible(shTable)) return { mode: 'showhand', el: shTable };
-    }
-    const pokerTable = document.getElementById('poker-table');
-    if (isVisible(pokerTable)) {
-      return { mode: 'holdem', el: pokerTable };
-    }
-    return null;
-  }
-
-  function readLivePot(mode) {
-    const parseNum = id => {
-      const el = document.getElementById(id);
-      if (!el) return 0;
-      return Number(String(el.textContent || '').replace(/[^\d]/g, '')) || 0;
-    };
-    if (mode === 'holdem') return parseNum('pot-amount');
-    if (mode === 'showhand') return parseNum('sh-pot');
-    if (mode === 'blackjack') {
-      if (typeof window.__getBjChip === 'function') return Number(window.__getBjChip()) || 100;
-      return 100;
-    }
-    if (mode === 'sicbo') {
-      return parseNum('sb-bet-big') + parseNum('sb-bet-small') + parseNum('sb-bet-triple');
-    }
-    return 0;
-  }
-
-  function pollSceneAndPot() {
-    const found = detectActiveTable();
-    if (camBtn) camBtn.style.display = found ? 'inline-flex' : 'none';
-    if (!found) {
-      if (currentHostEl) detach3D();
-      return;
-    }
-    if (CAM_MODES[camIdx].id !== 'off') {
-      if (found.el !== currentHostEl || found.mode !== currentMode) {
-        lastPotVal = -1;
-        dockTo(found.mode, found.el);
-      } else {
-        resize3D();
-      }
-      const pot = readLivePot(found.mode);
-      if (pot !== lastPotVal) {
-        if (lastPotVal >= 0 && pot > lastPotVal) {
-          spawnFlyingChip();
-          if (pot - lastPotVal >= 1000) spawnFlyingChip();
-        }
-        lastPotVal = pot;
-        rebuildPotChips(pot);
+    const spEl = document.getElementById('sh-pot');
+    if (spEl) {
+      const v = Number(String(spEl.textContent || '').replace(/[^\d]/g, '')) || 0;
+      if (v !== lastShPot) {
+        lastShPot = v;
+        const tray = ensureTrayAfter('sh-pot', 'v31-sh-pot-chips');
+        if (tray) tray.innerHTML = renderChipStackHtml(v);
       }
     }
   }
 
-  if (camBtn) {
-    camBtn.addEventListener('click', () => {
-      camIdx = (camIdx + 1) % CAM_MODES.length;
-      camBtn.textContent = CAM_MODES[camIdx].label;
-      if (CAM_MODES[camIdx].id === 'off') {
-        detach3D();
-      } else {
-        lastPotVal = -1;
-        pollSceneAndPot();
-      }
-    });
-  }
-
-  window.addEventListener('resize', resize3D);
-  setInterval(pollSceneAndPot, 380);
-
-  window.Velvet3D = {
-    flyCard: spawnFlyingCard,
-    flyChip: spawnFlyingChip,
-    updatePot: rebuildPotChips,
-    getActiveHostEl: () => currentHostEl,
-    refresh: pollSceneAndPot
-  };
-
-  /* =========================================================================
-   * 3. DEAL & 3D FLIP ANIMATION OBSERVERS + ALL-IN AUTO-HOOKS (ALL 4 MODES)
-   * ========================================================================= */
+  /* 3. CARD DEAL/FLIP & ALL-IN HOOKS */
   function animateCardsIn(container, isFlip) {
     if (!container) return;
-    const kids = Array.from(container.children).filter(el => el.nodeType === 1);
-    kids.forEach((el, idx) => {
+    Array.from(container.children).filter(el => el.nodeType === 1).forEach((el, idx) => {
       if (el.dataset.v29Animated === '1') return;
       el.dataset.v29Animated = '1';
-      el.style.animationDelay = Math.min(idx * 65, 260) + 'ms';
+      el.style.animationDelay = Math.min(idx * 65, 240) + 'ms';
       el.classList.add(isFlip ? 'v29-anim-flip' : 'v29-anim-deal');
-      if (idx < 3) spawnFlyingCard(0.32 + idx * 0.14, isFlip ? 0.48 : 0.68);
     });
   }
-
-  function observeCardContainer(id, isFlip) {
+  function observeCards(id, isFlip) {
     const el = document.getElementById(id);
-    if (!el) return;
-    const mo = new MutationObserver(() => animateCardsIn(el, isFlip));
-    mo.observe(el, { childList: true });
+    if (el) new MutationObserver(() => animateCardsIn(el, isFlip)).observe(el, { childList: true });
   }
 
-  function initHooks() {
-    // Community boards -> 3D flip reveal!
-    observeCardContainer('community-cards', true);
-    observeCardContainer('community-cards-2', true);
-    // Blackjack dealer & player seats -> deal-in + flip
-    observeCardContainer('bj-dealer-cards', true);
-    const bjSeats = document.getElementById('bj-seats-grid');
-    if (bjSeats) {
-      const moBj = new MutationObserver(() => {
-        bjSeats.querySelectorAll('.playing-card, .bj-card, [class*="card"]').forEach((c, idx) => {
-          if (c.dataset.v29Animated === '1') return;
-          if (c.offsetWidth > 18 && c.offsetWidth < 120) {
-            c.dataset.v29Animated = '1';
-            c.style.animationDelay = Math.min(idx * 55, 220) + 'ms';
-            c.classList.add('v29-anim-deal');
-            if (idx < 2) spawnFlyingCard(0.5, 0.72);
-          }
-        });
-      });
-      moBj.observe(bjSeats, { childList: true, subtree: true });
-    }
+  function initV31() {
+    observeCards('community-cards', true);
+    observeCards('community-cards-2', true);
+    observeCards('bj-dealer-cards', true);
 
-    // Show Hand card deal/flip observer (preserving click-to-peek hole card!)
-    const shOverlay = document.getElementById('v27-sh-overlay');
-    if (shOverlay) {
-      let shPrevLogLen = 0;
-      const shLog = document.getElementById('sh-log-strip');
-      if (shLog) {
-        new MutationObserver(() => {
-          const txt = shLog.textContent || '';
-          if (txt.length !== shPrevLogLen) {
-            shPrevLogLen = txt.length;
-            const latest = shLog.lastElementChild ? (shLog.lastElementChild.textContent || '') : '';
-            if (/梭哈|ALL-IN|全下/i.test(latest)) {
-              const m = latest.match(/(\d[\d,]*)/);
-              window.VelvetFX.triggerAllIn(m ? m[1] : '', '港式沙蟹 · 梭哈全下！');
-            }
+    const shLog = document.getElementById('sh-log-strip');
+    if (shLog) {
+      let prevLen = 0;
+      new MutationObserver(() => {
+        const txt = shLog.textContent || '';
+        if (txt.length !== prevLen) {
+          prevLen = txt.length;
+          const latest = shLog.lastElementChild ? (shLog.lastElementChild.textContent || '') : '';
+          if (/梭哈|ALL-IN|全下/i.test(latest)) {
+            const m = latest.match(/(\d[\d,]*)/);
+            window.VelvetFX.triggerAllIn(m ? m[1] : '', '港式沙蟹 · 梭哈全下！');
           }
-        }).observe(shLog, { childList: true, subtree: true });
-      }
-      // Animate newly added Show Hand cards
-      ['sh-opps-row', 'sh-my-seat'].forEach(cid => {
-        const box = document.getElementById(cid);
-        if (!box) return;
-        let prevCards = 0;
-        new MutationObserver(() => {
-          const cards = box.querySelectorAll('.sh-card');
-          if (cards.length > prevCards) {
-            const newest = cards[cards.length - 1];
-            if (newest && !newest.classList.contains('is-hole')) {
-              newest.classList.add('v29-anim-flip');
-              spawnFlyingCard(cid === 'sh-opps-row' ? 0.5 : 0.48, cid === 'sh-opps-row' ? 0.30 : 0.72);
-            }
-          }
-          prevCards = cards.length;
-        }).observe(box, { childList: true, subtree: true });
-      });
+        }
+      }).observe(shLog, { childList: true, subtree: true });
     }
+    ['sh-opps-row', 'sh-my-seat'].forEach(cid => {
+      const box = document.getElementById(cid);
+      if (!box) return;
+      let prevN = 0;
+      new MutationObserver(() => {
+        const cards = box.querySelectorAll('.sh-card');
+        if (cards.length > prevN) {
+          const newest = cards[cards.length - 1];
+          if (newest && !newest.classList.contains('is-hole')) newest.classList.add('v29-anim-flip');
+        }
+        prevN = cards.length;
+      }).observe(box, { childList: true, subtree: true });
+    });
 
-    // ALL-IN button hooks across Hold'em & Show Hand
     const holdemAllIn = document.getElementById('btn-allin');
-    if (holdemAllIn) {
-      holdemAllIn.addEventListener('click', () => {
-        const pot = document.getElementById('pot-amount')?.textContent || '';
-        window.VelvetFX.triggerAllIn(pot, '德州扑克 · ALL-IN 全下！');
-      });
-    }
+    if (holdemAllIn) holdemAllIn.addEventListener('click', () => window.VelvetFX.triggerAllIn(document.getElementById('pot-amount')?.textContent || '', '德州扑克 · ALL-IN 全下！'));
     const shAllIn = document.getElementById('sh-act-allin');
-    if (shAllIn) {
-      shAllIn.addEventListener('click', () => {
-        window.VelvetFX.triggerAllIn('', '港式沙蟹 · 梭哈全下！');
-      });
-    }
+    if (shAllIn) shAllIn.addEventListener('click', () => window.VelvetFX.triggerAllIn('', '港式沙蟹 · 梭哈全下！'));
 
-    // Blackjack Challenge Mode All-In Deal hook
     const bjDeal = document.getElementById('btn-bj-deal');
     if (bjDeal) {
       bjDeal.addEventListener('click', () => {
         if (window.__v28Ch && window.__v28Ch.active && typeof window.__getBjChip === 'function') {
           const bet = Number(window.__getBjChip()) || 0;
-          if (bet > 0 && bet >= window.__v28Ch.stack) {
-            window.VelvetFX.triggerAllIn(bet, '21点挑战赛 · 全压出击！');
-          }
+          if (bet > 0 && bet >= window.__v28Ch.stack) window.VelvetFX.triggerAllIn(bet, '21点挑战赛 · 全压出击！');
         }
       }, true);
     }
-
-    // Sic Bo Roll -> 3D Dice Tumble + Challenge All-In FX
     const sbRoll = document.getElementById('btn-sb-roll');
     if (sbRoll) {
       sbRoll.addEventListener('click', () => {
         for (let i = 0; i < 3; i++) {
           const die = document.getElementById('sb-die-' + i);
           if (die) {
-            die.classList.remove('v29-anim-dice');
-            void die.offsetWidth;
+            die.classList.remove('v29-anim-dice'); void die.offsetWidth;
             die.style.animationDelay = (i * 80) + 'ms';
             die.classList.add('v29-anim-dice');
           }
         }
         if (window.__v28Ch && window.__v28Ch.active && window.__v28Ch.stack === 0) {
-          const tot = readLivePot('sicbo');
-          if (tot > 0) window.VelvetFX.triggerAllIn(tot, '猜大小挑战赛 · 全压开骰！');
+          window.VelvetFX.triggerAllIn(10000, '猜大小挑战赛 · 全压开骰！');
         }
       }, true);
     }
 
-    // Hold'em table message watcher for opponent ALL-IN
-    const tblMsg = document.getElementById('table-message');
-    if (tblMsg) {
-      new MutationObserver(() => {
-        const t = tblMsg.textContent || '';
-        if (/ALL-IN|全下/i.test(t)) {
-          window.VelvetFX.triggerAllIn('', t.trim().slice(0, 36));
-        }
-      }).observe(tblMsg, { childList: true, characterData: true, subtree: true });
-    }
+    setInterval(syncPotTrays, 350);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initHooks);
-  } else {
-    initHooks();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV31);
+  else initV31();
 })();
 </script>
 <!-- V29_VELVET3D_BODY_END -->
