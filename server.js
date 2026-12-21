@@ -8531,19 +8531,45 @@ function shEval5(cards) {
   return { cat, score, name };
 }
 
+function shRankTxt(r) { return r === 14 ? 'A' : r === 13 ? 'K' : r === 12 ? 'Q' : r === 11 ? 'J' : String(r); }
 function shEvalVisible(cards) {
-  if (!cards || !cards.length) return { score: 0 };
+  if (!cards || !cards.length) return { cat: 0, score: 0, label: '无' };
   const cnt = {};
   for (const c of cards) cnt[c.rank] = (cnt[c.rank] || 0) + 1;
   const groups = Object.entries(cnt).map(([r, c]) => ({ r: +r, c })).sort((a, b) => b.c - a.c || b.r - a.r);
   const g0 = groups[0];
-  let mult = 0;
-  if (g0.c === 4) mult = 400000;
-  else if (g0.c === 3) mult = 300000;
-  else if (g0.c === 2 && groups[1] && groups[1].c === 2) mult = 200000;
-  else if (g0.c === 2) mult = 100000;
-  const top = cards.reduce((a, b) => (b.rank > a.rank || (b.rank === a.rank && SH_SUIT_RANK[b.suit] > SH_SUIT_RANK[a.suit]) ? b : a));
-  return { score: mult + g0.r * 100 + (SH_SUIT_RANK[top.suit] || 0) };
+  let cat = 0, label = shRankTxt(g0.r);
+  if (g0.c === 4) { cat = 4; label = `明四条${shRankTxt(g0.r)}`; }
+  else if (g0.c === 3) { cat = 3; label = `明三条${shRankTxt(g0.r)}`; }
+  else if (g0.c === 2 && groups[1] && groups[1].c === 2) { cat = 2; label = `明两对${shRankTxt(g0.r)}/${shRankTxt(groups[1].r)}`; }
+  else if (g0.c === 2) { cat = 1; label = `明对${shRankTxt(g0.r)}`; }
+  else {
+    const topCard = cards.reduce((a, b) => (b.rank > a.rank || (b.rank === a.rank && (SH_SUIT_RANK[b.suit] || 0) > (SH_SUIT_RANK[a.suit] || 0)) ? b : a));
+    label = `单张${topCard.suit}${shRankTxt(topCard.rank)}`;
+  }
+  const primaryCards = cards.filter(c => c.rank === g0.r);
+  const bestPrimarySuit = Math.max(...primaryCards.map(c => SH_SUIT_RANK[c.suit] || 0));
+  const r1 = groups[0] ? groups[0].r : 0;
+  const r2 = groups[1] ? groups[1].r : 0;
+  const r3 = groups[2] ? groups[2].r : 0;
+  const r4 = groups[3] ? groups[3].r : 0;
+  const score = cat * 1e8 + r1 * 1e6 + r2 * 1e4 + r3 * 100 + r4 * 5 + bestPrimarySuit;
+  return { cat, score, label };
+}
+
+function shEvalDraws(cards) {
+  if (!cards || cards.length < 3) return { flushDraw: false, straightDraw: false, flushCount: 0 };
+  const sCnt = {};
+  for (const c of cards) sCnt[c.suit] = (sCnt[c.suit] || 0) + 1;
+  const maxS = Math.max(...Object.values(sCnt));
+  const flushDraw = (cards.length === 3 && maxS >= 3) || (cards.length === 4 && maxS >= 4);
+  const uniq = [...new Set(cards.map(c => c.rank))].sort((a, b) => a - b);
+  let straightDraw = false;
+  if (uniq.length >= 3) {
+    const span = uniq[uniq.length - 1] - uniq[0];
+    if ((cards.length === 3 && span <= 4 && uniq.length === 3) || (cards.length === 4 && span <= 4 && uniq.length === 4)) straightDraw = true;
+  }
+  return { flushDraw, straightDraw, flushCount: maxS };
 }
 
 class ShowHandRoom {
@@ -8655,12 +8681,16 @@ class ShowHandRoom {
   }
 
   pickFirstActor() {
-    let bestI = -1, bestS = -1;
+    let bestI = -1, bestS = -1, bestLabel = '';
     for (let i = 0; i < this.players.length; i++) {
       const p = this.players[i];
       if (p.folded || p.allIn) continue;
-      const sc = shEvalVisible(p.cards.slice(1)).score;
-      if (sc > bestS) { bestS = sc; bestI = i; }
+      const ev = shEvalVisible(p.cards.slice(1));
+      if (ev.score > bestS) { bestS = ev.score; bestI = i; bestLabel = ev.label; }
+    }
+    this.firstActorId = bestI;
+    if (bestI >= 0) {
+      this.addLog(`👑 明牌最大：${this.players[bestI].name}（${bestLabel}）先说话`);
     }
     return bestI;
   }
@@ -8711,7 +8741,7 @@ class ShowHandRoom {
       this.addLog(toCall === 0 ? `✋ ${p.name} 过牌` : `✅ ${p.name} 跟注 ${pay}`);
     } else if (action === 'raise') {
       if (p.muzzledNow) return this.handleAction(pIdx, 'check_call');
-      const add = Math.max(200, Math.min(600, Number(amount) || 200));
+      const add = Math.max(100, Math.min(p.stack, Number(amount) || 200));
       const pay = Math.min(p.stack, (this.currentBet + add) - p.bet);
       p.stack -= pay; p.bet += pay; p.totalBet += pay; this.pot += pay;
       if (p.bet > this.currentBet) {
@@ -8873,15 +8903,63 @@ class ShowHandRoom {
     if (!p || !p.isAI || p.folded || p.allIn) return;
     this.timer = setTimeout(() => {
       if (this.phase !== 'playing' || this.turnIdx !== p.id) return;
-      if (!p.skillUsed && !p.skillSealed && this.street >= 3 && Math.random() < 0.52) this.handleUseSkill(p.id, {});
-      const ev = shEval5(p.cards.length >= 5 ? p.cards : [...p.cards, ...this.deck.slice(0, 5 - p.cards.length)]);
+      const opps = this.players.filter(o => o.id !== p.id && !o.folded);
+      const myEv = p.cards.length >= 5 ? shEval5(p.cards) : shEvalVisible(p.cards);
+      const myDraws = shEvalDraws(p.cards);
+      let maxOppVisCat = 0, oppHasThreatDraw = false, topOpp = opps[0];
+      for (const o of opps) {
+        const ov = shEvalVisible(o.cards.slice(1));
+        const od = shEvalDraws(o.cards.slice(1));
+        if (ov.cat > maxOppVisCat) { maxOppVisCat = ov.cat; topOpp = o; }
+        if (od.flushDraw || od.straightDraw) oppHasThreatDraw = true;
+      }
+      // Tactical skill timing
+      if (!p.skillUsed && !p.skillSealed && opps.length) {
+        if ((p.charId === 'king' || p.charId === 'god') && this.street >= 2 && this.street <= 3) {
+          this.handleUseSkill(p.id, { targetId: topOpp.id });
+        } else if (p.charId === 'boss' && this.street >= 3 && (maxOppVisCat >= 1 || Math.max(...topOpp.cards.slice(1).map(c => c.rank)) >= 13)) {
+          this.handleUseSkill(p.id, { targetId: topOpp.id });
+        } else if (p.charId === 'french' && this.street >= 3 && (myEv.cat >= 1 || myDraws.flushDraw)) {
+          this.handleUseSkill(p.id, { targetId: topOpp.id });
+        } else if (p.charId === 'dajun' && this.street >= 3) {
+          this.handleUseSkill(p.id, { targetId: topOpp.id });
+        } else if (p.charId === 'saint' && this.street >= 4 && myEv.cat <= 1) {
+          this.handleUseSkill(p.id, {});
+        }
+      }
       const toCall = Math.max(0, this.currentBet - p.bet);
-      if (p.stack <= 0) this.handleAction(p.id, 'check_call');
-      else if (ev.cat >= 2 && !p.muzzledNow && Math.random() < 0.45) this.handleAction(p.id, p.stack <= 400 ? 'allin' : 'raise', 200);
-      else if (toCall === 0) this.handleAction(p.id, 'check_call');
-      else if (ev.cat >= 1 || toCall <= 200 || Math.random() < 0.35) this.handleAction(p.id, 'check_call');
-      else this.handleAction(p.id, 'fold');
-    }, 950);
+      const potOdds = toCall > 0 ? toCall / Math.max(1, this.pot + toCall) : 0;
+      let strength = myEv.cat * 0.24 + (myEv.cat === 0 ? (Math.max(...p.cards.map(c => c.rank)) - 7) * 0.025 : 0.14);
+      if (myDraws.flushDraw) strength += 0.22;
+      if (myDraws.straightDraw) strength += 0.16;
+      if (maxOppVisCat >= 2 && myEv.cat < maxOppVisCat) strength -= 0.28;
+      else if (maxOppVisCat >= 1 && myEv.cat === 0) strength -= 0.18;
+      if (oppHasThreatDraw && this.street >= 4 && myEv.cat <= 1) strength -= 0.12;
+      const canRaise = !p.muzzledNow && p.stack > toCall + 100;
+      const snap50 = v => Math.max(100, Math.round(v / 50) * 50);
+
+      if (p.stack <= 0) {
+        this.handleAction(p.id, 'check_call');
+      } else if (strength >= 0.62 && canRaise) {
+        const sz = strength >= 0.85 && this.street >= 4 ? p.stack : snap50(this.pot * (0.65 + Math.random() * 0.55));
+        this.handleAction(p.id, sz >= p.stack * 0.85 ? 'allin' : 'raise', sz);
+      } else if (toCall === 0) {
+        if ((strength >= 0.36 || (Math.random() < 0.18 && maxOppVisCat === 0)) && canRaise) {
+          const sz = snap50(this.pot * (0.35 + Math.random() * 0.35));
+          this.handleAction(p.id, 'raise', Math.min(p.stack, sz));
+        } else {
+          this.handleAction(p.id, 'check_call');
+        }
+      } else if (strength >= potOdds + 0.06 || (toCall <= 150 && strength >= 0.22)) {
+        if (strength >= 0.55 && canRaise && Math.random() < 0.45) {
+          this.handleAction(p.id, 'raise', Math.min(p.stack, snap50(this.pot * 0.75)));
+        } else {
+          this.handleAction(p.id, 'check_call');
+        }
+      } else {
+        this.handleAction(p.id, 'fold');
+      }
+    }, 900);
   }
 
   serializeFor(viewerId) {
@@ -8889,7 +8967,7 @@ class ShowHandRoom {
     return {
       type: 'sh_state', roomCode: this.code, viewerId, phase: this.phase,
       handNumber: this.handNumber, street: this.street, pot: this.pot,
-      currentBet: this.currentBet, turnIdx: this.turnIdx, logs: this.logs, lastSummary: this.lastSummary,
+      currentBet: this.currentBet, turnIdx: this.turnIdx, firstActorId: this.firstActorId, logs: this.logs, lastSummary: this.lastSummary,
       players: this.players.map(p => {
         const isMe = p.id === viewerId;
         const peeked = viewer && viewer.peekedMap && viewer.peekedMap[p.id];
@@ -9077,9 +9155,16 @@ wss.on('connection', (ws) => {
         const p = r.players[pid];
         if (p) {
           p.stack = Math.max(1000, Math.min(2000, Number(msg.stack) || 1000));
-          p.preTaskDone = true; p.needsChore = false;
+          p.preTaskDone = true; p.needsChore = false; p.choreTarget = null;
           p.skillMilestone = p.stack + SH_SKILL_STEP;
-          r.addLog(`💰 ${p.name} 完成前置任务，带入 ${p.stack} 虚拟积分`);
+          r.addLog(`💰 ${p.name} 完成前置任务，带入 ${p.stack} 虚拟积分重回牌桌`);
+          if (r.phase === 'waiting_revive' || r.phase === 'summary') {
+            const stillWaiting = r.players.some(x => !x.isAI && (x.stack <= 0 || x.needsChore));
+            if (!stillWaiting) {
+              r.startHand();
+              return;
+            }
+          }
           r.broadcast();
         }
       } else if (msg.type === 'sh_startGame' && pid === 0) {
