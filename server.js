@@ -284,11 +284,21 @@ function evaluateBestHand(cards) {
   return best;
 }
 
-function evaluatePlayerShowdownHand(holeCards, board, reverseLow = false) {
+function evaluatePlayerShowdownHand(holeCards, board, reverseLow = false, removedBoardIndices = null) {
   const validHole = (holeCards || []).filter(Boolean);
-  const validBoard = (board || []).filter(Boolean);
+  const rawBoard = (board || []).filter(Boolean);
+  const hasRemoved = Array.isArray(removedBoardIndices) && removedBoardIndices.length > 0;
+  let validBoard = hasRemoved ? rawBoard.filter((_, idx) => !removedBoardIndices.includes(idx)) : rawBoard;
+  // Safety guard: if multiple burn_bridge + steal_swap leave <5 total cards, restore removed cards from end until >=5
+  if (hasRemoved && (validHole.length + validBoard.length < 5)) {
+    const restored = [...validBoard];
+    for (let idx = rawBoard.length - 1; idx >= 0 && (validHole.length + restored.length < 5); idx--) {
+      if (removedBoardIndices.includes(idx) && rawBoard[idx]) restored.push(rawBoard[idx]);
+    }
+    validBoard = restored;
+  }
   const hasBruno = validHole.some(c => c.isBrunoWild);
-  if (hasBruno && validBoard.length >= 4) {
+  if (hasBruno && (validHole.length + validBoard.length >= 5)) {
     const usedIds = new Set(validBoard.map(c => `${c.rank}${c.suit}`));
     const nonWildHole = validHole.filter(c => !c.isBrunoWild);
     let bestEv = null;
@@ -2136,6 +2146,10 @@ class PokerRoom {
     this.hpLightningHolderId = -1;
     this.hpLightningCasterId = -1;
     this.hpLightningStruck = false;
+    this.hpLightningFx = null;
+    this.hpShowdownFx = null;
+    this.hpRemovedBoardIndices = [];
+    this.hpBloodBattleCasterIds = [];
     this.hpRiverRaiserId = -1;
     this._hpSkillLogs = [];
     this._hpUsedKeys = new Set(); // playerId -> { streak: 0, lastDice: null, lastMsg: '' }
@@ -2273,10 +2287,12 @@ class PokerRoom {
           skillUsedThisHand: idx === myIdx ? !!p.skillUsedThisHand : false,
           assignedSkillId: idx === myIdx ? (p.assignedSkillId || null) : null,
           aiAssistantActive: idx === myIdx ? !!p.aiAssistantActive : false,
-          eggplantHalfStake: idx === myIdx ? !!p.eggplantHalfStake : false,
+          eggplantHalfStake: !!p.eggplantHalfStake,
+          eggplantFlop: (idx === myIdx || this.hpPhase === 'ranking' || this.hpPhase === 'showdown') && Array.isArray(p.eggplantFlop) ? p.eggplantFlop.map(c => ({ rank: c.rank, suit: c.suit })) : [],
           killingIntentActive: idx === myIdx ? !!p.killingIntentActive : false,
           clairvoyanceCards: idx === myIdx ? (p.clairvoyanceCards || null) : null,
           clairvoyanceIntel: idx === myIdx ? (p.clairvoyanceIntel || null) : null,
+          sharedFatePeeks: idx === myIdx ? (p.sharedFatePeeks || null) : null,
           hpRiverActed: !!p.hpRiverActed,
           forceRevealTargets: idx === myIdx ? (p.forceRevealTargets || []) : [],
           heavenShiftArmed: idx === myIdx ? !!p.heavenShiftArmed : false,
@@ -2286,6 +2302,7 @@ class PokerRoom {
           hpEntryDone: !!p.hpEntryDone,
           hpSkillDone: !!p.hpSkillDone,
           hpLastStand: !!p.hpLastStand,
+          indulgenceActive: !!p.indulgenceActive,
           hpSpentEntry: p.hpSpentEntry || 0,
           hpSpentSkill: p.hpSpentSkill || 0,
           holmesGuessesLeft: idx === myIdx ? (p.holmesGuessesLeft ?? 2) : 0,
@@ -2337,6 +2354,10 @@ class PokerRoom {
         hpStillWaterActive: !!this.hpStillWaterActive,
         hpLightningActive: !!this.hpLightningActive,
         hpLightningHolderId: this.hpLightningHolderId ?? -1,
+        hpLightningFx: this.hpLightningFx || null,
+        hpShowdownFx: this.hpShowdownFx || null,
+        hpRemovedBoardIndices: Array.isArray(this.hpRemovedBoardIndices) ? [...this.hpRemovedBoardIndices] : [],
+        hpBloodBattleCasterIds: Array.isArray(this.hpBloodBattleCasterIds) ? [...this.hpBloodBattleCasterIds] : [],
         hpRiverRaiserName: (this.hpRiverRaiserId >= 0 && this.players[this.hpRiverRaiserId]) ? this.players[this.hpRiverRaiserId].name : '',
         handOver: this.handOver,
         tournamentOver: this.tournamentOver,
@@ -3027,7 +3048,7 @@ class PokerRoom {
   }
 
   getHpSkillCost(skillId) {
-    const FREE_SET = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild', 'peace_dove']);
+    const FREE_SET = new Set(['true_man_1v1', 'clairvoyance', 'eggplant_possess', 'surrender_half', 'bruno_wild', 'lightning', 'blood_battle', 'heaven_shift', 'indulgence', 'burn_bridge', 'holmes', 'still_water']);
     return FREE_SET.has(skillId) ? 0 : 1;
   }
 
@@ -3075,6 +3096,10 @@ class PokerRoom {
     this.hpLightningHolderId = -1;
     this.hpLightningCasterId = -1;
     this.hpLightningStruck = false;
+    this.hpLightningFx = null;
+    this.hpShowdownFx = null;
+    this.hpRemovedBoardIndices = [];
+    this.hpBloodBattleCasterIds = [];
     this.hpRoundPressers = new Set();
     this.hpRoundScapegoatUsers = [];
     this.winnerIds = [];
@@ -3118,14 +3143,19 @@ class PokerRoom {
       p.hpSpentSkill = 0;
       p.holmesGuessesLeft = 2;
       p.eggplantHalfStake = false;
+      p.eggplantFlop = [];
       p.reverseBombActive = false;
       p.heavenShiftArmed = false;
+      p.indulgenceActive = false;
+      p._stealSwapDone = false;
       p.sharedFateTargetId = null;
       p.passTollActive = false;
       p.passTollCollected = 0;
       p.scapegoatActive = false;
+      p.heavenShiftArmed = false;
       p.clairvoyanceCards = null;
       p.clairvoyanceIntel = null;
+      p.sharedFatePeeks = null;
       p.forceRevealTargets = [];
       p.peekedOpponentCards = {};
       p._handStartChips = p.chips;
@@ -3271,7 +3301,7 @@ class PokerRoom {
       'bruno_wild', 'reverse_bomb', 'shared_fate', 'holmes',
       'steal_swap', 'rub_card', 'chocolate_shield', 'heaven_shift',
       'blood_battle', 'still_water', 'pass_toll', 'peace_dove',
-      'lightning', 'scapegoat'
+      'lightning', 'scapegoat', 'indulgence', 'burn_bridge'
     ];
     for (const p of entered) {
       p.preSkillCards = [...p.cards];
@@ -3301,10 +3331,19 @@ class PokerRoom {
     };
     for (const p of entered) {
       p.clairvoyanceIntel = null;
+      p.sharedFatePeeks = null;
       if (p.assignedSkillId === 'clairvoyance') {
         p.clairvoyanceIntel = entered
           .filter(x => x.id !== p.id)
           .map(x => ({ name: x.name, skillText: _SK_NAMES[x.assignedSkillId] || '⚡ 超能力' }));
+      }
+      if (p.assignedSkillId === 'shared_fate') {
+        p.sharedFatePeeks = entered
+          .filter(x => x.id !== p.id && x.cards && x.cards.length > 0)
+          .map(x => {
+            const c = x.cards[crypto.randomInt(0, x.cards.length)];
+            return { playerId: x.id, name: x.name, chips: x.chips, card: { rank: c.rank, suit: c.suit } };
+          });
       }
     }
 
@@ -3363,7 +3402,20 @@ class PokerRoom {
       const wantRank = this.community[0] ? this.community[0].rank : 14;
       const wantSuit = SUITS[crypto.randomInt(0, 4)];
       this.handleHpSkillSubmit(p.id, { action: 'use', replaceIdx: repIdx, targetRank: wantRank, targetSuit: wantSuit });
-    } else if (sk === 'steal_swap' || sk === 'shared_fate' || sk === 'holmes' || sk === 'peace_dove') {
+    } else if (sk === 'burn_bridge') {
+      let bestBi = 0, bestSc = -1;
+      for (let bi = 0; bi < Math.min(3, this.community.length); bi++) {
+        const fc = this.community[bi];
+        const sc = (p.cards.some(c => c.rank === fc.rank) ? 20 : 0) + fc.rank;
+        if (sc > bestSc) { bestSc = sc; bestBi = bi; }
+      }
+      this.handleHpSkillSubmit(p.id, { action: 'use', boardIdx: bestBi });
+    } else if (sk === 'holmes') {
+      const cnt = { '♠': 0, '♥': 0, '♦': 0, '♣': 0 };
+      (p.cards || []).forEach(c => { if (c && cnt[c.suit] !== undefined) cnt[c.suit]++; });
+      const bestSuit = SUITS.reduce((a, b) => cnt[b] > cnt[a] ? b : a, p.cards[0] ? p.cards[0].suit : '♠');
+      this.handleHpSkillSubmit(p.id, { action: 'use', guessSuit: bestSuit });
+    } else if (sk === 'steal_swap' || sk === 'shared_fate' || sk === 'peace_dove' || sk === 'true_man_1v1') {
       this.handleHpSkillSubmit(p.id, { action: 'use', targetId: randOpp ? randOpp.id : -1 });
     } else {
       this.handleHpSkillSubmit(p.id, { action: 'use' });
@@ -3427,22 +3479,33 @@ class PokerRoom {
       return;
     }
 
-    // Immediate optional surrender for 透视眼
+    // Immediate optional exit for 🔭 透视眼 (50% chance to heal +1 HP!)
     if (sk === 'clairvoyance' && msg.retreat) {
       p.hpSkillDone = true;
       p.hpSkillOperating = false;
       p.skillUsedThisHand = true;
       p.folded = true;
-      p.lastAction = '🔭 透视后投降';
+      const luckyHeal = crypto.randomInt(0, 2) === 0;
+      if (luckyHeal) {
+        p.chips += 1;
+        p.lastAction = '🔭 透视退出(+1HP)';
+        this.broadcastToast(`🔭 ${p.name} 透视终局后立即退出，幸运触发 50% 回血 +1 HP！`, 'emerald');
+      } else {
+        p.lastAction = '🔭 透视退出';
+        this.broadcastToast(`🔭 ${p.name} 透视终局后立即退出（未触发回血）`, 'sky');
+      }
       this.hpPendingSkills[p.id] = { action: 'resolved_clairvoyance_fold' };
-      this.broadcastToast(`🔭 ${p.name} 透视终局与对手技能后选择投降退场！`, 'sky');
       this.broadcastSfx('fold');
       this.advanceHpSkillTurn(playerIdx);
       return;
     }
 
-    // Immediate 🕊️ 和平鸽 (0 HP): force chosen opponent to fold & refund all HP they spent this hand!
+    // Immediate 🕊️ 和平鸽 (1 HP): force chosen opponent to fold, refund all HP they spent, and take 1 card!
     if (sk === 'peace_dove') {
+      if (effectiveCost > 0) {
+        this.applyHpDelta(p, -effectiveCost);
+        p.hpSpentSkill += effectiveCost;
+      }
       p.hpSkillDone = true;
       p.hpSkillOperating = false;
       p.skillUsedThisHand = true;
@@ -3458,9 +3521,15 @@ class PokerRoom {
         this.hpPot = Math.max(0, this.hpPot - refundEntry);
         t.bet = 0;
         t.hpLastStand = (t.chips <= 0);
+        let takenMsg = '';
+        if (t.cards && t.cards.length > 0) {
+          const stolen = t.cards[crypto.randomInt(0, t.cards.length)];
+          p.cards.push({ rank: stolen.rank, suit: stolen.suit, id: `pd_${this.handNumber}_${p.id}_${Date.now()}` });
+          takenMsg = '，并顺手收编了对方 1 张底牌！';
+        }
         t.lastAction = `🕊️ 被和平鸽劝退(+${totalRefund}HP)`;
-        p.lastAction = `🕊️ 和平鸽劝退${t.name}`;
-        this.broadcastToast(`🕊️ ${p.name} 对 ${t.name} 放出【和平鸽】：强制弃牌并全额返还 ${totalRefund} HP！`, 'emerald');
+        p.lastAction = `🕊️ 和平鸽劝退${t.name}(+1牌)`;
+        this.broadcastToast(`🕊️ ${p.name} 对 ${t.name} 放出【和平鸽】：强制弃牌返还 ${totalRefund} HP${takenMsg}`, 'emerald');
         this.broadcastSfx('fold');
       } else {
         p.lastAction = '🕊️ 和平鸽';
@@ -3469,7 +3538,7 @@ class PokerRoom {
       return;
     }
 
-    // Immediate dramatic 1v1 duel animation when 真男人 1V1 is used
+    // Immediate dramatic Octagon Cage 1v1 duel animation when 真男人 1V1 is used (Scheme 3!)
     if (sk === 'true_man_1v1') {
       p.hpSkillDone = true;
       p.hpSkillOperating = false;
@@ -3477,23 +3546,57 @@ class PokerRoom {
       this.hpPendingSkills[p.id] = { action: 'resolved_duel' };
       const opps = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id);
       if (opps.length > 0) {
-        const target = opps[crypto.randomInt(0, opps.length)];
+        const target = opps.find(x => x.id === Number(msg.targetId)) || opps[crypto.randomInt(0, opps.length)];
         const myEv = evaluateBestHand([...p.preSkillCards, ...this.community]);
         const opEv = evaluateBestHand([...target.preSkillCards, ...this.community]);
+        const _SK_MAP = {
+          true_man_1v1: '🥊 真男人1V1', clairvoyance: '🔭 透视眼', eggplant_possess: '🍆 茄子附体',
+          surrender_half: '🏳️ 投降输一半', bruno_wild: '🎰 变身布鲁诺', reverse_bomb: '💣 倒转乾坤',
+          shared_fate: '🦗 一根绳蚂蚱', holmes: '🕵️ 福尔摩斯', steal_swap: '🤏 顺手牵羊',
+          rub_card: '🃏 赌圣搓牌', chocolate_shield: '🍫 巧克力护体', heaven_shift: '🔄 乾坤大挪移',
+          blood_battle: '🩸 血战到底', still_water: '🧊 静水监狱', pass_toll: '💸 过路费',
+          peace_dove: '🕊️ 和平鸽', lightning: '⚡ 闪电', scapegoat: '🐐 替罪羊', indulgence: '🎭 乐不思蜀', burn_bridge: '🌉 过河拆桥', indulgence: '🎭 乐不思蜀', burn_bridge: '🌉 过河拆桥'
+        };
         let result = 'tie';
+        let stolenSkillText = '';
+        let repeatMyTurn = false;
         if (myEv.score > opEv.score) {
           result = 'win';
           p.chips += 1;
-          p.lastAction = '🥊 1V1胜(+1HP)';
+          target.folded = true;
+          target.hpSkillDone = true;
+          delete this.hpPendingSkills[target.id];
+          target.lastAction = '🥊 八角笼KO出局';
+          if (target.assignedSkillId && target.assignedSkillId !== 'true_man_1v1') {
+            const stolenId = target.assignedSkillId;
+            p.assignedSkillId = stolenId;
+            p.hpSkillDone = false;
+            p.skillUsedThisHand = false;
+            repeatMyTurn = true;
+            stolenSkillText = _SK_MAP[stolenId] || stolenId;
+            if (stolenId === 'clairvoyance') {
+              p.clairvoyanceCards = [{ label: '转牌', card: this.plannedBoard[3] }, { label: '河牌', card: this.plannedBoard[4] }];
+              p.clairvoyanceIntel = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id).map(x => ({ name: x.name, skillText: _SK_MAP[x.assignedSkillId] || '⚡ 超能力' }));
+            } else if (stolenId === 'eggplant_possess') {
+              p.eggplantHalfStake = true;
+            } else if (stolenId === 'shared_fate') {
+              p.sharedFatePeeks = this.players.filter(x => !x.eliminated && !x.folded && x.id !== p.id && x.cards && x.cards.length > 0).map(x => {
+                const c = x.cards[crypto.randomInt(0, x.cards.length)];
+                return { playerId: x.id, name: x.name, chips: x.chips, card: { rank: c.rank, suit: c.suit } };
+              });
+            }
+          }
+          p.lastAction = stolenSkillText ? `🥊 KO夺技(${stolenSkillText})` : '🥊 八角笼KO(+1HP)';
         } else if (myEv.score < opEv.score) {
           result = 'lose';
           p.folded = true;
-          p.lastAction = '🥊 1V1负(弃牌)';
+          p.lastAction = '🥊 八角笼落败(弃牌)';
         } else {
-          p.lastAction = '🥊 1V1平局';
+          p.lastAction = '🥊 八角笼打平';
         }
         this.hpDuelFx = {
           active: true,
+          octagon: true,
           id: `duel_${this.handNumber}_${p.id}_${Date.now()}`,
           attackerName: p.name,
           defenderName: target.name,
@@ -3502,15 +3605,21 @@ class PokerRoom {
           flopCards: this.community.map(c => ({ rank: c.rank, suit: c.suit })),
           attackerHandName: myEv.name,
           defenderHandName: opEv.name,
+          stolenSkillText,
           result
         };
-        this.tableMessage = `🥊 真男人 1V1：${p.name} 单挑 ${target.name}！`;
+        this.tableMessage = `🥊 八角笼死斗：${p.name} 点名挑战 ${target.name}！`;
         this.broadcastSfx(result === 'win' ? 'win' : 'boom');
         this.broadcastGameState();
         this.hpRevealTimerId = setTimeout(() => {
           this.hpDuelFx = null;
-          this.advanceHpSkillTurn(playerIdx);
-        }, 3000);
+          if (repeatMyTurn && !p.folded) {
+            const prevIdx = (playerIdx - 1 + this.players.length) % this.players.length;
+            this.advanceHpSkillTurn(prevIdx);
+          } else {
+            this.advanceHpSkillTurn(playerIdx);
+          }
+        }, 3200);
         return;
       }
       this.advanceHpSkillTurn(playerIdx);
@@ -3550,20 +3659,22 @@ class PokerRoom {
     const activeBeforeSkills = entered.filter(p => !p.folded);
 
     // PASS 0A: 🧊 静水监狱 (Still Water Prison) — nullifies ALL skills on the table this hand!
-    const stillWaterUser = activeBeforeSkills.find(p => p.assignedSkillId === 'still_water' && this.hpPendingSkills[p.id] && this.hpPendingSkills[p.id].action === 'use' && (p.hpLastStand || p.chips >= 1));
+    const stillWaterUser = activeBeforeSkills.find(p => p.assignedSkillId === 'still_water' && this.hpPendingSkills[p.id] && this.hpPendingSkills[p.id].action === 'use');
     if (stillWaterUser) {
-      if (!stillWaterUser.hpLastStand) {
-        this.applyHpDelta(stillWaterUser, -1);
-        stillWaterUser.hpSpentSkill += 1;
-      }
       stillWaterUser.skillUsedThisHand = true;
       this.hpStillWaterActive = true;
+      this.hpBloodBattleActive = false;
+      this.hpBloodBattleCasterIds = [];
+      this.hpRemovedBoardIndices = [];
       for (const p of entered) {
         p.eggplantHalfStake = false;
+        p.eggplantFlop = [];
         p.reverseBombActive = false;
         p.sharedFateTargetId = null;
         p.passTollActive = false;
         p.scapegoatActive = false;
+        p.heavenShiftArmed = false;
+        p.indulgenceActive = false;
       }
       logs.push(`🧊${stillWaterUser.name}发动【静水监狱】！全场所有技能失效！`);
       this.broadcastToast(`🧊 ${stillWaterUser.name} 发动【静水监狱】！本手场上所有技能全部失效！`, 'sky');
@@ -3618,11 +3729,11 @@ class PokerRoom {
           logs.push(`🔭${p.name}发动透视眼窥视终局`);
         } else if (sk === 'eggplant_possess') {
           p.eggplantHalfStake = true;
-          logs.push(`🍆${p.name}茄子附体·血怒双倍！`);
         } else if (sk === 'blood_battle') {
           this.hpBloodBattleActive = true;
-          logs.push(`🩸${p.name}发动【血战到底】！转牌河牌全员必须加压！`);
-          this.broadcastToast(`🩸 ${p.name} 发动【血战到底】！转牌与河牌全员强制加压，禁止过牌与弃牌！`, 'rose');
+          if (!this.hpBloodBattleCasterIds.includes(p.id)) this.hpBloodBattleCasterIds.push(p.id);
+          logs.push(`🩸${p.name}发动【血战到底】(发动者转牌免费)！`);
+          this.broadcastToast(`🩸 ${p.name} 发动【血战到底】！转牌与河牌全员强制加压（发动者转牌免费）！`, 'rose');
         } else if (sk === 'pass_toll') {
           // Completely stealth — NO public log, NO toast, NO UI change!
           p.passTollActive = true;
@@ -3630,25 +3741,31 @@ class PokerRoom {
         } else if (sk === 'lightning') {
           this.hpLightningActive = true;
           this.hpLightningCasterId = p.id;
-          this.hpLightningHolderId = p.id;
+          this.hpLightningHolderId = -1; // V25.4: starts on first actor of next round (Turn)!
           this.hpLightningStruck = false;
-          logs.push(`⚡${p.name}挂上【闪电】！黑桃2-9将扣3HP！`);
-          this.broadcastToast(`⚡ ${p.name} 挂上【闪电】！行动前抽牌判定，黑桃 2–9 直接扣 3 HP！`, 'amber');
+          logs.push(`⚡${p.name}挂上【闪电】！下轮首行动者起判黑桃2-9扣3HP！`);
+          this.broadcastToast(`⚡ ${p.name} 挂上【闪电】！下轮首位行动者开始抽牌判定，劈中别人回 +3 HP！`, 'amber');
         } else if (sk === 'scapegoat') {
           p.scapegoatActive = true;
           logs.push(`🐐${p.name}发动【替罪羊】`);
-        } else if (sk === 'heaven_shift') {
-          // V25.0 Reworked: Swap user's 2 hole cards with plannedBoard[3] (Turn) & plannedBoard[4] (River)!
-          if (p.cards.length >= 2 && this.plannedBoard.length >= 5) {
-            const oldHole0 = p.cards[0];
-            const oldHole1 = p.cards[1];
-            p.cards[0] = this.plannedBoard[3];
-            p.cards[1] = this.plannedBoard[4];
-            this.plannedBoard[3] = oldHole0;
-            this.plannedBoard[4] = oldHole1;
-            logs.push(`🔄${p.name}乾坤大挪移·手牌与转河牌互换！`);
-            this.broadcastToast(`🔄 ${p.name} 发动【乾坤大挪移】将两张手牌替换进了转牌与河牌！`, 'sky');
+        } else if (sk === 'indulgence') {
+          p.indulgenceActive = true;
+          logs.push(`🎭${p.name}发动【乐不思蜀】(0HP护盾)`);
+          this.broadcastToast(`🎭 ${p.name} 发动【乐不思蜀】：本手加压与技能均 0 HP，不扣血也不回血！`, 'sky');
+        } else if (sk === 'burn_bridge') {
+          const bi = (Number.isInteger(sub.boardIdx) && sub.boardIdx >= 0 && sub.boardIdx < Math.min(3, this.plannedBoard.length)) ? sub.boardIdx : 0;
+          const fc = this.plannedBoard[bi];
+          if (fc) {
+            if (!this.hpRemovedBoardIndices.includes(bi)) this.hpRemovedBoardIndices.push(bi);
+            p.cards.push({ rank: fc.rank, suit: fc.suit, id: `bb_${this.handNumber}_${p.id}_${bi}` });
+            logs.push(`🌉${p.name}过河拆桥抽走翻牌 ${RANK_LABELS[fc.rank]}${fc.suit}！`);
+            this.broadcastToast(`🌉 ${p.name} 发动【过河拆桥】抽走翻牌【${RANK_LABELS[fc.rank]}${fc.suit}】归为己用，该公共牌对全场失效！`, 'amber');
           }
+        } else if (sk === 'heaven_shift') {
+          // V25.2 Reworked (0 HP): Arm Heaven Shift; triggers in showdown ONLY if user is NOT 1st place!
+          p.heavenShiftArmed = true;
+          logs.push(`🔄${p.name}蓄力【乾坤大挪移】`);
+          this.broadcastToast(`🔄 ${p.name} 已蓄力【乾坤大挪移】（公示若非第1名将手牌替换转河牌重算）`, 'sky');
         } else if (sk === 'bruno_wild') {
           const reshaped = [];
           const brunoLocalUsed = new Set(this.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
@@ -3667,16 +3784,26 @@ class PokerRoom {
               reshaped.push({ rank: r, suit: su, id: `bruno_${this.handNumber}_${p.id}_${k}` });
             }
           } else {
-            for (let k = 0; k < 2; k++) {
+            const pool4 = [];
+            for (let k = 0; k < 4; k++) {
               const r = 2 + crypto.randomInt(0, 13);
               const pref = SUITS[crypto.randomInt(0, 4)];
               const su = pickSafeSuit(r, pref);
               brunoLocalUsed.add(`${r}${su}`);
-              reshaped.push({ rank: r, suit: su, id: `bruno_${this.handNumber}_${p.id}_${k}` });
+              pool4.push({ rank: r, suit: su, id: `bruno_${this.handNumber}_${p.id}_${k}` });
             }
+            const curFlop = (this.community || []).slice(0, 3);
+            let bestPair = [pool4[0], pool4[1]], bestSc = -1;
+            for (let i = 0; i < 4; i++) {
+              for (let j = i + 1; j < 4; j++) {
+                const ev = evaluateBestHand([pool4[i], pool4[j], ...curFlop]);
+                if (ev && ev.score > bestSc) { bestSc = ev.score; bestPair = [pool4[i], pool4[j]]; }
+              }
+            }
+            reshaped.push(bestPair[0], bestPair[1]);
           }
           p.cards = reshaped;
-          logs.push(`🎰${p.name}布鲁诺4转盘重塑手牌`);
+          logs.push(`🎰${p.name}布鲁诺4抽2重塑手牌`);
         } else if (sk === 'rub_card') {
           const repIdx = (sub.replaceIdx === 1 && p.cards.length > 1) ? 1 : 0;
           const rubUsed = new Set(this.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
@@ -3700,31 +3827,24 @@ class PokerRoom {
           if (c3) p.cards.push(c3);
           logs.push(`🍫${p.name}巧克力护体(+第3张牌)`);
         } else if (sk === 'holmes') {
-          const opps = entered.filter(x => x.id !== p.id && !x.folded);
-          let hits = 0;
-          if (opps.length === 1) {
-            const t = opps[0];
-            for (let ci = 0; ci < Math.min(2, t.cards.length); ci++) {
-              const hit = Array.isArray(sub.holmesChoices) ? !!sub.holmesChoices[ci] : (crypto.randomInt(0, 2) === 0);
-              if (hit) {
-                p.cards.push({ ...t.cards[ci], id: `holmes_${this.handNumber}_${p.id}_${ci}` });
-                if (!t.revealedCardIndices.includes(ci)) t.revealedCardIndices.push(ci);
-                hits++;
-              }
+          const guessSuit = SUITS.includes(sub.guessSuit) ? sub.guessSuit : (p.cards[0] ? p.cards[0].suit : '♠');
+          const suitCnt = { '♠': 0, '♥': 0, '♦': 0, '♣': 0 };
+          entered.filter(x => !x.folded).forEach(x => {
+            (x.cards || []).forEach(c => { if (c && suitCnt[c.suit] !== undefined) suitCnt[c.suit]++; });
+          });
+          const maxCnt = Math.max(...Object.values(suitCnt));
+          const topSuits = SUITS.filter(s => suitCnt[s] === maxCnt);
+          if (suitCnt[guessSuit] === maxCnt) {
+            if (!p.indulgenceActive) p.chips += 1;
+            for (let ci = 0; ci < Math.min(2, p.cards.length); ci++) {
+              p.cards[ci] = { ...p.cards[ci], suit: guessSuit };
             }
-          } else if (opps.length >= 2) {
-            for (let k = 0; k < 2; k++) {
-              const t = opps[k];
-              const ci = crypto.randomInt(0, Math.max(1, t.cards.length));
-              const hit = Array.isArray(sub.holmesChoices) ? !!sub.holmesChoices[k] : (crypto.randomInt(0, 2) === 0);
-              if (hit && t.cards[ci]) {
-                p.cards.push({ ...t.cards[ci], id: `holmes_${this.handNumber}_${p.id}_${k}` });
-                if (!t.revealedCardIndices.includes(ci)) t.revealedCardIndices.push(ci);
-                hits++;
-              }
-            }
+            logs.push(`🕵️${p.name}福尔摩斯猜中最多花色【${guessSuit}】(+1HP+手牌变色)`);
+            this.broadcastToast(`🕵️ ${p.name} 福尔摩斯猜中场上最多花色【${guessSuit}】！回血 +1 HP 并将两张手牌全部变为【${guessSuit}】！`, 'emerald');
+          } else {
+            logs.push(`🕵️${p.name}福尔摩斯猜【${guessSuit}】未中(最多:${topSuits.join('/')})`);
+            this.broadcastToast(`🕵️ ${p.name} 福尔摩斯猜【${guessSuit}】未中（场上最多花色为 ${topSuits.join('/')}）`, 'sky');
           }
-          logs.push(`🕵️${p.name}福尔摩斯猜中${hits}张手牌`);
         } else if (sk === 'reverse_bomb') {
           p.reverseBombActive = true;
           logs.push(`💣${p.name}引爆倒转乾坤`);
@@ -3738,22 +3858,37 @@ class PokerRoom {
         }
       }
 
-      // PASS 2: 顺手牵羊 resolves LAST
+      // PASS 1.5 (PASSIVE): 🍆 茄子附体 — auto-triggers for any non-folded bearer (unless canceled by 静水监狱)
+      // Deals a private 4-card flop (p.eggplantFlop); auto-presses Turn & River; showdown uses own hole + 4 private flop + public Turn & River + pairwise +/-1 HP!
       for (const p of entered) {
-        if (p.folded) continue;
+        if (p.folded || !p.eggplantHalfStake) continue;
+        p.skillUsedThisHand = true;
+        const privFlop = [];
+        for (let k = 0; k < 4 && this.deck.length > 0; k++) {
+          privFlop.push(this.deck.pop());
+        }
+        p.eggplantFlop = privFlop;
+        const fStr = privFlop.map(c => `${RANK_LABELS[c.rank]}${c.suit}`).join(' ');
+        logs.push(`🍆${p.name}被动触发【茄子附体】获4张专属翻牌(${fStr})，转河自动加压+全员单挑比牌！`);
+        this.broadcastToast(`🍆 ${p.name} 被【茄子附体】！获得4张专属翻牌，转河每轮自动加压，终局额外与全员逐一比牌 ±1 HP！`, 'purple');
+      }
+
+      // PASS 2: 🤏 顺手牵羊 resolves LAST (steal 1 random card without returning; once per hand; guard target >=2 cards)
+      for (const p of entered) {
+        if (p.folded || p._stealSwapDone) continue;
         const sub = this.hpPendingSkills[p.id];
         if (!sub || sub.action !== 'use' || p.assignedSkillId !== 'steal_swap' || !p.skillUsedThisHand) continue;
-        const opps = entered.filter(x => x.id !== p.id && !x.folded && x.cards.length > 0);
+        const opps = entered.filter(x => x.id !== p.id && !x.folded && x.cards.length >= 2);
         const t = opps.find(x => x.id === sub.targetId) || opps[0];
         if (t) {
-          const myIdx = (Number.isInteger(sub.myCardIdx) && sub.myCardIdx >= 0 && sub.myCardIdx < p.cards.length)
-            ? sub.myCardIdx
-            : (p.cards[0].rank <= p.cards[1].rank ? 0 : 1);
-          const tIdx = (sub.stealFaceUp && t.revealedCardIndices.length > 0) ? t.revealedCardIndices[0] : crypto.randomInt(0, t.cards.length);
-          const tmp = p.cards[myIdx];
-          p.cards[myIdx] = t.cards[tIdx];
-          t.cards[tIdx] = tmp;
-          logs.push(`🤏${p.name}顺手牵羊与${t.name}换牌`);
+          const tIdx = crypto.randomInt(0, t.cards.length);
+          const [stolenCard] = t.cards.splice(tIdx, 1);
+          if (stolenCard) {
+            p.cards.push(stolenCard);
+            p._stealSwapDone = true;
+            logs.push(`🤏${p.name}顺手牵羊直接偷走${t.name} 1张手牌(不归还)！`);
+            this.broadcastToast(`🤏 ${p.name} 发动【顺手牵羊】直接偷走了 ${t.name} 的 1 张手牌（不还回去）！`, 'purple');
+          }
         }
       }
     }
@@ -3785,9 +3920,9 @@ class PokerRoom {
     for (const p of this.players) {
       p.hpRiverActed = p.eliminated || p.folded || p.hpSpentEntry <= 0;
     }
-    // If lightning is active and holder folded, pass to first active player clockwise from dealer
-    if (this.hpLightningActive && this.hpLightningHolderId >= 0) {
-      const h = this.players[this.hpLightningHolderId];
+    // If lightning is active and unassigned (-1, new Turn start) or holder folded -> assign to first actor clockwise from dealer!
+    if (this.hpLightningActive) {
+      const h = this.hpLightningHolderId >= 0 ? this.players[this.hpLightningHolderId] : null;
       if (!h || h.eliminated || h.folded) {
         const firstIdx = this.findNextHpActor(this.dealerIdx, roundPhase);
         this.hpLightningHolderId = firstIdx >= 0 ? this.players[firstIdx].id : -1;
@@ -3805,7 +3940,7 @@ class PokerRoom {
       if (candidates.length > 0) {
         const victimId = candidates[crypto.randomInt(0, candidates.length)];
         const victim = this.players[victimId];
-        const pay = victim.hpLastStand ? 0 : 1;
+        const pay = (victim.hpLastStand || victim.indulgenceActive) ? 0 : 1;
         if (pay > 0) {
           this.applyHpDelta(victim, -pay);
           victim.bet += pay;
@@ -3821,27 +3956,65 @@ class PokerRoom {
     this.hpRoundScapegoatUsers = [];
   }
 
-  runLightningCheckForActor(cur) {
-    if (!this.hpLightningActive || this.hpLightningHolderId !== cur.id) return;
+  runLightningCheckForActor(cur, onDone) {
+    if (!this.hpLightningActive || this.hpLightningHolderId !== cur.id) {
+      if (onDone) onDone();
+      return;
+    }
     const drawSuit = SUITS[crypto.randomInt(0, 4)];
     const drawRank = 2 + crypto.randomInt(0, 13);
     const hit = (drawSuit === '♠' && drawRank >= 2 && drawRank <= 9);
+    let nextHolderName = '';
+    let casterHealName = '';
+    let immuneIndulgence = false;
     if (hit) {
-      this.applyHpDelta(cur, -3);
       this.hpLightningActive = false;
       this.hpLightningStruck = true;
       this.hpLightningHolderId = -1;
-      const msg = `⚡ 闪电劈中！【${cur.name}】判定抽出 ${drawSuit}${RANK_LABELS[drawRank]}（黑桃2-9），直接扣除 3 HP！`;
+      if (cur.indulgenceActive) {
+        immuneIndulgence = true;
+      } else {
+        this.applyHpDelta(cur, -3);
+        if (this.hpLightningCasterId >= 0 && this.hpLightningCasterId !== cur.id) {
+          const caster = this.players[this.hpLightningCasterId];
+          if (caster && !caster.eliminated && !caster.indulgenceActive) {
+            caster.chips += 3;
+            casterHealName = caster.name;
+          }
+        }
+      }
+      const healTxt = casterHealName ? `，施法者【${casterHealName}】回血 +3 HP！` : '！';
+      const msg = immuneIndulgence
+        ? `⚡ 闪电劈中【${cur.name}】但被【乐不思蜀】免疫，扣除 0 HP！`
+        : `⚡ 闪电劈中！【${cur.name}】判定抽出 ${drawSuit}${RANK_LABELS[drawRank]}（黑桃2-9），直接扣除 3 HP${healTxt}`;
       this._hpSkillLogs = this._hpSkillLogs || [];
       this._hpSkillLogs.push(msg);
-      this.broadcastToast(msg, 'rose');
       this.broadcastSfx('boom');
     } else {
       const nextT = this.findNextLightningTarget(cur.id);
       this.hpLightningHolderId = nextT ? nextT.id : -1;
-      const msg = `⚡ 闪电判定：【${cur.name}】抽出 ${drawSuit}${RANK_LABELS[drawRank]} 平安无事，闪电传给【${nextT ? nextT.name : '下一位'}】！`;
-      this.broadcastToast(msg, 'sky');
+      nextHolderName = nextT ? nextT.name : '下一位';
+      this.broadcastSfx('deal');
     }
+    this.hpLightningFx = {
+      active: true,
+      id: `lt_${this.handNumber}_${cur.id}_${Date.now()}`,
+      targetName: cur.name,
+      card: { rank: drawRank, suit: drawSuit },
+      hit,
+      hpAfter: cur.chips,
+      nextHolderName,
+      casterHealName,
+      immuneIndulgence
+    };
+    this.tableMessage = hit
+      ? `⚡ 闪电劈中！【${cur.name}】抽出 ${drawSuit}${RANK_LABELS[drawRank]}，扣除 3 HP！`
+      : `⚡ 闪电判定：【${cur.name}】抽出 ${drawSuit}${RANK_LABELS[drawRank]}，安全过关！`;
+    this.broadcastGameState();
+    this.hpRevealTimerId = setTimeout(() => {
+      this.hpLightningFx = null;
+      if (onDone) onDone();
+    }, 2400);
   }
 
   advanceHpRiverTurn(afterIdx) {
@@ -3874,42 +4047,50 @@ class PokerRoom {
       }
       return;
     }
-    this.turnIdx = nextIdx;
-    this.hpPhaseSecondsLeft = 20;
     const cur = this.players[nextIdx];
+    const proceedTurn = () => {
+      if ((this.hpPhase !== 'turn_bet' && this.hpPhase !== 'river_bet') || this.handOver) return;
+      this.turnIdx = nextIdx;
+      this.hpPhaseSecondsLeft = 20;
+      const streetName = this.hpPhase === 'turn_bet' ? '转牌' : '河牌';
+      if (cur.eggplantHalfStake) {
+        this.tableMessage = `🍆 【茄子附体】${cur.name} 彻底上头！${streetName}自动无脑${this.hpRiverRaised ? '跟压' : '加压'}...`;
+      } else if (this.hpBloodBattleActive) {
+        this.tableMessage = `🩸 【血战到底】${streetName}强制加压！轮到【${cur.name}】必须加压/跟压（禁过禁弃）`;
+      } else {
+        this.tableMessage = this.hpRiverRaised
+          ? `🩸 ${streetName}血战加压中！轮到【${cur.name}】决定：跟压 (-1 HP) 或 弃牌止损`
+          : `🃏 ${streetName}已发！轮到【${cur.name}】决定：过牌 / 加压 (-1 HP) / 弃牌`;
+      }
+      this.broadcastGameState();
 
-    // ⚡ Lightning judgment right BEFORE the lightning holder acts!
-    this.runLightningCheckForActor(cur);
-
-    const streetName = this.hpPhase === 'turn_bet' ? '转牌' : '河牌';
-    if (this.hpBloodBattleActive) {
-      this.tableMessage = `🩸 【血战到底】${streetName}强制加压！轮到【${cur.name}】必须加压/跟压（禁过禁弃）`;
-    } else {
-      this.tableMessage = this.hpRiverRaised
-        ? `🩸 ${streetName}血战加压中！轮到【${cur.name}】决定：跟压 (-1 HP) 或 弃牌止损`
-        : `🃏 ${streetName}已发！轮到【${cur.name}】决定：过牌 / 加压 (-1 HP) / 弃牌`;
-    }
-    this.broadcastGameState();
-
-    if (cur.isAI || cur.disconnected) {
-      this.aiTimerId = setTimeout(() => {
-        if ((this.hpPhase !== 'turn_bet' && this.hpPhase !== 'river_bet') || this.handOver || this.turnIdx !== nextIdx) return;
-        if (this.hpBloodBattleActive) {
+      if (cur.eggplantHalfStake) {
+        this.aiTimerId = setTimeout(() => {
+          if ((this.hpPhase !== 'turn_bet' && this.hpPhase !== 'river_bet') || this.handOver || this.turnIdx !== nextIdx) return;
           this.handleHpRiverAction(nextIdx, this.hpRiverRaised ? 'call' : 'raise');
-          return;
-        }
-        const isRevNow = this.players.filter(x => !x.eliminated && x.hpSpentEntry > 0 && x.reverseBombActive).length % 2 === 1;
-        const ev = evaluatePlayerShowdownHand(cur.cards, this.community, isRevNow);
-        if (this.hpRiverRaised) {
-          const callOk = cur.hpLastStand || cur.chips === 0 || (isRevNow ? ev.category <= 1 : ev.category >= 1) || Math.random() < 0.35;
-          this.handleHpRiverAction(nextIdx, callOk ? 'call' : 'fold');
-        } else {
-          const strongHand = isRevNow ? (ev.category === 0) : (ev.category >= 2);
-          if ((cur.hpLastStand || cur.chips >= 1) && (strongHand || Math.random() < 0.22)) this.handleHpRiverAction(nextIdx, 'raise');
-          else this.handleHpRiverAction(nextIdx, 'check');
-        }
-      }, 850);
-    }
+        }, 750);
+      } else if (cur.isAI || cur.disconnected) {
+        this.aiTimerId = setTimeout(() => {
+          if ((this.hpPhase !== 'turn_bet' && this.hpPhase !== 'river_bet') || this.handOver || this.turnIdx !== nextIdx) return;
+          if (this.hpBloodBattleActive) {
+            this.handleHpRiverAction(nextIdx, this.hpRiverRaised ? 'call' : 'raise');
+            return;
+          }
+          const isRevNow = this.players.filter(x => !x.eliminated && x.hpSpentEntry > 0 && x.reverseBombActive).length % 2 === 1;
+          const ev = evaluatePlayerShowdownHand(cur.cards, this.community, isRevNow, this.hpRemovedBoardIndices);
+          if (this.hpRiverRaised) {
+            const callOk = cur.hpLastStand || cur.chips === 0 || (isRevNow ? ev.category <= 1 : ev.category >= 1) || Math.random() < 0.35;
+            this.handleHpRiverAction(nextIdx, callOk ? 'call' : 'fold');
+          } else {
+            const strongHand = isRevNow ? (ev.category === 0) : (ev.category >= 2);
+            if ((cur.hpLastStand || cur.chips >= 1) && (strongHand || Math.random() < 0.22)) this.handleHpRiverAction(nextIdx, 'raise');
+            else this.handleHpRiverAction(nextIdx, 'check');
+          }
+        }, 850);
+      }
+    };
+    this.runLightningCheckForActor(cur, proceedTurn);
+    return;
   }
 
   handleHpRiverAction(playerIdx, choice) {
@@ -3918,8 +4099,8 @@ class PokerRoom {
     if (!p || p.eliminated || p.folded || p.hpRiverActed) return;
     if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
 
-    // 🩸 血战到底: strictly forbid fold & check!
-    if (this.hpBloodBattleActive && (choice === 'fold' || choice === 'check')) {
+    // 🩸 血战到底 / 🍆 茄子附体: strictly forbid fold & check!
+    if ((this.hpBloodBattleActive || p.eggplantHalfStake) && (choice === 'fold' || choice === 'check')) {
       choice = this.hpRiverRaised ? 'call' : 'raise';
     }
 
@@ -3934,9 +4115,14 @@ class PokerRoom {
       return;
     }
 
-    if (!this.hpRiverRaised && choice === 'raise' && (p.hpLastStand || p.chips >= 1 || p.scapegoatActive)) {
+    const bloodTurnFree = (this.hpPhase === 'turn_bet' && this.hpBloodBattleActive && this.hpBloodBattleCasterIds.includes(p.id));
+    if (!this.hpRiverRaised && choice === 'raise' && (p.hpLastStand || p.chips >= 1 || p.scapegoatActive || p.indulgenceActive || bloodTurnFree)) {
       this.hpRoundPressers.add(p.id);
-      if (p.scapegoatActive && !p.hpLastStand) {
+      if (p.indulgenceActive) {
+        p.lastAction = `🎭 ${streetName}乐不思蜀加压(0HP)`;
+      } else if (bloodTurnFree) {
+        p.lastAction = `🩸 血战转牌免费加压(0HP)`;
+      } else if (p.scapegoatActive && !p.hpLastStand) {
         this.hpRoundScapegoatUsers.push(p.id);
         p.lastAction = `🩸 ${streetName}加压`;
       } else if (!p.hpLastStand && p.chips >= 1) {
@@ -3963,7 +4149,11 @@ class PokerRoom {
 
     if (this.hpRiverRaised && choice === 'call') {
       this.hpRoundPressers.add(p.id);
-      if (p.scapegoatActive && !p.hpLastStand) {
+      if (p.indulgenceActive) {
+        p.lastAction = `🎭 ${streetName}乐不思蜀跟压(0HP)`;
+      } else if (bloodTurnFree) {
+        p.lastAction = `🩸 血战转牌免费跟压(0HP)`;
+      } else if (p.scapegoatActive && !p.hpLastStand) {
         this.hpRoundScapegoatUsers.push(p.id);
         p.lastAction = `🩸 ${streetName}跟压`;
       } else if (!p.hpLastStand && p.chips >= 1) {
@@ -3986,7 +4176,7 @@ class PokerRoom {
     p.lastAction = `✋ ${streetName}过牌`;
     for (const holder of this.players) {
       if (holder.id === p.id || !holder.passTollActive || (holder.passTollCollected || 0) >= 3) continue;
-      if (!p.hpLastStand && p.chips >= 1) {
+      if (!p.hpLastStand && !p.indulgenceActive && !holder.indulgenceActive && p.chips >= 1) {
         this.applyHpDelta(p, -1);
         holder.chips += 1;
         holder.passTollCollected = (holder.passTollCollected || 0) + 1;
@@ -4005,15 +4195,6 @@ class PokerRoom {
     const logs = this._hpSkillLogs || [];
     const entered = this.players.filter(p => !p.eliminated && p.hpSpentEntry > 0);
 
-    // ⚡ If Lightning never struck anyone before showdown -> caster recovers +1 HP!
-    if (this.hpLightningActive && !this.hpLightningStruck && this.hpLightningCasterId >= 0) {
-      const caster = this.players[this.hpLightningCasterId];
-      if (caster && !caster.eliminated) {
-        caster.chips += 1;
-        logs.push(`⚡闪电全程未劈中，${caster.name}回血+1HP`);
-        this.broadcastToast(`⚡ 闪电全程未劈中任何人，${caster.name} 平安回血 +1 HP！`, 'emerald');
-      }
-    }
     this.hpLightningActive = false;
     this.hpLightningHolderId = -1;
 
@@ -4038,7 +4219,9 @@ class PokerRoom {
       pass_toll: { icon: '💸', name: '过路费' },
       peace_dove: { icon: '🕊️', name: '和平鸽' },
       lightning: { icon: '⚡', name: '闪电' },
-      scapegoat: { icon: '🐐', name: '替罪羊' }
+      scapegoat: { icon: '🐐', name: '替罪羊' },
+      indulgence: { icon: '🎭', name: '乐不思蜀' },
+      burn_bridge: { icon: '🌉', name: '过河拆桥' }
     };
 
     const contenders = entered.filter(p => !p.folded);
@@ -4062,7 +4245,12 @@ class PokerRoom {
       if (contenders.length === 1) {
         const w = contenders[0];
         const sk = SKILL_LABEL_MAP[w.assignedSkillId] || { icon: '⚡', name: '无技能' };
-        const ev = evaluatePlayerShowdownHand(w.cards, this.community, false);
+        const wBoard = (w.eggplantHalfStake && Array.isArray(w.eggplantFlop) && w.eggplantFlop.length === 4 && this.community.length >= 5)
+          ? [...w.eggplantFlop, this.community[3], this.community[4]]
+          : this.community;
+        const ev = evaluatePlayerShowdownHand(w.cards, wBoard, false, (w.eggplantHalfStake && w.eggplantFlop.length === 4) ? null : this.hpRemovedBoardIndices);
+        const wPotGain = w.indulgenceActive ? Math.ceil(this.hpPot / 2) : this.hpPot;
+        const wEggBonus = 0;
         this.hpPhase = 'ranking';
         this.hpRankingReveal = {
           active: true,
@@ -4086,8 +4274,8 @@ class PokerRoom {
             handName: ev.name || '独享底池',
             isWinner: true,
             hpPot: this.hpPot,
-            hpNetDelta: (w.chips + this.hpPot + (w.hpSpentSkill || 0)) - (w._handStartChips ?? w.chips),
-            hpAfter: Math.max(0, w.chips + this.hpPot + (w.hpSpentSkill || 0))
+            hpNetDelta: (w.chips + wPotGain + wEggBonus + (w.hpSpentSkill || 0)) - (w._handStartChips ?? w.chips),
+            hpAfter: Math.max(0, w.chips + wPotGain + wEggBonus + (w.hpSpentSkill || 0))
           }
         };
         this.tableMessage = `👑 第 1 名：${w.name}（${sk.icon}${sk.name}）独享底池 +${this.hpPot} HP！`;
@@ -4099,14 +4287,18 @@ class PokerRoom {
           this.phase = 'showdown';
           this.handOver = true;
           this.hpPhase = 'showdown';
-          w.chips += this.hpPot;
+          w.chips += wPotGain;
+          if (w.indulgenceActive) logs.push(`🎭${w.name}乐不思蜀仅拿底池一半(+${wPotGain}HP)`);
+          if (w.eggplantHalfStake) {
+            this.broadcastAll({ type: 'eggplantWinFx', winnerName: w.name });
+          }
           if (w.hpSpentSkill > 0) {
             w.chips += w.hpSpentSkill;
             logs.push(`⚡${w.name}获胜返还技能消耗+${w.hpSpentSkill}HP`);
           }
           w.stats.wins++;
           this.winnerIds = [w.id];
-          logs.push(`🏆 ${w.name} 独享底池 +${this.hpPot} HP`);
+          logs.push(`🏆 ${w.name} 独享底池 +${wPotGain} HP`);
           this.hpPot = 0;
           this.tableMessage = logs.join(' ｜ ');
           this.finalizeHpPostShowdown();
@@ -4124,7 +4316,9 @@ class PokerRoom {
         let best = isReversed ? Infinity : -1;
         let ws = [];
         for (const p of contenders) {
-          const ev = evaluatePlayerShowdownHand(p.cards, brd, isReversed);
+          const useEggBoard = !!(p.eggplantHalfStake && Array.isArray(p.eggplantFlop) && p.eggplantFlop.length === 4 && brd.length >= 5);
+          const pBoard = useEggBoard ? [...p.eggplantFlop, brd[3], brd[4]] : brd;
+          const ev = evaluatePlayerShowdownHand(p.cards, pBoard, isReversed, useEggBoard ? null : this.hpRemovedBoardIndices);
           map[p.id] = ev;
           if (isReversed ? ev.score < best : ev.score > best) { best = ev.score; ws = [p.id]; }
           else if (ev.score === best) ws.push(p.id);
@@ -4132,162 +4326,271 @@ class PokerRoom {
         return { map, ws };
       };
 
-      const res = evalContenders(this.community);
-      const winIds = res.ws;
-      const worstToBest = [...contenders].sort((a, b) => {
-        const sa = res.map[a.id].score;
-        const sb = res.map[b.id].score;
-        return isReversed ? (sb - sa) : (sa - sb);
-      });
-      const bestToWorst = [...worstToBest].reverse();
-      const rankMap = {};
-      bestToWorst.forEach((p, idx) => {
-        if (idx > 0 && res.map[p.id].score === res.map[bestToWorst[idx - 1].id].score) {
-          rankMap[p.id] = rankMap[bestToWorst[idx - 1].id];
-        } else {
-          rankMap[p.id] = idx + 1;
-        }
-      });
-
-      const projSettle = {};
-      for (const p of contenders) projSettle[p.id] = 0;
-      const projShare = Math.floor(this.hpPot / winIds.length);
-      let projRem = this.hpPot - projShare * winIds.length;
-      const projWonMap = {};
-      for (const wid of winIds) {
-        const gain = projShare + (projRem > 0 ? 1 : 0);
-        if (projRem > 0) projRem--;
-        projSettle[wid] += gain + (this.players[wid].hpSpentSkill || 0);
-        projWonMap[wid] = gain;
-      }
-      for (const p of contenders) {
-        if (!p.eggplantHalfStake) continue;
-        if (winIds.includes(p.id)) {
-          for (const l of contenders) {
-            if (!winIds.includes(l.id)) { projSettle[l.id] -= 1; projSettle[p.id] += 1; }
+      const computeRankingAndProjection = (resObj, isFinalPass) => {
+        const winIds = resObj.ws;
+        const worstToBest = [...contenders].sort((a, b) => {
+          const sa = resObj.map[a.id].score;
+          const sb = resObj.map[b.id].score;
+          return isReversed ? (sb - sa) : (sa - sb);
+        });
+        const bestToWorst = [...worstToBest].reverse();
+        const rankMap = {};
+        bestToWorst.forEach((p, idx) => {
+          if (idx > 0 && resObj.map[p.id].score === resObj.map[bestToWorst[idx - 1].id].score) {
+            rankMap[p.id] = rankMap[bestToWorst[idx - 1].id];
+          } else {
+            rankMap[p.id] = idx + 1;
           }
-        } else {
-          projSettle[p.id] -= 1;
-        }
-      }
-      for (const p of contenders) {
-        if (p.sharedFateTargetId !== null && projWonMap[p.sharedFateTargetId]) {
-          projSettle[p.id] += projWonMap[p.sharedFateTargetId];
-        }
-      }
+        });
 
-      const revealItems = worstToBest.map(p => {
-        const sk = SKILL_LABEL_MAP[p.assignedSkillId] || { icon: '⚡', name: '无技能' };
-        const ev = res.map[p.id];
-        const b5 = (ev && Array.isArray(ev.best5) && ev.best5.length === 5)
-          ? ev.best5
-          : [...(p.cards || []), ...this.community].slice(0, 5);
-        const finalHp = p.chips + (projSettle[p.id] || 0);
-        const netDelta = finalHp - (p._handStartChips ?? p.chips);
-        return {
-          rank: rankMap[p.id],
-          total: contenders.length,
-          playerId: p.id,
-          name: p.name,
-          cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
-          best5: b5.map(c => ({
-            rank: c.rank,
-            suit: c.suit,
-            fromHole: (p.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit)
-          })),
-          skillId: p.assignedSkillId,
-          skillIcon: sk.icon,
-          skillName: sk.name,
-          handName: ev ? ev.name : '比牌',
-          isWinner: winIds.includes(p.id),
-          hpPot: this.hpPot,
-          hpNetDelta: netDelta,
-          hpAfter: Math.max(0, finalHp)
+        const projSettle = {};
+        for (const p of contenders) projSettle[p.id] = 0;
+        const projShare = Math.floor(this.hpPot / winIds.length);
+        let projRem = this.hpPot - projShare * winIds.length;
+        for (const wid of winIds) {
+          const baseGain = projShare + (projRem > 0 ? 1 : 0);
+          if (projRem > 0) projRem--;
+          const rawGain = this.players[wid].indulgenceActive ? Math.ceil(baseGain / 2) : baseGain;
+          const binders = contenders.filter(x => x.id !== wid && x.sharedFateTargetId === wid);
+          if (binders.length > 0) {
+            const splitGain = Math.ceil(rawGain / (1 + binders.length));
+            projSettle[wid] += splitGain + (this.players[wid].hpSpentSkill || 0);
+            for (const b of binders) projSettle[b.id] += splitGain;
+          } else {
+            projSettle[wid] += rawGain + (this.players[wid].hpSpentSkill || 0);
+          }
+        }
+        // V25.6: 🍆 茄子附体 pairwise +/-1 HP showdown side-bet (respects isReversed & indulgenceActive; deduplicates double-eggplant)
+        for (const p of contenders) {
+          if (!p.eggplantHalfStake) continue;
+          const mySc = resObj.map[p.id].score;
+          for (const o of contenders) {
+            if (o.id === p.id) continue;
+            if (o.eggplantHalfStake && o.id < p.id) continue;
+            if (o.indulgenceActive || p.indulgenceActive) continue;
+            const opSc = resObj.map[o.id].score;
+            if (mySc === opSc) continue;
+            const pBeatsO = isReversed ? (mySc < opSc) : (mySc > opSc);
+            if (pBeatsO) { projSettle[o.id] -= 1; projSettle[p.id] += 1; }
+            else { projSettle[p.id] -= 1; projSettle[o.id] += 1; }
+          }
+        }
+
+        const revealItems = worstToBest.map(p => {
+          const sk = SKILL_LABEL_MAP[p.assignedSkillId] || { icon: '⚡', name: '无技能' };
+          const ev = resObj.map[p.id];
+          const b5 = (ev && Array.isArray(ev.best5) && ev.best5.length === 5)
+            ? ev.best5
+            : [...(p.cards || []), ...this.community].slice(0, 5);
+          const finalHp = p.chips + (projSettle[p.id] || 0);
+          const netDelta = finalHp - (p._handStartChips ?? p.chips);
+          return {
+            rank: rankMap[p.id],
+            total: contenders.length,
+            playerId: p.id,
+            name: p.name,
+            cards: (p.cards || []).map(c => ({ rank: c.rank, suit: c.suit })),
+            best5: b5.map(c => ({
+              rank: c.rank,
+              suit: c.suit,
+              fromHole: (p.cards || []).some(hc => hc && hc.rank === c.rank && hc.suit === c.suit)
+            })),
+            skillId: p.assignedSkillId,
+            skillIcon: sk.icon,
+            skillName: sk.name,
+            handName: ev ? ev.name : '比牌',
+            isWinner: winIds.includes(p.id),
+            hpPot: this.hpPot,
+            hpNetDelta: netDelta,
+            hpAfter: Math.max(0, finalHp),
+            isPreShift: !isFinalPass
+          };
+        });
+        return { winIds, revealItems };
+      };
+
+      const settleFinalShowdown = (finalRes, finalWinIds) => {
+        this.hpRankingReveal = null;
+        this.hpShowdownFx = null;
+        this.phase = 'showdown';
+        this.handOver = true;
+        this.hpPhase = 'showdown';
+
+        const share = Math.floor(this.hpPot / finalWinIds.length);
+        let rem = this.hpPot - share * finalWinIds.length;
+        this.winningCardIds = new Set();
+        for (const wid of finalWinIds) {
+          const baseGain = share + (rem > 0 ? 1 : 0);
+          if (rem > 0) rem--;
+          const wp = this.players[wid];
+          const rawGain = wp.indulgenceActive ? Math.ceil(baseGain / 2) : baseGain;
+          if (wp.indulgenceActive) logs.push(`🎭${wp.name}乐不思蜀拿底池一半(+${rawGain}HP)`);
+          const binders = contenders.filter(x => x.id !== wid && x.sharedFateTargetId === wid);
+          if (binders.length > 0) {
+            const splitGain = Math.ceil(rawGain / (1 + binders.length));
+            wp.chips += splitGain;
+            for (const b of binders) {
+              b.chips += splitGain;
+              logs.push(`🦗${b.name}与${wp.name}平分获胜血量(各+${splitGain}HP)`);
+            }
+          } else {
+            wp.chips += rawGain;
+          }
+          if (wp.hpSpentSkill > 0) {
+            wp.chips += wp.hpSpentSkill;
+            logs.push(`⚡${wp.name}获胜返还技能+${wp.hpSpentSkill}HP`);
+          }
+          wp.stats.wins++;
+          wp.stats.sdWins++;
+          (finalRes.map[wid].best5 || []).forEach(c => c && c.id && this.winningCardIds.add(c.id));
+        }
+        this.winnerIds = [...finalWinIds];
+        const winNames = finalWinIds.map(id => this.players[id].name).join('、');
+        logs.push(`🏆 ${winNames}(${finalRes.map[finalWinIds[0]].name}) 赢走 ${this.hpPot} HP`);
+
+        for (const p of contenders) {
+          if (!p.eggplantHalfStake) continue;
+          const mySc = finalRes.map[p.id].score;
+          let eggGain = 0, eggPay = 0;
+          for (const o of contenders) {
+            if (o.id === p.id) continue;
+            if (o.eggplantHalfStake && o.id < p.id) continue;
+            if (o.indulgenceActive || p.indulgenceActive) continue;
+            const opSc = finalRes.map[o.id].score;
+            if (mySc === opSc) continue;
+            const pBeatsO = isReversed ? (mySc < opSc) : (mySc > opSc);
+            if (pBeatsO) { o.chips -= 1; p.chips += 1; eggGain++; }
+            else { p.chips -= 1; o.chips += 1; eggPay++; }
+          }
+          if (eggGain > 0 || eggPay > 0) {
+            logs.push(`🍆${p.name}茄子单挑比牌：吸+${eggGain}HP / 赔-${eggPay}HP`);
+          }
+          if (finalWinIds.includes(p.id) || eggGain > eggPay) {
+            this.broadcastAll({ type: 'eggplantWinFx', winnerName: p.name });
+          }
+        }
+
+        this.hpPot = 0;
+        this.tableMessage = logs.join(' ｜ ');
+        this.finalizeHandLog(this.tableMessage);
+        this.broadcastSfx('win');
+        this.finalizeHpPostShowdown();
+      };
+
+      const runRevealSequence = (revealItems, roundTag, isPreShift, onComplete) => {
+        let stepIdx = 0;
+        const showNextRank = () => {
+          if (this.tournamentOver) return;
+          if (stepIdx >= revealItems.length) {
+            if (onComplete) onComplete();
+            return;
+          }
+          const item = revealItems[stepIdx];
+          this.hpPhase = 'ranking';
+          this.hpRankingReveal = {
+            active: true,
+            isReversed,
+            roundTag,
+            isPreShift,
+            currentIndex: stepIdx,
+            total: revealItems.length,
+            item
+          };
+          const prefix = isPreShift ? '📋 初次公示 · ' : (roundTag === 'post_shift' ? '🌀 重算公示 · ' : '');
+          this.tableMessage = item.isWinner
+            ? `${prefix}👑 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）`
+            : `${prefix}🎖️ 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）`;
+          this.broadcastSfx(item.isWinner ? 'win' : 'deal');
+          this.broadcastGameState();
+
+          const holdMs = isPreShift ? (item.isWinner ? 1900 : 1450) : (item.isWinner ? 2800 : 2200);
+          stepIdx++;
+          this.hpRevealTimerId = setTimeout(showNextRank, holdMs);
         };
-      });
+        showNextRank();
+      };
 
-      let stepIdx = 0;
-      const showNextRank = () => {
+      const startShowdownFlow = () => {
         if (this.tournamentOver) return;
-        if (stepIdx >= revealItems.length) {
-          this.hpRankingReveal = null;
-          this.phase = 'showdown';
-          this.handOver = true;
-          this.hpPhase = 'showdown';
+        this.hpShowdownFx = null;
+        const initRes = evalContenders(this.community);
+        const triggeredShifters = contenders.filter(p => p.heavenShiftArmed && !initRes.ws.includes(p.id) && p.cards.length >= 2 && this.community.length >= 5);
 
-          const share = Math.floor(this.hpPot / winIds.length);
-          let rem = this.hpPot - share * winIds.length;
-          const wonHpMap = {};
-          this.winningCardIds = new Set();
-          for (const wid of winIds) {
-            const gain = share + (rem > 0 ? 1 : 0);
-            if (rem > 0) rem--;
-            const wp = this.players[wid];
-            wp.chips += gain;
-            if (wp.hpSpentSkill > 0) {
-              wp.chips += wp.hpSpentSkill;
-              logs.push(`⚡${wp.name}获胜返还技能+${wp.hpSpentSkill}HP`);
-            }
-            wp.stats.wins++;
-            wp.stats.sdWins++;
-            wonHpMap[wid] = gain;
-            (res.map[wid].best5 || []).forEach(c => c && c.id && this.winningCardIds.add(c.id));
-          }
-          this.winnerIds = [...winIds];
-          const winNames = winIds.map(id => this.players[id].name).join('、');
-          logs.push(`🏆 ${winNames}(${res.map[winIds[0]].name}) 赢走 ${this.hpPot} HP`);
-
-          for (const p of contenders) {
-            if (!p.eggplantHalfStake) continue;
-            if (winIds.includes(p.id)) {
-              let sucked = 0;
-              for (const l of contenders) {
-                if (!winIds.includes(l.id)) { l.chips -= 1; p.chips += 1; sucked++; }
-              }
-              if (sucked > 0) logs.push(`🍆${p.name}血怒额外吸血+${sucked}HP`);
-              this.broadcastAll({ type: 'eggplantWinFx', winnerName: p.name });
-            } else {
-              p.chips -= 1;
-              logs.push(`🍆${p.name}血怒落败额外-1HP`);
-            }
-          }
-
-          for (const p of contenders) {
-            if (p.sharedFateTargetId !== null && wonHpMap[p.sharedFateTargetId]) {
-              const bonus = wonHpMap[p.sharedFateTargetId];
-              p.chips += bonus;
-              logs.push(`🦗${p.name}抱大腿同享 +${bonus} HP`);
-            }
-          }
-
-          this.hpPot = 0;
-          this.tableMessage = logs.join(' ｜ ');
-          this.finalizeHandLog(this.tableMessage);
-          this.broadcastSfx('win');
-          this.finalizeHpPostShowdown();
+        if (triggeredShifters.length === 0) {
+          contenders.filter(p => p.heavenShiftArmed && initRes.ws.includes(p.id)).forEach(p => {
+            logs.push(`🔄${p.name}已是第1名，无需触发乾坤大挪移`);
+          });
+          const { winIds, revealItems } = computeRankingAndProjection(initRes, true);
+          runRevealSequence(revealItems, 'final', false, () => settleFinalShowdown(initRes, winIds));
           return;
         }
 
-        const item = revealItems[stepIdx];
-        this.hpPhase = 'ranking';
-        this.hpRankingReveal = {
-          active: true,
-          isReversed,
-          currentIndex: stepIdx,
-          total: revealItems.length,
-          item
-        };
-        this.tableMessage = item.isWinner
-          ? `👑 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）夺得本手冠军！`
-          : `🎖️ 第 ${item.rank} 名：${item.name}（${item.handName} · ${item.skillIcon}${item.skillName}）`;
-        this.broadcastSfx(item.isWinner ? 'win' : 'deal');
-        this.broadcastGameState();
+        // Pass 1: Initial Reveal -> Vortex Animation -> Swap Hole Cards with Turn & River -> Recalculate & Final Reveal!
+        const pass1 = computeRankingAndProjection(initRes, false);
+        runRevealSequence(pass1.revealItems, 'pre_shift', true, () => {
+          if (this.tournamentOver) return;
+          this.hpRankingReveal = null;
+          const swaps = [];
+          for (const sh of triggeredShifters) {
+            const oldH0 = sh.cards[0];
+            const oldH1 = sh.cards[1];
+            const oldT = this.community[3];
+            const oldR = this.community[4];
+            sh.cards[0] = oldT;
+            sh.cards[1] = oldR;
+            this.community[3] = oldH0;
+            this.community[4] = oldH1;
+            if (this.plannedBoard.length >= 5) {
+              this.plannedBoard[3] = oldH0;
+              this.plannedBoard[4] = oldH1;
+            }
+            swaps.push({
+              name: sh.name,
+              oldHole: [{ rank: oldH0.rank, suit: oldH0.suit }, { rank: oldH1.rank, suit: oldH1.suit }],
+              newHole: [{ rank: oldT.rank, suit: oldT.suit }, { rank: oldR.rank, suit: oldR.suit }]
+            });
+            logs.push(`🌀${sh.name}非第1名触发【乾坤大挪移】手牌与转河牌互换重算！`);
+          }
+          const shNames = triggeredShifters.map(x => x.name).join('、');
+          this.hpShowdownFx = {
+            active: true,
+            type: 'heaven_shift',
+            id: `hs_${this.handNumber}_${Date.now()}`,
+            title: '🌀 乾坤大挪移！时空漩涡启动！',
+            subtitle: `【${shNames}】初次公示未获第 1 名！两张手牌与转牌、河牌互换，重新计算并公示！`,
+            swaps
+          };
+          this.tableMessage = `🌀 【${shNames}】发动【乾坤大挪移】漩涡互换手牌与转河牌，重新结算！`;
+          this.broadcastSfx('boom');
+          this.broadcastGameState();
 
-        const holdMs = item.isWinner ? 2800 : 2200;
-        stepIdx++;
-        this.hpRevealTimerId = setTimeout(showNextRank, holdMs);
+          this.hpRevealTimerId = setTimeout(() => {
+            if (this.tournamentOver) return;
+            this.hpShowdownFx = null;
+            const postRes = evalContenders(this.community);
+            const pass2 = computeRankingAndProjection(postRes, true);
+            runRevealSequence(pass2.revealItems, 'post_shift', false, () => settleFinalShowdown(postRes, pass2.winIds));
+          }, 3000);
+        });
       };
-      showNextRank();
+
+      // 💣 倒转乾坤 pre-reveal animation (比大 -> 比小)
+      if (isReversed) {
+        this.hpShowdownFx = {
+          active: true,
+          type: 'reverse_bomb',
+          id: `rev_${this.handNumber}_${Date.now()}`,
+          revCount: revCnt,
+          title: '💣 倒转乾坤生效！',
+          subtitle: '本局胜负规则逆转：从「比大决胜」变为「比小决胜」！（牌型越小越强）'
+        };
+        this.tableMessage = '💣 倒转乾坤触发！本局从「比大」逆转为「比小」！';
+        this.broadcastSfx('boom');
+        this.broadcastGameState();
+        this.hpRevealTimerId = setTimeout(startShowdownFlow, 2400);
+      } else {
+        startShowdownFlow();
+      }
     }, 2000);
   }
 
