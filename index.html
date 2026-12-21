@@ -2313,7 +2313,7 @@
           <h3 class="text-base sm:text-lg font-extrabold text-white">金麟尊享猜大小</h3>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2">
-          <div class="flex items-center gap-1.5"><button type="button" id="v28-open-sb-challenge" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-[11px] sm:text-xs shadow">🏆 10手挑战赛</button></div><button id="btn-sicbo-whip-eggplant" type="button" title="抽茄子永久获得 +1000 金币" class="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-900/90 hover:bg-purple-800 border border-purple-400/60 text-purple-100 text-[11px] font-extrabold shadow active:scale-95 transition">
+          <div class="flex items-center gap-1.5"></div><button id="btn-sicbo-whip-eggplant" type="button" title="抽茄子永久获得 +1000 金币" class="relative inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-900/90 hover:bg-purple-800 border border-purple-400/60 text-purple-100 text-[11px] font-extrabold shadow active:scale-95 transition">
             <span id="sb-eggplant-icon" class="inline-block text-sm leading-none">🍆</span>
             <span>抽茄子 <span class="text-amber-300">+1000</span></span>
             <span id="sb-eggplant-pop-anchor" class="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2"></span>
@@ -2331,6 +2331,46 @@
         </div>
         <span id="sb-online-status" class="font-mono text-[11px] text-emerald-300 pr-1">倒计时: --s</span>
       </div>
+      <!-- V28.1 BIG 猜大小 10手冲榜挑战赛入口与实时状态栏（复用原版金麟尊享牌桌） -->
+      <div id="v28-sb-ch-banner" class="rounded-2xl bg-gradient-to-r from-amber-950/95 via-yellow-900/45 to-amber-950/95 border-2 border-amber-400/75 p-3 shadow-lg space-y-2">
+        <div id="v28-sb-ch-idle" class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-black text-amber-300">🏆 猜大小 · 10手冲榜挑战赛</div>
+            <div class="text-[11px] text-amber-100/85">10,000 虚拟积分进场 · 自由下注 · 冲全服前十榜！</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="v28-btn-start-sb-ch" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-stone-950 font-black text-xs sm:text-sm shadow">🚀 进入挑战赛</button>
+            <button type="button" id="v28-btn-lb-sb" class="px-2.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-amber-400/60 text-amber-200 font-bold text-xs">📊 前十榜</button>
+          </div>
+        </div>
+        <div id="v28-sb-ch-active" class="hidden space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center flex-wrap gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 font-black">🔥 挑战赛中</span>
+              <span class="text-amber-200 font-black">进度：<b id="v28-sb-ch-hand" class="text-white text-sm">0 / 10</b> 手</span>
+              <span class="text-emerald-300 font-black">积分：<b id="v28-sb-ch-stack" class="text-amber-300 text-sm">10,000</b></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="v28-sb-ch-name" type="text" maxlength="12" placeholder="上榜昵称" class="w-20 px-2 py-1 rounded-lg bg-stone-950 border border-amber-400/50 text-xs text-white font-bold" />
+              <button type="button" id="v28-btn-lb-sb2" class="px-2 py-1 rounded-lg bg-stone-900 border border-amber-400/50 text-amber-200 font-bold text-xs">📊</button>
+              <button type="button" id="v28-btn-exit-sb-ch" class="px-2 py-1 rounded-lg bg-rose-700 text-white font-bold text-xs">退出</button>
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-stone-950/90 border border-amber-400/35 space-y-1.5">
+            <div class="flex items-center justify-between flex-wrap gap-1.5">
+              <span class="text-[11px] font-black text-amber-200">🎚️ 单次点击押注：<b id="v28-sb-fb-val" class="text-amber-300 text-xs">1,000</b> 积分</span>
+              <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" data-v28sb="500" class="v28-sb-fb-q px-2 py-0.5 rounded bg-stone-800 text-[11px] font-bold text-stone-200">500</button>
+                <button type="button" data-v28sb="1000" class="v28-sb-fb-q px-2 py-0.5 rounded bg-stone-800 text-[11px] font-bold text-stone-200">1,000</button>
+                <button type="button" data-v28sb="half" class="v28-sb-fb-q px-2 py-0.5 rounded bg-stone-800 text-[11px] font-bold text-amber-200">半仓</button>
+                <button type="button" data-v28sb="all" class="v28-sb-fb-q px-2 py-0.5 rounded bg-rose-600 text-[11px] font-black text-white">🔥 全压</button>
+              </div>
+            </div>
+            <input id="v28-sb-fb-slider" type="range" min="100" max="10000" step="100" value="1000" class="w-full accent-amber-400" />
+          </div>
+        </div>
+      </div>
+
       <div id="sb-online-totals" class="hidden grid grid-cols-3 gap-1.5 text-[10px] font-mono text-center text-stone-300">
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌押小: <strong id="sb-tot-small" class="text-sky-300">0</strong></div>
         <div class="bg-stone-900/90 rounded-lg py-1 border border-stone-800">全桌围骰: <strong id="sb-tot-triple" class="text-amber-300">0</strong></div>
@@ -2424,7 +2464,6 @@
           <select id="bj-seat-count" class="hidden" aria-hidden="true">
             <option value="1" selected>1v1 对决</option>
           </select>
-          <button type="button" id="v28-open-bj-challenge" class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-[11px] sm:text-xs shadow">🏆 10手挑战赛</button>
           <button id="btn-bj-whip-eggplant" type="button" title="抽茄子永久获得 +1000 金币" class="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-purple-900/90 hover:bg-purple-800 border border-purple-400/60 text-purple-100 text-[11px] sm:text-xs font-extrabold shadow active:scale-95 transition">
             <span id="bj-eggplant-icon" class="inline-block text-sm leading-none">🍆</span>
             <span>抽茄子 <span class="text-amber-300">+1000</span></span>
@@ -2487,6 +2526,33 @@
       </div>
 
       <!-- Bottom Docked Betting Controls (Below 3D Table Front Rail) -->
+      
+      <!-- V28.1 BIG 21点 10手冲榜挑战赛入口与实时状态栏（复用原版3D牌桌） -->
+      <div id="v28-bj-ch-banner" class="relative z-10 rounded-2xl bg-gradient-to-r from-amber-950/90 via-yellow-900/50 to-amber-950/90 border-2 border-amber-400/75 px-3.5 py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-2">
+        <div id="v28-bj-ch-idle" class="w-full flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-black text-amber-300">🏆 21点 · 10手冲榜挑战赛</div>
+            <div class="text-[11px] text-amber-100/85">10,000 虚拟积分进场 · 自由下注 · 打满10手或归零冲全服前十榜！</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="v28-btn-start-bj-ch" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg">🚀 进入挑战赛</button>
+            <button type="button" id="v28-btn-lb-bj" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-amber-400/60 text-amber-200 font-bold text-xs">📊 前十榜</button>
+          </div>
+        </div>
+        <div id="v28-bj-ch-active" class="hidden w-full flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center flex-wrap gap-2.5 text-xs">
+            <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black">🔥 挑战赛中</span>
+            <span class="text-amber-200 font-black">进度：<b id="v28-bj-ch-hand" class="text-white text-sm">0 / 10</b> 手</span>
+            <span class="text-emerald-300 font-black">积分：<b id="v28-bj-ch-stack" class="text-amber-300 text-sm">10,000</b></span>
+            <input id="v28-bj-ch-name" type="text" maxlength="12" placeholder="上榜昵称" class="w-24 px-2 py-1 rounded-lg bg-slate-950 border border-amber-400/50 text-xs text-white font-bold" />
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="v28-btn-lb-bj2" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-400/50 text-amber-200 font-bold text-xs">📊 榜单</button>
+            <button type="button" id="v28-btn-exit-bj-ch" class="px-2.5 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs">退出挑战</button>
+          </div>
+        </div>
+      </div>
+
       <div id="bj-bet-controls" class="relative z-10 rounded-2xl bg-slate-950/90 border border-slate-700/80 p-3.5 sm:p-4 space-y-3 shadow-2xl backdrop-blur-md">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-center gap-2 flex-wrap">
@@ -2500,6 +2566,19 @@
             <input id="bj-pair-sidebet" type="checkbox" class="accent-teal-400 w-4 h-4" />
             <span>猜对子边注 (25:1)</span>
           </label>
+        </div>
+                <div id="v28-bj-freebet-row" class="hidden p-2.5 rounded-xl bg-slate-900/90 border border-amber-400/45 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-black text-amber-200">🎚️ 挑战赛自由押注：<b id="v28-bj-fb-val" class="text-amber-300 text-sm">1,000</b> 积分</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-v28bj="500" class="v28-bj-fb-q px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/25 text-xs font-bold text-slate-200">500</button>
+              <button type="button" data-v28bj="1000" class="v28-bj-fb-q px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/25 text-xs font-bold text-slate-200">1,000</button>
+              <button type="button" data-v28bj="2500" class="v28-bj-fb-q px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/25 text-xs font-bold text-slate-200">2,500</button>
+              <button type="button" data-v28bj="half" class="v28-bj-fb-q px-2 py-1 rounded-lg bg-slate-800 hover:bg-amber-500/25 text-xs font-bold text-amber-200">半仓</button>
+              <button type="button" data-v28bj="all" class="v28-bj-fb-q px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-black text-white">🔥 全压</button>
+            </div>
+          </div>
+          <input id="v28-bj-fb-slider" type="range" min="100" max="10000" step="100" value="1000" class="w-full accent-amber-400" />
         </div>
         <button id="btn-bj-deal" type="button" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black text-base tracking-wide shadow-lg border border-teal-400/50 transition">发牌开始</button>
       </div>
@@ -3235,6 +3314,7 @@
     ];
 
     function getPermanentGold() {
+      if (window.__v28Ch && window.__v28Ch.active) return Math.max(0, Math.floor(window.__v28Ch.stack || 0));
       try {
         const raw = localStorage.getItem(GOLD_STORAGE_KEY);
         if (raw === null) {
@@ -3249,6 +3329,11 @@
     }
     function setPermanentGold(val) {
       const clean = Math.max(0, Math.floor(Number(val) || 0));
+      if (window.__v28Ch && window.__v28Ch.active) {
+        window.__v28Ch.stack = clean;
+        if (typeof window.__v28SyncHud === 'function') window.__v28SyncHud();
+        return clean;
+      }
       try { localStorage.setItem(GOLD_STORAGE_KEY, String(clean)); } catch (e) {}
       updateLobbyGoldUI(clean);
       return clean;
@@ -11402,6 +11487,8 @@
       const ingameSicboBtn = document.getElementById('btn-ingame-sicbo');
       const closeSicboBtn = document.getElementById('btn-close-sicbo');
       let sbChip = 50;
+      window.__setSbChip = v => { sbChip = Math.max(50, Math.floor(Number(v) || 50)); };
+      window.__clearSbBets = () => { sbBets = { small: 0, triple: 0, big: 0 }; refreshSicboUI(); };
       let sbBets = { small: 0, triple: 0, big: 0 };
       let sbRolling = false;
 
@@ -11414,6 +11501,7 @@
           if (el) el.textContent = sbBets[k] > 0 ? sbBets[k].toLocaleString() : '0';
         });
       };
+      window.__refreshSbUI = refreshSicboUI;
       const openSicbo = () => { refreshSicboUI(); if (sicboModal) sicboModal.classList.remove('hidden'); };
       if (modeSicboBtn) modeSicboBtn.addEventListener('click', openSicbo);
       if (ingameSicboBtn) ingameSicboBtn.addEventListener('click', openSicbo);
@@ -11611,6 +11699,7 @@
           }
           sbBets = { small: 0, triple: 0, big: 0 };
           sbRolling = false;
+          if (typeof window.__v28OnHandDone === 'function') window.__v28OnHandDone('sicbo');
           refreshSicboUI();
         }, 900);
       });
@@ -11621,6 +11710,8 @@
       const closeBjBtn = document.getElementById('btn-close-bj');
       const bjSeatCountSel = document.getElementById('bj-seat-count');
       let bjChip = 100;
+      window.__setBjChip = v => { bjChip = Math.max(100, Math.floor(Number(v) || 100)); };
+      window.__getBjChip = () => bjChip;
       let bjShoe = [];
       let bjDealer = [];
       let bjDealerHideHole = true;
@@ -11781,7 +11872,10 @@
         if (totalPayout > 0 && typeof addPermanentGold === 'function') addPermanentGold(totalPayout);
         document.getElementById('bj-ai-advice').textContent = `本局结算完成（庄家 ${dTot}点${dTot > 21 ? ' 爆牌' : ''}），总返还 ${totalPayout.toLocaleString()} 🪙积分`;
         renderBjUI();
+        if (typeof window.__v28OnHandDone === 'function') window.__v28OnHandDone('bj');
       };
+      window.__refreshBjUI = renderBjUI;
+      window.__resetBjForChallenge = () => { bjPhase = 'betting'; bjHands = []; bjDealer = []; bjDealerHideHole = true; renderBjUI(); };
 
       const advanceBjTurn = () => {
         while (bjActiveIdx < bjHands.length && bjHands[bjActiveIdx].done) bjActiveIdx++;
@@ -19774,140 +19868,34 @@
 </script>
 
 
-<!-- ===== V28.0 21点 & 猜大小 10手挑战赛（10,000虚拟积分 · 自由加注 · 前十名排行榜） ===== -->
-<div id="v28-challenge-overlay" class="hidden fixed inset-0 z-[95] bg-slate-950/95 backdrop-blur-md overflow-y-auto p-3 sm:p-5 text-slate-100">
-  <div class="max-w-2xl mx-auto space-y-3">
-    <div class="flex items-center justify-between gap-2 pb-2 border-b border-amber-500/30">
-      <div class="flex items-center gap-2">
-        <span id="v28-ch-badge" class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 font-black text-xs">🏆 10手挑战赛</span>
-        <h2 id="v28-ch-title" class="text-base sm:text-lg font-black text-white">21点 · 10手冲榜挑战</h2>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <button type="button" id="v28-ch-btn-lb" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-xs">📊 前十排行榜</button>
-        <button type="button" id="v28-ch-close" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs">关闭</button>
-      </div>
+
+<!-- ===== V28.1 全服前十名排行榜弹窗（21点 & 猜大小原生挑战赛共用） ===== -->
+<div id="v28-lb-modal" class="hidden fixed inset-0 z-[98] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 text-slate-100">
+  <div class="w-full max-w-md bg-slate-950 border-2 border-amber-400 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
+    <div class="flex items-center justify-between border-b border-amber-500/25 pb-2.5">
+      <h3 id="v28-lb-title" class="text-base font-black text-amber-300">🏆 全服前十名排行榜</h3>
+      <button type="button" id="v28-lb-close" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">关闭</button>
     </div>
-
-    <!-- 挑战状态条 -->
-    <div class="grid grid-cols-3 gap-2 text-center">
-      <div class="p-2.5 rounded-xl bg-slate-900 border border-amber-500/30">
-        <div class="text-[11px] text-slate-400">当前积分</div>
-        <div id="v28-ch-stack" class="text-lg sm:text-xl font-black text-amber-300">10,000</div>
-      </div>
-      <div class="p-2.5 rounded-xl bg-slate-900 border border-emerald-500/30">
-        <div class="text-[11px] text-slate-400">进度手数</div>
-        <div id="v28-ch-hand" class="text-lg sm:text-xl font-black text-emerald-300">0 / 10</div>
-      </div>
-      <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-700">
-        <div class="text-[11px] text-slate-400">挑战昵称</div>
-        <input id="v28-ch-name" type="text" maxlength="12" placeholder="输入上榜昵称" class="w-full mt-0.5 px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-xs text-center text-white font-bold" />
-      </div>
-    </div>
-
-    <!-- 21点挑战赛区域 -->
-    <div id="v28-ch-bj-area" class="hidden space-y-3">
-      <div class="rounded-2xl bg-gradient-to-b from-emerald-950 to-slate-950 border-2 border-emerald-500/40 p-4 space-y-3">
-        <div class="space-y-1">
-          <div class="text-xs font-bold text-slate-300">庄家手牌 <span id="v28-bj-dpts" class="text-amber-300 ml-1"></span></div>
-          <div id="v28-bj-dcards" class="flex flex-wrap gap-2 min-h-[58px]"></div>
-        </div>
-        <div id="v28-bj-msg" class="text-center text-sm font-black text-amber-300 min-h-[22px]">设定本手押注并点击发牌（共 10 手，归零提前结束）</div>
-        <div class="space-y-1">
-          <div class="text-xs font-bold text-emerald-300">你的手牌 <span id="v28-bj-ppts" class="text-white ml-1"></span></div>
-          <div id="v28-bj-pcards" class="flex flex-wrap gap-2 min-h-[58px]"></div>
-        </div>
-      </div>
-
-      <!-- 自由下注区 -->
-      <div id="v28-bj-betbox" class="p-3 rounded-2xl bg-slate-900 border border-amber-500/30 space-y-2.5">
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <span class="text-xs font-bold text-amber-200">自由押注：<b id="v28-bj-betval" class="text-base text-amber-300">1,000</b> 积分</span>
-          <div class="flex gap-1.5 flex-wrap">
-            <button type="button" data-bjq="500" class="v28-bjq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">500</button>
-            <button type="button" data-bjq="1000" class="v28-bjq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">1,000</button>
-            <button type="button" data-bjq="2500" class="v28-bjq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">2,500</button>
-            <button type="button" data-bjq="half" class="v28-bjq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">半仓</button>
-            <button type="button" data-bjq="all" class="v28-bjq px-2 py-1 rounded-lg bg-rose-700 text-xs font-black text-white">全压</button>
-          </div>
-        </div>
-        <input id="v28-bj-slider" type="range" min="100" max="10000" step="100" value="1000" class="w-full accent-amber-400" />
-        <button type="button" id="v28-bj-deal" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-sm">🃏 发牌开局</button>
-      </div>
-
-      <!-- 牌中操作区 -->
-      <div id="v28-bj-actbox" class="hidden grid grid-cols-3 gap-2">
-        <button type="button" id="v28-bj-hit" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm">要牌 Hit</button>
-        <button type="button" id="v28-bj-stand" class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">停牌 Stand</button>
-        <button type="button" id="v28-bj-double" class="py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-sm">双倍 Double</button>
-      </div>
-    </div>
-
-    <!-- 猜大小挑战赛区域 -->
-    <div id="v28-ch-sb-area" class="hidden space-y-3">
-      <div class="rounded-2xl bg-gradient-to-b from-amber-950/70 to-slate-950 border-2 border-amber-500/40 p-4 text-center space-y-3">
-        <div id="v28-sb-dice" class="flex items-center justify-center gap-4 text-4xl sm:text-5xl py-2">
-          <span class="px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/40">🎲</span>
-          <span class="px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/40">🎲</span>
-          <span class="px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/40">🎲</span>
-        </div>
-        <div id="v28-sb-msg" class="text-sm font-black text-amber-300 min-h-[22px]">选择押注方向与自由积分，摇盅开奖！（共 10 手）</div>
-      </div>
-
-      <div class="p-3 rounded-2xl bg-slate-900 border border-amber-500/30 space-y-2.5">
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-          <button type="button" data-sbp="big" class="v28-sbp py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-amber-200 font-black text-xs">大 11-17 (1:1)</button>
-          <button type="button" data-sbp="small" class="v28-sbp py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs">小 4-10 (1:1)</button>
-          <button type="button" data-sbp="odd" class="v28-sbp py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs">单数 (1:1)</button>
-          <button type="button" data-sbp="even" class="v28-sbp py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs">双数 (1:1)</button>
-          <button type="button" data-sbp="triple" class="v28-sbp py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-rose-300 font-bold text-xs">任意豹子 (24:1)</button>
-        </div>
-        <div class="flex items-center justify-between flex-wrap gap-2">
-          <span class="text-xs font-bold text-amber-200">自由押注：<b id="v28-sb-betval" class="text-base text-amber-300">1,000</b> 积分</span>
-          <div class="flex gap-1.5 flex-wrap">
-            <button type="button" data-sbq="500" class="v28-sbq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">500</button>
-            <button type="button" data-sbq="1000" class="v28-sbq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">1,000</button>
-            <button type="button" data-sbq="2500" class="v28-sbq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">2,500</button>
-            <button type="button" data-sbq="half" class="v28-sbq px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold">半仓</button>
-            <button type="button" data-sbq="all" class="v28-sbq px-2 py-1 rounded-lg bg-rose-700 text-xs font-black text-white">全压</button>
-          </div>
-        </div>
-        <input id="v28-sb-slider" type="range" min="100" max="10000" step="100" value="1000" class="w-full accent-amber-400" />
-        <button type="button" id="v28-sb-roll" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-sm">🎲 摇盅开奖</button>
-      </div>
-    </div>
-
-    <!-- 挑战结束 + 全服前十名排行榜 -->
-    <div id="v28-ch-lb-panel" class="hidden p-4 rounded-2xl bg-slate-900 border-2 border-amber-400 space-y-3">
-      <div class="flex items-center justify-between">
-        <div id="v28-ch-lb-title" class="text-base font-black text-amber-300">🏆 全服前十名排行榜</div>
-        <button type="button" id="v28-ch-restart" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">🔄 再挑战一轮 (10,000积分)</button>
-      </div>
-      <div id="v28-ch-finish-banner" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-400/50 text-center text-sm font-black text-amber-200"></div>
-      <div id="v28-ch-lb-rows" class="space-y-1.5"></div>
+    <div id="v28-lb-finish-msg" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-400/60 text-center text-xs sm:text-sm font-black text-amber-200"></div>
+    <div id="v28-lb-rows" class="space-y-1.5 max-h-[52vh] overflow-y-auto"></div>
+    <div class="grid grid-cols-2 gap-2 pt-1">
+      <button type="button" id="v28-lb-again" class="hidden py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-xs sm:text-sm">🔄 再挑战一轮 (10,000)</button>
+      <button type="button" id="v28-lb-ok" class="col-span-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm">返回牌桌</button>
     </div>
   </div>
 </div>
 
 <script>
 (() => {
-  const $c = id => document.getElementById(id);
-  const ch = {
-    game: 'bj', // 'bj' | 'sicbo'
-    stack: 10000,
-    hand: 0,
-    maxHands: 10,
-    finished: false,
-    // BJ state
-    bjDeck: [], bjDealer: [], bjPlayer: [], bjBet: 1000, bjInHand: false,
-    // SicBo state
-    sbBet: 1000, sbPick: 'big'
-  };
+  const $v = id => document.getElementById(id);
+  const fmt = n => Number(n || 0).toLocaleString();
+  window.__v28Ch = { active: false, game: null, stack: 10000, hand: 0, maxHands: 10 };
 
-  function getSavedName() {
-    const inp = document.getElementById('v9-global-name') || document.getElementById('sh-inp-name');
-    return ($c('v28-ch-name').value || (inp && inp.value) || localStorage.getItem('v28_ch_name') || '江湖客').trim().slice(0, 12);
+  function getChName(game) {
+    const inp = $v(game === 'bj' ? 'v28-bj-ch-name' : 'v28-sb-ch-name');
+    const gInp = document.getElementById('v9-global-name') || document.getElementById('sh-inp-name');
+    return ((inp && inp.value) || (gInp && gInp.value) || localStorage.getItem('v28_ch_name') || '江湖客').trim().slice(0, 12);
   }
-  function fmtN(n) { return Number(n || 0).toLocaleString(); }
 
   async function fetchTop10(game) {
     try {
@@ -19927,7 +19915,6 @@
         if (d.ok) { localStorage.setItem(`v28_lb_${game}`, JSON.stringify(d.top10)); return d; }
       }
     } catch (_) {}
-    // Local fallback
     let list = [];
     try { list = JSON.parse(localStorage.getItem(`v28_lb_${game}`) || '[]'); } catch (_) {}
     const entry = { id: String(Date.now()), name, score, hands, ts: Date.now() };
@@ -19938,226 +19925,188 @@
     return { top10: list, rank: list.findIndex(x => x.id === entry.id) + 1 || null };
   }
 
-  function renderTop10(list, finishMsg = '') {
-    $c('v28-ch-lb-title').textContent = `🏆 ${ch.game === 'bj' ? '21点' : '猜大小'} 10手挑战赛 · 前十名排行榜`;
-    const fb = $c('v28-ch-finish-banner');
-    if (finishMsg) { fb.textContent = finishMsg; fb.classList.remove('hidden'); }
-    else fb.classList.add('hidden');
-    $c('v28-ch-lb-rows').innerHTML = !list.length
-      ? '<div class="text-center text-xs text-slate-400 py-4">暂无上榜记录，完成 10 手即可成为榜首！</div>'
+  function openLbModal(game, list, finishMsg = '', allowAgain = false) {
+    $v('v28-lb-title').textContent = `🏆 ${game === 'bj' ? '21点' : '猜大小'} 10手挑战赛 · 前十名排行榜`;
+    const fm = $v('v28-lb-finish-msg');
+    if (finishMsg) { fm.textContent = finishMsg; fm.classList.remove('hidden'); }
+    else fm.classList.add('hidden');
+    $v('v28-lb-rows').innerHTML = !list.length
+      ? '<div class="text-center text-xs text-slate-400 py-6">暂无上榜记录，完成 10 手挑战即可夺得榜首！</div>'
       : list.map((row, i) => `
-        <div class="flex items-center justify-between px-3 py-2 rounded-xl ${i === 0 ? 'bg-amber-500/20 border border-amber-400' : i < 3 ? 'bg-slate-800/90 border border-amber-500/30' : 'bg-slate-950 border border-slate-800'} text-xs">
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl ${i === 0 ? 'bg-amber-500/20 border border-amber-400' : i < 3 ? 'bg-slate-800/90 border border-amber-500/30' : 'bg-slate-900 border border-slate-800'} text-xs">
           <div class="flex items-center gap-2.5">
             <span class="w-6 text-center font-black ${i === 0 ? 'text-amber-300 text-sm' : i < 3 ? 'text-amber-200' : 'text-slate-400'}">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`}</span>
             <span class="font-bold text-white">${row.name}</span>
           </div>
-          <div class="font-black text-amber-300">${fmtN(row.score)} 积分 <span class="text-[10px] text-slate-400 font-normal">(${row.hands}手)</span></div>
+          <div class="font-black text-amber-300">${fmt(row.score)} 积分 <span class="text-[10px] text-slate-400 font-normal">(${row.hands}手)</span></div>
         </div>`).join('');
-    $c('v28-ch-lb-panel').classList.remove('hidden');
-  }
-
-  function syncChallengeHUD() {
-    $c('v28-ch-stack').textContent = fmtN(ch.stack);
-    $c('v28-ch-hand').textContent = `${ch.hand} / ${ch.maxHands}`;
-    // Sync sliders
-    const maxB = Math.max(100, ch.stack);
-    $c('v28-bj-slider').max = maxB;
-    ch.bjBet = Math.max(100, Math.min(maxB, ch.bjBet));
-    $c('v28-bj-slider').value = ch.bjBet;
-    $c('v28-bj-betval').textContent = fmtN(ch.bjBet);
-
-    $c('v28-sb-slider').max = maxB;
-    ch.sbBet = Math.max(100, Math.min(maxB, ch.sbBet));
-    $c('v28-sb-slider').value = ch.sbBet;
-    $c('v28-sb-betval').textContent = fmtN(ch.sbBet);
-  }
-
-  async function checkChallengeEnd() {
-    if (ch.stack <= 0 || ch.hand >= ch.maxHands) {
-      ch.finished = true;
-      const name = getSavedName();
-      localStorage.setItem('v28_ch_name', name);
-      const res = await submitTop10(ch.game, name, ch.stack, ch.hand);
-      const rankTxt = res.rank ? `🎉 恭喜登上全服第 ${res.rank} 名！` : '未进入前十名，再来一局冲榜！';
-      const reason = ch.stack <= 0 ? '积分归零，挑战结束' : '已完成全部 10 手挑战';
-      renderTop10(res.top10, `${reason}！${name} 最终积分：${fmtN(ch.stack)} ｜ ${rankTxt}`);
-      $c('v28-bj-deal').disabled = true;
-      $c('v28-sb-roll').disabled = true;
-    }
-  }
-
-  function openChallenge(game) {
-    ch.game = game;
-    ch.stack = 10000; ch.hand = 0; ch.finished = false;
-    ch.bjBet = 1000; ch.bjInHand = false; ch.bjDealer = []; ch.bjPlayer = [];
-    ch.sbBet = 1000;
-    if (!$c('v28-ch-name').value) $c('v28-ch-name').value = getSavedName();
-    $c('v28-ch-title').textContent = game === 'bj' ? '🂡 21点 · 10手冲榜挑战赛' : '🎲 猜大小 · 10手冲榜挑战赛';
-    $c('v28-ch-bj-area').classList.toggle('hidden', game !== 'bj');
-    $c('v28-ch-sb-area').classList.toggle('hidden', game !== 'sicbo');
-    $c('v28-ch-lb-panel').classList.add('hidden');
-    $c('v28-bj-betbox').classList.remove('hidden');
-    $c('v28-bj-actbox').classList.add('hidden');
-    $c('v28-bj-deal').disabled = false;
-    $c('v28-sb-roll').disabled = false;
-    $c('v28-bj-dcards').innerHTML = ''; $c('v28-bj-pcards').innerHTML = '';
-    $c('v28-bj-dpts').textContent = ''; $c('v28-bj-ppts').textContent = '';
-    $c('v28-bj-msg').textContent = '10,000 虚拟积分进场！自由押注，10 手或归零结算上榜';
-    $c('v28-sb-msg').textContent = '10,000 虚拟积分进场！选择押注方向与自由积分，摇盅开奖';
-    syncChallengeHUD();
-    $c('v28-challenge-overlay').classList.remove('hidden');
-  }
-
-  // ===== Blackjack Challenge Engine =====
-  const BJ_SUITS = ['♠', '♥', '♣', '♦'];
-  const BJ_RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-  function bjMakeDeck() {
-    const d = [];
-    for (let k = 0; k < 4; k++) for (const s of BJ_SUITS) for (const r of BJ_RANKS) d.push({ r, s });
-    for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
-    return d;
-  }
-  function bjPts(cards) {
-    let total = 0, aces = 0;
-    for (const c of cards) {
-      if (c.r === 'A') { total += 11; aces++; }
-      else if (['K','Q','J'].includes(c.r)) total += 10;
-      else total += Number(c.r);
-    }
-    while (total > 21 && aces > 0) { total -= 10; aces--; }
-    return total;
-  }
-  function bjCardHtml(c, hidden = false) {
-    if (hidden) return `<div class="w-11 h-16 rounded-lg bg-gradient-to-br from-rose-900 to-slate-900 border-2 border-amber-400 flex items-center justify-center text-amber-200 font-black">🂠</div>`;
-    const red = c.s === '♥' || c.s === '♦';
-    return `<div class="w-11 h-16 rounded-lg bg-white border border-slate-300 flex flex-col items-center justify-center font-black ${red ? 'text-red-600' : 'text-slate-900'} shadow">
-      <span class="text-xs leading-none">${c.r}</span><span class="text-lg leading-none">${c.s}</span>
-    </div>`;
-  }
-  function renderBjChallenge(revealDealer = false) {
-    $c('v28-bj-dcards').innerHTML = ch.bjDealer.map((c, i) => bjCardHtml(c, !revealDealer && i === 1)).join('');
-    $c('v28-bj-pcards').innerHTML = ch.bjPlayer.map(c => bjCardHtml(c, false)).join('');
-    $c('v28-bj-dpts').textContent = revealDealer ? `(${bjPts(ch.bjDealer)}点)` : `(${bjPts([ch.bjDealer[0]])}+?)`;
-    $c('v28-bj-ppts').textContent = `(${bjPts(ch.bjPlayer)}点)`;
-  }
-  function finishBjHand(outcome, msg) {
-    ch.bjInHand = false;
-    ch.hand++;
-    if (outcome === 'bj') ch.stack += Math.floor(ch.bjBet * 2.5);
-    else if (outcome === 'win') ch.stack += ch.bjBet * 2;
-    else if (outcome === 'push') ch.stack += ch.bjBet;
-    renderBjChallenge(true);
-    $c('v28-bj-msg').textContent = msg;
-    $c('v28-bj-actbox').classList.add('hidden');
-    $c('v28-bj-betbox').classList.remove('hidden');
-    syncChallengeHUD();
-    checkChallengeEnd();
-  }
-  $c('v28-bj-deal').onclick = () => {
-    if (ch.finished || ch.bjInHand || ch.stack <= 0) return;
-    const bet = Math.min(ch.stack, Math.max(100, ch.bjBet));
-    ch.bjBet = bet; ch.stack -= bet; ch.bjInHand = true;
-    if (ch.bjDeck.length < 20) ch.bjDeck = bjMakeDeck();
-    ch.bjPlayer = [ch.bjDeck.pop(), ch.bjDeck.pop()];
-    ch.bjDealer = [ch.bjDeck.pop(), ch.bjDeck.pop()];
-    syncChallengeHUD();
-    renderBjChallenge(false);
-    $c('v28-bj-betbox').classList.add('hidden');
-    $c('v28-bj-actbox').classList.remove('hidden');
-    $c('v28-bj-double').disabled = ch.stack < ch.bjBet;
-    $c('v28-bj-msg').textContent = `第 ${ch.hand + 1} / 10 手，本手押注 ${fmtN(ch.bjBet)} 积分`;
-    if (bjPts(ch.bjPlayer) === 21) {
-      if (bjPts(ch.bjDealer) === 21) finishBjHand('push', '双方天成 21 点，平局退回押注！');
-      else finishBjHand('bj', `🔥 Blackjack 21点！赢得 +${fmtN(Math.floor(ch.bjBet * 1.5))} 积分！`);
-    }
-  };
-  $c('v28-bj-hit').onclick = () => {
-    if (!ch.bjInHand) return;
-    ch.bjPlayer.push(ch.bjDeck.pop());
-    $c('v28-bj-double').disabled = true;
-    const pts = bjPts(ch.bjPlayer);
-    renderBjChallenge(false);
-    if (pts > 21) finishBjHand('lose', `💥 爆牌（${pts}点）！本手损失 ${fmtN(ch.bjBet)} 积分`);
-    else if (pts === 21) $c('v28-bj-stand').click();
-  };
-  $c('v28-bj-double').onclick = () => {
-    if (!ch.bjInHand || ch.stack < ch.bjBet) return;
-    ch.stack -= ch.bjBet; ch.bjBet *= 2;
-    syncChallengeHUD();
-    ch.bjPlayer.push(ch.bjDeck.pop());
-    const pts = bjPts(ch.bjPlayer);
-    if (pts > 21) finishBjHand('lose', `💥 双倍爆牌（${pts}点）！损失 ${fmtN(ch.bjBet)} 积分`);
-    else $c('v28-bj-stand').click();
-  };
-  $c('v28-bj-stand').onclick = () => {
-    if (!ch.bjInHand) return;
-    while (bjPts(ch.bjDealer) < 17) ch.bjDealer.push(ch.bjDeck.pop());
-    const pp = bjPts(ch.bjPlayer), dp = bjPts(ch.bjDealer);
-    if (dp > 21 || pp > dp) finishBjHand('win', `✅ 你 ${pp} 点胜庄家 ${dp} 点！净赚 +${fmtN(ch.bjBet)} 积分`);
-    else if (pp === dp) finishBjHand('push', `🤝 双方同为 ${pp} 点，平局退还押注`);
-    else finishBjHand('lose', `❌ 庄家 ${dp} 点胜你 ${pp} 点，损失 ${fmtN(ch.bjBet)} 积分`);
-  };
-
-  $c('v28-bj-slider').oninput = e => { ch.bjBet = Number(e.target.value) || 100; $c('v28-bj-betval').textContent = fmtN(ch.bjBet); };
-  document.querySelectorAll('.v28-bjq').forEach(b => b.onclick = () => {
-    const q = b.dataset.bjq;
-    ch.bjBet = q === 'half' ? Math.max(100, Math.floor(ch.stack / 200) * 100) : q === 'all' ? ch.stack : Math.min(ch.stack, Number(q));
-    syncChallengeHUD();
-  });
-
-  // ===== Sic Bo Challenge Engine =====
-  const DICE_FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
-  document.querySelectorAll('.v28-sbp').forEach(b => b.onclick = () => {
-    ch.sbPick = b.dataset.sbp;
-    document.querySelectorAll('.v28-sbp').forEach(x => {
-      const on = x.dataset.sbp === ch.sbPick;
-      x.className = on ? 'v28-sbp py-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-amber-200 font-black text-xs' : 'v28-sbp py-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 font-bold text-xs';
-    });
-  });
-  $c('v28-sb-slider').oninput = e => { ch.sbBet = Number(e.target.value) || 100; $c('v28-sb-betval').textContent = fmtN(ch.sbBet); };
-  document.querySelectorAll('.v28-sbq').forEach(b => b.onclick = () => {
-    const q = b.dataset.sbq;
-    ch.sbBet = q === 'half' ? Math.max(100, Math.floor(ch.stack / 200) * 100) : q === 'all' ? ch.stack : Math.min(ch.stack, Number(q));
-    syncChallengeHUD();
-  });
-  $c('v28-sb-roll').onclick = () => {
-    if (ch.finished || ch.stack <= 0) return;
-    const bet = Math.min(ch.stack, Math.max(100, ch.sbBet));
-    ch.sbBet = bet; ch.stack -= bet; ch.hand++;
-    const d = [1,2,3].map(() => 1 + Math.floor(Math.random() * 6));
-    const sum = d[0] + d[1] + d[2];
-    const triple = d[0] === d[1] && d[1] === d[2];
-    $c('v28-sb-dice').innerHTML = d.map(v => `<span class="px-3 py-2 rounded-xl bg-slate-900 border-2 border-amber-400 text-amber-200">${DICE_FACE[v]}</span>`).join('');
-    let winMult = 0;
-    if (ch.sbPick === 'triple') { if (triple) winMult = 25; }
-    else if (!triple) {
-      if (ch.sbPick === 'big' && sum >= 11) winMult = 2;
-      else if (ch.sbPick === 'small' && sum <= 10) winMult = 2;
-      else if (ch.sbPick === 'odd' && sum % 2 === 1) winMult = 2;
-      else if (ch.sbPick === 'even' && sum % 2 === 0) winMult = 2;
-    }
-    if (winMult > 0) {
-      const gain = bet * winMult;
-      ch.stack += gain;
-      $c('v28-sb-msg').textContent = `🎉 开出 ${d.join(' + ')} = ${sum}${triple ? '【豹子】' : ''}！净赚 +${fmtN(gain - bet)} 积分！`;
+    const againBtn = $v('v28-lb-again');
+    const okBtn = $v('v28-lb-ok');
+    if (allowAgain) {
+      againBtn.classList.remove('hidden');
+      okBtn.className = 'py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm';
+      againBtn.onclick = () => { $v('v28-lb-modal').classList.add('hidden'); startNativeChallenge(game); };
     } else {
-      $c('v28-sb-msg').textContent = `😅 开出 ${d.join(' + ')} = ${sum}${triple ? '【围骰通杀】' : ''}，本手损失 ${fmtN(bet)} 积分`;
+      againBtn.classList.add('hidden');
+      okBtn.className = 'col-span-2 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm';
     }
-    syncChallengeHUD();
-    checkChallengeEnd();
+    $v('v28-lb-modal').classList.remove('hidden');
+  }
+
+  window.__v28SyncHud = () => {
+    const ch = window.__v28Ch;
+    if (!ch.active) return;
+    if (ch.game === 'bj') {
+      if ($v('v28-bj-ch-hand')) $v('v28-bj-ch-hand').textContent = `${ch.hand} / ${ch.maxHands}`;
+      if ($v('v28-bj-ch-stack')) $v('v28-bj-ch-stack').textContent = fmt(ch.stack);
+      // Only update slider max (NEVER mutate active hand's h.bet!)
+      const sl = $v('v28-bj-fb-slider');
+      if (sl) sl.max = Math.max(100, ch.stack);
+    } else if (ch.game === 'sicbo') {
+      if ($v('v28-sb-ch-hand')) $v('v28-sb-ch-hand').textContent = `${ch.hand} / ${ch.maxHands}`;
+      if ($v('v28-sb-ch-stack')) $v('v28-sb-ch-stack').textContent = fmt(ch.stack);
+      const sl = $v('v28-sb-fb-slider');
+      if (sl) sl.max = Math.max(100, ch.stack);
+    }
   };
 
-  // Wire buttons
-  const btnOpenBj = $c('v28-open-bj-challenge');
-  if (btnOpenBj) btnOpenBj.onclick = () => openChallenge('bj');
-  const btnOpenSb = $c('v28-open-sb-challenge');
-  if (btnOpenSb) btnOpenSb.onclick = () => openChallenge('sicbo');
-  $c('v28-ch-close').onclick = () => $c('v28-challenge-overlay').classList.add('hidden');
-  $c('v28-ch-restart').onclick = () => openChallenge(ch.game);
-  $c('v28-ch-btn-lb').onclick = async () => {
-    const list = await fetchTop10(ch.game);
-    renderTop10(list, '');
+  function setWhipBtnsVisible(show) {
+    ['btn-bj-whip-eggplant', 'btn-sb-whip-eggplant'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('hidden', !show);
+    });
+  }
+
+  function startNativeChallenge(game) {
+    window.__v28Ch = { active: true, game, stack: 10000, hand: 0, maxHands: 10 };
+    setWhipBtnsVisible(false);
+    const saved = getChName(game);
+    if (game === 'bj') {
+      $v('v28-bj-ch-idle').classList.add('hidden');
+      $v('v28-bj-ch-active').classList.remove('hidden');
+      $v('v28-bj-freebet-row').classList.remove('hidden');
+      if ($v('v28-bj-ch-name') && !$v('v28-bj-ch-name').value) $v('v28-bj-ch-name').value = saved;
+      const sl = $v('v28-bj-fb-slider');
+      sl.max = 10000; sl.value = 1000;
+      $v('v28-bj-fb-val').textContent = '1,000';
+      if (typeof window.__setBjChip === 'function') window.__setBjChip(1000);
+      if ($v('bj-pair-sidebet')) $v('bj-pair-sidebet').checked = false;
+      if (typeof window.__resetBjForChallenge === 'function') window.__resetBjForChallenge();
+    } else {
+      $v('v28-sb-ch-idle').classList.add('hidden');
+      $v('v28-sb-ch-active').classList.remove('hidden');
+      if ($v('v28-sb-ch-name') && !$v('v28-sb-ch-name').value) $v('v28-sb-ch-name').value = saved;
+      const sl = $v('v28-sb-fb-slider');
+      sl.max = 10000; sl.value = 1000;
+      $v('v28-sb-fb-val').textContent = '1,000';
+      if (typeof window.__setSbChip === 'function') window.__setSbChip(1000);
+      if (typeof window.__clearSbBets === 'function') window.__clearSbBets();
+    }
+    window.__v28SyncHud();
+  }
+
+  function exitNativeChallenge() {
+    const prevGame = window.__v28Ch.game;
+    window.__v28Ch = { active: false, game: null, stack: 10000, hand: 0, maxHands: 10 };
+    setWhipBtnsVisible(true);
+    $v('v28-bj-ch-idle').classList.remove('hidden');
+    $v('v28-bj-ch-active').classList.add('hidden');
+    $v('v28-bj-freebet-row').classList.add('hidden');
+    $v('v28-sb-ch-idle').classList.remove('hidden');
+    $v('v28-sb-ch-active').classList.add('hidden');
+    if (prevGame === 'bj' && typeof window.__refreshBjUI === 'function') window.__refreshBjUI();
+    if (prevGame === 'sicbo' && typeof window.__refreshSbUI === 'function') window.__refreshSbUI();
+  }
+
+  window.__v28OnHandDone = async (game) => {
+    const ch = window.__v28Ch;
+    if (!ch.active || ch.game !== game) return;
+    ch.hand++;
+    window.__v28SyncHud();
+    if (ch.stack <= 0 || ch.hand >= ch.maxHands) {
+      const finalScore = ch.stack;
+      const finalHands = ch.hand;
+      const name = getChName(game);
+      localStorage.setItem('v28_ch_name', name);
+      exitNativeChallenge();
+      const res = await submitTop10(game, name, finalScore, finalHands);
+      const reason = finalScore <= 0 ? '积分归零，挑战结束' : '已完成全部 10 手挑战';
+      const rankTxt = res.rank ? `🎉 恭喜登上全服第 ${res.rank} 名！` : '暂未进入前十名，再来一局冲榜！';
+      openLbModal(game, res.top10, `${reason}！${name} 最终积分：${fmt(finalScore)} ｜ ${rankTxt}`, true);
+    } else {
+      // Clamp next hand's slider to remaining stack (ONLY AFTER the previous hand has settled!)
+      if (game === 'bj') {
+        const sl = $v('v28-bj-fb-slider');
+        const nextV = Math.max(100, Math.min(ch.stack, Number(sl.value) || 1000));
+        sl.max = Math.max(100, ch.stack); sl.value = nextV;
+        $v('v28-bj-fb-val').textContent = fmt(nextV);
+        if (typeof window.__setBjChip === 'function') window.__setBjChip(nextV);
+      } else {
+        const sl = $v('v28-sb-fb-slider');
+        const nextV = Math.max(100, Math.min(ch.stack, Number(sl.value) || 1000));
+        sl.max = Math.max(100, ch.stack); sl.value = nextV;
+        $v('v28-sb-fb-val').textContent = fmt(nextV);
+        if (typeof window.__setSbChip === 'function') window.__setSbChip(nextV);
+      }
+    }
   };
+
+  // Wire BJ free-bet slider & quick presets
+  const bjSl = $v('v28-bj-fb-slider');
+  if (bjSl) bjSl.oninput = e => {
+    const v = Math.max(100, Number(e.target.value) || 100);
+    $v('v28-bj-fb-val').textContent = fmt(v);
+    if (typeof window.__setBjChip === 'function') window.__setBjChip(v);
+  };
+  document.querySelectorAll('.v28-bj-fb-q').forEach(b => b.onclick = () => {
+    const st = window.__v28Ch.active ? window.__v28Ch.stack : 10000;
+    const q = b.dataset.v28bj;
+    const v = q === 'half' ? Math.max(100, Math.floor(st / 200) * 100) : q === 'all' ? Math.max(100, st) : Math.min(st, Number(q));
+    if (q === 'all' || v + Math.max(50, Math.floor(v * 0.25)) > st) {
+      if ($v('bj-pair-sidebet')) $v('bj-pair-sidebet').checked = false;
+    }
+    bjSl.max = Math.max(100, st); bjSl.value = v;
+    $v('v28-bj-fb-val').textContent = fmt(v);
+    if (typeof window.__setBjChip === 'function') window.__setBjChip(v);
+  });
+
+  // Wire SicBo free-bet slider & quick presets
+  const sbSl = $v('v28-sb-fb-slider');
+  if (sbSl) sbSl.oninput = e => {
+    const v = Math.max(100, Number(e.target.value) || 100);
+    $v('v28-sb-fb-val').textContent = fmt(v);
+    if (typeof window.__setSbChip === 'function') window.__setSbChip(v);
+  };
+  document.querySelectorAll('.v28-sb-fb-q').forEach(b => b.onclick = () => {
+    const st = window.__v28Ch.active ? window.__v28Ch.stack : 10000;
+    const q = b.dataset.v28sb;
+    const v = q === 'half' ? Math.max(100, Math.floor(st / 200) * 100) : q === 'all' ? Math.max(100, st) : Math.min(st, Number(q));
+    sbSl.max = Math.max(100, st); sbSl.value = v;
+    $v('v28-sb-fb-val').textContent = fmt(v);
+    if (typeof window.__setSbChip === 'function') window.__setSbChip(v);
+  });
+
+  // Wire entry / exit / leaderboard buttons
+  if ($v('v28-btn-start-bj-ch')) $v('v28-btn-start-bj-ch').onclick = () => startNativeChallenge('bj');
+  if ($v('v28-btn-exit-bj-ch')) $v('v28-btn-exit-bj-ch').onclick = () => exitNativeChallenge();
+  if ($v('v28-btn-start-sb-ch')) $v('v28-btn-start-sb-ch').onclick = () => startNativeChallenge('sicbo');
+  if ($v('v28-btn-exit-sb-ch')) $v('v28-btn-exit-sb-ch').onclick = () => exitNativeChallenge();
+
+  const openBjLb = async () => openLbModal('bj', await fetchTop10('bj'), '', false);
+  const openSbLb = async () => openLbModal('sicbo', await fetchTop10('sicbo'), '', false);
+  if ($v('v28-btn-lb-bj')) $v('v28-btn-lb-bj').onclick = openBjLb;
+  if ($v('v28-btn-lb-bj2')) $v('v28-btn-lb-bj2').onclick = openBjLb;
+  if ($v('v28-btn-lb-sb')) $v('v28-btn-lb-sb').onclick = openSbLb;
+  if ($v('v28-btn-lb-sb2')) $v('v28-btn-lb-sb2').onclick = openSbLb;
+
+  $v('v28-lb-close').onclick = () => $v('v28-lb-modal').classList.add('hidden');
+  $v('v28-lb-ok').onclick = () => $v('v28-lb-modal').classList.add('hidden');
+
+  // Auto-exit challenge cleanly if user closes the BJ or SicBo modal
+  ['btn-close-bj', 'btn-close-sicbo'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', () => { if (window.__v28Ch.active) exitNativeChallenge(); });
+  });
 })();
 </script>
 
