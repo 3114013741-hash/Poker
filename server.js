@@ -238,7 +238,8 @@ function createDeck() {
 function eval5(cards) {
   const ranks = cards.map(c => c.rank).sort((a, b) => b - a);
   const suits = cards.map(c => c.suit);
-  const isFlush = suits.every(s => s === suits[0]);
+  const isUnique5 = new Set(cards.map(c => `${c.rank}_${c.suit}`)).size === 5;
+  const isFlush = isUnique5 && suits.every(s => s === suits[0]);
   const counts = {};
   for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
   const groups = Object.entries(counts)
@@ -254,7 +255,7 @@ function eval5(cards) {
 
   let cat = 0, tb = [];
   if (isFlush && isStraight) { cat = straightHigh === 14 ? 9 : 8; tb = [straightHigh]; }
-  else if (groups[0].count === 4) { cat = 7; tb = [groups[0].rank, groups[1].rank]; }
+  else if (groups[0].count >= 4) { cat = 7; tb = [groups[0].rank, groups[1] ? groups[1].rank : groups[0].rank]; }
   else if (groups[0].count === 3 && groups[1].count === 2) { cat = 6; tb = [groups[0].rank, groups[1].rank]; }
   else if (isFlush) { cat = 5; tb = ranks; }
   else if (isStraight) { cat = 4; tb = [straightHigh]; }
@@ -3406,7 +3407,8 @@ class PokerRoom {
       targetId: msg.targetId !== undefined ? Number(msg.targetId) : -1,
       brunoCards: Array.isArray(msg.brunoCards) ? msg.brunoCards : null,
       holmesChoices: Array.isArray(msg.holmesChoices) ? msg.holmesChoices : null,
-      stealFaceUp: !!msg.stealFaceUp
+      stealFaceUp: !!msg.stealFaceUp,
+      myCardIdx: msg.myCardIdx !== undefined ? Number(msg.myCardIdx) : -1
     };
     p.hpSkillDone = true;
     p.hpSkillOperating = false;
@@ -3494,31 +3496,48 @@ class PokerRoom {
         }
       } else if (sk === 'bruno_wild') {
         const reshaped = [];
+        const brunoLocalUsed = new Set(this.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
+        const pickSafeSuit = (rank, prefSuit) => {
+          if (!brunoLocalUsed.has(`${rank}${prefSuit}`)) return prefSuit;
+          const alt = SUITS.find(su => !brunoLocalUsed.has(`${rank}${su}`));
+          return alt || prefSuit;
+        };
         if (Array.isArray(sub.brunoCards) && sub.brunoCards.length === 2) {
           for (let k = 0; k < 2; k++) {
             const bc = sub.brunoCards[k];
             const r = Math.max(2, Math.min(14, Number(bc.rank) || 14));
-            const s = SUITS.includes(bc.suit) ? bc.suit : '♠';
-            reshaped.push({ rank: r, suit: s, id: `bruno_${this.handNumber}_${p.id}_${k}` });
+            const pref = SUITS.includes(bc.suit) ? bc.suit : '♠';
+            const su = pickSafeSuit(r, pref);
+            brunoLocalUsed.add(`${r}${su}`);
+            reshaped.push({ rank: r, suit: su, id: `bruno_${this.handNumber}_${p.id}_${k}` });
           }
         } else {
           for (let k = 0; k < 2; k++) {
             const r = 2 + crypto.randomInt(0, 13);
-            const s = SUITS[crypto.randomInt(0, 4)];
-            reshaped.push({ rank: r, suit: s, id: `bruno_${this.handNumber}_${p.id}_${k}` });
+            const pref = SUITS[crypto.randomInt(0, 4)];
+            const su = pickSafeSuit(r, pref);
+            brunoLocalUsed.add(`${r}${su}`);
+            reshaped.push({ rank: r, suit: su, id: `bruno_${this.handNumber}_${p.id}_${k}` });
           }
         }
         p.cards = reshaped;
         logs.push(`🎰${p.name}布鲁诺4转盘重塑手牌`);
       } else if (sk === 'rub_card') {
         const repIdx = (sub.replaceIdx === 1 && p.cards.length > 1) ? 1 : 0;
+        const rubUsed = new Set(this.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
+        p.cards.forEach((c, idx) => { if (c && idx !== repIdx) rubUsed.add(`${c.rank}${c.suit}`); });
+        const pickRubSuit = (rank, prefSuit) => {
+          if (!rubUsed.has(`${rank}${prefSuit}`)) return prefSuit;
+          return SUITS.find(su => !rubUsed.has(`${rank}${su}`)) || prefSuit;
+        };
         if (crypto.randomInt(0, 100) < 25) {
-          p.cards[repIdx] = { rank: 2, suit: SUITS[crypto.randomInt(0, 4)], id: `rub2_${this.handNumber}_${p.id}` };
+          const su = pickRubSuit(2, SUITS[crypto.randomInt(0, 4)]);
+          p.cards[repIdx] = { rank: 2, suit: su, id: `rub2_${this.handNumber}_${p.id}` };
           logs.push(`🃏${p.name}搓牌搓糊变2！`);
         } else {
           const r = Math.max(2, Math.min(14, Number(sub.targetRank) || 14));
-          const s = SUITS.includes(sub.targetSuit) ? sub.targetSuit : '♠';
-          p.cards[repIdx] = { rank: r, suit: s, id: `rub_${this.handNumber}_${p.id}` };
+          const su = pickRubSuit(r, SUITS.includes(sub.targetSuit) ? sub.targetSuit : '♠');
+          p.cards[repIdx] = { rank: r, suit: su, id: `rub_${this.handNumber}_${p.id}` };
           logs.push(`🃏${p.name}赌圣搓牌成功`);
         }
       } else if (sk === 'chocolate_shield') {
@@ -3571,11 +3590,13 @@ class PokerRoom {
     for (const p of entered) {
       if (p.folded) continue;
       const sub = this.hpPendingSkills[p.id];
-      if (!sub || sub.action !== 'use' || p.assignedSkillId !== 'steal_swap') continue;
+      if (!sub || sub.action !== 'use' || p.assignedSkillId !== 'steal_swap' || !p.skillUsedThisHand) continue;
       const opps = entered.filter(x => x.id !== p.id && !x.folded && x.cards.length > 0);
       const t = opps.find(x => x.id === sub.targetId) || opps[0];
       if (t) {
-        const myIdx = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
+        const myIdx = (Number.isInteger(sub.myCardIdx) && sub.myCardIdx >= 0 && sub.myCardIdx < p.cards.length)
+          ? sub.myCardIdx
+          : (p.cards[0].rank <= p.cards[1].rank ? 0 : 1);
         const tIdx = (sub.stealFaceUp && t.revealedCardIndices.length > 0) ? t.revealedCardIndices[0] : crypto.randomInt(0, t.cards.length);
         const tmp = p.cards[myIdx];
         p.cards[myIdx] = t.cards[tIdx];
@@ -3633,12 +3654,14 @@ class PokerRoom {
     if (cur.isAI || cur.disconnected) {
       this.aiTimerId = setTimeout(() => {
         if (this.hpPhase !== 'river_bet' || this.handOver || this.turnIdx !== nextIdx) return;
-        const ev = evaluatePlayerShowdownHand(cur.cards, this.community, false);
+        const isRevNow = this.players.filter(x => !x.eliminated && x.hpSpentEntry > 0 && x.reverseBombActive).length % 2 === 1;
+        const ev = evaluatePlayerShowdownHand(cur.cards, this.community, isRevNow);
         if (this.hpRiverRaised) {
-          const callOk = cur.chips === 0 || ev.category >= 1 || Math.random() < 0.35;
+          const callOk = cur.chips === 0 || (isRevNow ? ev.category <= 1 : ev.category >= 1) || Math.random() < 0.35;
           this.handleHpRiverAction(nextIdx, callOk ? 'call' : 'fold');
         } else {
-          if (cur.chips >= 1 && (ev.category >= 2 || Math.random() < 0.22)) this.handleHpRiverAction(nextIdx, 'raise');
+          const strongHand = isRevNow ? (ev.category === 0) : (ev.category >= 2);
+          if (cur.chips >= 1 && (strongHand || Math.random() < 0.22)) this.handleHpRiverAction(nextIdx, 'raise');
           else this.handleHpRiverAction(nextIdx, 'check');
         }
       }, 900);
@@ -3801,7 +3824,7 @@ class PokerRoom {
       }
 
       // Multi-contender evaluation (+ reverse_bomb odd/even + heaven_shift)
-      const revCnt = contenders.filter(p => p.reverseBombActive).length;
+      const revCnt = entered.filter(p => p.reverseBombActive).length;
       const isReversed = revCnt % 2 === 1;
       if (isReversed) logs.push(`💣倒转乾坤(×${revCnt})比小决胜`);
       else if (revCnt >= 2) logs.push(`💣倒转乾坤(×${revCnt})负负得正比大`);
@@ -3989,7 +4012,9 @@ class PokerRoom {
       const losingShifters = contenders.filter(p => p.heavenShiftArmed && !res.ws.includes(p.id));
       if (losingShifters.length > 0 && !this._heavenShiftTriggered) {
         this._heavenShiftTriggered = true;
-        const freshPool = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`));
+        const freshUsed = new Set(usedKeys);
+        for (const p of contenders) for (const c of (p.cards || [])) if (c) freshUsed.add(`${c.rank}${c.suit}`);
+        const freshPool = createDeck().filter(c => !freshUsed.has(`${c.rank}${c.suit}`));
         this.community = freshPool.slice(0, 5);
         res = evalContenders(this.community);
         logs.push('🔄乾坤大挪移触发·5张公共牌全重发！');

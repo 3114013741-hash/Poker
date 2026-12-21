@@ -3222,7 +3222,8 @@
     function eval5(cards) {
       const sorted = [...cards].sort((a, b) => b.rank - a.rank);
       const ranks = sorted.map(c => c.rank);
-      const isFlush = sorted.every(c => c.suit === sorted[0].suit);
+      const isUnique5 = new Set(sorted.map(c => `${c.rank}_${c.suit}`)).size === 5;
+      const isFlush = isUnique5 && sorted.every(c => c.suit === sorted[0].suit);
       let isStraight = false, straightHigh = 0;
       const uniq = [...new Set(ranks)];
       if (uniq.length === 5) {
@@ -3239,7 +3240,7 @@
 
       let cat = 0, tiebreak = [];
       if (isFlush && isStraight) { cat = straightHigh === 14 ? 9 : 8; tiebreak = [straightHigh]; }
-      else if (groups[0].count === 4) { cat = 7; tiebreak = [groups[0].rank, groups[1].rank]; }
+      else if (groups[0].count >= 4) { cat = 7; tiebreak = [groups[0].rank, groups[1] ? groups[1].rank : groups[0].rank]; }
       else if (groups[0].count === 3 && groups[1].count === 2) { cat = 6; tiebreak = [groups[0].rank, groups[1].rank]; }
       else if (isFlush) { cat = 5; tiebreak = ranks; }
       else if (isStraight) { cat = 4; tiebreak = [straightHigh]; }
@@ -15585,13 +15586,35 @@
         if (sk === 'steal_swap') {
           pickerTitle.textContent = '🤏 顺手牵羊 (-1 HP · 最终结算)';
           let faceUp = false;
+          const myCards = Array.isArray(me.cards) ? me.cards : [];
+          let myCardIdx = (myCards.length >= 2 && myCards[1].rank < myCards[0].rank) ? 1 : 0;
           pickerBody.innerHTML = `
-            <p class="text-slate-300">顺手牵羊在所有其他技能之后结算（百分百成功，已取消反千）。选择换牌方式与目标：</p>
+            <p class="text-slate-300">顺手牵羊在所有其他技能之后结算（百分百成功）。请先选择<strong>换出自己的哪张牌</strong>，再选择换牌方式与目标：</p>
+            <div class="font-bold text-amber-300">1. 选择你要换出的手牌：</div>
+            <div class="grid grid-cols-2 gap-2" id="hp-st-mycards"></div>
+            <div class="font-bold text-purple-300 pt-1">2. 选择偷牌方式：</div>
             <div class="grid grid-cols-2 gap-2">
               <button id="hp-st-down" class="py-2 rounded-lg bg-purple-600 text-white font-bold border border-purple-300">🃏 偷暗牌</button>
               <button id="hp-st-up" class="py-2 rounded-lg bg-slate-800 text-slate-300 font-bold border border-slate-600">👁 优先偷明牌</button>
             </div>
-            <div class="grid grid-cols-2 gap-2 pt-1" id="hp-pk-opps"></div>`;
+            <div class="font-bold text-sky-300 pt-1">3. 选择互换对手：</div>
+            <div class="grid grid-cols-2 gap-2" id="hp-pk-opps"></div>`;
+          const mcBox = pickerBody.querySelector('#hp-st-mycards');
+          const renderMyCardBtns = () => {
+            mcBox.innerHTML = '';
+            myCards.forEach((c, idx) => {
+              const b = document.createElement('button');
+              const isSel = idx === myCardIdx;
+              const isRed = (c.suit === '♥' || c.suit === '♦');
+              b.className = isSel
+                ? 'py-2 px-2 rounded-xl bg-amber-400 text-slate-950 font-black border-2 border-white shadow'
+                : 'py-2 px-2 rounded-xl bg-slate-800 text-slate-200 font-bold border border-slate-600';
+              b.innerHTML = `第 ${idx + 1} 张：<span class="${isSel ? (isRed ? 'text-rose-700' : 'text-slate-950') : (isRed ? 'text-rose-400' : 'text-white')}">${fmtRank(c.rank)}${c.suit}</span>`;
+              b.onclick = () => { myCardIdx = idx; renderMyCardBtns(); };
+              mcBox.appendChild(b);
+            });
+          };
+          renderMyCardBtns();
           const bDown = pickerBody.querySelector('#hp-st-down');
           const bUp = pickerBody.querySelector('#hp-st-up');
           bDown.onclick = () => { faceUp = false; bDown.className = 'py-2 rounded-lg bg-purple-600 text-white font-bold border border-purple-300'; bUp.className = 'py-2 rounded-lg bg-slate-800 text-slate-300 font-bold border border-slate-600'; };
@@ -15601,14 +15624,14 @@
             const b = document.createElement('button');
             b.className = 'py-2 px-3 rounded-xl bg-slate-800 hover:bg-purple-700 border border-purple-400/40 font-bold text-white';
             b.textContent = `${op.name} (❤️${op.chips})`;
-            b.onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ targetId: op.id, stealFaceUp: faceUp }); };
+            b.onclick = () => { pickerModal.classList.add('hidden'); onSubmit({ targetId: op.id, stealFaceUp: faceUp, myCardIdx }); };
             box.appendChild(b);
           });
           pickerModal.classList.remove('hidden');
           return;
         }
 
-        if (sk === 'rub_card') {
+                if (sk === 'rub_card') {
           pickerTitle.textContent = '🃏 赌圣搓牌 (-1 HP · 25%搓糊变2)';
           let repIdx = 0, selSuit = '♠', selRank = 14;
           const c0 = me.cards && me.cards[0] ? `${fmtRank(me.cards[0].rank)}${me.cards[0].suit}` : '第1张';
@@ -16020,14 +16043,25 @@
               else if (mE.score < oE.score) { p.folded = true; logs.push(`🥊${p.name}1V1负${t.name}(弃牌)`); }
             }
           } else if (sk === 'bruno_wild') {
-            p.cards = (Array.isArray(sub.brunoCards) && sub.brunoCards.length === 2)
-              ? sub.brunoCards.map((bc, k) => ({ rank: bc.rank, suit: bc.suit, id: `br_${state.handNumber}_${p.id}_${k}` }))
-              : [0, 1].map(k => ({ rank: 2 + Math.floor(Math.random() * 13), suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], id: `br_${state.handNumber}_${p.id}_${k}` }));
+            const bUsed = new Set(state.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
+            const pickBSuit = (r, pref) => (!bUsed.has(`${r}${pref}`) ? pref : (SUITS_WHEEL.find(su => !bUsed.has(`${r}${su}`)) || pref));
+            const rawCards = (Array.isArray(sub.brunoCards) && sub.brunoCards.length === 2)
+              ? sub.brunoCards
+              : [0, 1].map(() => ({ rank: 2 + Math.floor(Math.random() * 13), suit: SUITS_WHEEL[Math.floor(Math.random() * 4)] }));
+            p.cards = rawCards.map((bc, k) => {
+              const r = Math.max(2, Math.min(14, Number(bc.rank) || 14));
+              const su = pickBSuit(r, SUITS_WHEEL.includes(bc.suit) ? bc.suit : '♠');
+              bUsed.add(`${r}${su}`);
+              return { rank: r, suit: su, id: `br_${state.handNumber}_${p.id}_${k}` };
+            });
             logs.push(`🎰${p.name}布鲁诺重塑手牌`);
           } else if (sk === 'rub_card') {
             const idx = (sub.replaceIdx === 1 && p.cards.length > 1) ? 1 : 0;
-            if (Math.random() < 0.25) { p.cards[idx] = { rank: 2, suit: SUITS_WHEEL[Math.floor(Math.random() * 4)], id: `r2_${p.id}` }; logs.push(`🃏${p.name}搓糊变2`); }
-            else { p.cards[idx] = { rank: Number(sub.targetRank) || 14, suit: sub.targetSuit || '♠', id: `rb_${p.id}` }; logs.push(`🃏${p.name}搓牌成功`); }
+            const rUsed = new Set(state.plannedBoard.filter(Boolean).map(c => `${c.rank}${c.suit}`));
+            p.cards.forEach((c, ci) => { if (c && ci !== idx) rUsed.add(`${c.rank}${c.suit}`); });
+            const pickRSuit = (r, pref) => (!rUsed.has(`${r}${pref}`) ? pref : (SUITS_WHEEL.find(su => !rUsed.has(`${r}${su}`)) || pref));
+            if (Math.random() < 0.25) { p.cards[idx] = { rank: 2, suit: pickRSuit(2, SUITS_WHEEL[Math.floor(Math.random() * 4)]), id: `r2_${p.id}` }; logs.push(`🃏${p.name}搓糊变2`); }
+            else { const r = Math.max(2, Math.min(14, Number(sub.targetRank) || 14)); p.cards[idx] = { rank: r, suit: pickRSuit(r, sub.targetSuit || '♠'), id: `rb_${p.id}` }; logs.push(`🃏${p.name}搓牌成功`); }
           } else if (sk === 'chocolate_shield') {
             const c3 = drawChocolateCard(state.deck, p.cards);
             if (c3) p.cards.push(c3);
@@ -16065,11 +16099,12 @@
 
         // Pass 2: Steal swap last
         for (const p of entered) {
-          if (p.folded || p.assignedSkillId !== 'steal_swap' || soloPending[p.id]?.action !== 'use') continue;
+          if (p.folded || p.assignedSkillId !== 'steal_swap' || soloPending[p.id]?.action !== 'use' || !p.skillUsedThisHand) continue;
           const opps = entered.filter(x => x.id !== p.id && !x.folded && x.cards.length > 0);
           const t = opps.find(x => x.id === soloPending[p.id].targetId) || opps[0];
           if (t) {
-            const myI = p.cards[0].rank <= p.cards[1].rank ? 0 : 1;
+            const chosenI = soloPending[p.id].myCardIdx;
+            const myI = (Number.isInteger(chosenI) && chosenI >= 0 && chosenI < p.cards.length) ? chosenI : (p.cards[0].rank <= p.cards[1].rank ? 0 : 1);
             const tI = (soloPending[p.id].stealFaceUp && t.revealedCardIndices.length) ? t.revealedCardIndices[0] : Math.floor(Math.random() * t.cards.length);
             const tmp = p.cards[myI]; p.cards[myI] = t.cards[tI]; t.cards[tI] = tmp;
             logs.push(`🤏${p.name}顺手牵羊换${t.name}牌`);
@@ -16117,9 +16152,10 @@
         if (cur.isAI) {
           state.aiTimerId = setTimeout(() => {
             if (state.hpPhase !== 'river_bet' || state.handOver || state.turnIdx !== nextIdx) return;
-            const ev = evaluatePlayerShowdownHand(cur.cards, state.community, false);
-            if (state.hpRiverRaised) window.soloHpRiverAction(nextIdx, (cur.chips === 0 || ev.category >= 1 || Math.random() < 0.35) ? 'call' : 'fold');
-            else window.soloHpRiverAction(nextIdx, (cur.chips >= 1 && (ev.category >= 2 || Math.random() < 0.22)) ? 'raise' : 'check');
+            const isRevNow = state.players.filter(x => !x.eliminated && x.hpSpentEntry > 0 && x.reverseBombActive).length % 2 === 1;
+            const ev = evaluatePlayerShowdownHand(cur.cards, state.community, isRevNow);
+            if (state.hpRiverRaised) window.soloHpRiverAction(nextIdx, (cur.chips === 0 || (isRevNow ? ev.category <= 1 : ev.category >= 1) || Math.random() < 0.35) ? 'call' : 'fold');
+            else window.soloHpRiverAction(nextIdx, (cur.chips >= 1 && ((isRevNow ? ev.category === 0 : ev.category >= 2) || Math.random() < 0.22)) ? 'raise' : 'check');
           }, 800);
         } else {
           soloHpTimer = setInterval(() => {
@@ -16240,7 +16276,7 @@
             return;
           }
 
-          const isRev = contenders.filter(p => p.reverseBombActive).length % 2 === 1;
+          const isRev = entered.filter(p => p.reverseBombActive).length % 2 === 1;
           const evalAll = (brd) => {
             const map = {}; let best = isRev ? Infinity : -1; let ws = [];
             for (const p of contenders) {
@@ -16333,7 +16369,9 @@
 
           let res = evalAll(state.community);
           if (contenders.some(p => p.heavenShiftArmed && !res.ws.includes(p.id))) {
-            state.community = createDeck().filter(c => !usedKeys.has(`${c.rank}${c.suit}`)).slice(0, 5);
+            const freshUsed = new Set(usedKeys);
+            contenders.forEach(p => (p.cards || []).forEach(c => c && freshUsed.add(`${c.rank}${c.suit}`)));
+            state.community = createDeck().filter(c => !freshUsed.has(`${c.rank}${c.suit}`)).slice(0, 5);
             res = evalAll(state.community);
             logs.push('🔄乾坤大挪移重发5张公共牌！');
             state.tableMessage = '🔄 乾坤大挪移触发！5张公共牌全重发（2秒后揭晓排名）...';
