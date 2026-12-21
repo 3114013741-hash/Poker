@@ -1014,6 +1014,234 @@
       backdrop-filter: blur(4px);
     }
   </style>
+<!-- V29_VELVET3D_HEAD_START -->
+<script>
+  (function loadThreeCdn(){
+    if (window.THREE) return;
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/three@0.160.0/build/three.min.js';
+    s.async = true;
+    s.onerror = function(){
+      var s2 = document.createElement('script');
+      s2.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+      s2.async = true;
+      document.head.appendChild(s2);
+    };
+    document.head.appendChild(s);
+  })();
+</script>
+<style id="v29-velvet3d-style">
+  /* === V29.0 VELVET 3D TABLE HOST & OVERLAYS === */
+  .v29-3d-canvas-host {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    pointer-events: none !important;
+    z-index: 0 !important;
+    overflow: hidden !important;
+    border-radius: inherit !important;
+  }
+  .v29-3d-canvas-host canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    pointer-events: none !important;
+  }
+  /* When Three.js 3D table is mounted, fade flat CSS felt slightly so real 3D velvet & chips shine */
+  #poker-table.v29-3d-active {
+    background: transparent !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72) !important;
+  }
+  #poker-table.v29-3d-active > .v22-table-3d-stage {
+    opacity: 0.08 !important;
+    transition: opacity 0.35s ease;
+  }
+  #poker-table.v29-3d-active > *:not(.v29-3d-canvas-host):not(.v22-table-3d-stage) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Show Hand 3D Velvet Table integration */
+  #v27-sh-overlay .sh-casino-table.v29-3d-active {
+    background: radial-gradient(ellipse at 50% 50%, rgba(10, 56, 38, 0.42) 0%, rgba(4, 24, 16, 0.78) 100%) !important;
+    border-color: rgba(212, 168, 83, 0.55) !important;
+    overflow: hidden;
+  }
+  #v27-sh-overlay .sh-casino-table.v29-3d-active > *:not(.v29-3d-canvas-host) {
+    position: relative;
+    z-index: 2;
+  }
+  #v27-sh-overlay .sh-casino-table.v29-3d-active .sh-center-pot {
+    background: rgba(5, 22, 16, 0.68) !important;
+    backdrop-filter: blur(4px);
+    border-color: rgba(245, 198, 92, 0.35) !important;
+  }
+
+  /* Blackjack 3D Velvet Table integration */
+  .v29-bj-3d-parent.v29-3d-active > .v22-bj-3d-stage {
+    opacity: 0.10 !important;
+    transition: opacity 0.35s ease;
+  }
+  .v29-bj-3d-parent.v29-3d-active > *:not(.v29-3d-canvas-host):not(.v22-bj-3d-stage) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Sic Bo 3D Velvet Table integration */
+  .v29-sb-3d-parent {
+    position: relative !important;
+    overflow: hidden;
+  }
+  .v29-sb-3d-parent.v29-3d-active {
+    background: linear-gradient(180deg, rgba(10, 38, 28, 0.88) 0%, rgba(7, 24, 18, 0.94) 100%) !important;
+    border-color: rgba(245, 198, 92, 0.62) !important;
+  }
+  .v29-sb-3d-parent.v29-3d-active > *:not(.v29-3d-canvas-host) {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* === 3D CAMERA ANGLE TOGGLE PILL === */
+  #v29-cam-toggle {
+    position: fixed;
+    right: 12px;
+    bottom: 72px;
+    z-index: 9990;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 9999px;
+    background: rgba(11, 18, 30, 0.86);
+    border: 1px solid rgba(245, 198, 92, 0.55);
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  #v29-cam-toggle:hover { background: rgba(22, 34, 52, 0.95); transform: translateY(-1px); }
+  #v29-cam-toggle:active { transform: scale(0.96); }
+
+  /* === V29.0 CARD DEAL-IN & 3D FLIP ANIMATIONS (ALL MODES) === */
+  @keyframes v29CardDealIn {
+    0% {
+      opacity: 0;
+      transform: translate3d(58px, -68px, 0) scale(0.58) rotateZ(14deg) rotateY(-38deg);
+      filter: brightness(1.3);
+    }
+    65% {
+      opacity: 1;
+      transform: translate3d(-2px, 3px, 0) scale(1.03) rotateZ(-1.5deg) rotateY(4deg);
+      filter: brightness(1.06);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1) rotateZ(0deg) rotateY(0deg);
+      filter: brightness(1);
+    }
+  }
+  @keyframes v29CardFlip3D {
+    0% {
+      transform: perspective(800px) rotateY(180deg) scale(0.92);
+      filter: brightness(0.75);
+    }
+    52% {
+      transform: perspective(800px) rotateY(82deg) scale(1.08) translateY(-6px);
+      filter: brightness(1.45) drop-shadow(0 0 12px rgba(251, 191, 36, 0.75));
+    }
+    100% {
+      transform: perspective(800px) rotateY(0deg) scale(1) translateY(0);
+      filter: brightness(1);
+    }
+  }
+  @keyframes v29DiceTumble {
+    0%   { transform: translateY(-22px) rotate3d(1, 1, 0, 0deg) scale(0.85); }
+    25%  { transform: translateY(6px) rotate3d(1, 0.4, 0.8, 175deg) scale(1.12); }
+    50%  { transform: translateY(-14px) rotate3d(0.3, 1, 0.5, 340deg) scale(0.96); }
+    75%  { transform: translateY(4px) rotate3d(0.8, 0.2, 1, 515deg) scale(1.06); }
+    90%  { transform: translateY(-4px) rotate3d(0.2, 0.8, 0.2, 700deg) scale(1.01); }
+    100% { transform: translateY(0) rotate3d(0, 0, 0, 720deg) scale(1); }
+  }
+  @keyframes v29TableShake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    15% { transform: translate3d(-6px, 4px, 0); }
+    30% { transform: translate3d(6px, -4px, 0); }
+    45% { transform: translate3d(-5px, -3px, 0); }
+    60% { transform: translate3d(4px, 4px, 0); }
+    75% { transform: translate3d(-3px, 2px, 0); }
+  }
+
+  .v29-anim-deal {
+    animation: v29CardDealIn 0.40s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+  .v29-anim-flip {
+    animation: v29CardFlip3D 0.48s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+    transform-style: preserve-3d;
+    will-change: transform, filter;
+  }
+  .v29-anim-dice {
+    animation: v29DiceTumble 0.72s cubic-bezier(0.25, 0.9, 0.35, 1) both;
+  }
+  .v29-shake {
+    animation: v29TableShake 0.34s ease-in-out both;
+  }
+
+  /* === FULLSCREEN ALL-IN IMPACT FX CANVAS & BANNER === */
+  #v29-fx-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 9998;
+    display: none;
+  }
+  #v29-allin-banner {
+    position: fixed;
+    left: 50%;
+    top: 38%;
+    transform: translate(-50%, -50%) scale(0.7);
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    text-align: center;
+    padding: 14px 32px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(16, 10, 14, 0.92), rgba(74, 12, 24, 0.90), rgba(16, 10, 14, 0.92));
+    border: 2px solid rgba(251, 191, 36, 0.88);
+    box-shadow: 0 0 42px rgba(225, 29, 72, 0.65), 0 0 18px rgba(251, 191, 36, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  #v29-allin-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  #v29-allin-title {
+    font-size: clamp(26px, 6vw, 42px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    background: linear-gradient(180deg, #fff7cc 0%, #fbbf24 52%, #f97316 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 10px rgba(225, 29, 72, 0.75));
+    line-height: 1.1;
+  }
+  #v29-allin-sub {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fecdd3;
+    letter-spacing: 0.04em;
+  }
+</style>
+<!-- V29_VELVET3D_HEAD_END -->
+
 </head>
 <body class="flex flex-col min-h-screen">
 
@@ -20109,6 +20337,982 @@
   });
 })();
 </script>
+
+<!-- V29_VELVET3D_BODY_START -->
+<canvas id="v29-fx-canvas"></canvas>
+<div id="v29-allin-banner" aria-hidden="true">
+  <div id="v29-allin-title">ALL-IN 全下</div>
+  <div id="v29-allin-sub">光刃爆冲 · 立体圆片溅射</div>
+</div>
+<button id="v29-cam-toggle" type="button" title="切换3D丝绒牌桌视角">🎥 3D 丝绒视角</button>
+
+<script id="v29-velvet3d-engine">
+(function(){
+  if (window.__V29_INIT__) return;
+  window.__V29_INIT__ = true;
+
+  /* =========================================================================
+   * 1. FULLSCREEN ALL-IN IMPACT FX ENGINE (Canvas 2D: Slash Beam + 3D Chip Burst)
+   * ========================================================================= */
+  const fxCanvas = document.getElementById('v29-fx-canvas');
+  const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
+  const fxBanner = document.getElementById('v29-allin-banner');
+  const fxTitle = document.getElementById('v29-allin-title');
+  const fxSub = document.getElementById('v29-allin-sub');
+
+  const CHIP_PALETTE = [
+    { main: '#dc2626', rim: '#fecaca', core: '#7f1d1d' }, // Red 100
+    { main: '#059669', rim: '#a7f3d0', core: '#064e3b' }, // Emerald 500
+    { main: '#7c3aed', rim: '#ddd6fe', core: '#4c1d95' }, // Purple 1000
+    { main: '#1e1b18', rim: '#fbbf24', core: '#09090b' }, // Black-Gold 5000
+    { main: '#d97706', rim: '#fef08a', core: '#78350f' }  // Gold
+  ];
+
+  let fxParticles = [];
+  let fxSlashes = [];
+  let fxRings = [];
+  let fxRaf = 0;
+  let fxBannerTimer = 0;
+  let fxLastAllInAt = 0;
+
+  function resizeFx() {
+    if (!fxCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxCanvas.width = Math.floor(window.innerWidth * dpr);
+    fxCanvas.height = Math.floor(window.innerHeight * dpr);
+    if (fxCtx) fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeFx);
+  resizeFx();
+
+  function playAllInSynth() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window.__v29AudioCtx) window.__v29AudioCtx = new AC();
+      const ctx = window.__v29AudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      // Low impact punch
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.38);
+      // Shimmering chip clink cascade
+      [980, 1320, 1760, 2180].forEach((freq, idx) => {
+        const o2 = ctx.createOscillator();
+        const g2 = ctx.createGain();
+        o2.type = 'triangle';
+        const t0 = now + 0.05 + idx * 0.045;
+        o2.frequency.setValueAtTime(freq, t0);
+        g2.gain.setValueAtTime(0.07, t0);
+        g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+        o2.connect(g2); g2.connect(ctx.destination);
+        o2.start(t0); o2.stop(t0 + 0.2);
+      });
+    } catch (_) {}
+  }
+
+  function stepFx() {
+    if (!fxCtx || !fxCanvas) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    fxCtx.clearRect(0, 0, W, H);
+
+    // 1. Shockwave rings
+    for (let i = fxRings.length - 1; i >= 0; i--) {
+      const r = fxRings[i];
+      r.radius += r.vr;
+      r.alpha *= 0.91;
+      if (r.alpha < 0.02) { fxRings.splice(i, 1); continue; }
+      fxCtx.save();
+      fxCtx.beginPath();
+      fxCtx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      fxCtx.strokeStyle = r.color.replace('ALPHA', r.alpha.toFixed(3));
+      fxCtx.lineWidth = r.lw * r.alpha;
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+
+    // 2. Crimson-Gold Energy Slash Beams
+    for (let i = fxSlashes.length - 1; i >= 0; i--) {
+      const s = fxSlashes[i];
+      s.progress += 0.085;
+      s.alpha *= 0.90;
+      if (s.alpha < 0.02) { fxSlashes.splice(i, 1); continue; }
+      fxCtx.save();
+      fxCtx.translate(s.x, s.y);
+      fxCtx.rotate(s.angle);
+      const len = s.len * Math.min(1, s.progress * 1.4);
+      const grad = fxCtx.createLinearGradient(-len / 2, 0, len / 2, 0);
+      grad.addColorStop(0, 'rgba(251, 191, 36, 0)');
+      grad.addColorStop(0.25, `rgba(225, 29, 72, ${(s.alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(255, 248, 200, ${s.alpha.toFixed(3)})`);
+      grad.addColorStop(0.75, `rgba(245, 158, 11, ${(s.alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(225, 29, 72, 0)');
+      fxCtx.fillStyle = grad;
+      fxCtx.beginPath();
+      fxCtx.moveTo(-len / 2, 0);
+      fxCtx.quadraticCurveTo(0, -s.width * s.alpha, len / 2, 0);
+      fxCtx.quadraticCurveTo(0, s.width * s.alpha, -len / 2, 0);
+      fxCtx.fill();
+      fxCtx.restore();
+    }
+
+    // 3. Tumbling 3D Chips & Sparks
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const p = fxParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.g;
+      p.vx *= 0.985;
+      p.rot += p.vrot;
+      p.tilt += p.vtilt;
+      p.life -= p.decay;
+      if (p.life <= 0 || p.y > H + 80) { fxParticles.splice(i, 1); continue; }
+
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.min(1, p.life * 1.4);
+      fxCtx.translate(p.x, p.y);
+      fxCtx.rotate(p.rot);
+      if (p.kind === 'spark') {
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.ellipse(0, 0, p.r * 2.4, p.r * 0.65, 0, 0, Math.PI * 2);
+        fxCtx.fill();
+      } else {
+        const sy = Math.max(0.28, Math.abs(Math.cos(p.tilt)));
+        const r = p.r;
+        // Chip 3D thickness edge
+        fxCtx.fillStyle = p.pal.core;
+        fxCtx.beginPath();
+        fxCtx.ellipse(0, 3.2 * (1 - sy * 0.5), r, r * sy, 0, 0, Math.PI * 2);
+        fxCtx.fill();
+        // Chip top face
+        fxCtx.fillStyle = p.pal.main;
+        fxCtx.beginPath();
+        fxCtx.ellipse(0, 0, r, r * sy, 0, 0, Math.PI * 2);
+        fxCtx.fill();
+        // Rim dashes
+        fxCtx.strokeStyle = p.pal.rim;
+        fxCtx.lineWidth = Math.max(1.8, r * 0.22);
+        fxCtx.setLineDash([r * 0.42, r * 0.42]);
+        fxCtx.beginPath();
+        fxCtx.ellipse(0, 0, r * 0.78, r * 0.78 * sy, 0, 0, Math.PI * 2);
+        fxCtx.stroke();
+        fxCtx.setLineDash([]);
+        // Center inlay
+        fxCtx.fillStyle = p.pal.rim;
+        fxCtx.beginPath();
+        fxCtx.ellipse(0, 0, r * 0.32, r * 0.32 * sy, 0, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+
+    if (fxParticles.length || fxSlashes.length || fxRings.length) {
+      fxRaf = requestAnimationFrame(stepFx);
+    } else {
+      fxRaf = 0;
+      fxCanvas.style.display = 'none';
+    }
+  }
+
+  function startFxLoop() {
+    if (!fxCanvas) return;
+    fxCanvas.style.display = 'block';
+    if (!fxRaf) fxRaf = requestAnimationFrame(stepFx);
+  }
+
+  window.VelvetFX = {
+    triggerAllIn(amount, label) {
+      const now = Date.now();
+      if (now - fxLastAllInAt < 750) return;
+      fxLastAllInAt = now;
+      resizeFx();
+      const W = window.innerWidth, H = window.innerHeight;
+      const cx = W * 0.5, cy = H * 0.44;
+
+      // Slash beams
+      fxSlashes.push(
+        { x: cx, y: cy, angle: -0.26, len: Math.max(W, 900) * 1.15, width: 34, progress: 0.15, alpha: 1 },
+        { x: cx, y: cy, angle: 0.18, len: Math.max(W, 900) * 0.95, width: 22, progress: 0.05, alpha: 0.9 }
+      );
+      // Shockwaves
+      fxRings.push(
+        { x: cx, y: cy, radius: 24, vr: 18, lw: 10, alpha: 0.95, color: 'rgba(251, 191, 36, ALPHA)' },
+        { x: cx, y: cy, radius: 14, vr: 12, lw: 14, alpha: 0.85, color: 'rgba(225, 29, 72, ALPHA)' }
+      );
+      // 46 tumbling 3D chips
+      for (let i = 0; i < 46; i++) {
+        const ang = (Math.PI * 2 * i) / 46 + (Math.random() - 0.5) * 0.25;
+        const spd = 5 + Math.random() * 14;
+        fxParticles.push({
+          kind: 'chip',
+          x: cx + (Math.random() - 0.5) * 44,
+          y: cy + (Math.random() - 0.5) * 28,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 4.5,
+          g: 0.34 + Math.random() * 0.12,
+          r: 10 + Math.random() * 8,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.24,
+          tilt: Math.random() * Math.PI,
+          vtilt: 0.12 + Math.random() * 0.18,
+          life: 1.0 + Math.random() * 0.55,
+          decay: 0.015 + Math.random() * 0.008,
+          pal: CHIP_PALETTE[i % CHIP_PALETTE.length]
+        });
+      }
+      // 36 golden sparks
+      for (let i = 0; i < 36; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 7 + Math.random() * 16;
+        fxParticles.push({
+          kind: 'spark',
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 2,
+          g: 0.18,
+          r: 2.5 + Math.random() * 3,
+          rot: ang, vrot: 0, tilt: 0, vtilt: 0,
+          life: 0.7 + Math.random() * 0.4,
+          decay: 0.025,
+          color: i % 2 ? '#fef08a' : '#fb7185'
+        });
+      }
+
+      // Impact banner
+      if (fxBanner && fxTitle && fxSub) {
+        fxTitle.textContent = 'ALL-IN 全下';
+        const amtNum = Number(String(amount || '').replace(/[^\d]/g, '')) || 0;
+        fxSub.textContent = label || (amtNum > 0 ? ('全押 ' + amtNum.toLocaleString() + ' · 光刃爆冲 + 立体圆片溅射') : '光刃爆冲 · 立体圆片溅射');
+        fxBanner.classList.add('show');
+        clearTimeout(fxBannerTimer);
+        fxBannerTimer = setTimeout(() => fxBanner.classList.remove('show'), 1450);
+      }
+
+      // Subtle shake on active table
+      const activeHost = Velvet3D.getActiveHostEl && Velvet3D.getActiveHostEl();
+      if (activeHost) {
+        activeHost.classList.remove('v29-shake');
+        void activeHost.offsetWidth;
+        activeHost.classList.add('v29-shake');
+      }
+
+      playAllInSynth();
+      startFxLoop();
+    },
+
+    burstChips(normX, normY, count) {
+      resizeFx();
+      const cx = window.innerWidth * (normX ?? 0.5);
+      const cy = window.innerHeight * (normY ?? 0.45);
+      const n = count || 18;
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = 4 + Math.random() * 8;
+        fxParticles.push({
+          kind: 'chip',
+          x: cx + (Math.random() - 0.5) * 30,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 2,
+          g: 0.32,
+          r: 8 + Math.random() * 5,
+          rot: Math.random() * 6,
+          vrot: (Math.random() - 0.5) * 0.2,
+          tilt: Math.random() * 3,
+          vtilt: 0.15,
+          life: 0.9 + Math.random() * 0.35,
+          decay: 0.018,
+          pal: CHIP_PALETTE[i % CHIP_PALETTE.length]
+        });
+      }
+      startFxLoop();
+    }
+  };
+
+  /* =========================================================================
+   * 2. THREE.JS VELVET 3D POKER TABLE ENGINE (Single Smart-Docked WebGL Context)
+   * ========================================================================= */
+  const camBtn = document.getElementById('v29-cam-toggle');
+  const CAM_MODES = [
+    { id: 'velvet', label: '🎥 3D 丝绒视角', pos: [0, 7.4, 8.2], look: [0, -0.35, 0.2], fov: 36 },
+    { id: 'top',    label: '🎥 3D 俯视视角', pos: [0, 10.6, 4.1], look: [0, -0.2, 0.1], fov: 35 },
+    { id: 'off',    label: '🔋 2D 省电模式', pos: [0, 7.4, 8.2], look: [0, -0.35, 0.2], fov: 36 }
+  ];
+  let camIdx = 0;
+
+  let renderer = null, scene = null, camera = null;
+  let tableGroup = null, potChipGroup = null, flyingGroup = null;
+  let feltMesh = null, feltMat = null, dealerPuck = null, shoeGroup = null;
+  let hostWrap = null, currentMode = null, currentHostEl = null;
+  let activeRaf = 0, lastPotVal = -1;
+  let flyingItems = [];
+  let chipTexCache = null;
+
+  function makeFeltTexture(titleText, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 640;
+    const ctx = c.getContext('2d');
+    // Rich green velvet radial gradient
+    const g = ctx.createRadialGradient(512, 300, 40, 512, 320, 540);
+    g.addColorStop(0, '#197954');
+    g.addColorStop(0.45, '#0f593c');
+    g.addColorStop(0.85, '#083a26');
+    g.addColorStop(1, '#042317');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1024, 640);
+
+    // Subtle woven velvet micro-grain
+    ctx.fillStyle = 'rgba(255,255,255,0.022)';
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillRect((i * 197) % 1024, (i * 353) % 640, 2, 1);
+    }
+
+    // Double gold betting oval rail line
+    ctx.strokeStyle = accentHex || 'rgba(245, 198, 92, 0.42)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(512, 320, 412, 232, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 240, 180, 0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(512, 320, 396, 218, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle center emblem watermark
+    ctx.save();
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.11)';
+    ctx.font = '900 42px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(titleText || "VELVET HOLD'EM", 512, 304);
+    ctx.font = '700 18px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.fillText('3D VELVET CLUB ARENA', 512, 344);
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeChipEdgeTexture(mainHex, stripeHex) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 32;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = mainHex;
+    ctx.fillRect(0, 0, 128, 32);
+    ctx.fillStyle = stripeHex;
+    for (let x = 0; x < 128; x += 16) ctx.fillRect(x, 0, 6, 32);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeChipTopTexture(mainHex, stripeHex, label) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = mainHex;
+    ctx.beginPath(); ctx.arc(64, 64, 64, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = stripeHex;
+    ctx.lineWidth = 12;
+    ctx.setLineDash([16, 16]);
+    ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(64, 64, 28, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = stripeHex;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '900 20px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 64, 65);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function makeDealerPuckTex() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fefce8';
+    ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#1c1917';
+    ctx.font = '900 62px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('D', 64, 68);
+    return new THREE.CanvasTexture(c);
+  }
+
+  function ensureThreeScene() {
+    if (renderer || !window.THREE) return !!renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = false;
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
+      camera.position.set(0, 7.4, 8.2);
+      camera.lookAt(0, -0.35, 0.2);
+
+      // Warm luxury casino lighting
+      const amb = new THREE.AmbientLight(0xdff5ea, 0.88);
+      scene.add(amb);
+      const spot = new THREE.SpotLight(0xfff4d6, 2.2, 32, Math.PI / 3.2, 0.55, 1.0);
+      spot.position.set(0, 11.5, 2.5);
+      scene.add(spot);
+      const rimLight = new THREE.PointLight(0x34d399, 0.65, 20);
+      rimLight.position.set(-5.5, 4.5, -4.0);
+      scene.add(rimLight);
+      const goldLight = new THREE.PointLight(0xfbbf24, 0.55, 20);
+      goldLight.position.set(5.5, 4.2, 3.8);
+      scene.add(goldLight);
+
+      tableGroup = new THREE.Group();
+      scene.add(tableGroup);
+
+      // 1. Outer Padded Leather Rail (oval stretched cylinder)
+      const outerGeo = new THREE.CylinderGeometry(5.55, 5.72, 0.62, 64);
+      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e130e, roughness: 0.62, metalness: 0.14 });
+      const outerMesh = new THREE.Mesh(outerGeo, leatherMat);
+      outerMesh.scale.set(1.18, 1, 0.74);
+      outerMesh.position.y = -0.30;
+      tableGroup.add(outerMesh);
+
+      // 2. Mahogany Wood Inner Rail
+      const woodGeo = new THREE.CylinderGeometry(5.12, 5.22, 0.52, 64);
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x4e2615, roughness: 0.36, metalness: 0.18 });
+      const woodMesh = new THREE.Mesh(woodGeo, woodMat);
+      woodMesh.scale.set(1.18, 1, 0.74);
+      woodMesh.position.y = -0.20;
+      tableGroup.add(woodMesh);
+
+      // 3. Brushed Gold Trim Ring
+      const goldGeo = new THREE.TorusGeometry(4.82, 0.055, 12, 72);
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.28, metalness: 0.82 });
+      const goldRing = new THREE.Mesh(goldGeo, goldMat);
+      goldRing.rotation.x = Math.PI / 2;
+      goldRing.scale.set(1.18, 0.74, 1);
+      goldRing.position.y = 0.05;
+      tableGroup.add(goldRing);
+
+      // 4. Green Velvet Felt Surface
+      const feltGeo = new THREE.CylinderGeometry(4.80, 4.80, 0.12, 64);
+      feltMat = new THREE.MeshStandardMaterial({
+        map: makeFeltTexture("VELVET HOLD'EM"),
+        roughness: 0.88,
+        metalness: 0.04
+      });
+      feltMesh = new THREE.Mesh(feltGeo, feltMat);
+      feltMesh.scale.set(1.18, 1, 0.74);
+      feltMesh.position.y = -0.02;
+      tableGroup.add(feltMesh);
+
+      // 5. 3D Wooden Card Shoe (top-right rail)
+      shoeGroup = new THREE.Group();
+      const shoeBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.92, 0.44, 1.48),
+        new THREE.MeshStandardMaterial({ color: 0x5c2b16, roughness: 0.32, metalness: 0.22 })
+      );
+      shoeGroup.add(shoeBody);
+      const shoeGold = new THREE.Mesh(
+        new THREE.BoxGeometry(0.96, 0.06, 1.52),
+        goldMat
+      );
+      shoeGold.position.y = 0.22;
+      shoeGroup.add(shoeGold);
+      const cardStack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.34, 0.96),
+        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 })
+      );
+      cardStack.position.set(0, 0.06, 0.36);
+      cardStack.rotation.x = 0.18;
+      shoeGroup.add(cardStack);
+      shoeGroup.position.set(3.45, 0.24, -1.95);
+      shoeGroup.rotation.y = -0.55;
+      tableGroup.add(shoeGroup);
+
+      // 6. 3D Dealer Button ('D')
+      dealerPuck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.34, 0.11, 28),
+        [
+          new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.6 }),
+          new THREE.MeshStandardMaterial({ map: makeDealerPuckTex(), roughness: 0.3 }),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+        ]
+      );
+      dealerPuck.position.set(-2.55, 0.09, -1.55);
+      tableGroup.add(dealerPuck);
+
+      // 7. Dynamic 3D Pot Chip Stack Group + Flying Group
+      potChipGroup = new THREE.Group();
+      tableGroup.add(potChipGroup);
+      flyingGroup = new THREE.Group();
+      tableGroup.add(flyingGroup);
+
+      // Pre-build chip materials cache
+      chipTexCache = [
+        { val: 5000, main: '#1e1b18', stripe: '#fbbf24', label: '5K' },
+        { val: 1000, main: '#6d28d9', stripe: '#e9d5ff', label: '1K' },
+        { val: 500,  main: '#047857', stripe: '#a7f3d0', label: '500' },
+        { val: 100,  main: '#b91c1c', stripe: '#fecaca', label: '100' }
+      ].map(d => ({
+        val: d.val,
+        mats: [
+          new THREE.MeshStandardMaterial({ map: makeChipEdgeTexture(d.main, d.stripe), roughness: 0.38, metalness: 0.25 }),
+          new THREE.MeshStandardMaterial({ map: makeChipTopTexture(d.main, d.stripe, d.label), roughness: 0.35, metalness: 0.2 }),
+          new THREE.MeshStandardMaterial({ color: d.main })
+        ]
+      }));
+
+      hostWrap = document.createElement('div');
+      hostWrap.className = 'v29-3d-canvas-host';
+      hostWrap.setAttribute('aria-hidden', 'true');
+      hostWrap.appendChild(renderer.domElement);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function rebuildPotChips(amount) {
+    if (!potChipGroup || !window.THREE || !chipTexCache) return;
+    while (potChipGroup.children.length) {
+      const ch = potChipGroup.children.pop();
+      if (ch.geometry) ch.geometry.dispose();
+    }
+    const amt = Math.max(0, Math.floor(Number(amount) || 0));
+    if (amt <= 0) return;
+
+    let rem = amt;
+    const stacks = [];
+    chipTexCache.forEach(denom => {
+      const cnt = Math.min(12, Math.floor(rem / denom.val));
+      if (cnt > 0) {
+        stacks.push({ denom, cnt });
+        rem -= cnt * denom.val;
+      }
+    });
+    if (!stacks.length) stacks.push({ denom: chipTexCache[3], cnt: 2 });
+
+    const chipGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.068, 22);
+    const baseOffsets = [
+      [-0.58, 0.35], [0.02, 0.52], [0.62, 0.32], [-0.28, -0.18], [0.34, -0.15]
+    ];
+    stacks.forEach((st, idx) => {
+      const pos = baseOffsets[idx % baseOffsets.length];
+      for (let k = 0; k < st.cnt; k++) {
+        const m = new THREE.Mesh(chipGeo, st.denom.mats);
+        m.position.set(
+          pos[0] + (Math.sin(k * 1.7 + idx) * 0.014),
+          0.08 + k * 0.070,
+          pos[1] + (Math.cos(k * 1.3 + idx) * 0.014)
+        );
+        m.rotation.y = k * 0.55 + idx;
+        potChipGroup.add(m);
+      }
+    });
+  }
+
+  function spawnFlyingChip() {
+    if (!flyingGroup || !window.THREE || !chipTexCache) return;
+    const denom = chipTexCache[Math.floor(Math.random() * chipTexCache.length)];
+    const geo = new THREE.CylinderGeometry(0.23, 0.23, 0.065, 18);
+    const mesh = new THREE.Mesh(geo, denom.mats);
+    const sx = (Math.random() - 0.5) * 3.8;
+    const sz = 2.6 + Math.random() * 0.8;
+    mesh.position.set(sx, 0.25, sz);
+    flyingGroup.add(mesh);
+    flyingItems.push({
+      kind: 'chip', mesh, t: 0, dur: 0.42,
+      sx, sy: 0.25, sz,
+      ex: (Math.random() - 0.5) * 0.9, ey: 0.35, ez: 0.25 + (Math.random() - 0.5) * 0.4,
+      peak: 1.55
+    });
+  }
+
+  function spawnFlyingCard(targetNormX, targetNormY) {
+    if (!flyingGroup || !window.THREE || CAM_MODES[camIdx].id === 'off') return;
+    const geo = new THREE.BoxGeometry(0.56, 0.025, 0.80);
+    const mat = [
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
+      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35, metalness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    ];
+    const mesh = new THREE.Mesh(geo, mat);
+    const sx = 3.25, sy = 0.36, sz = -1.75;
+    const ex = ((targetNormX ?? 0.5) - 0.5) * 5.2;
+    const ez = ((targetNormY ?? 0.62) - 0.5) * 3.6;
+    mesh.position.set(sx, sy, sz);
+    flyingGroup.add(mesh);
+    flyingItems.push({
+      kind: 'card', mesh, t: 0, dur: 0.36,
+      sx, sy, sz, ex, ey: 0.14, ez, peak: 1.15
+    });
+  }
+
+  function dockTo(mode, hostEl) {
+    if (CAM_MODES[camIdx].id === 'off') {
+      detach3D();
+      return;
+    }
+    if (!ensureThreeScene()) return;
+    if (currentHostEl && currentHostEl !== hostEl) {
+      currentHostEl.classList.remove('v29-3d-active');
+    }
+    currentMode = mode;
+    currentHostEl = hostEl;
+    if (!hostEl) {
+      detach3D();
+      return;
+    }
+    hostEl.classList.add('v29-3d-active');
+    if (hostWrap.parentElement !== hostEl) {
+      hostEl.insertBefore(hostWrap, hostEl.firstChild);
+    }
+
+    // Mode-specific felt watermark & table proportions
+    const titles = {
+      holdem: "VELVET HOLD'EM",
+      showhand: '港式沙蟹 · SHOW HAND',
+      blackjack: 'VELVET BLACKJACK 21',
+      sicbo: 'VIP ARENA 猜大小'
+    };
+    if (feltMat) {
+      const oldMap = feltMat.map;
+      feltMat.map = makeFeltTexture(titles[mode] || "VELVET HOLD'EM");
+      feltMat.needsUpdate = true;
+      if (oldMap) oldMap.dispose();
+    }
+    if (shoeGroup) shoeGroup.visible = (mode !== 'sicbo');
+    if (dealerPuck) dealerPuck.visible = (mode === 'holdem' || mode === 'showhand');
+
+    resize3D();
+    if (!activeRaf) activeRaf = requestAnimationFrame(renderLoop);
+  }
+
+  function detach3D() {
+    if (currentHostEl) currentHostEl.classList.remove('v29-3d-active');
+    if (hostWrap && hostWrap.parentElement) hostWrap.parentElement.removeChild(hostWrap);
+    currentHostEl = null;
+    currentMode = null;
+    if (activeRaf) { cancelAnimationFrame(activeRaf); activeRaf = 0; }
+  }
+
+  function resize3D() {
+    if (!renderer || !camera || !currentHostEl) return;
+    const rect = currentHostEl.getBoundingClientRect();
+    const w = Math.max(240, Math.floor(rect.width));
+    const h = Math.max(180, Math.floor(rect.height));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  let prevTs = 0;
+  function renderLoop(ts) {
+    if (!renderer || !scene || !camera || !currentHostEl) { activeRaf = 0; return; }
+    const dt = Math.min(0.05, (ts - (prevTs || ts)) / 1000);
+    prevTs = ts;
+
+    // Gentle cinematic camera breathing
+    const preset = CAM_MODES[camIdx];
+    const breatheX = Math.sin(ts * 0.00055) * 0.18;
+    const breatheY = Math.cos(ts * 0.00042) * 0.08;
+    camera.position.x += (preset.pos[0] + breatheX - camera.position.x) * 0.08;
+    camera.position.y += (preset.pos[1] + breatheY - camera.position.y) * 0.08;
+    camera.position.z += (preset.pos[2] - camera.position.z) * 0.08;
+    camera.lookAt(preset.look[0], preset.look[1], preset.look[2]);
+
+    // Animate 3D flying cards & chips
+    for (let i = flyingItems.length - 1; i >= 0; i--) {
+      const it = flyingItems[i];
+      it.t += dt / it.dur;
+      if (it.t >= 1) {
+        flyingGroup.remove(it.mesh);
+        if (it.mesh.geometry) it.mesh.geometry.dispose();
+        flyingItems.splice(i, 1);
+        continue;
+      }
+      const p = 1 - Math.pow(1 - it.t, 3);
+      it.mesh.position.x = it.sx + (it.ex - it.sx) * p;
+      it.mesh.position.z = it.sz + (it.ez - it.sz) * p;
+      it.mesh.position.y = it.sy + (it.ey - it.sy) * p + Math.sin(it.t * Math.PI) * it.peak;
+      it.mesh.rotation.y += (it.kind === 'card' ? 0.28 : 0.18);
+      if (it.kind === 'chip') it.mesh.rotation.x += 0.22;
+    }
+
+    renderer.render(scene, camera);
+    activeRaf = requestAnimationFrame(renderLoop);
+  }
+
+  function isVisible(el) {
+    if (!el) return false;
+    if (el.classList.contains('hidden')) return false;
+    const st = window.getComputedStyle(el);
+    return st.display !== 'none' && st.visibility !== 'hidden' && el.offsetWidth > 80 && el.offsetHeight > 80;
+  }
+
+  function detectActiveTable() {
+    // Priority: modals/overlays on top first
+    const sbModal = document.getElementById('sicbo-modal');
+    if (isVisible(sbModal)) {
+      const inner = sbModal.querySelector(':scope > div');
+      if (inner) inner.classList.add('v29-sb-3d-parent');
+      return { mode: 'sicbo', el: inner };
+    }
+    const bjModal = document.getElementById('blackjack-modal');
+    if (isVisible(bjModal)) {
+      const stage = bjModal.querySelector('.v22-bj-3d-stage');
+      const inner = stage ? stage.parentElement : bjModal.querySelector(':scope > div');
+      if (inner) inner.classList.add('v29-bj-3d-parent');
+      return { mode: 'blackjack', el: inner };
+    }
+    const shOverlay = document.getElementById('v27-sh-overlay');
+    if (isVisible(shOverlay)) {
+      const shTable = shOverlay.querySelector('.sh-casino-table');
+      if (isVisible(shTable)) return { mode: 'showhand', el: shTable };
+    }
+    const pokerTable = document.getElementById('poker-table');
+    if (isVisible(pokerTable)) {
+      return { mode: 'holdem', el: pokerTable };
+    }
+    return null;
+  }
+
+  function readLivePot(mode) {
+    const parseNum = id => {
+      const el = document.getElementById(id);
+      if (!el) return 0;
+      return Number(String(el.textContent || '').replace(/[^\d]/g, '')) || 0;
+    };
+    if (mode === 'holdem') return parseNum('pot-amount');
+    if (mode === 'showhand') return parseNum('sh-pot');
+    if (mode === 'blackjack') {
+      if (typeof window.__getBjChip === 'function') return Number(window.__getBjChip()) || 100;
+      return 100;
+    }
+    if (mode === 'sicbo') {
+      return parseNum('sb-bet-big') + parseNum('sb-bet-small') + parseNum('sb-bet-triple');
+    }
+    return 0;
+  }
+
+  function pollSceneAndPot() {
+    const found = detectActiveTable();
+    if (camBtn) camBtn.style.display = found ? 'inline-flex' : 'none';
+    if (!found) {
+      if (currentHostEl) detach3D();
+      return;
+    }
+    if (CAM_MODES[camIdx].id !== 'off') {
+      if (found.el !== currentHostEl || found.mode !== currentMode) {
+        lastPotVal = -1;
+        dockTo(found.mode, found.el);
+      } else {
+        resize3D();
+      }
+      const pot = readLivePot(found.mode);
+      if (pot !== lastPotVal) {
+        if (lastPotVal >= 0 && pot > lastPotVal) {
+          spawnFlyingChip();
+          if (pot - lastPotVal >= 1000) spawnFlyingChip();
+        }
+        lastPotVal = pot;
+        rebuildPotChips(pot);
+      }
+    }
+  }
+
+  if (camBtn) {
+    camBtn.addEventListener('click', () => {
+      camIdx = (camIdx + 1) % CAM_MODES.length;
+      camBtn.textContent = CAM_MODES[camIdx].label;
+      if (CAM_MODES[camIdx].id === 'off') {
+        detach3D();
+      } else {
+        lastPotVal = -1;
+        pollSceneAndPot();
+      }
+    });
+  }
+
+  window.addEventListener('resize', resize3D);
+  setInterval(pollSceneAndPot, 380);
+
+  window.Velvet3D = {
+    flyCard: spawnFlyingCard,
+    flyChip: spawnFlyingChip,
+    updatePot: rebuildPotChips,
+    getActiveHostEl: () => currentHostEl,
+    refresh: pollSceneAndPot
+  };
+
+  /* =========================================================================
+   * 3. DEAL & 3D FLIP ANIMATION OBSERVERS + ALL-IN AUTO-HOOKS (ALL 4 MODES)
+   * ========================================================================= */
+  function animateCardsIn(container, isFlip) {
+    if (!container) return;
+    const kids = Array.from(container.children).filter(el => el.nodeType === 1);
+    kids.forEach((el, idx) => {
+      if (el.dataset.v29Animated === '1') return;
+      el.dataset.v29Animated = '1';
+      el.style.animationDelay = Math.min(idx * 65, 260) + 'ms';
+      el.classList.add(isFlip ? 'v29-anim-flip' : 'v29-anim-deal');
+      if (idx < 3) spawnFlyingCard(0.32 + idx * 0.14, isFlip ? 0.48 : 0.68);
+    });
+  }
+
+  function observeCardContainer(id, isFlip) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const mo = new MutationObserver(() => animateCardsIn(el, isFlip));
+    mo.observe(el, { childList: true });
+  }
+
+  function initHooks() {
+    // Community boards -> 3D flip reveal!
+    observeCardContainer('community-cards', true);
+    observeCardContainer('community-cards-2', true);
+    // Blackjack dealer & player seats -> deal-in + flip
+    observeCardContainer('bj-dealer-cards', true);
+    const bjSeats = document.getElementById('bj-seats-grid');
+    if (bjSeats) {
+      const moBj = new MutationObserver(() => {
+        bjSeats.querySelectorAll('.playing-card, .bj-card, [class*="card"]').forEach((c, idx) => {
+          if (c.dataset.v29Animated === '1') return;
+          if (c.offsetWidth > 18 && c.offsetWidth < 120) {
+            c.dataset.v29Animated = '1';
+            c.style.animationDelay = Math.min(idx * 55, 220) + 'ms';
+            c.classList.add('v29-anim-deal');
+            if (idx < 2) spawnFlyingCard(0.5, 0.72);
+          }
+        });
+      });
+      moBj.observe(bjSeats, { childList: true, subtree: true });
+    }
+
+    // Show Hand card deal/flip observer (preserving click-to-peek hole card!)
+    const shOverlay = document.getElementById('v27-sh-overlay');
+    if (shOverlay) {
+      let shPrevLogLen = 0;
+      const shLog = document.getElementById('sh-log-strip');
+      if (shLog) {
+        new MutationObserver(() => {
+          const txt = shLog.textContent || '';
+          if (txt.length !== shPrevLogLen) {
+            shPrevLogLen = txt.length;
+            const latest = shLog.lastElementChild ? (shLog.lastElementChild.textContent || '') : '';
+            if (/梭哈|ALL-IN|全下/i.test(latest)) {
+              const m = latest.match(/(\d[\d,]*)/);
+              window.VelvetFX.triggerAllIn(m ? m[1] : '', '港式沙蟹 · 梭哈全下！');
+            }
+          }
+        }).observe(shLog, { childList: true, subtree: true });
+      }
+      // Animate newly added Show Hand cards
+      ['sh-opps-row', 'sh-my-seat'].forEach(cid => {
+        const box = document.getElementById(cid);
+        if (!box) return;
+        let prevCards = 0;
+        new MutationObserver(() => {
+          const cards = box.querySelectorAll('.sh-card');
+          if (cards.length > prevCards) {
+            const newest = cards[cards.length - 1];
+            if (newest && !newest.classList.contains('is-hole')) {
+              newest.classList.add('v29-anim-flip');
+              spawnFlyingCard(cid === 'sh-opps-row' ? 0.5 : 0.48, cid === 'sh-opps-row' ? 0.30 : 0.72);
+            }
+          }
+          prevCards = cards.length;
+        }).observe(box, { childList: true, subtree: true });
+      });
+    }
+
+    // ALL-IN button hooks across Hold'em & Show Hand
+    const holdemAllIn = document.getElementById('btn-allin');
+    if (holdemAllIn) {
+      holdemAllIn.addEventListener('click', () => {
+        const pot = document.getElementById('pot-amount')?.textContent || '';
+        window.VelvetFX.triggerAllIn(pot, '德州扑克 · ALL-IN 全下！');
+      });
+    }
+    const shAllIn = document.getElementById('sh-act-allin');
+    if (shAllIn) {
+      shAllIn.addEventListener('click', () => {
+        window.VelvetFX.triggerAllIn('', '港式沙蟹 · 梭哈全下！');
+      });
+    }
+
+    // Blackjack Challenge Mode All-In Deal hook
+    const bjDeal = document.getElementById('btn-bj-deal');
+    if (bjDeal) {
+      bjDeal.addEventListener('click', () => {
+        if (window.__v28Ch && window.__v28Ch.active && typeof window.__getBjChip === 'function') {
+          const bet = Number(window.__getBjChip()) || 0;
+          if (bet > 0 && bet >= window.__v28Ch.stack) {
+            window.VelvetFX.triggerAllIn(bet, '21点挑战赛 · 全压出击！');
+          }
+        }
+      }, true);
+    }
+
+    // Sic Bo Roll -> 3D Dice Tumble + Challenge All-In FX
+    const sbRoll = document.getElementById('btn-sb-roll');
+    if (sbRoll) {
+      sbRoll.addEventListener('click', () => {
+        for (let i = 0; i < 3; i++) {
+          const die = document.getElementById('sb-die-' + i);
+          if (die) {
+            die.classList.remove('v29-anim-dice');
+            void die.offsetWidth;
+            die.style.animationDelay = (i * 80) + 'ms';
+            die.classList.add('v29-anim-dice');
+          }
+        }
+        if (window.__v28Ch && window.__v28Ch.active && window.__v28Ch.stack === 0) {
+          const tot = readLivePot('sicbo');
+          if (tot > 0) window.VelvetFX.triggerAllIn(tot, '猜大小挑战赛 · 全压开骰！');
+        }
+      }, true);
+    }
+
+    // Hold'em table message watcher for opponent ALL-IN
+    const tblMsg = document.getElementById('table-message');
+    if (tblMsg) {
+      new MutationObserver(() => {
+        const t = tblMsg.textContent || '';
+        if (/ALL-IN|全下/i.test(t)) {
+          window.VelvetFX.triggerAllIn('', t.trim().slice(0, 36));
+        }
+      }).observe(tblMsg, { childList: true, characterData: true, subtree: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initHooks);
+  } else {
+    initHooks();
+  }
+})();
+</script>
+<!-- V29_VELVET3D_BODY_END -->
 
 </body>
 </html>
