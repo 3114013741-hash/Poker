@@ -21680,49 +21680,177 @@
     ctx.fillText('TEXAS HOLD’EM · 8-SEAT', 0, 0);
     ctx.restore();
 
-    // V35.1: Hero's Lush High-Roller Chip Fortress on BOTH Left & Right Sides of Hole Cards
+    // V35.2: Hero's Right-Hand Pro Chip Cluster — Red (1,000) & Black (10,000) + Clickable Pro Chip Riffle!
     if (currentHeroStack > 0) {
-      const palette = [
-        { top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' }, // Gold (High)
-        { top: '#8b5cf6', side: '#4c1d95', stripe: '#ede9fe' }, // Purple
-        { top: '#1e293b', side: '#020617', stripe: '#fde68a' }, // Obsidian Black
-        { top: '#10b981', side: '#065f46', stripe: '#d1fae5' }, // Emerald
-        { top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }, // Crimson Red
-        { top: '#0ea5e9', side: '#0369a1', stripe: '#e0f2fe' }  // Sapphire Blue
-      ];
-      let stacksPerSide = 2, baseHeight = 5;
-      if (currentHeroStack >= 300000)      { stacksPerSide = 12; baseHeight = 15; }
-      else if (currentHeroStack >= 160000) { stacksPerSide = 10; baseHeight = 13; }
-      else if (currentHeroStack >= 80000)  { stacksPerSide = 8;  baseHeight = 11; }
-      else if (currentHeroStack >= 40000)  { stacksPerSide = 6;  baseHeight = 9;  }
-      else if (currentHeroStack >= 12000)  { stacksPerSide = 4;  baseHeight = 7;  }
-      else                                 { stacksPerSide = 2;  baseHeight = 5;  }
+      const RED_PAL   = { top: '#dc2626', side: '#7f1d1d', stripe: '#fef2f2' }; // Red = 1,000
+      const BLACK_PAL = { top: '#18181b', side: '#020617', stripe: '#fbbf24' }; // Black = 10,000
 
-      // Painter's order (back row first, front row last) so taller stacks overlap naturally in 2.5D
-      const leftCoords = [
-        [-0.39, 0.37], [-0.48, 0.38], [-0.57, 0.40], [-0.66, 0.42], // Back row
-        [-0.36, 0.47], [-0.45, 0.48], [-0.54, 0.50], [-0.63, 0.51], // Mid row
-        [-0.34, 0.57], [-0.43, 0.58], [-0.52, 0.59], [-0.61, 0.60]  // Front row
-      ];
-      const rightCoords = [
-        [0.39, 0.37],  [0.48, 0.38],  [0.57, 0.40],  [0.66, 0.42],  // Back row
-        [0.36, 0.47],  [0.45, 0.48],  [0.54, 0.50],  [0.63, 0.51],  // Mid row
-        [0.34, 0.57],  [0.43, 0.58],  [0.52, 0.59],  [0.61, 0.60]   // Front row
-      ];
-      const priorityOrder = [8, 9, 4, 5, 10, 6, 0, 1, 11, 7, 2, 3];
-      const activeIdx = priorityOrder.slice(0, stacksPerSide).sort((a, b) => leftCoords[a][1] - leftCoords[b][1]);
-      for (const sIdx of activeIdx) {
-        const palL = palette[(sIdx + 1) % palette.length];
-        const palR = palette[(sIdx) % palette.length];
-        const varL = (sIdx % 3 === 0 ? 2 : (sIdx % 3 === 1 ? 0 : -2));
-        const varR = (sIdx % 3 === 1 ? 2 : (sIdx % 3 === 2 ? 0 : -2));
-        const hL = Math.max(3, baseHeight + varL);
-        const hR = Math.max(3, baseHeight + varR);
-        const [lx, ly] = leftCoords[sIdx];
-        const [rxC, ryC] = rightCoords[sIdx];
-        for (let c = 0; c < hL; c++) draw3DChip(ctx, proj, lx, ly, c * 0.0135, palL.top, palL.side, palL.stripe);
-        for (let c = 0; c < hR; c++) draw3DChip(ctx, proj, rxC, ryC, c * 0.0135, palR.top, palR.side, palR.stripe);
+      // Exact denomination split: when > 10,000, guarantee >= 10 red chips (at 100,000 -> 20 red + 8 black)
+      let blackCount = 0, redCount = 0;
+      if (currentHeroStack > 10000) {
+        blackCount = Math.floor(currentHeroStack / 10000);
+        redCount = Math.floor((currentHeroStack % 10000) / 1000);
+        if (redCount < 10 && blackCount >= 1) { blackCount -= 1; redCount += 10; }
+        if (redCount < 14 && blackCount >= 2) { blackCount -= 1; redCount += 10; }
+        if (redCount < 20 && blackCount >= 5) { blackCount -= 1; redCount += 10; }
+      } else {
+        blackCount = 0;
+        redCount = Math.max(1, Math.min(10, Math.ceil(currentHeroStack / 1000)));
       }
+      const visBlack = Math.min(56, blackCount);
+      const visRed   = Math.min(32, redCount);
+
+      const dz = 0.0138;
+      // 1) Back-Right Zone: Black 10,000 stacks (painter's order: back row first)
+      if (visBlack > 0) {
+        const blackSlots = [
+          [0.52, 0.36], [0.62, 0.38], [0.72, 0.41],
+          [0.56, 0.47], [0.66, 0.49]
+        ];
+        const bCols = visBlack >= 24 ? 5 : (visBlack >= 16 ? 4 : (visBlack >= 10 ? 3 : (visBlack >= 5 ? 2 : 1)));
+        let bRem = visBlack;
+        for (let i = 0; i < bCols && bRem > 0; i++) {
+          const share = i === bCols - 1 ? bRem : Math.ceil(bRem / (bCols - i));
+          const cnt = Math.min(14, share);
+          bRem -= cnt;
+          const [bx, by] = blackSlots[i];
+          for (let c = 0; c < cnt; c++) {
+            draw3DChip(ctx, proj, bx, by, c * dz, BLACK_PAL.top, BLACK_PAL.side, BLACK_PAL.stripe);
+          }
+        }
+      }
+
+      // 2) Inner-Right Zone: Red 1,000 reserve stacks + Primary Interactive Riffle Stack
+      const riffleCount = visRed >= 10 ? Math.min(12, Math.floor(visRed / 2) * 2) : Math.max(2, visRed);
+      const reserveRed = Math.max(0, visRed - riffleCount);
+      const reserveSlots = [[0.43, 0.44], [0.51, 0.55], [0.60, 0.58]];
+      let rRem = reserveRed;
+      for (let i = 0; i < reserveSlots.length && rRem > 0; i++) {
+        const colsLeft = reserveSlots.length - i;
+        const cnt = Math.min(12, i === reserveSlots.length - 1 ? rRem : Math.ceil(rRem / Math.min(colsLeft, rRem >= 12 ? 2 : 1)));
+        rRem -= cnt;
+        const [rx0, ry0] = reserveSlots[i];
+        for (let c = 0; c < cnt; c++) {
+          draw3DChip(ctx, proj, rx0, ry0, c * dz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+        }
+      }
+
+      // 3) Primary Front Red Stack (Clickable for Pro Chip Riffle Animation!)
+      const rcx = 0.37, rcy = 0.56;
+      const rf = window.__v352ChipRiffle;
+      const isRiffling = !!(rf && rf.active);
+      if (!isRiffling) {
+        // Subtle warm idle glow ring under the interactive red stack
+        const basePt = proj(rcx, rcy, 0);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(basePt.x, basePt.y + 1, 0.056 * basePt.s, 0.056 * basePt.s * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        for (let c = 0; c < riffleCount; c++) {
+          draw3DChip(ctx, proj, rcx, rcy, c * dz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+        }
+      } else {
+        const now = performance.now();
+        const dur = rf.duration || 1050;
+        const t = Math.min(1, Math.max(0, (now - rf.startTime) / dur));
+        const easeOut = (u) => 1 - Math.pow(1 - u, 3);
+        const easeInOut = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+
+        const half = Math.max(1, Math.floor(riffleCount / 2));
+        const splitDx = 0.058;
+        const chipsToDraw = [];
+
+        for (let i = 0; i < riffleCount; i++) {
+          const isRightHalf = i >= half;
+          const k = isRightHalf ? (i - half) : i; // 0..half-1 within each half
+          let wx = rcx, wy = rcy, wz = i * dz;
+
+          if (t < 0.24) {
+            // Phase 1: Split cleanly into two equal side-by-side stacks
+            const u = easeOut(t / 0.24);
+            wx = rcx + (isRightHalf ? splitDx : -splitDx) * u;
+            wy = rcy + (isRightHalf ? 0.008 : -0.004) * u;
+            const targetZ = k * dz;
+            wz = i * dz * (1 - u) + targetZ * u + (isRightHalf ? Math.sin(u * Math.PI) * 0.028 : 0);
+          } else if (t < 0.38) {
+            // Phase 2: Lift & ready both halves
+            const u = easeInOut((t - 0.24) / 0.14);
+            const curDx = splitDx * (1 - 0.12 * u);
+            wx = rcx + (isRightHalf ? curDx : -curDx);
+            wy = rcy + (isRightHalf ? 0.008 : -0.004) * (1 - 0.3 * u);
+            wz = k * dz + 0.020 * u;
+          } else if (t < 0.80) {
+            // Phase 3: Interleave cascade (left[0], right[0], left[1], right[1]...)
+            const startDx = splitDx * 0.88;
+            const slotIdx = isRightHalf ? (2 * k + 1) : (2 * k);
+            const tStart = 0.38 + (k / Math.max(1, half)) * 0.22 + (isRightHalf ? 0.032 : 0);
+            const tDur = 0.16;
+            const p = Math.min(1, Math.max(0, (t - tStart) / tDur));
+            const ep = easeInOut(p);
+            wx = rcx + (isRightHalf ? startDx : -startDx) * (1 - ep);
+            wy = rcy + (isRightHalf ? 0.005 : -0.003) * (1 - ep);
+            const zFrom = k * dz + 0.020;
+            const zTo = slotIdx * dz + 0.016;
+            const arc = Math.sin(p * Math.PI) * 0.016;
+            wz = zFrom * (1 - ep) + zTo * ep + arc;
+          } else {
+            // Phase 4: Square & settle smoothly onto the felt
+            const u = easeOut((t - 0.80) / 0.20);
+            const slotIdx = isRightHalf ? (2 * k + 1) : (2 * k);
+            const bounce = Math.sin(u * Math.PI) * 0.005 * (1 - u);
+            wx = rcx;
+            wy = rcy;
+            wz = slotIdx * dz + 0.016 * (1 - u) + bounce;
+          }
+          chipsToDraw.push({ wx, wy, wz });
+        }
+
+        // True 2.5D Painter's order (sort by wy then wz) so interleaved chips overlap cleanly
+        chipsToDraw.sort((a, b) => (a.wy - b.wy) || (a.wz - b.wz));
+        for (const ch of chipsToDraw) {
+          draw3DChip(ctx, proj, ch.wx, ch.wy, ch.wz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+        }
+        if (t >= 1) rf.active = false;
+      }
+
+      // 4) Sync interactive DOM hitbox directly over the right-side red chip cluster (works in native & rotated landscape!)
+      const arenaWrap = document.getElementById('v34-arena-wrap');
+      if (arenaWrap) {
+        let hit = document.getElementById('v352-red-chip-hitbox');
+        if (!hit) {
+          hit = document.createElement('button');
+          hit.id = 'v352-red-chip-hitbox';
+          hit.type = 'button';
+          hit.setAttribute('aria-label', '点击叠码');
+          hit.title = '点击叠码（职业牌手思考手感）';
+          hit.style.cssText = 'position:absolute;z-index:26;background:transparent;border:none;padding:0;margin:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:none;';
+          hit.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (typeof window.triggerV352ChipRiffle === 'function') window.triggerV352ChipRiffle();
+          });
+          arenaWrap.appendChild(hit);
+        }
+        const pTop = proj(rcx, rcy, Math.max(4, riffleCount) * dz + 0.03);
+        const pBot = proj(rcx + (reserveRed > 0 ? 0.14 : 0.04), rcy + 0.03, 0);
+        const pLeft = proj(rcx - 0.075, rcy, 0);
+        const padX = Math.max(16, 0.05 * pBot.s);
+        const padY = Math.max(14, 0.04 * pBot.s);
+        const boxLeft = Math.max(0, Math.min(pLeft.x, pTop.x) - padX);
+        const boxRight = Math.min(w, Math.max(pBot.x, pTop.x) + padX);
+        const boxTop = Math.max(0, Math.min(pTop.y, pBot.y) - padY);
+        const boxBot = Math.min(h, Math.max(pBot.y, pTop.y) + padY);
+        hit.style.display = 'block';
+        hit.style.left = Math.round(boxLeft) + 'px';
+        hit.style.top = Math.round(boxTop) + 'px';
+        hit.style.width = Math.max(54, Math.round(boxRight - boxLeft)) + 'px';
+        hit.style.height = Math.max(48, Math.round(boxBot - boxTop)) + 'px';
+      }
+    } else {
+      const hit = document.getElementById('v352-red-chip-hitbox');
+      if (hit) hit.style.display = 'none';
     }
 
     // Pot Chips on Felt
@@ -21748,6 +21876,71 @@
     }
     ctx.restore();
   }
+
+
+  // V35.2: Pro Chip Riffle Animation Loop + Realistic Ceramic Clack Audio
+  window.__v352ChipRiffle = { active: false, startTime: 0, duration: 1050, rafId: null };
+
+  function playV352ChipRiffleAudio() {
+    try {
+      if (typeof state !== 'undefined' && state.soundEnabled === false) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window.__v352AudioCtx) window.__v352AudioCtx = new AC();
+      const ac = window.__v352AudioCtx;
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      const baseT = ac.currentTime + 0.01;
+
+      const clickAt = (offsetSec, freq, gainPeak) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        const filt = ac.createBiquadFilter();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, baseT + offsetSec);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.42, baseT + offsetSec + 0.026);
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(freq * 1.15, baseT + offsetSec);
+        filt.Q.setValueAtTime(3.2, baseT + offsetSec);
+        g.gain.setValueAtTime(0.0001, baseT + offsetSec);
+        g.gain.linearRampToValueAtTime(gainPeak, baseT + offsetSec + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, baseT + offsetSec + 0.032);
+        osc.connect(filt); filt.connect(g); g.connect(ac.destination);
+        osc.start(baseT + offsetSec);
+        osc.stop(baseT + offsetSec + 0.038);
+      };
+
+      // Split tap
+      clickAt(0.06, 2200, 0.07);
+      clickAt(0.16, 2600, 0.06);
+      // Riffle interleave rapid cascade (clack-clack-clack-clack-clack)
+      const cascade = [0.42, 0.46, 0.50, 0.54, 0.58, 0.62, 0.66, 0.70, 0.74];
+      cascade.forEach((sec, idx) => {
+        clickAt(sec, 2500 + (idx % 3) * 320 + idx * 45, 0.075);
+      });
+      // Final unified stack settle thud-clink
+      clickAt(0.86, 1750, 0.09);
+    } catch (_) {}
+  }
+
+  window.triggerV352ChipRiffle = function () {
+    const rf = window.__v352ChipRiffle;
+    rf.active = true;
+    rf.startTime = performance.now();
+    rf.duration = 1050;
+    playV352ChipRiffleAudio();
+    if (rf.rafId) cancelAnimationFrame(rf.rafId);
+    const step = () => {
+      try { renderHoldemArena3D(); } catch (_) {}
+      if (rf.active && (performance.now() - rf.startTime) < rf.duration + 40) {
+        rf.rafId = requestAnimationFrame(step);
+      } else {
+        rf.active = false;
+        rf.rafId = null;
+        try { renderHoldemArena3D(); } catch (_) {}
+      }
+    };
+    rf.rafId = requestAnimationFrame(step);
+  };
 
   // Semicircular 3D Blackjack Table Renderer (preserved)
   function renderBlackjack3DTable() {
@@ -22336,7 +22529,7 @@
     const heroStk = readHeroLiveStack();
     const arenaC = document.getElementById('v33-arena-3d-canvas');
     if (arenaC) {
-      const stackTier = heroStk >= 25000 ? 4 : (heroStk >= 10000 ? 3 : (heroStk >= 3000 ? 2 : (heroStk > 0 ? 1 : 0)));
+      const stackTier = Math.floor(heroStk / 1000);
       const key = `${arenaC.clientWidth}x${arenaC.clientHeight}:${val}:${stackTier}`;
       if (arenaC.clientWidth > 60 && key !== lastArenaKey) {
         lastArenaKey = key;
