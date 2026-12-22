@@ -962,9 +962,21 @@
    * V34.0 EXACT POKERIST LANDSCAPE 3D LAYOUT (TABLE+CHAIRS 75-82% + FLAT DOCK)
    * ========================================================================= */
 
+  html:has(body.v33-game-active),
   body.v33-game-active {
     overflow: hidden !important;
+    overscroll-behavior: none !important;
+    overscroll-behavior-x: none !important;
+    overscroll-behavior-y: none !important;
     background: #0d1b2a !important;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  body.v33-game-active #v33-bottom-dock,
+  body.v33-game-active #raise-controls,
+  body.v33-game-active #raise-slider {
+    overscroll-behavior: none !important;
+    touch-action: none !important;
   }
   body.v33-game-active > header {
     display: none !important;
@@ -997,7 +1009,8 @@
   }
 
   /* BULLETPROOF PURGE OF ALL LEGACY VERTICAL PANELS INSIDE #game-view */
-  body.v33-game-active #game-view > *:not(#v34-arena-wrap):not(#v33-top-right-hud):not(#v33-bottom-dock):not(#v33-menu-backdrop):not(#v33-menu-drawer):not(#v34-ai-hub-modal):not(#v33-hand-rules-modal) {
+  body.v33-game-active #game-view > *:not(#v34-arena-wrap):not(#v33-top-right-hud):not(#v33-bottom-dock):not(#v33-menu-backdrop):not(#v33-menu-drawer):not(#v34-ai-hub-modal):not(#v33-hand-rules-modal):not(#toast-container):not(#v18-hand-summary-banner):not(#chat-modal):not(#v30-gto-panel):not(#v30-review-modal):not(#v29-allin-banner):not(#reconnect-banner) {
+
     display: none !important;
   }
   body.v33-game-active #table-eggplant-wrap {
@@ -1464,6 +1477,67 @@
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.1;
   }
   #v29-allin-banner .v29-sub { margin-top: 4px; font-size: 13px; font-weight: 700; color: #fde68a; }
+
+  /* === V34.1 LANDSCAPE-ADAPTED TOASTS, POST-HAND REVIEW BANNER & IN-GAME MODALS === */
+  body.v33-game-active #game-view > #toast-container {
+    position: absolute !important;
+    top: 10px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-width: 72% !important;
+    z-index: 110 !important;
+    display: flex !important;
+  }
+  body.v33-game-active #game-view > #v18-hand-summary-banner {
+    position: absolute !important;
+    top: 44px !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+    width: min(560px, 84%) !important;
+    max-width: 86% !important;
+    z-index: 105 !important;
+  }
+  body.v33-game-active #game-view > #chat-modal {
+    position: absolute !important;
+    right: 10px !important;
+    bottom: 50px !important;
+    top: auto !important;
+    left: auto !important;
+    width: min(320px, 68%) !important;
+    max-height: 74% !important;
+    z-index: 100 !important;
+  }
+  body.v33-game-active #game-view > #v30-gto-panel {
+    position: absolute !important;
+    left: 10px !important;
+    top: 10px !important;
+    bottom: auto !important;
+    width: min(330px, 68%) !important;
+    max-height: 78% !important;
+    overflow-y: auto !important;
+    z-index: 102 !important;
+  }
+  body.v33-game-active #game-view > #v30-review-modal {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 108 !important;
+  }
+  body.v33-game-active #game-view > #v29-allin-banner {
+    position: absolute !important;
+    left: 50% !important;
+    top: 42% !important;
+    z-index: 115 !important;
+  }
+  body.v33-game-active #game-view > #reconnect-banner {
+    position: absolute !important;
+    top: 8px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 112 !important;
+  }
+
 </style>
 <!-- V29_VELVET3D_HEAD_END -->
 
@@ -21289,9 +21363,10 @@
   /* =========================================================================
    * V34.0 EXACT POKERIST 3D LANDSCAPE ENGINE (75-82% TABLE + FLAT ACTION BAR)
    * ========================================================================= */
-  let is3DMode = true;
+  const is3DMode = false; // V34.1: Pure crisp top-down 2D table (Screenshot 1)
   let autoLandscapeEnabled = true;
   let currentHoldemPot = 0;
+  let currentHeroStack = 0;
 
   // Exact 8 seat coordinates matching SEAT_POSITIONS in index.html
   const CHAIR_COORDS = [
@@ -21593,10 +21668,44 @@
     ctx.translate(emPt.x, emPt.y); ctx.scale(1, is3DMode ? 0.72 : 0.94);
     ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(245, 212, 130, 0.11)';
     ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-    ctx.fillText('TEXAS HOLD’EM · 8-SEAT 3D', 0, 0);
+    ctx.fillText('TEXAS HOLD’EM · 8-SEAT', 0, 0);
     ctx.restore();
 
-    // True 3D Stacked Pot Chips on Felt
+    // V34.1: Hero's Dynamic Chip Stacks on BOTH Left & Right Sides of Hole Cards
+    if (currentHeroStack > 0) {
+      const palette = [
+        { top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' }, // Gold
+        { top: '#8b5cf6', side: '#4c1d95', stripe: '#ede9fe' }, // Purple
+        { top: '#334155', side: '#0f172a', stripe: '#fde68a' }, // Black
+        { top: '#10b981', side: '#065f46', stripe: '#d1fae5' }, // Emerald
+        { top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }  // Red
+      ];
+      let stacksPerSide = 1, baseHeight = 3;
+      if (currentHeroStack >= 25000)      { stacksPerSide = 4; baseHeight = 7; }
+      else if (currentHeroStack >= 10000) { stacksPerSide = 3; baseHeight = 6; }
+      else if (currentHeroStack >= 3000)  { stacksPerSide = 2; baseHeight = 4; }
+      else                                { stacksPerSide = 1; baseHeight = 3; }
+
+      // Left cluster (to the left of Hero's cards) & Right cluster (to the right of Hero's cards)
+      const leftCoords = [
+        [-0.36, 0.56], [-0.47, 0.54], [-0.41, 0.45], [-0.54, 0.46]
+      ];
+      const rightCoords = [
+        [0.36, 0.56],  [0.47, 0.54],  [0.41, 0.45],  [0.54, 0.46]
+      ];
+      for (let sIdx = 0; sIdx < stacksPerSide; sIdx++) {
+        const palL = palette[(sIdx + 1) % palette.length];
+        const palR = palette[(sIdx) % palette.length];
+        const hL = Math.max(2, baseHeight - (sIdx % 2));
+        const hR = Math.max(2, baseHeight - ((sIdx + 1) % 2));
+        const [lx, ly] = leftCoords[sIdx];
+        const [rxC, ryC] = rightCoords[sIdx];
+        for (let c = 0; c < hL; c++) draw3DChip(ctx, proj, lx, ly, c * 0.015, palL.top, palL.side, palL.stripe);
+        for (let c = 0; c < hR; c++) draw3DChip(ctx, proj, rxC, ryC, c * 0.015, palR.top, palR.side, palR.stripe);
+      }
+    }
+
+    // Pot Chips on Felt
     if (currentHoldemPot > 0) {
       const denoms = [
         { v: 1000, top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' },
@@ -21824,7 +21933,6 @@
     const trHud = document.createElement('div');
     trHud.id = 'v33-top-right-hud';
     trHud.innerHTML = `
-      <button type="button" class="v33-hud-btn active" id="v33-toggle-3d">3D</button>
       <button type="button" class="v33-hud-btn" id="v33-open-menu">☰ 菜单</button>
     `;
     gameView.appendChild(trHud);
@@ -21870,7 +21978,7 @@
     trHud.querySelector('#v33-open-menu').addEventListener('click', () => { drawer.classList.add('open'); backdrop.classList.add('open'); });
     backdrop.addEventListener('click', closeMenu);
     drawer.querySelector('#v33-m-continue').addEventListener('click', closeMenu);
-    drawer.querySelector('#v33-m-leave').addEventListener('click', () => { closeMenu(); clickById('btn-back-lobby'); });
+    drawer.querySelector('#v33-m-leave').addEventListener('click', () => { window.__v342AllowExit = true; closeMenu(); clickById('btn-back-lobby'); setTimeout(() => { window.__v342AllowExit = false; }, 1500); });
     drawer.querySelectorAll('.v33-menu-group-btn').forEach(btn => {
       btn.addEventListener('click', () => drawer.querySelector('#v33-grp-' + btn.dataset.grp)?.classList.toggle('open'));
     });
@@ -21878,13 +21986,7 @@
       btn.addEventListener('click', () => { closeMenu(); clickById(btn.dataset.click); });
     });
 
-    const btn3D = trHud.querySelector('#v33-toggle-3d');
-    btn3D.addEventListener('click', () => {
-      is3DMode = !is3DMode;
-      btn3D.textContent = is3DMode ? '3D' : '2D';
-      btn3D.classList.toggle('active', is3DMode);
-      renderHoldemArena3D();
-    });
+    // V34.1: Pure top-down 2D table locked (no 3D toggle button)
     drawer.querySelector('#v33-m-orient').addEventListener('click', () => {
       autoLandscapeEnabled = !autoLandscapeEnabled;
       document.body.classList.toggle('v33-auto-landscape', autoLandscapeEnabled);
@@ -22023,16 +22125,62 @@
     setTxt('v34-ai-reason', 'coach-reason', '提示：在菜单或下方开启 AI 辅助后，轮到你行动时将实时推演最优策略。');
   }
 
+  const V341_OVERLAY_IDS = [
+    'toast-container', 'v18-hand-summary-banner', 'chat-modal',
+    'v30-gto-panel', 'v30-review-modal', 'v29-allin-banner', 'reconnect-banner'
+  ];
+  function syncOverlaysOrientation(inGame) {
+    const gv = document.getElementById('game-view');
+    if (!gv) return;
+    V341_OVERLAY_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (inGame && el.parentElement !== gv) {
+        gv.appendChild(el);
+      } else if (!inGame && el.parentElement === gv) {
+        document.body.appendChild(el);
+      }
+    });
+  }
+
+  function readHeroLiveStack() {
+    const seatsLayer = document.getElementById('seats-layer');
+    if (!seatsLayer) return 0;
+    for (const ch of seatsLayer.children) {
+      const st = ch.getAttribute('style') || '';
+      if (st.includes('left: 50%') || st.includes('left:50%')) {
+        // Look for the main numeric stack line (e.g. "20,000" or "9,850" or "0")
+        const lines = (ch.innerText || ch.textContent || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+        for (const ln of lines) {
+          if (/^\d[\d,]*$/.test(ln)) {
+            return parseInt(ln.replace(/,/g, ''), 10) || 0;
+          }
+        }
+      }
+    }
+    return 0;
+  }
+
   function syncGameViewMode() {
     const gv = document.getElementById('game-view');
     const active = !!(gv && !gv.classList.contains('hidden'));
     const wasActive = document.body.classList.contains('v33-game-active');
     document.body.classList.toggle('v33-game-active', active);
     document.body.classList.toggle('v33-auto-landscape', active && autoLandscapeEnabled);
+    syncOverlaysOrientation(active);
     if (active && !wasActive) {
+      window.__v342AllowExit = false;
+      try {
+        if (!window.__v342HistoryLocked) {
+          history.pushState({ v342GameLock: true }, '');
+          window.__v342HistoryLocked = true;
+        }
+      } catch (_) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
       setTimeout(renderHoldemArena3D, 60);
       setTimeout(renderHoldemArena3D, 250);
+    } else if (!active && wasActive) {
+      window.__v342HistoryLocked = false;
     }
   }
 
@@ -22165,12 +22313,15 @@
 
     const potEl = document.getElementById('pot-amount');
     const val = potEl ? (parseInt((potEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0) : 0;
+    const heroStk = readHeroLiveStack();
     const arenaC = document.getElementById('v33-arena-3d-canvas');
     if (arenaC) {
-      const key = `${arenaC.clientWidth}x${arenaC.clientHeight}:${val}:${is3DMode}`;
+      const stackTier = heroStk >= 25000 ? 4 : (heroStk >= 10000 ? 3 : (heroStk >= 3000 ? 2 : (heroStk > 0 ? 1 : 0)));
+      const key = `${arenaC.clientWidth}x${arenaC.clientHeight}:${val}:${stackTier}`;
       if (arenaC.clientWidth > 60 && key !== lastArenaKey) {
         lastArenaKey = key;
         currentHoldemPot = val;
+        currentHeroStack = heroStk;
         renderHoldemArena3D();
       }
     }
@@ -22215,6 +22366,66 @@
         }
       }, true);
     }
+
+    // V34.2: Bulletproof Anti-Accidental-Exit & iOS Safari Edge-Swipe Lock
+    let lastLockHintTs = 0;
+    function showExitLockHint() {
+      const now = Date.now();
+      if (now - lastLockHintTs < 1800) return;
+      lastLockHintTs = now;
+      const tc = document.getElementById('toast-container');
+      if (!tc) return;
+      const div = document.createElement('div');
+      div.className = 'px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-amber-400/60 text-amber-200 text-xs font-bold shadow-xl';
+      div.textContent = '🔒 对局防误触已锁定，如需离开请点右上角「☰ 菜单」';
+      tc.appendChild(div);
+      setTimeout(() => div.remove(), 2000);
+    }
+
+    // 4a. Trap browser Back / iOS swipe-back while in an active game
+    window.addEventListener('popstate', () => {
+      if (document.body.classList.contains('v33-game-active') && !window.__v342AllowExit) {
+        try { history.pushState({ v342GameLock: true }, ''); } catch (_) {}
+        showExitLockHint();
+      }
+    });
+
+    // 4b. Prevent iOS Safari edge-swipe navigation when sliding Raise bar or touching screen edges
+    document.addEventListener('touchstart', (e) => {
+      if (!document.body.classList.contains('v33-game-active')) return;
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const inScrollable = e.target && e.target.closest && e.target.closest('#v33-menu-drawer, .v34-ai-body, .v33-rules-card, #chat-modal, #v30-gto-panel, #v30-review-modal');
+      if (inScrollable) return;
+      // Block iOS Safari left/right edge swipe-back gesture zone (within 32px of physical screen edge)
+      if (t.clientX <= 32 || t.clientX >= (window.innerWidth - 32)) {
+        // Still allow tapping buttons/sliders inside the dock without triggering Safari swipe-back!
+        if (!e.target.closest('button, input, select, textarea, a')) {
+          e.preventDefault();
+        }
+      }
+    }, { passive: false });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!document.body.classList.contains('v33-game-active')) return;
+      const inScrollable = e.target && e.target.closest && e.target.closest('#v33-menu-drawer, .v34-ai-body, .v33-rules-card, #chat-modal, #v30-gto-panel, #v30-review-modal, input[type="range"]');
+      if (!inScrollable) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    // 4c. Lock #btn-back-lobby & #btn-leave-room so ONLY the top-right Menu can trigger exit
+    ['btn-back-lobby', 'btn-leave-room'].forEach(bid => {
+      const btn = document.getElementById(bid);
+      if (!btn) return;
+      btn.addEventListener('click', (e) => {
+        if (document.body.classList.contains('v33-game-active') && !window.__v342AllowExit) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          showExitLockHint();
+        }
+      }, true);
+    });
 
     tickV34();
     setInterval(tickV34, 300);
