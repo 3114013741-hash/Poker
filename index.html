@@ -1839,7 +1839,7 @@
             <div class="grid grid-cols-2 gap-2.5">
               <button type="button" data-tx-fmt="cash" class="v10-tx-fmt-btn p-3 rounded-xl border-2 border-emerald-400 bg-emerald-950/60 text-left transition">
                 <div class="text-sm font-black text-emerald-200">正常德州</div>
-                <div class="text-[11px] text-slate-300 mt-0.5">经典无限注常规积分桌，随时带入与结算</div>
+                <div class="text-[11px] text-slate-300 mt-0.5">经典无限注常规积分桌 · 100/200 盲注 · 每人 100,000 免费开局</div>
               </button>
               <button type="button" data-tx-fmt="tournament" class="v10-tx-fmt-btn p-3 rounded-xl border border-slate-700 bg-slate-950/70 text-left transition hover:border-amber-400">
                 <div class="text-sm font-black text-amber-200">🏆 锦标赛模式</div>
@@ -2105,7 +2105,7 @@
       <div class="text-center space-y-1.5">
         <span class="inline-block px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">锦标赛 + 正常德州常规积分桌 · 专属云服务器联机 · 最多 8 人</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">德州扑克俱乐部大厅</h2>
-        <p class="text-xs sm:text-sm text-slate-400">支持锦标赛 & 1/2 · 5/10 · 25/50 正常德州 · 三档人机难度 · 抽茄子永久赚金币</p>
+        <p class="text-xs sm:text-sm text-slate-400">免费畅玩 · 锦标赛 & 100/200 正常德州 · 三档高阶人机 · 归零无限复活</p>
       </div>
 
       <!-- Permanent Gold Wallet + Lobby Whip Eggplant (+1000 Gold per whip) -->
@@ -3719,10 +3719,10 @@
       { left: 50, top: 90 }, // 0: Bottom Center (You)
       { left: 15, top: 82 }, // 1: Bottom-Left
       { left: 8,  top: 59 }, // 2: Mid-Left
-      { left: 10, top: 35 }, // 3: Upper-Left (clear of Top-Left cards at showdown)
-      { left: 23, top: 10 }, // 4: Top-Left (wide clearance from Dealer & Upper-Left)
-      { left: 77, top: 10 }, // 5: Top-Right (wide clearance from Dealer & Upper-Right)
-      { left: 90, top: 35 }, // 6: Upper-Right (clear of Top-Right cards at showdown)
+      { left: 10, top: 38 }, // 3: Upper-Left (clear of Top-Left cards at showdown)
+      { left: 24, top: 17 }, // 4: Top-Left (full name & badge visible inside top edge)
+      { left: 76, top: 17 }, // 5: Top-Right (full name & badge visible inside top edge)
+      { left: 90, top: 38 }, // 6: Upper-Right (clear of Top-Right cards at showdown)
       { left: 85, top: 80 }  // 7: Bottom-Right
     ];
     function getWsUrl() {
@@ -5172,7 +5172,7 @@
             const meOnline = state.players[net.myPlayerIdx];
             if (meOnline && meOnline.chips > 0 && !net._buyInDeducted) {
               net._buyInDeducted = true;
-              addPermanentGold(-Math.min(getPermanentGold(), meOnline.chips));
+              /* V35.5: no external wallet deduction */
             }
           }
           enterGameViewUI(true, `房号 ${net.roomCode}`);
@@ -5582,11 +5582,7 @@
       } else {
         const isCash = isCashLikeFormat() && state.gameFormat !== 'superpower';
         const preset = CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2'];
-        const myGold = getPermanentGold();
-        if (isCash && myGold < preset.bb * 10) {
-          showToast(`金币不足！当前 ${fmtNum(myGold)} 金币，${preset.label} 桌至少需要 ${fmtNum(preset.bb * 10)} 金币，快去大厅抽茄子赚金币吧！`, 'rose');
-          return;
-        }
+        // V35.5: Zero pre-game entry gate — free direct 100,000 start!
         const initialBuyIn = isCash ? 100000 : INITIAL_CHIPS;
         if (isCash && initialBuyIn > 0) {
           addPermanentGold(-initialBuyIn);
@@ -8925,11 +8921,12 @@
           }
         }
 
-        let posBaseOpen = 0.65;
-        if (_tableSize === 2) posBaseOpen = pos === 'BTN' ? 0.37 : 0.51;
-        else if (_tableSize <= 4) posBaseOpen = pos === 'BTN' ? 0.50 : pos === 'CO' ? 0.58 : pos === 'SB' ? 0.55 : 0.64;
-        else if (_tableSize <= 6) posBaseOpen = pos === 'BTN' ? 0.52 : pos === 'CO' ? 0.60 : pos === 'HJ' ? 0.66 : pos === 'SB' ? 0.58 : 0.72;
-        else posBaseOpen = pos === 'BTN' ? 0.54 : pos === 'CO' ? 0.61 : pos === 'HJ' ? 0.68 : pos === 'MP' ? 0.73 : pos === 'SB' ? 0.60 : 0.77;
+        // V35.5: Modern Balanced Pro/GTO Open Ranges (target 30%-36% VPIP, 24%-29% PFR with balanced suited bluffs)
+        let posBaseOpen = 0.58;
+        if (_tableSize === 2) posBaseOpen = pos === 'BTN' ? 0.32 : 0.45;
+        else if (_tableSize <= 4) posBaseOpen = pos === 'BTN' ? 0.42 : pos === 'CO' ? 0.50 : pos === 'SB' ? 0.47 : 0.56;
+        else if (_tableSize <= 6) posBaseOpen = pos === 'BTN' ? 0.44 : pos === 'CO' ? 0.52 : pos === 'HJ' ? 0.58 : pos === 'SB' ? 0.50 : 0.64;
+        else posBaseOpen = pos === 'BTN' ? 0.46 : pos === 'CO' ? 0.53 : pos === 'HJ' ? 0.59 : pos === 'MP' ? 0.64 : pos === 'SB' ? 0.52 : 0.68;
 
         if (_effBB <= 20 && (pos === 'BTN' || pos === 'SB')) posBaseOpen -= 0.04;
         if (_effBB <= 20 && (pos === 'UTG' || pos === 'MP')) posBaseOpen += 0.03;
@@ -9065,10 +9062,23 @@
           };
         }
 
-        let callThresh = 0.66;
-        if (pos === 'BB' && !isFacing3BetPlus && raiseSizeBB <= 3.2) callThresh = _tableSize === 2 ? 0.39 : 0.52;
-        else if (isIP && !isFacing3BetPlus) callThresh = 0.61;
-        else if (isFacing3BetPlus) callThresh = isIP ? 0.76 : 0.835;
+        // V35.5: Balanced Pro 3-Bet Bluff Frequency (suited connectors & suited Ax/Kx blockers vs CO/BTN opens)
+        if (!isFacing3BetPlus && !isIrrationalOverbet && _effBB >= 35 && raiseSizeBB <= 3.5 && chips > _toCall * 3 && (pf.suited && (pf.r1 === 14 || (pf.r1 === 13 && pf.r2 >= 9) || (pf.gap <= 1 && pf.r1 >= 6 && pf.r1 <= 11))) && (isIP || pos === 'BB' || pos === 'SB')) {
+          const bluff3bHash = ((holeCards[0]?.rank || 7) * 13 + (holeCards[1]?.rank || 5) * 7 + (_activeOpps * 3)) % 10;
+          if (bluff3bHash < 4 && ex.bluffShift >= -0.10) {
+            const amt = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * (isIP ? 3.0 : 3.5))));
+            return {
+              action: amt >= maxTotal ? 'allin' : 'raise', raiseTo: amt,
+              realizedEq: Math.max(0.46, playScore), evDiffBB: 0.9, foldEq: 0.46, spr,
+              summary: `范围平衡 3-Bet 轻诈唬：持同花阻断/连张牌按 GTO 混合频率反加，平衡价值 3-Bet 范围并争夺底池主动权。`
+            };
+          }
+        }
+
+        let callThresh = 0.60;
+        if (pos === 'BB' && !isFacing3BetPlus && raiseSizeBB <= 3.5) callThresh = _tableSize === 2 ? 0.36 : 0.46;
+        else if (isIP && !isFacing3BetPlus) callThresh = 0.54;
+        else if (isFacing3BetPlus) callThresh = isIP ? 0.72 : 0.80;
 
         if (raiseSizeBB >= 4.0) callThresh += Math.min(0.11, (raiseSizeBB - 3.0) * 0.022);
         if (potOdds > 0.34) callThresh += Math.min(0.06, (potOdds - 0.34) * 0.35);
@@ -9939,7 +9949,7 @@
         el.hdrBlinds.textContent = `${fmtNum(state.sb)}/${fmtNum(state.bb)}`;
         el.hdrTimer.textContent = '固定盲注';
         el.hdrAlive.textContent = `${alivePlayers().length}/${state.players.length}`;
-        el.nextBlindPreview.textContent = state.gameFormat === 'superpower' ? '超能力德州 · 点自己头像管理金币 / 头像旁放技能' : '正常德州 · 点自己头像存取永久金币';
+        el.nextBlindPreview.textContent = state.gameFormat === 'superpower' ? '超能力德州 · 头像旁释放专属技能' : '正常德州 100/200 · 归零触发5大复活小游戏';
         el.blindPill.className = state.gameFormat === 'superpower'
           ? 'flex items-center gap-1 px-2 py-1 rounded-full bg-purple-950/90 border border-purple-400/60 text-purple-200 font-semibold text-[11px] sm:text-xs'
           : 'flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 font-semibold text-[11px] sm:text-xs';
@@ -10148,7 +10158,7 @@
           seatDiv.addEventListener('click', () => openPropPicker(i));
         } else {
           seatDiv.title = '点击管理永久钱包与桌上金币带入/存入';
-          seatDiv.addEventListener('click', () => openWalletModal());
+          /* V35.5: wallet bring-in/out removed */
         }
 
         const badges = [];
@@ -11202,6 +11212,7 @@
         if (capEl) capEl.textContent = `当前盲注桌上带入上限：${fmtNum(getCashMaxBuyIn())} 🪙积分`;
       }
       window.openWalletModal = function() {
+        return; // V35.5: 带入带出牌桌已取消
         if (state.gameFormat === 'tournament') {
           showToast('锦标赛模式不可从钱包带入！归零后可通过单骰子猜大小复活', 'rose');
           return;
@@ -20970,7 +20981,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button id="v30-rev-reset" type="button" class="px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-500/45 text-[11px] font-bold text-rose-200">清空记录</button>
-        <button id="v30-rev-close" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">关闭</button>
+        <button id="v30-rev-close" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black">✕ 关闭</button>
       </div>
     </div>
 
@@ -21478,10 +21489,10 @@
     { left: 50, top: 90 }, // 0: Bottom Center (Hero)
     { left: 15, top: 82 }, // 1: Bottom-Left
     { left: 8,  top: 59 }, // 2: Mid-Left
-    { left: 10, top: 35 }, // 3: Upper-Left
-    { left: 23, top: 10 }, // 4: Top-Left
-    { left: 77, top: 10 }, // 5: Top-Right
-    { left: 90, top: 35 }, // 6: Upper-Right
+    { left: 10, top: 38 }, // 3: Upper-Left
+    { left: 24, top: 17 }, // 4: Top-Left
+    { left: 76, top: 17 }, // 5: Top-Right
+    { left: 90, top: 38 }, // 6: Upper-Right
     { left: 85, top: 80 }  // 7: Bottom-Right
   ];
 
@@ -22867,6 +22878,52 @@
   #v35-revive-modal.open { display: flex; }
   #game-view > #v35-revive-modal { position: absolute !important; inset: 0 !important; z-index: 9996 !important; }
   #game-view > #v35-revive-modal .v35-revive-card { max-height: 94%; max-width: 94%; padding: 12px; }
+
+  /* V35.5: Hide all Eggplant-for-Gold & External Wallet / Bring-in-out UI */
+  #v9-corner-eggplant, #btn-v9-home-eggplant, #btn-lobby-whip-eggplant,
+  #btn-whip-eggplant, #table-eggplant-wrap, #btn-sicbo-whip-eggplant,
+  #btn-bj-whip-eggplant, #btn-skill-eggplant, #wallet-modal,
+  #v9-home-gold, #lobby-gold-display, #lobby-eggplant-speech {
+    display: none !important;
+  }
+  /* Hide the parent wallet+eggplant bar in lobby cleanly */
+  #lobby-view .relative:has(#btn-lobby-whip-eggplant),
+  #v9-home-hub:has(#btn-v9-home-eggplant) #v9-home-gold,
+  span:has(> #v9-home-gold) {
+    display: none !important;
+  }
+
+  /* V35.5: Landscape-safe 5D Review Modal with ALWAYS-VISIBLE Sticky Close Button */
+  #v30-review-modal {
+    padding: 8px !important;
+  }
+  #v30-review-modal > div {
+    max-height: 92% !important;
+    max-width: 94% !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    position: relative !important;
+  }
+  #v30-review-modal > div > div:first-child {
+    position: sticky !important;
+    top: -16px !important;
+    z-index: 30 !important;
+    background: rgba(15, 23, 42, 0.96) !important;
+    backdrop-filter: blur(8px) !important;
+    margin: -16px -16px 8px -16px !important;
+    padding: 10px 14px !important;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.35) !important;
+  }
+  #v30-rev-close {
+    background: linear-gradient(180deg, #e11d48, #be123c) !important;
+    color: #fff !important;
+    padding: 6px 14px !important;
+    font-size: 12px !important;
+    font-weight: 900 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 10px rgba(225, 29, 72, 0.45) !important;
+  }
+
   .v35-revive-card {
     width: 560px;
     max-width: 96vw;
@@ -23465,6 +23522,13 @@
         }
       }
     }, 550);
+    // V35.5: Clicking backdrop of 5D Review Modal closes it cleanly too
+    const revModal = document.getElementById('v30-review-modal');
+    if (revModal) {
+      revModal.addEventListener('click', (ev) => {
+        if (ev.target === revModal) revModal.classList.add('hidden');
+      });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV35Wiring);
