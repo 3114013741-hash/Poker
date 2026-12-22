@@ -1,0 +1,4 @@
+node_modules/
+.poker_data/
+data/
+*.tmp

@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
+const holdemAI = require('./src/ai');
 
 const OWNER_HOST_KEY = (process.env.OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
 const HOST_URL_SECRET = (process.env.HOST_URL_SECRET || OWNER_HOST_KEY || 'POKER-VIP-2026').trim();
@@ -564,45 +565,9 @@ function genRoomCode() {
 
 
 
-    // ===================== BACKEND MONTE CARLO + MULTI-STREET BOARD TEXTURE & BLOCKER/UNBLOCKER DECISION TREE =====================
+    // ===================== BACKEND MONTE CARLO (V2 ZERO-ALLOC FAST EVAL) =====================
     function computeBackendMonteCarloEquity(holeCards, community, numOpponents = 1, trials = 260) {
-      if (!holeCards || holeCards.length === 0) return 0.35;
-      if (holeCards.some(c => c && c.isBrunoWild)) return 0.88;
-      const used = new Set();
-      for (const c of holeCards) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
-      for (const c of (community || [])) if (c && c.rank) used.add(`${c.rank}_${c.suit}`);
-      const deck = [];
-      for (const s of SUITS) {
-        for (let r = 2; r <= 14; r++) {
-          if (!used.has(`${r}_${s}`)) deck.push({ rank: r, suit: s, id: `${r}${s}` });
-        }
-      }
-      const needBoard = Math.max(0, 5 - (community ? community.length : 0));
-      const opps = Math.max(1, Math.min(4, numOpponents || 1));
-      const needCards = needBoard + opps * 2;
-      if (deck.length < needCards) return 0.5;
-
-      let wins = 0;
-      const n = deck.length;
-      for (let t = 0; t < trials; t++) {
-        // Partial Fisher-Yates for only the cards needed
-        for (let i = 0; i < needCards; i++) {
-          const j = i + Math.floor(Math.random() * (n - i));
-          const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
-        }
-        const fullBoard = (community || []).slice();
-        for (let b = 0; b < needBoard; b++) fullBoard.push(deck[b]);
-        const myScore = evaluatePlayerShowdownHand(holeCards, fullBoard, false).score;
-        let bestOpp = -1;
-        for (let o = 0; o < opps; o++) {
-          const oHole = [deck[needBoard + o * 2], deck[needBoard + o * 2 + 1]];
-          const oScore = evaluateBestHand([...oHole, ...fullBoard]).score;
-          if (oScore > bestOpp) bestOpp = oScore;
-        }
-        if (myScore > bestOpp) wins += 1;
-        else if (myScore === bestOpp) wins += 0.5;
-      }
-      return wins / trials;
+      return holdemAI.fastMonteCarloEquity(holeCards, community, numOpponents, trials);
     }
 
     function analyzeBoardAndBlockers(holeCards, community) {
@@ -2179,6 +2144,10 @@ class PokerRoom {
     this.started = false;
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
+    this.rangeTracker = new holdemAI.HandRangeTracker();
+    this.multiwayBook = new holdemAI.MultiwayRangeBook();
+    this._flopBetOccurred = false;
+    this.autoNextTimer = null;
 
     // Lobby entries: { clientId, name, isHost, isAI, disconnected }
     this.lobbyPlayers = [];
@@ -2454,6 +2423,7 @@ class PokerRoom {
     if (this.masterTimerId) { clearInterval(this.masterTimerId); this.masterTimerId = null; }
     if (this.aiTimerId) { clearTimeout(this.aiTimerId); this.aiTimerId = null; }
     if (this.autoNextHandId) { clearTimeout(this.autoNextHandId); this.autoNextHandId = null; }
+    if (this.autoNextTimer) { clearTimeout(this.autoNextTimer); this.autoNextTimer = null; }
     if (this.finishTimerId) { clearTimeout(this.finishTimerId); this.finishTimerId = null; }
     if (this.hpRevealTimerId) { clearTimeout(this.hpRevealTimerId); this.hpRevealTimerId = null; }
   }
@@ -2618,7 +2588,7 @@ class PokerRoom {
       if (p.chips > 0 && p.eliminated) p.eliminated = false;
       const srcLabel = msg.source === 'eggplant' ? '抽茄子' : (msg.source === 'sicbo' ? '猜大小' : '实时补码');
       this.tableMessage = `${p.name} 通过${srcLabel}实时带入 +${amt.toLocaleString()} 🪙积分`;
-      this.broadcastState();
+      this.broadcastGameState();
       return;
     }
 
@@ -2919,7 +2889,7 @@ class PokerRoom {
         rp.lastAction = '绝境复活';
         this.tournamentOver = false;
         this.broadcastToast(`${rp.name} 完成绝境小游戏复活，获得 +${amt.toLocaleString()} 积分！`, 'emerald');
-        this.broadcastState();
+        this.broadcastGameState();
         if (this.handOver && this.players.filter(pl => !pl.eliminated && pl.chips > 0).length >= 2) {
           if (this.autoNextTimer) { clearTimeout(this.autoNextTimer); this.autoNextTimer = null; }
           this.autoNextTimer = setTimeout(() => {
@@ -4919,10 +4889,20 @@ class PokerRoom {
     this.runItPrompt = { active: false, voters: [], votes: {}, secondsLeft: 15 };
     this.showCardOffer = { active: false, winnerId: -1, decided: false };
     this.currentHandLog = { handNumber: this.handNumber, sb: this.sb, bb: this.bb, events: [], community: [], community2: [], summary: '', pot: 0 };
+    if (this.rangeTracker) {
+      this.rangeTracker.reset(this.players.filter(pl => !pl.eliminated).map(pl => pl.id));
+    }
+    if (this.multiwayBook) {
+      this.multiwayBook.reset(this.players.filter(pl => !pl.eliminated).map(pl => pl.id));
+    }
+    this._flopBetOccurred = false;
 
     for (const p of this.players) {
       p.cards = [];
       p.bet = 0;
+      p._emaVpipCounted = false;
+      p._emaPfrCounted = false;
+      if (!p.eliminated) holdemAI.onNewHandDecay(p);
       p.totalContributed = 0;
       p.folded = p.eliminated;
       p.allIn = false;
@@ -5057,7 +5037,61 @@ class PokerRoom {
     if (this.handOver || idx !== this.turnIdx) return;
     const p = this.players[idx];
     const toCall = Math.max(0, this.currentBet - p.bet);
-    recordPlayerLineAndHudV73(p, this.phase, type, toCall, this.totalPot(), Math.max(0, (targetTotalBet || 0) - p.bet));
+    const _potBeforeAct = Math.max(this.bb || 2, this.totalPot());
+    const _putAmt = type === 'call' ? toCall : Math.max(0, (targetTotalBet || 0) - p.bet);
+    recordPlayerLineAndHudV73(p, this.phase, type, toCall, _potBeforeAct, _putAmt);
+    try {
+      const _posInfo = holdemAI.computeExactPosition(this.players, this.dealerIdx, idx);
+      const _prof = holdemAI.getBayesianExploitProfile(p);
+      holdemAI.recordRollingAction(p, {
+        phase: this.phase,
+        type,
+        toCall,
+        pot: _potBeforeAct,
+        betAmount: _putAmt,
+        bb: this.bb || 200,
+        isAllIn: type === 'allin' || _putAmt >= p.chips,
+        pfRaiseCount: this.preflopRaiseCount || 0
+      });
+      if (this.phase === 'flop' && (type === 'raise' || type === 'allin')) {
+        this._flopBetOccurred = true;
+      }
+      if (this.rangeTracker && type !== 'fold') {
+        if (this.phase === 'preflop') {
+          this.rangeTracker.updatePreflopAction(p.id, {
+            pos: _posInfo.pos,
+            action: type,
+            raiseCount: (type === 'raise' || type === 'allin') ? (this.preflopRaiseCount || 0) + 1 : (this.preflopRaiseCount || 0),
+            betBB: ((targetTotalBet || (p.bet + _putAmt)) / Math.max(1, this.bb || 200)),
+            effStackBB: (p.chips + p.bet) / Math.max(1, this.bb || 200),
+            profile: _prof
+          });
+          if (this.multiwayBook) {
+            this.multiwayBook.updatePreflop(p.id, {
+              pos: _posInfo.pos,
+              action: type,
+              raiseCount: (type === 'raise' || type === 'allin') ? (this.preflopRaiseCount || 0) + 1 : (this.preflopRaiseCount || 0),
+              effStackBB: (p.chips + p.bet) / Math.max(1, this.bb || 200)
+            });
+          }
+        } else if (this.community && this.community.length >= 3) {
+          this.rangeTracker.updatePostflopAction(p.id, {
+            community: this.community,
+            action: type,
+            betRatio: _putAmt / Math.max(1, _potBeforeAct),
+            isRaise: toCall > 0 && (type === 'raise' || type === 'allin'),
+            profile: _prof
+          });
+          if (this.multiwayBook) {
+            this.multiwayBook.updatePostflop(p.id, {
+              action: type,
+              betRatio: _putAmt / Math.max(1, _potBeforeAct),
+              isRaise: toCall > 0 && (type === 'raise' || type === 'allin')
+            });
+          }
+        }
+      }
+    } catch (_) {}
 
     if (type === 'fold') {
       if (this.gameFormat === 'superpower' && !p.skillUsedThisHand && p.assignedSkillId === 'surrender_half') {
@@ -6610,45 +6644,79 @@ class PokerRoom {
       return;
     }
 
-    // 3. 金手链得主 (bracelet): 后端蒙特卡洛胜率 + SRP184/3BP184/20-40bb 求解器 + 牌面结构与阻断牌决策树
+    // 3. 金手链得主 (bracelet): V2 统一引擎（184-Flop Solver 表 + 逐街贝叶斯 Range + 500BB 深码保护 + 有界动态剥削）
     const activeOpps = this.players.filter(pl => pl.id !== idx && !pl.eliminated && !pl.folded);
     const maxOppChips = activeOpps.reduce((m, pl) => Math.max(m, pl.chips + pl.bet), 0);
     const myEffChips = p.chips + p.bet;
     const effStackBB = Math.min(myEffChips, maxOppChips || myEffChips) / Math.max(1, this.bb);
     const myCoversVillain = activeOpps.length > 0 && myEffChips > maxOppChips * 1.05;
     const villainCoversMe = activeOpps.length > 0 && maxOppChips > myEffChips * 1.05;
-    const seatDist = (idx - this.dealerIdx + this.players.length) % this.players.length;
-    const isIP = seatDist === 0 || seatDist >= Math.max(2, this.players.length - 1);
-    const isEarlyPos = seatDist >= 1 && seatDist <= 3;
+    const exactPos = holdemAI.computeExactPosition(this.players, this.dealerIdx, idx);
+    const posLabel = exactPos.pos;
+    const isIP = exactPos.isIP;
 
-    // 后端重算力：翻牌/转牌/河牌直接跑真实蒙特卡洛胜率模拟（260 次）
-    let mcEquity = strength;
-    if (this.phase !== 'preflop' && this.community.length >= 3) {
-      mcEquity = computeBackendMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 360);
-      if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
-      else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
-      if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
-    }
-    const roll = mcEquity + (Math.random() - 0.5) * 0.05;
-
-    if (false && stackBBs <= 10) {
-      const pushThresh = villainCoversMe ? 0.58 : 0.52;
-      if (roll > pushThresh || (toCall === 0 && roll > 0.45)) {
-        this.performAction(idx, roll > pushThresh + 0.05 ? 'allin' : (toCall === 0 ? 'check' : 'call'));
-      } else {
-        this.performAction(idx, 'fold');
-      }
-      return;
-    }
-
-    // 升级版 V3 多维综合 EV 引擎 (全街: 翻前+翻后，综合人数/位置/🪙积分深度/尺度/GTO/动态剥削/EV)
     {
       const seatedAlive = this.players.filter(pl => !pl.eliminated).length;
       const primaryOpp = activeOpps.find(pl => pl.id === this._lastRaiserIdx) || activeOpps[0] || null;
-      const exProf = getDynamicExploitProfile(primaryOpp);
-      const posLabel = isIP ? 'BTN' : (isEarlyPos ? 'UTG' : (p.id === this.bbIdx ? 'BB' : 'SB'));
+      const _tier = p.aiTier || this.aiDifficulty || 'bracelet';
       const limpersInPot = this.phase === 'preflop' && (this.preflopRaiseCount || 0) === 0
         ? this.players.filter(pl => !pl.eliminated && !pl.folded && pl.id !== idx && pl.bet >= this.bb).length : 0;
+
+      if (_tier === 'bracelet') {
+        const exProfV2 = holdemAI.getBayesianExploitProfile(primaryOpp);
+        const _v2Ctx = {
+          phase: this.phase,
+          community: this.community,
+          holeCards: p.cards,
+          toCall,
+          pot,
+          bb: this.bb,
+          chips: p.chips,
+          bet: p.bet,
+          minRaise: this.minRaise,
+          tableSize: seatedAlive,
+          activeOpps: activeOpps.length,
+          pos: posLabel,
+          isIP,
+          playersBehindToAct: exactPos.playersBehindToAct || 0,
+          isPFA: this.preflopAggressorIdx === idx,
+          is3BetPot: (this.preflopRaiseCount || 0) >= 2,
+          preflopRaiseCount: this.preflopRaiseCount || 0,
+          effStackBB,
+          myCoversVillain,
+          villainCoversMe,
+          exProf: exProfV2,
+          limpersInPot,
+          villainAllIn: !!(primaryOpp && primaryOpp.allIn),
+          roundChips,
+          rangeTracker: this.rangeTracker,
+          multiwayBook: this.multiwayBook,
+          activeOppIds: activeOpps.map(pl => pl.id),
+          flopCheckedThrough: !this._flopBetOccurred,
+          heroId: p.id,
+          primaryOppId: primaryOpp ? primaryOpp.id : null,
+          oppActionLine: primaryOpp ? (primaryOpp._handLine || []) : [],
+          styleMod: (p.proProfile && p.proProfile.styleMod) ? p.proProfile.styleMod : null
+        };
+        const dec = holdemAI.decideHoldemV2(_v2Ctx);
+        p._peakHandEquity = Math.max(p._peakHandEquity || 0, typeof dec.realizedEq === 'number' ? dec.realizedEq : 0);
+        if ((dec.action === 'raise' || dec.action === 'allin') && dec.raiseTo > 0) {
+          this.performAction(idx, dec.action === 'allin' || dec.raiseTo >= p.bet + p.chips ? 'allin' : 'raise', dec.raiseTo);
+        } else {
+          this.performAction(idx, dec.action === 'fold' && toCall === 0 ? 'check' : dec.action);
+        }
+        return;
+      }
+
+      // novice / ev_gto tiers keep their intentionally distinct personalities using fast zero-alloc MC equity
+      let mcEquity = strength;
+      if (this.phase !== 'preflop' && this.community.length >= 3) {
+        mcEquity = holdemAI.fastMonteCarloEquity(p.cards, this.community, activeOpps.length || 1, 200);
+        if (p._aiKnowsNuts === true) mcEquity = Math.min(0.98, mcEquity + 0.28);
+        else if (p._aiKnowsNuts === false && toCall > 0) mcEquity = Math.max(0.06, mcEquity - 0.12);
+        if (p._aiClairvoyanceBoost) mcEquity = Math.max(0.06, Math.min(0.97, mcEquity + p._aiClairvoyanceBoost));
+      }
+      const exProf = getDynamicExploitProfile(primaryOpp);
       const fishOppsCnt = activeOpps.filter(pl => pl.stats && pl.stats.hands >= 6 && ((pl.stats.vpip / pl.stats.hands) > 0.50 || (pl.stats.postFacedBet >= 5 && (pl.stats.postFoldedToBet / pl.stats.postFacedBet) < 0.32))).length;
       const tableFishRatio = activeOpps.length > 0 ? fishOppsCnt / activeOpps.length : 0;
       const _aiCtx = {
@@ -6668,64 +6736,9 @@ class PokerRoom {
         styleMod: (p.proProfile && p.proProfile.styleMod) ? p.proProfile.styleMod : null
       };
       p._peakHandEquity = Math.max(p._peakHandEquity || 0, typeof _aiCtx.equity === 'number' ? _aiCtx.equity : 0);
-      const _tier = p.aiTier || this.aiDifficulty || 'bracelet';
-      let dec = (_tier === 'novice' || _tier === 'easy')
+      const dec = (_tier === 'novice' || _tier === 'easy')
         ? decideNoviceFishAI(_aiCtx)
-        : ((_tier === 'ev_gto' || _tier === 'medium')
-          ? decideGtoTextbookWithTiltAI(_aiCtx)
-          : decideUnifiedProEV(_aiCtx));
-      // V13.0: 金手链级别 AI 直接接入升级训练后的 24 轮实时 CFR 混合频率求解器与 2GB 自博弈蓝图权重
-      if (_tier === 'bracelet' && typeof solveTurnRiverCfrV8 === 'function') {
-        try {
-          let f = null;
-          if ((!this.community || this.community.length === 0) && typeof lookupPreflopGtoV19 === 'function') {
-            const stBB = Math.round((p.chips + p.bet) / Math.max(1, this.bb || 2));
-            const spGuess = (this.preflopRaiseCount || 0) >= 2 ? 'vs3Bet' : (toCall > (this.bb || 2) ? 'vsOpen' : 'RFI');
-            const pfHit = lookupPreflopGtoV19(p.cards, _aiCtx.pos || 'BTN', stBB, spGuess);
-            if (pfHit && pfHit.mix) {
-              f = { ...pfHit.mix };
-              const mod = (p.proProfile && p.proProfile.styleMod) || {};
-              const aggShift = Math.round(((mod.bluffMod || 0) - (mod.openMod || 0)) * 120);
-              if (aggShift !== 0) {
-                f.raise = Math.max(0, Math.min(95, (f.raise || 0) + aggShift));
-                f.fold = Math.max(0, (f.fold || 0) - Math.max(0, aggShift));
-              }
-            }
-          }
-          if (!f) {
-            const cfrRes = solveTurnRiverCfrV8(_aiCtx, dec);
-            f = cfrRes && (cfrRes.frequencies || cfrRes);
-            if (f && this.community && this.community.length >= 3 && typeof analyzeBoardAndBlockersV19 === 'function') {
-              const bV19 = analyzeBoardAndBlockersV19(p.cards, this.community);
-              if (bV19 && bV19.hasNutFlushBlocker && f.raise > 0) {
-                f = { ...f, raise: Math.min(95, f.raise + 10), fold: Math.max(0, f.fold - 6) };
-              }
-            }
-          }
-          if (f && typeof f.call === 'number') {
-            const totalW = (toCall > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
-            if (totalW > 0) {
-              let r = (crypto.randomInt(0, 10000) / 10000) * totalW;
-              let picked = dec.action;
-              if (toCall > 0 && r < (f.fold || 0)) picked = 'fold';
-              else if ((r -= (toCall > 0 ? (f.fold || 0) : 0)) < (f.call || 0)) picked = toCall === 0 ? 'check' : 'call';
-              else if ((r -= (f.call || 0)) < (f.raise || 0)) picked = 'raise';
-              else picked = 'allin';
-              const minLegalRaise = this.currentBet + Math.max(this.minRaise, this.bb);
-              const fallbackRaise = Math.min(p.bet + p.chips, Math.max(minLegalRaise, roundChips(this.currentBet + pot * 0.66)));
-              if (picked === 'raise' && p.chips > toCall + this.minRaise * 0.5) {
-                dec = { ...dec, action: 'raise', raiseTo: dec.raiseTo > 0 ? dec.raiseTo : fallbackRaise };
-              } else if (picked === 'allin' && p.chips > 0) {
-                dec = { ...dec, action: 'allin', raiseTo: p.bet + p.chips };
-              } else if (picked === 'fold' && toCall > 0) {
-                dec = { ...dec, action: 'fold', raiseTo: 0 };
-              } else {
-                dec = { ...dec, action: toCall === 0 ? 'check' : 'call', raiseTo: 0 };
-              }
-            }
-          }
-        } catch (_) {}
-      }
+        : decideGtoTextbookWithTiltAI(_aiCtx);
       if ((dec.action === 'raise' || dec.action === 'allin') && dec.raiseTo > 0) {
         this.performAction(idx, dec.action === 'allin' || dec.raiseTo >= p.bet + p.chips ? 'allin' : 'raise', dec.raiseTo);
       } else {
@@ -6853,7 +6866,7 @@ function recordHandToStoreV8(entry) {
 
 // Real-Time Turn/River CFR Regret-Matching Mixed Frequency Solver (V8.0)
 const gtoBlueprintCacheV8 = new Map();
-const MAX_BLUEPRINT_ENTRIES_V8 = 200000;
+const MAX_BLUEPRINT_ENTRIES_V8 = 20000;
 const BLUEPRINT_DISK_FILE_V18 = path.join(DATA_DIR_V8, 'gto_blueprint_v18.json.gz');
 let _blueprintDirtyCountV18 = 0;
 let _blueprintLoadedFromDiskV18 = 0;
@@ -7008,11 +7021,11 @@ function solveTurnRiverCfrV8(ctx, baseDec) {
   return mix;
 }
 
-// Autonomous Low-Priority Background Self-Play Trainer (strictly capped under 1400MB RSS, reserving 512MB)
-const SERVER_TOTAL_RAM_MB = 2048;
-const SERVER_RESERVED_MB = 512;
-const AI_RAM_CEILING_MB = SERVER_TOTAL_RAM_MB - SERVER_RESERVED_MB - 136; // 1400 MB safe ceiling
-let _bgTrainerActive = true;
+// Conservative Render Memory Guard (default 512MB unless RENDER_MEMORY_MB is explicitly set)
+const SERVER_TOTAL_RAM_MB = Math.max(256, Number(process.env.RENDER_MEMORY_MB) || 512);
+const SERVER_RESERVED_MB = Math.round(SERVER_TOTAL_RAM_MB * 0.25);
+const AI_RAM_CEILING_MB = Math.max(240, SERVER_TOTAL_RAM_MB - SERVER_RESERVED_MB);
+let _bgTrainerActive = process.env.ENABLE_BG_TRAINER === '1';
 
 function getMemoryBudgetTelemetryV8() {
   const mu = process.memoryUsage();
@@ -7455,16 +7468,10 @@ initPreflopMatrixV19();
 
 loadPersistentStoreV8();
 loadBlueprintFromDiskV18();
-const _bgTrainerInterval = setInterval(runAutonomousSelfPlayTickV8, 3500);
-const _bpPeriodicSaveV18 = setInterval(() => saveBlueprintToDiskV18(false), 300000);
-if (_bpPeriodicSaveV18.unref) _bpPeriodicSaveV18.unref();
-['SIGTERM', 'SIGINT'].forEach(sig => {
-  process.once(sig, () => {
-    try { saveBlueprintToDiskV18(true); } catch (_) {}
-    process.exit(0);
-  });
-});
-if (_bgTrainerInterval.unref) _bgTrainerInterval.unref();
+const _bgTrainerInterval = _bgTrainerActive ? setInterval(runAutonomousSelfPlayTickV8, 3500) : null;
+const _bpPeriodicSaveV18 = _bgTrainerActive ? setInterval(() => saveBlueprintToDiskV18(false), 300000) : null;
+if (_bpPeriodicSaveV18 && _bpPeriodicSaveV18.unref) _bpPeriodicSaveV18.unref();
+if (_bgTrainerInterval && _bgTrainerInterval.unref) _bgTrainerInterval.unref();
 
 
 // =========================================================================
@@ -7601,7 +7608,9 @@ function broadcastSicboState() {
   }
 }
 
-const _sicboTicker = setInterval(() => {
+// V20.0+ multiplayer SicBo is disabled; keep ticker off to eliminate idle 1s CPU wakeups
+const _sicboTicker = null;
+if (false) setInterval(() => {
   if (sicboHall.clients.size === 0) return;
   sicboHall.secondsLeft -= 1;
   if (sicboHall.phase === 'betting' && sicboHall.secondsLeft <= 0) {
@@ -7653,7 +7662,7 @@ const _sicboTicker = setInterval(() => {
   }
   broadcastSicboState();
 }, 1000);
-if (_sicboTicker.unref) _sicboTicker.unref();
+if (_sicboTicker && _sicboTicker.unref) _sicboTicker.unref();
 
 // --- MULTIPLAYER 3-PLAYER BLACKJACK ROOMS (6-Deck CSPRNG Shoe) ---
 const bjRooms = new Map();
@@ -8484,7 +8493,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (urlPath === '/api/gto-eval' && req.method === 'POST') {
+  if ((urlPath === '/api/gto-eval' || urlPath === '/api/ai-decision') && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(); });
     req.on('end', () => {
@@ -8493,10 +8502,10 @@ const server = http.createServer((req, res) => {
         const bb = Math.max(1, Number(d.bb) || 2);
         const step = bb >= 10 ? 5 : 1;
         const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
-        const equity = (d.community && d.community.length >= 3)
-          ? computeBackendMonteCarloEquity(d.holeCards || [], d.community || [], Number(d.numOpponents) || 1, 600)
-          : (Number(d.fallbackEquity) || 0.5);
-        const dec = decideUnifiedProEV({
+        const exProfResolved = d.primaryOppStats
+          ? holdemAI.getBayesianExploitProfile({ stats: d.primaryOppStats })
+          : (d.exProf || null);
+        const evalRes = holdemAI.evaluateSpotForReviewV2({
           phase: d.phase || 'flop',
           community: d.community || [],
           holeCards: d.holeCards || [],
@@ -8507,59 +8516,69 @@ const server = http.createServer((req, res) => {
           bet: Number(d.bet) || 0,
           minRaise: Number(d.minRaise) || bb,
           tableSize: Number(d.tableSize) || 6,
-          activeOpps: Number(d.numOpponents) || 1,
+          activeOpps: Number(d.numOpponents || d.activeOpps) || 1,
           pos: d.pos || (d.isIP ? 'BTN' : 'BB'),
           isIP: !!d.isIP,
+          playersBehindToAct: Number(d.playersBehindToAct) || 0,
           isPFA: !!d.isPFA,
           is3BetPot: !!d.is3BetPot,
           preflopRaiseCount: Number(d.preflopRaiseCount) || 0,
           effStackBB: Number(d.effStackBB) || 100,
           myCoversVillain: !!d.myCoversVillain,
           villainCoversMe: !!d.villainCoversMe,
-          equity,
-          exProf: d.exProf || null,
+          exProf: exProfResolved,
           limpersInPot: Number(d.limpersInPot) || 0,
           styleMod: d.styleMod || null,
           villainAllIn: !!d.villainAllIn,
-          tableFishRatio: Number(d.tableFishRatio) || 0,
           oppActionLine: Array.isArray(d.oppActionLine) ? d.oppActionLine : [],
-          isTournament: !!d.isTournament,
-          aliveStacks: Array.isArray(d.aliveStacks) ? d.aliveStacks : [],
-          villainStack: Number(d.villainStack) || Number(d.chips) || 0,
+          flopCheckedThrough: !!d.flopCheckedThrough,
+          userAction: d.userAction || null,
           roundChips
         });
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        const bInfo = (d.community && d.community.length >= 3) ? analyzeBoardAndBlockers(d.holeCards || [], d.community || []) : {};
-        const boardV19 = analyzeBoardAndBlockersV19(d.holeCards || [], d.community || []);
-        let cfrMix = solveTurnRiverCfrV8({ phase: d.phase || 'flop', isIP: !!d.isIP, toCall: Number(d.toCall) || 0, pot: Math.max(bb, Number(d.pot) || bb), chips: Number(d.chips) || 0, bet: Number(d.bet) || 0, bb, minRaise: Number(d.minRaise) || bb, equity }, dec);
-        let engineTag = `2400-MC · 64-DCFR · ${boardV19.textureTag}`;
-        let preflopMatrixHit = null;
-        if (!d.community || d.community.length === 0) {
-          const stackBB = Math.round(Number(d.effStackBB) || ((Number(d.chips) || 200) / bb));
-          const spotGuess = Number(d.preflopRaiseCount || 0) >= 2 ? 'vs3Bet' : ((Number(d.toCall) || 0) > bb ? 'vsOpen' : 'RFI');
-          preflopMatrixHit = lookupPreflopGtoV19(d.holeCards || [], d.pos || (d.isIP ? 'BTN' : 'BB'), stackBB, spotGuess);
-          if (preflopMatrixHit) {
-            cfrMix = preflopMatrixHit.mix;
-            engineTag = `169×6×4 GTO翻前矩阵 (${preflopMatrixHit.pos} · ${preflopMatrixHit.stackBucket}BB · ${preflopMatrixHit.spot})`;
-          }
-        } else if (boardV19.hasNutFlushBlocker && cfrMix.raise > 0) {
-          const boost = Math.min(12, cfrMix.fold + cfrMix.call);
-          cfrMix = { ...cfrMix, raise: Math.min(95, cfrMix.raise + boost), call: Math.max(0, cfrMix.call - Math.round(boost * 0.6)), fold: Math.max(0, cfrMix.fold - Math.floor(boost * 0.4)) };
-          engineTag = `2400-MC · 64-DCFR · ${boardV19.textureTag} + 坚果阻断牌`;
-        }
+        const bInfo = evalRes.boardInfo || {};
+        const fc = evalRes.flopChart || null;
+        const mwInfo = evalRes.multiwayInfo || null;
+        let engineTag = fc
+          ? `V2.5 Solver · ${fc.canonicalKey} (${fc.matchDesc}) · ${fc.spotType}`
+          : `V2.5 引擎 · ${bInfo.textureTag || '翻前'}${bInfo.blockerNote ? ' · ' + bInfo.blockerNote : ''}`;
         let exploitNote = '';
-        const hdrTok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
-        if (isAuthorizedOwnerDevice(hdrTok)) {
-          const expProf = loadOwnerExploitV19();
-          const expCalc = computeExploitAdjustmentsV19(expProf);
-          if (expCalc.warnings.length) exploitNote = expCalc.warnings[0];
+        if (urlPath === '/api/gto-eval') {
+          const hdrTok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+          if (isAuthorizedOwnerDevice(hdrTok)) {
+            const expProf = loadOwnerExploitV19();
+            const expCalc = computeExploitAdjustmentsV19(expProf);
+            if (expCalc.warnings.length) exploitNote = expCalc.warnings[0];
+          }
         }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({
-          ok: true, action: dec.action, raiseTo: dec.raiseTo, equity, realizedEq: dec.realizedEq,
-          evDiffBB: dec.evDiffBB, foldEq: dec.foldEq, spr: dec.spr, summary: dec.summary,
-          mix: cfrMix, engineTag, preflopMatrix: preflopMatrixHit, boardInfoV19: boardV19, exploitNote,
-          boardClass: bInfo.flopClass || '', runoutType: bInfo.runoutType || '',
-          bluffScore: bInfo.bluffScore || 0, bluffCatchScore: bInfo.bluffCatchScore || 0
+          ok: true,
+          engineVersion: 'v2.5',
+          action: evalRes.action,
+          raiseTo: evalRes.raiseTo,
+          equity: evalRes.realizedEq,
+          realizedEq: evalRes.realizedEq,
+          evDiffBB: evalRes.evDiffBB,
+          foldEq: evalRes.foldEq,
+          spr: evalRes.spr,
+          summary: evalRes.summary,
+          mix: evalRes.mix,
+          engineTag,
+          flopChart: fc,
+          multiwayInfo: mwInfo,
+          fiveDimReview: evalRes.fiveDimReview,
+          boardInfoV19: {
+            wetness: bInfo.wetness || 0.3,
+            hasNutFlushBlocker: !!bInfo.nutFlushBlocker,
+            hasStraightBlocker: !!bInfo.straightBlocker,
+            textureTag: bInfo.textureTag || '翻前阶段',
+            blockerNote: bInfo.blockerNote || ''
+          },
+          exploitNote,
+          boardClass: fc ? fc.textureTag : (bInfo.textureTag || ''),
+          runoutType: bInfo.runoutType || '',
+          bluffScore: bInfo.bluffScore || 0,
+          bluffCatchScore: bInfo.bluffCatchScore || 0
         }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -8569,25 +8588,45 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (urlPath === '/' || urlPath === '/index.html') {
-    fs.readFile(INDEX_PATH, 'utf8', (err, html) => {
-      if (err) {
+    if (!_cachedIndexRaw) {
+      try {
+        _cachedIndexRaw = fs.readFileSync(INDEX_PATH);
+        _cachedIndexGz = zlib.gzipSync(_cachedIndexRaw, { level: 6 });
+      } catch (err) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('index.html not found');
         return;
       }
+    }
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (ae.includes('gzip') && _cachedIndexGz) {
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
+        'Content-Encoding': 'gzip',
+        'Content-Length': _cachedIndexGz.length,
         'Cache-Control': 'no-cache'
       });
-      res.end(html);
-    });
+      res.end(_cachedIndexGz);
+    } else {
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': _cachedIndexRaw.length,
+        'Cache-Control': 'no-cache'
+      });
+      res.end(_cachedIndexRaw);
+    }
     return;
   }
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('Not Found');
 });
 
+let _cachedIndexRaw = null;
+let _cachedIndexGz = null;
+server.on('error', (err) => { console.error('[HTTP Server Error]', err); });
+
 const wss = new WebSocketServer({ server, perMessageDeflate: false });
+wss.on('error', (err) => { console.error('[WSS Error]', err); });
 
 
 // =========================================================================
@@ -9273,6 +9312,10 @@ wss.on('connection', (ws) => {
   ws.clientId = null;
   ws.roomCode = null;
 
+  ws.on('error', (err) => {
+    console.warn('[WS Client Error]', err && err.message ? err.message : err);
+  });
+
   ws.on('pong', () => { ws.isAlive = true; ws.missedPings = 0; });
 
   ws.on('message', (raw) => {
@@ -9281,6 +9324,14 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!msg || typeof msg !== 'object') return;
+    try {
+      handleWsMessageSafely(ws, msg);
+    } catch (err) {
+      console.error('[WS Message Handler Error]', msg.type, err);
+    }
+  });
+
+  function handleWsMessageSafely(ws, msg) {
 
     if (msg.type === 'ping') {
       if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
@@ -9516,9 +9567,30 @@ wss.on('connection', (ws) => {
       const room = rooms.get(ws.roomCode);
       if (room) room.handleMessage(ws.clientId, msg);
     }
-  });
+  }
 
   ws.on('close', () => {
+    try { sicboHall.clients.delete(ws); sicboHall.bets.delete(ws); } catch (_) {}
+    if (ws.bjCode) {
+      const bj = bjRooms.get(ws.bjCode);
+      if (bj) {
+        bj.seats = bj.seats.filter(s => s.clientId !== ws.bjClientId);
+        if (bj.seats.length === 0) bjRooms.delete(ws.bjCode);
+        else bj.broadcast();
+      }
+      ws.bjCode = null;
+    }
+    if (ws.shRoom) {
+      const sr = ws.shRoom;
+      const p = sr.players && sr.players[ws.shPlayerId];
+      if (p && p.ws === ws) p.ws = null;
+      const hasLiveHuman = (sr.players || []).some(x => !x.isAI && x.ws && x.ws.readyState === 1);
+      if (!hasLiveHuman) {
+        if (sr.timer) { clearTimeout(sr.timer); sr.timer = null; }
+        if (sr.code) shRooms.delete(sr.code);
+      }
+      ws.shRoom = null;
+    }
     if (ws.roomCode && ws.clientId) {
       const room = rooms.get(ws.roomCode);
       if (room) {
@@ -9531,7 +9603,7 @@ wss.on('connection', (ws) => {
   });
 });
 
-// Keepalive ping + cleanup idle empty rooms (>6 hours with 0 sockets)
+// Keepalive ping + cleanup idle empty rooms (>6 hours with 0 sockets) & stale shRooms
 const heartbeatInterval = setInterval(() => {
   wss.clients.forEach((ws) => {
     if (ws.isAlive === false) {
@@ -9550,7 +9622,15 @@ const heartbeatInterval = setInterval(() => {
       rooms.delete(code);
     }
   }
+  for (const [code, sr] of shRooms.entries()) {
+    const hasLive = (sr.players || []).some(x => !x.isAI && x.ws && x.ws.readyState === 1);
+    if (!hasLive) {
+      if (sr.timer) { clearTimeout(sr.timer); sr.timer = null; }
+      shRooms.delete(code);
+    }
+  }
 }, 25000);
+if (heartbeatInterval.unref) heartbeatInterval.unref();
 
 wss.on('close', () => clearInterval(heartbeatInterval));
 
@@ -9633,9 +9713,29 @@ function restoreActiveRoomsSnapshotV204() {
 restoreActiveRoomsSnapshotV204();
 process.on('uncaughtException', (err) => { console.error('[V20.4 uncaughtException]', err); });
 process.on('unhandledRejection', (err) => { console.error('[V20.4 unhandledRejection]', err); });
-process.on('SIGTERM', () => { try { persistActiveRoomsSnapshotV204(true); } catch (_) {} });
-process.on('SIGINT', () => { try { persistActiveRoomsSnapshotV204(true); } catch (_) {} });
+
+let _shuttingDown = false;
+function gracefulShutdown(sig) {
+  if (_shuttingDown) return;
+  _shuttingDown = true;
+  console.log(`[Shutdown] Received ${sig}, persisting state and closing gracefully...`);
+  try { clearInterval(heartbeatInterval); } catch (_) {}
+  try { if (_bgTrainerInterval) clearInterval(_bgTrainerInterval); } catch (_) {}
+  try { if (_bpPeriodicSaveV18) clearInterval(_bpPeriodicSaveV18); } catch (_) {}
+  try { for (const room of rooms.values()) room.clearAllTimers(); } catch (_) {}
+  try { persistActiveRoomsSnapshotV204(true); } catch (_) {}
+  try { saveBlueprintToDiskV18(true); } catch (_) {}
+  try { wss.close(); } catch (_) {}
+  try {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 2500).unref();
+  } catch (_) {
+    process.exit(0);
+  }
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Texas Hold'em Server running on port ${PORT}`);
+  console.log(`Texas Hold'em Server running on port ${PORT} (AI V2 · 184-Flop Solver · RAM budget ${SERVER_TOTAL_RAM_MB}MB)`);
 });
