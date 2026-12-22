@@ -3744,10 +3744,10 @@
     const STORAGE_KEY = 'txholdem_last_session_v2';
     const GOLD_STORAGE_KEY = 'txholdem_permanent_gold';
     const CASH_BLIND_PRESETS = {
-      '100_200': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 10000 },
-      '1_2': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 10000 },
-      '5_10': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 10000 },
-      '25_50': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 10000 }
+      '100_200': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 100000 },
+      '1_2': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 100000 },
+      '5_10': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 100000 },
+      '25_50': { sb: 100, bb: 200, label: '100/200', maxBuyIn: 100000 }
     };
     function getCashMaxBuyIn() {
       return (CASH_BLIND_PRESETS[state.cashBlinds] || CASH_BLIND_PRESETS['1_2']).maxBuyIn;
@@ -5522,7 +5522,7 @@
           showToast(`金币不足！当前 ${fmtNum(myGold)} 金币，${preset.label} 桌至少需要 ${fmtNum(preset.bb * 10)} 金币，快去大厅抽茄子赚金币吧！`, 'rose');
           return;
         }
-        const initialBuyIn = isCash ? Math.min(myGold, preset.bb * 100) : INITIAL_CHIPS;
+        const initialBuyIn = isCash ? 100000 : INITIAL_CHIPS;
         if (isCash && initialBuyIn > 0) {
           addPermanentGold(-initialBuyIn);
         }
@@ -5549,7 +5549,7 @@
             isAI,
             aiTier: seatTier,
             proProfile: assignedPro,
-            chips: state.gameFormat === 'superpower' ? 12 : (isCash ? (isAI ? preset.bb * 100 : initialBuyIn) : INITIAL_CHIPS),
+            chips: state.gameFormat === 'superpower' ? 12 : (isCash ? 100000 : INITIAL_CHIPS),
             cards: [],
             bet: 0,
             totalContributed: 0,
@@ -8972,7 +8972,7 @@
         reRaiseThresh += (sm.valMod || 0) - (sm.guts || 0) * 0.03;
 
         if (playScore >= reRaiseThresh && chips > _toCall) {
-          if (_effBB <= 28 || (isFacing3BetPlus && _effBB <= 55) || (isIrrationalOverbet && playScore >= 0.82)) {
+          if (_effBB <= 28 || (isFacing3BetPlus && _effBB <= 55) || (isIrrationalOverbet && playScore >= 0.82 && _effBB <= 110)) {
             return {
               action: 'allin', raiseTo: maxTotal, realizedEq: playScore, evDiffBB: Number(((playScore - 0.5) * 6).toFixed(1)), foldEq: 0.44, spr,
               summary: `面对 ${raiseSizeBB.toFixed(1)}BB ${isIrrationalOverbet ? '不合理重注' : '加注'}，持强起手牌直接全下反推施压，惩戒对手宽范围 EV 最大化。`
@@ -9252,7 +9252,7 @@
       const allowBluffRaise = !isMultiway && !facingRaise && !isVsManiac && ex.bluffShift >= -0.15 && phase !== 'river' && (hc.hasFlushDraw && hc.hasOESD);
 
       if (canRaise && (safeValueRaise || allowBluffRaise)) {
-        const raiseMult = (spr <= 2.2 || isVsManiac) ? 99 : (phase === 'river' ? 2.5 : (betRatio <= 0.40 ? 3.2 : 2.7));
+        const raiseMult = (spr <= 2.2 || (isVsManiac && _effBB <= 60)) ? 99 : (isVsManiac ? 3.4 : (phase === 'river' ? 2.5 : (betRatio <= 0.40 ? 3.2 : 2.7)));
         const targetTo = raiseMult >= 50 ? maxTotal : Math.min(maxTotal, Math.max(minRaiseTotal, _round(Math.max(currentBet * raiseMult, currentBet + _pot * 0.65))));
         const extraPut = targetTo - (bet || 0);
         const fe = estimateFoldEquity(extraPut, true);
@@ -10049,9 +10049,14 @@
         const rev = p.revealedCardIndices || [];
 
         const tritonGodView = state.mode === 'triton' && state.players[0] && (state.players[0].folded || state.players[0].eliminated);
+        const tourneyEliminatedGodView = !isCashLikeFormat() && (
+          (state.mode === 'online' && net.myPlayerIdx >= 0 && state.players[net.myPlayerIdx] && state.players[net.myPlayerIdx].eliminated)
+          || (isSoloAi && state.players[0] && state.players[0].eliminated)
+        );
         const showAllCards = (state.phase === 'showdown' && !p.folded && state.players.filter(x => !x.eliminated && !x.folded).length > 1)
           || (runoutReveal && !p.folded && !p.eliminated)
           || (tritonGodView && !p.eliminated)
+          || (tourneyEliminatedGodView && !p.eliminated)
           || (state.mode === 'online' && isMe)
           || (isSoloAi && !p.isAI);
 
@@ -19645,7 +19650,11 @@
     const me = sh.players[0], vil = sh.players[1];
     if (vil.stack <= 0) {
       if (sh.storyFloorIdx >= SH_STORY_FLOORS.length - 1) {
-        shFx('🏆 赌城传奇大通关！', `你以【${SH_CHARS[sh.storyHero].name}】横扫 5 大反派！`, 3500);
+        const totalHands = Math.max(5, window.__v35TowerHands || 5);
+        shFx('🏆 赌城传奇大通关！', `你以【${SH_CHARS[sh.storyHero].name}】总计 ${totalHands} 手横扫 5 大反派！`, 3800);
+        if (window.V35TowerLB && window.V35TowerLB.onTowerClear) {
+          window.V35TowerLB.onTowerClear(totalHands, SH_CHARS[sh.storyHero].name);
+        }
         $s('sh-screen-game').classList.add('hidden');
         $s('sh-screen-lobby').classList.remove('hidden');
         $s('sh-btn-back-shlobby').classList.add('hidden');
@@ -21671,37 +21680,48 @@
     ctx.fillText('TEXAS HOLD’EM · 8-SEAT', 0, 0);
     ctx.restore();
 
-    // V34.1: Hero's Dynamic Chip Stacks on BOTH Left & Right Sides of Hole Cards
+    // V35.1: Hero's Lush High-Roller Chip Fortress on BOTH Left & Right Sides of Hole Cards
     if (currentHeroStack > 0) {
       const palette = [
-        { top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' }, // Gold
+        { top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' }, // Gold (High)
         { top: '#8b5cf6', side: '#4c1d95', stripe: '#ede9fe' }, // Purple
-        { top: '#334155', side: '#0f172a', stripe: '#fde68a' }, // Black
+        { top: '#1e293b', side: '#020617', stripe: '#fde68a' }, // Obsidian Black
         { top: '#10b981', side: '#065f46', stripe: '#d1fae5' }, // Emerald
-        { top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }  // Red
+        { top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }, // Crimson Red
+        { top: '#0ea5e9', side: '#0369a1', stripe: '#e0f2fe' }  // Sapphire Blue
       ];
-      let stacksPerSide = 1, baseHeight = 3;
-      if (currentHeroStack >= 25000)      { stacksPerSide = 4; baseHeight = 7; }
-      else if (currentHeroStack >= 10000) { stacksPerSide = 3; baseHeight = 6; }
-      else if (currentHeroStack >= 3000)  { stacksPerSide = 2; baseHeight = 4; }
-      else                                { stacksPerSide = 1; baseHeight = 3; }
+      let stacksPerSide = 2, baseHeight = 5;
+      if (currentHeroStack >= 300000)      { stacksPerSide = 12; baseHeight = 15; }
+      else if (currentHeroStack >= 160000) { stacksPerSide = 10; baseHeight = 13; }
+      else if (currentHeroStack >= 80000)  { stacksPerSide = 8;  baseHeight = 11; }
+      else if (currentHeroStack >= 40000)  { stacksPerSide = 6;  baseHeight = 9;  }
+      else if (currentHeroStack >= 12000)  { stacksPerSide = 4;  baseHeight = 7;  }
+      else                                 { stacksPerSide = 2;  baseHeight = 5;  }
 
-      // Left cluster (to the left of Hero's cards) & Right cluster (to the right of Hero's cards)
+      // Painter's order (back row first, front row last) so taller stacks overlap naturally in 2.5D
       const leftCoords = [
-        [-0.36, 0.56], [-0.47, 0.54], [-0.41, 0.45], [-0.54, 0.46]
+        [-0.39, 0.37], [-0.48, 0.38], [-0.57, 0.40], [-0.66, 0.42], // Back row
+        [-0.36, 0.47], [-0.45, 0.48], [-0.54, 0.50], [-0.63, 0.51], // Mid row
+        [-0.34, 0.57], [-0.43, 0.58], [-0.52, 0.59], [-0.61, 0.60]  // Front row
       ];
       const rightCoords = [
-        [0.36, 0.56],  [0.47, 0.54],  [0.41, 0.45],  [0.54, 0.46]
+        [0.39, 0.37],  [0.48, 0.38],  [0.57, 0.40],  [0.66, 0.42],  // Back row
+        [0.36, 0.47],  [0.45, 0.48],  [0.54, 0.50],  [0.63, 0.51],  // Mid row
+        [0.34, 0.57],  [0.43, 0.58],  [0.52, 0.59],  [0.61, 0.60]   // Front row
       ];
-      for (let sIdx = 0; sIdx < stacksPerSide; sIdx++) {
+      const priorityOrder = [8, 9, 4, 5, 10, 6, 0, 1, 11, 7, 2, 3];
+      const activeIdx = priorityOrder.slice(0, stacksPerSide).sort((a, b) => leftCoords[a][1] - leftCoords[b][1]);
+      for (const sIdx of activeIdx) {
         const palL = palette[(sIdx + 1) % palette.length];
         const palR = palette[(sIdx) % palette.length];
-        const hL = Math.max(2, baseHeight - (sIdx % 2));
-        const hR = Math.max(2, baseHeight - ((sIdx + 1) % 2));
+        const varL = (sIdx % 3 === 0 ? 2 : (sIdx % 3 === 1 ? 0 : -2));
+        const varR = (sIdx % 3 === 1 ? 2 : (sIdx % 3 === 2 ? 0 : -2));
+        const hL = Math.max(3, baseHeight + varL);
+        const hR = Math.max(3, baseHeight + varR);
         const [lx, ly] = leftCoords[sIdx];
         const [rxC, ryC] = rightCoords[sIdx];
-        for (let c = 0; c < hL; c++) draw3DChip(ctx, proj, lx, ly, c * 0.015, palL.top, palL.side, palL.stripe);
-        for (let c = 0; c < hR; c++) draw3DChip(ctx, proj, rxC, ryC, c * 0.015, palR.top, palR.side, palR.stripe);
+        for (let c = 0; c < hL; c++) draw3DChip(ctx, proj, lx, ly, c * 0.0135, palL.top, palL.side, palL.stripe);
+        for (let c = 0; c < hR; c++) draw3DChip(ctx, proj, rxC, ryC, c * 0.0135, palR.top, palR.side, palR.stripe);
       }
     }
 
@@ -22436,6 +22456,626 @@
 })();
 </script>
 <!-- V29_VELVET3D_BODY_END -->
+
+
+<!-- V35_MAJOR_OVERHAUL_START -->
+<style id="v35-overhaul-style">
+  /* 1. Zero Pre-Game Bankroll: Hide legacy lobby bankroll/wallet pills & BJ/SicBo solo mode switches */
+  #lobby-gold-pill, #v9-wallet-bar, #btn-v9-wallet,
+  #btn-bj-mode-solo, #btn-bj-mode-online, #btn-v28-bj-ch-exit, #btn-v28-sb-ch-exit,
+  #bj-solo-controls-legacy, #sb-solo-controls-legacy {
+    display: none !important;
+  }
+
+  /* 2. V35.0 5-Mini-Game Revive Hub Modal */
+  #v35-revive-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9996;
+    background: rgba(3, 10, 20, 0.86);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  #v35-revive-modal.open { display: flex; }
+  .v35-revive-card {
+    width: 560px;
+    max-width: 96vw;
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #0f243a 0%, #071320 100%);
+    border: 2px solid rgba(251, 191, 36, 0.72);
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.92);
+    padding: 16px;
+    color: #f8fafc;
+  }
+  .v35-mg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .v35-mg-btn {
+    padding: 10px 10px;
+    border-radius: 12px;
+    background: rgba(15, 38, 62, 0.88);
+    border: 1.5px solid rgba(125, 211, 252, 0.35);
+    color: #f8fafc;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+  .v35-mg-btn:hover:not(:disabled) { border-color: #fbbf24; transform: translateY(-1px); }
+  .v35-mg-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .v35-mg-btn.won { border-color: #34d399; background: rgba(6, 78, 59, 0.45); }
+  .v35-mg-btn.lost { border-color: #f43f5e; background: rgba(76, 5, 25, 0.35); }
+  .v35-stage-box {
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(4, 14, 24, 0.85);
+    border: 1px solid rgba(148, 185, 220, 0.25);
+    text-align: center;
+  }
+  .v35-bar-track {
+    position: relative;
+    width: 100%;
+    height: 26px;
+    border-radius: 9999px;
+    background: #1e293b;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    overflow: hidden;
+    margin: 14px 0;
+  }
+  .v35-bar-zone {
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 41%; width: 18%;
+    background: linear-gradient(90deg, rgba(245,158,11,0.35), rgba(251,191,36,0.92), rgba(245,158,11,0.35));
+    border-left: 2px solid #fef08a;
+    border-right: 2px solid #fef08a;
+  }
+  .v35-bar-needle {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 6px;
+    border-radius: 3px;
+    background: #38bdf8;
+    box-shadow: 0 0 12px #38bdf8;
+    left: 0%;
+  }
+
+  /* 3. Tower Speedrun Leaderboard Modal */
+  #v35-tower-lb-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9997;
+    background: rgba(3, 10, 20, 0.84);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  #v35-tower-lb-modal.open { display: flex; }
+</style>
+
+<!-- 5-Mini-Game Revive Hub Modal -->
+<div id="v35-revive-modal">
+  <div class="v35-revive-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div>
+        <div id="v35-rev-title" style="font-size:16px;font-weight:900;color:#fde68a;">🔥 绝境翻身 · 5大迷你挑战</div>
+        <div id="v35-rev-sub" style="font-size:11.5px;color:#94a3b8;margin-top:2px;">5种挑战各可玩 1 次，每通关 1 项立即赢得复活积分！</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:10px;color:#94a3b8;">本轮已赢积分</div>
+        <div id="v35-rev-earned" style="font-size:18px;font-weight:900;color:#34d399;font-family:monospace;">+0</div>
+      </div>
+    </div>
+
+    <div class="v35-mg-grid" id="v35-mg-grid"></div>
+    <div class="v35-stage-box" id="v35-stage-box">
+      <div style="font-size:12.5px;color:#cbd5e1;">👆 从上方任意选择一个小游戏开始挑战（每个模式限挑战 1 次）</div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button type="button" id="v35-rev-claim" disabled style="flex:1;padding:10px;border-radius:10px;background:linear-gradient(180deg,#10b981,#059669);border:none;color:#022c22;font-weight:900;font-size:13px;cursor:pointer;opacity:0.45;">✅ 带积分重返牌桌</button>
+      <button type="button" id="v35-rev-giveup" style="padding:10px 14px;border-radius:10px;background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.35);color:#cbd5e1;font-weight:800;font-size:12px;cursor:pointer;">暂不复活</button>
+    </div>
+  </div>
+</div>
+
+<!-- Show Hand 5-Floor Tower Speedrun Leaderboard Modal -->
+<div id="v35-tower-lb-modal">
+  <div class="v35-revive-card" style="max-width:440px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div>
+        <div style="font-size:16px;font-weight:900;color:#fde68a;">🏆 沙蟹爬塔 · 通关手数前十榜</div>
+        <div style="font-size:11px;color:#94a3b8;">通关全部 5 层反派，总计手数越少排名越高！</div>
+      </div>
+      <button type="button" id="v35-tower-lb-close" style="width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,0.12);border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button>
+    </div>
+    <div id="v35-tower-lb-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  /* =========================================================================
+   * V35.0 ENGINE: 5-MINI-GAME REVIVE HUB + DIRECT CHALLENGE ENTRY + TOWER LB
+   * ========================================================================= */
+  const REVIVE_GAMES = [
+    { id: 'reflex', name: '⚡ 极速拔枪', desc: '绿灯亮起瞬间点击 (<350ms)' },
+    { id: 'memory', name: '🧠 过目不忘', desc: '记住4张牌位置，连对2题' },
+    { id: 'odds',   name: '🎯 胜率快问', desc: '德州实战概率3选1，对2题' },
+    { id: 'timing', name: '⏱️ 黄金止停', desc: '指针停在金区，3轮中2次' },
+    { id: 'hilo',   name: '🃏 大小心理', desc: '明牌猜下张大小，连胜3局' }
+  ];
+
+  const ODDS_BANK = [
+    { q: '翻前 AA 对阵 KK，AA 的胜率最接近？', opts: ['约 68%', '约 82%', '约 95%'], ans: 1 },
+    { q: '翻牌圈手握 4 张同花（9张补牌），转牌+河牌追出同花的概率约？', opts: ['约 19%', '约 35%', '约 50%'], ans: 1 },
+    { q: '翻牌圈两头顺听牌（8张补牌），转牌+河牌追出的概率约？', opts: ['约 16%', '约 31.5%', '约 45%'], ans: 1 },
+    { q: '转牌圈仅剩河牌 1 张，追卡顺（4张补牌）的概率约？', opts: ['约 8.7%', '约 17.4%', '约 25%'], ans: 0 },
+    { q: '底池 1,000，对手全下 500，你的跟注底池赔率门槛是？', opts: ['25%', '33.3%', '50%'], ans: 0 },
+    { q: '翻牌圈花顺双抽（15张补牌），转牌+河牌追出的概率约？', opts: ['约 35%', '约 54%', '约 72%'], ans: 1 },
+    { q: '手握口袋对子（如 88），翻牌中三条（Set）的概率约？', opts: ['约 5%', '约 11.8%', '约 22%'], ans: 1 }
+  ];
+
+  const revState = {
+    mode: 'holdem',
+    rewardPerWin: 10000,
+    maxAttempts: 2,
+    attempts: {}, // id -> count used (0..2)
+    wins: {},     // id -> wins count (0..2)
+    earned: 0,
+    onClaim: null,
+    activeTimer: null,
+    activeRaf: null
+  };
+
+  function clearActiveStage() {
+    if (revState.activeTimer) { clearTimeout(revState.activeTimer); revState.activeTimer = null; }
+    if (revState.activeRaf) { cancelAnimationFrame(revState.activeRaf); revState.activeRaf = null; }
+  }
+
+  function renderReviveGrid() {
+    const grid = document.getElementById('v35-mg-grid');
+    const earnedEl = document.getElementById('v35-rev-earned');
+    const claimBtn = document.getElementById('v35-rev-claim');
+    const maxA = revState.maxAttempts || 2;
+    if (earnedEl) earnedEl.textContent = '+' + revState.earned.toLocaleString();
+    if (claimBtn) {
+      const canClaim = revState.earned > 0;
+      claimBtn.disabled = !canClaim;
+      claimBtn.style.opacity = canClaim ? '1' : '0.45';
+      claimBtn.textContent = canClaim
+        ? `✅ 领取 +${revState.earned.toLocaleString()} 积分重返牌桌`
+        : '至少通关 1 次小游戏即可复活';
+    }
+    if (!grid) return;
+    grid.innerHTML = REVIVE_GAMES.map(g => {
+      const used = revState.attempts[g.id] || 0;
+      const wonCnt = revState.wins[g.id] || 0;
+      const rem = Math.max(0, maxA - used);
+      const done = rem <= 0;
+      const cls = done ? (wonCnt > 0 ? 'won' : 'lost') : (wonCnt > 0 ? 'won' : '');
+      const badge = done
+        ? (wonCnt > 0 ? `✅ 赢${wonCnt}次 +${(wonCnt * revState.rewardPerWin).toLocaleString()}` : `❌ 已用完(${maxA}/${maxA})`)
+        : (wonCnt > 0 ? `🎁 剩${rem}次 (已+${(wonCnt * revState.rewardPerWin).toLocaleString()})` : `🎁 剩${rem}/${maxA}次 · +${revState.rewardPerWin.toLocaleString()}`);
+      const color = wonCnt > 0 ? '#34d399' : (done ? '#fda4af' : '#fde68a');
+      return `<button type="button" class="v35-mg-btn ${cls}" data-mg="${g.id}" ${done ? 'disabled' : ''}>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:12.5px;gap:4px;">
+          <span>${g.name}</span><span style="font-size:10.5px;color:${color}">${badge}</span>
+        </div>
+        <div style="font-size:10.5px;color:#94a3b8;margin-top:3px;">${g.desc}</div>
+      </button>`;
+    }).join('');
+    grid.querySelectorAll('[data-mg]').forEach(btn => {
+      btn.addEventListener('click', () => startMiniGame(btn.dataset.mg));
+    });
+  }
+
+  function finishMiniGame(id, won, msg) {
+    clearActiveStage();
+    const maxA = revState.maxAttempts || 2;
+    revState.attempts[id] = (revState.attempts[id] || 0) + 1;
+    if (won) {
+      revState.wins[id] = (revState.wins[id] || 0) + 1;
+      revState.earned += revState.rewardPerWin;
+    }
+    const rem = Math.max(0, maxA - revState.attempts[id]);
+    renderReviveGrid();
+    const box = document.getElementById('v35-stage-box');
+    if (box) {
+      box.innerHTML = `<div style="font-size:15px;font-weight:900;color:${won ? '#34d399' : '#fda4af'};">${won ? '🎉 挑战成功！' : '💥 差一点点！'}</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">${msg}${rem > 0 ? `（本项还剩 ${rem} 次机会，可继续挑战或换其他项目！）` : '（本项次数已用完，可继续挑战其他剩余项目或直接回桌！）'}</div>`;
+    }
+  }
+
+  function startMiniGame(id) {
+    if (revState.played[id]) return;
+    clearActiveStage();
+    const box = document.getElementById('v35-stage-box');
+    if (!box) return;
+
+    // 1. ⚡ 极速拔枪 (Reflex < 350ms)
+    if (id === 'reflex') {
+      let readyAt = 0, armed = false;
+      box.innerHTML = `<div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:8px;">⚡ 极速拔枪：盯紧信号灯，变绿瞬间立刻按下（350ms 内过关）</div>
+        <button type="button" id="v35-reflex-btn" style="width:180px;height:66px;border-radius:14px;background:#b91c1c;border:2px solid #fca5a5;color:#fff;font-size:16px;font-weight:900;cursor:pointer;">🔴 等待绿灯...</button>`;
+      const btn = box.querySelector('#v35-reflex-btn');
+      revState.activeTimer = setTimeout(() => {
+        armed = true; readyAt = performance.now();
+        btn.style.background = '#10b981'; btn.style.borderColor = '#a7f3d0';
+        btn.textContent = '🟢 立刻开枪！';
+      }, 1200 + Math.random() * 1900);
+      btn.addEventListener('click', () => {
+        if (!armed) { finishMiniGame('reflex', false, '抢跑太早啦！还没变绿就按了。'); return; }
+        const ms = Math.round(performance.now() - readyAt);
+        if (ms <= 350) finishMiniGame('reflex', true, `神级反应！仅用时 ${ms}ms！`);
+        else finishMiniGame('reflex', false, `反应时间 ${ms}ms，略慢于 350ms 门槛。`);
+      });
+      return;
+    }
+
+    // 2. 🧠 过目不忘 (Memory 4 cards, 2 rounds)
+    if (id === 'memory') {
+      let round = 0;
+      const runMemRound = () => {
+        const pool = ['A♠','K♥','Q♦','J♣','10♠','9♥','8♦','7♣'].sort(() => Math.random() - 0.5).slice(0, 4);
+        const target = pool[Math.floor(Math.random() * 4)];
+        box.innerHTML = `<div style="font-size:12.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">🧠 过目不忘 (${round+1}/2)：记住这 4 张牌（2 秒后翻扣）</div>
+          <div id="v35-mem-row" style="display:flex;justify-content:center;gap:10px;">
+            ${pool.map((c, i) => `<button type="button" data-i="${i}" disabled style="width:54px;height:74px;border-radius:10px;background:#fff;color:${/[♥♦]/.test(c)?'#dc2626':'#0f172a'};font-size:18px;font-weight:900;border:2px solid #cbd5e1;">${c}</button>`).join('')}
+          </div>`;
+        revState.activeTimer = setTimeout(() => {
+          const header = box.firstElementChild;
+          if (header) header.innerHTML = `🧠 过目不忘 (${round+1}/2)：请找出 <span style="color:#38bdf8;font-size:15px;">${target}</span> 在哪个位置！`;
+          box.querySelectorAll('#v35-mem-row button').forEach(b => {
+            b.disabled = false;
+            b.style.background = 'linear-gradient(135deg,#1e3a8a,#0f172a)';
+            b.style.color = '#fde68a';
+            b.textContent = '？';
+            b.style.cursor = 'pointer';
+            b.addEventListener('click', () => {
+              const picked = pool[Number(b.dataset.i)];
+              if (picked === target) {
+                round++;
+                if (round >= 2) finishMiniGame('memory', true, '连续 2 轮精准记牌，过目不忘！');
+                else runMemRound();
+              } else {
+                finishMiniGame('memory', false, `翻到了 ${picked}，目标牌是 ${target}。`);
+              }
+            });
+          });
+        }, 1900);
+      };
+      runMemRound();
+      return;
+    }
+
+    // 3. 🎯 胜率快问 (2 correct Hold'em odds questions)
+    if (id === 'odds') {
+      const qs = [...ODDS_BANK].sort(() => Math.random() - 0.5).slice(0, 2);
+      let idx = 0;
+      const askQ = () => {
+        const item = qs[idx];
+        box.innerHTML = `<div style="font-size:12.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">🎯 德州胜率快问 (${idx+1}/2)</div>
+          <div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:10px;">${item.q}</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            ${item.opts.map((o, oi) => `<button type="button" data-oi="${oi}" style="padding:8px 16px;border-radius:8px;background:#1e3a5f;border:1px solid #38bdf8;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">${o}</button>`).join('')}
+          </div>`;
+        box.querySelectorAll('[data-oi]').forEach(b => {
+          b.addEventListener('click', () => {
+            if (Number(b.dataset.oi) === item.ans) {
+              idx++;
+              if (idx >= 2) finishMiniGame('odds', true, '两道德州胜率题全部秒杀！');
+              else askQ();
+            } else {
+              finishMiniGame('odds', false, `答错了，正确答案是「${item.opts[item.ans]}」。`);
+            }
+          });
+        });
+      };
+      askQ();
+      return;
+    }
+
+    // 4. ⏱️ 黄金指针止停 (Hit gold zone 2/3 times)
+    if (id === 'timing') {
+      let hits = 0, tries = 0, pos = 0, dir = 1;
+      box.innerHTML = `<div id="v35-tm-hdr" style="font-size:12.5px;font-weight:900;color:#fde68a;">⏱️ 黄金止停：3 次机会命中 2 次金色区域（当前 0/2）</div>
+        <div class="v35-bar-track"><div class="v35-bar-zone"></div><div class="v35-bar-needle" id="v35-needle"></div></div>
+        <button type="button" id="v35-tm-stop" style="padding:9px 28px;border-radius:10px;background:linear-gradient(180deg,#fbbf24,#d97706);border:none;color:#0f172a;font-weight:900;font-size:14px;cursor:pointer;">✋ 精准止停</button>`;
+      const needle = box.querySelector('#v35-needle');
+      const hdr = box.querySelector('#v35-tm-hdr');
+      const loop = () => {
+        pos += dir * 2.45;
+        if (pos >= 98) { pos = 98; dir = -1; }
+        if (pos <= 0)  { pos = 0;  dir = 1; }
+        if (needle) needle.style.left = pos + '%';
+        revState.activeRaf = requestAnimationFrame(loop);
+      };
+      revState.activeRaf = requestAnimationFrame(loop);
+      box.querySelector('#v35-tm-stop').addEventListener('click', () => {
+        tries++;
+        if (pos >= 40 && pos <= 60) hits++;
+        hdr.textContent = `⏱️ 黄金止停：第 ${tries}/3 次，已命中 ${hits}/2 次`;
+        if (hits >= 2) finishMiniGame('timing', true, `手稳心细！${tries} 次出手命中 ${hits} 次黄金区！`);
+        else if (tries >= 3) finishMiniGame('timing', false, `3 次机会仅命中 ${hits} 次，差一点点！`);
+      });
+      return;
+    }
+
+    // 5. 🃏 大小心理战 (Hi-Lo 3 streak)
+    if (id === 'hilo') {
+      let streak = 0;
+      const lbl = {14:'A',13:'K',12:'Q',11:'J'};
+      const fmt = r => lbl[r] || String(r);
+      let cur = 5 + Math.floor(Math.random() * 6); // start mid-range 5..10
+      const renderHiLo = () => {
+        box.innerHTML = `<div style="font-size:12.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">🃏 大小心理战：猜下一张牌比当前大还是小（连胜 ${streak}/3）</div>
+          <div style="display:inline-flex;align-items:center;justify-content:center;width:62px;height:84px;border-radius:10px;background:#fff;color:#0f172a;font-size:24px;font-weight:900;border:2px solid #fbbf24;margin-bottom:10px;">${fmt(cur)}♠</div>
+          <div style="display:flex;gap:10px;justify-content:center;">
+            <button type="button" data-hl="hi" style="padding:8px 20px;border-radius:8px;background:#059669;border:none;color:#fff;font-weight:900;cursor:pointer;">⬆️ 更大</button>
+            <button type="button" data-hl="lo" style="padding:8px 20px;border-radius:8px;background:#e11d48;border:none;color:#fff;font-weight:900;cursor:pointer;">⬇️ 更小</button>
+          </div>`;
+        box.querySelectorAll('[data-hl]').forEach(b => {
+          b.addEventListener('click', () => {
+            let nxt = 2 + Math.floor(Math.random() * 13);
+            while (nxt === cur) nxt = 2 + Math.floor(Math.random() * 13);
+            const ok = (b.dataset.hl === 'hi' && nxt > cur) || (b.dataset.hl === 'lo' && nxt < cur);
+            if (ok) {
+              streak++; cur = nxt;
+              if (streak >= 3) finishMiniGame('hilo', true, `翻出 ${fmt(nxt)}，三连胜通关！`);
+              else renderHiLo();
+            } else {
+              finishMiniGame('hilo', false, `当前 ${fmt(cur)}，下张翻出 ${fmt(nxt)}，猜反了！`);
+            }
+          });
+        });
+      };
+      renderHiLo();
+    }
+  }
+
+  window.V35ReviveHub = {
+    open(mode, rewardPerWin, onClaim) {
+      clearActiveStage();
+      revState.mode = mode;
+      revState.maxAttempts = 2;
+      revState.rewardPerWin = rewardPerWin || (mode === 'showhand' ? 800 : 10000);
+      revState.attempts = {};
+      revState.wins = {};
+      revState.earned = 0;
+      revState.onClaim = onClaim;
+      const maxTotalWin = revState.rewardPerWin * 5 * revState.maxAttempts;
+      const sub = document.getElementById('v35-rev-sub');
+      if (sub) {
+        sub.textContent = mode === 'showhand'
+          ? `沙蟹爬塔复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`
+          : `常规德州复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`;
+      }
+      const box = document.getElementById('v35-stage-box');
+      if (box) box.innerHTML = '<div style="font-size:12.5px;color:#cbd5e1;">👆 从上方任意选择一个小游戏开始挑战（每种模式各可挑战 2 次）</div>';
+      renderReviveGrid();
+      document.getElementById('v35-revive-modal')?.classList.add('open');
+    },
+    close() {
+      clearActiveStage();
+      document.getElementById('v35-revive-modal')?.classList.remove('open');
+    }
+  };
+
+  document.getElementById('v35-rev-claim')?.addEventListener('click', () => {
+    if (revState.earned <= 0) return;
+    const amt = revState.earned;
+    const cb = revState.onClaim;
+    window.V35ReviveHub.close();
+    if (typeof cb === 'function') cb(amt);
+  });
+  document.getElementById('v35-rev-giveup')?.addEventListener('click', () => {
+    window.V35ReviveHub.close();
+  });
+
+  /* =========================================================================
+   * SHOW HAND 5-FLOOR TOWER SPEEDRUN LEADERBOARD (FEWEST TOTAL HANDS)
+   * ========================================================================= */
+  const TOWER_LB_KEY = 'v35_sh_tower_speedrun_lb_v1';
+  window.__v35TowerHands = 0;
+
+  function loadLocalTowerLB() {
+    try { return JSON.parse(localStorage.getItem(TOWER_LB_KEY) || '[]') || []; } catch (_) { return []; }
+  }
+  function saveLocalTowerLB(list) {
+    try { localStorage.setItem(TOWER_LB_KEY, JSON.stringify(list.slice(0, 10))); } catch (_) {}
+  }
+
+  async function fetchTowerLB() {
+    let list = loadLocalTowerLB();
+    try {
+      const r = await fetch('/api/challenge-leaderboard?game=tower');
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d.top10) && d.top10.length) { list = d.top10; saveLocalTowerLB(list); }
+      }
+    } catch (_) {}
+    return list;
+  }
+
+  async function submitTowerClear(name, hands) {
+    const cleanName = String(name || '赌城传奇').trim().slice(0, 14) || '赌城传奇';
+    let list = loadLocalTowerLB();
+    list.push({ name: cleanName, hands, ts: Date.now() });
+    list.sort((a, b) => a.hands - b.hands || a.ts - b.ts);
+    list = list.slice(0, 10);
+    saveLocalTowerLB(list);
+    try {
+      const r = await fetch('/api/challenge-leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ game: 'tower', name: cleanName, score: 100000 - hands, hands })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d.top10)) { list = d.top10; saveLocalTowerLB(list); }
+      }
+    } catch (_) {}
+    return list;
+  }
+
+  async function openTowerLBModal() {
+    const modal = document.getElementById('v35-tower-lb-modal');
+    const listEl = document.getElementById('v35-tower-lb-list');
+    if (!modal || !listEl) return;
+    modal.classList.add('open');
+    listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:16px;">加载排行榜中...</div>';
+    const list = await fetchTowerLB();
+    if (!list.length) {
+      listEl.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:20px;">暂无通关记录，成为第一位横扫 5 层反派的传奇吧！</div>';
+      return;
+    }
+    listEl.innerHTML = list.map((it, idx) => {
+      const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx+1}`));
+      return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:rgba(15,35,58,0.85);border:1px solid rgba(251,191,36,${idx<3?'0.45':'0.16'});">
+        <div style="display:flex;align-items:center;gap:8px;"><span style="font-weight:900;width:28px;">${medal}</span><span style="font-weight:800;color:#f8fafc;">${it.name}</span></div>
+        <span style="font-family:monospace;font-weight:900;color:#fde68a;">总计 ${it.hands} 手通关</span>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('v35-tower-lb-close')?.addEventListener('click', () => {
+    document.getElementById('v35-tower-lb-modal')?.classList.remove('open');
+  });
+
+  window.V35TowerLB = {
+    open: openTowerLBModal,
+    async onTowerClear(hands) {
+      let playerName = '';
+      try {
+        playerName = (localStorage.getItem('v31_global_player_id') || localStorage.getItem('txholdem_player_name') || '').trim();
+      } catch (_) {}
+      if (!playerName || /^游客|^玩家|^Guest/i.test(playerName)) {
+        const prompted = window.prompt(`🏆 恭喜总计 ${hands} 手通关沙蟹 5 层爬塔！请输入您的尊姓大名登上通关前十榜：`, playerName || '');
+        if (prompted && prompted.trim()) {
+          playerName = prompted.trim().slice(0, 14);
+          try { localStorage.setItem('v31_global_player_id', playerName); } catch (_) {}
+        }
+      }
+      await submitTowerClear(playerName || '无名赌圣', hands);
+      openTowerLBModal();
+    }
+  };
+
+  /* =========================================================================
+   * WIRE DIRECT FREE CHALLENGE ENTRY (BJ & SIC BO) + TOWER COUNTER + BUST HOOKS
+   * ========================================================================= */
+  function initV35Wiring() {
+    // 1. Direct Challenge Mode Entry when opening Blackjack or Sic Bo modals (Free, no solo mode!)
+    const bjModal = document.getElementById('blackjack-modal');
+    if (bjModal) {
+      new MutationObserver(() => {
+        if (!bjModal.classList.contains('hidden')) {
+          if (!window.__v28Ch || !window.__v28Ch.active || window.__v28Ch.game !== 'bj') {
+            setTimeout(() => document.getElementById('btn-v28-bj-ch-start')?.click(), 60);
+          }
+        }
+      }).observe(bjModal, { attributes: true, attributeFilter: ['class'] });
+    }
+    const sbModal = document.getElementById('sicbo-modal');
+    if (sbModal) {
+      new MutationObserver(() => {
+        if (!sbModal.classList.contains('hidden')) {
+          if (!window.__v28Ch || !window.__v28Ch.active || window.__v28Ch.game !== 'sicbo') {
+            setTimeout(() => document.getElementById('btn-v28-sb-ch-start')?.click(), 60);
+          }
+        }
+      }).observe(sbModal, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // 2. Inject "🏆 爬塔通关榜" button in Show Hand lobby & track Story Tower total hands
+    const shLobby = document.getElementById('sh-screen-lobby');
+    if (shLobby && !document.getElementById('v35-btn-tower-lb')) {
+      const btn = document.createElement('button');
+      btn.id = 'v35-btn-tower-lb';
+      btn.type = 'button';
+      btn.className = 'w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500/90 to-yellow-400/90 text-slate-950 font-black text-sm shadow-lg mt-2';
+      btn.textContent = '🏆 沙蟹爬塔 · 通关手数前十榜';
+      btn.addEventListener('click', openTowerLBModal);
+      shLobby.appendChild(btn);
+    }
+
+    // Track Show Hand hands in Story Tower & intercept legacy sh-modal-chore with V35 5-Mini-Game Hub (+1,500/win)
+    const shChoreModal = document.getElementById('sh-modal-chore');
+    if (shChoreModal) {
+      new MutationObserver(() => {
+        if (!shChoreModal.classList.contains('hidden')) {
+          shChoreModal.classList.add('hidden');
+          window.V35ReviveHub.open('showhand', 800, (amt) => {
+            // Grant amt to Show Hand player stack via global or chore completion
+            if (window.sh && window.sh.players && window.sh.players[0]) {
+              window.sh.players[0].stack = amt;
+              if (typeof window.shRender === 'function') window.shRender();
+            } else {
+              const doneBtn = document.getElementById('sh-ch-done');
+              if (doneBtn) doneBtn.click();
+            }
+          });
+        }
+      }).observe(shChoreModal, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    // Count Story Tower hands whenever #sh-pot-val resets for a new hand
+    const shLog = document.getElementById('sh-log-strip');
+    if (shLog) {
+      let lastHandSig = '';
+      new MutationObserver(() => {
+        const txt = shLog.textContent || '';
+        const m = txt.match(/第\s*(\d+)\s*手/);
+        if (m && m[1] !== lastHandSig) {
+          lastHandSig = m[1];
+          window.__v35TowerHands = (window.__v35TowerHands || 0) + 1;
+        }
+      }).observe(shLog, { childList: true, subtree: true });
+    }
+
+    // 3. Normal Texas Hold'em Bust Detector -> Pop 5-Mini-Game Revive Hub (+10,000 per win)
+    let holdemRevivePrompted = false;
+    setInterval(() => {
+      const gv = document.getElementById('game-view');
+      if (!gv || gv.classList.contains('hidden')) { holdemRevivePrompted = false; return; }
+      const isCashMode = typeof state !== 'undefined' && state && (state.gameFormat === 'cash' || state.gameFormat === 'superpower');
+      if (!isCashMode) return;
+      const myIdx = (state.mode === 'online' && typeof net !== 'undefined') ? net.myPlayerIdx : 0;
+      const me = (myIdx >= 0 && state.players) ? state.players[myIdx] : null;
+      if (me && me.chips <= 0 && state.handOver && !holdemRevivePrompted) {
+        holdemRevivePrompted = true;
+        window.V35ReviveHub.open('holdem', 10000, (amt) => {
+          if (state.mode === 'online' && typeof wsSend === 'function') {
+            wsSend({ type: 'cashReviveGrant', amount: amt });
+          } else if (me) {
+            me.chips += amt;
+            me.eliminated = false;
+            if (typeof renderAll === 'function') renderAll();
+          }
+          holdemRevivePrompted = false;
+        });
+      } else if (me && me.chips > 0) {
+        holdemRevivePrompted = false;
+      }
+    }, 600);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV35Wiring);
+  else initV35Wiring();
+})();
+</script>
+<!-- V35_MAJOR_OVERHAUL_END -->
 
 </body>
 </html>

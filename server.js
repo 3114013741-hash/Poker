@@ -23,11 +23,12 @@ function loadChallengeLB() {
       const p = JSON.parse(fs.readFileSync(CHALLENGE_LB_FILE, 'utf8'));
       return {
         bj: Array.isArray(p.bj) ? p.bj.slice(0, 10) : [],
-        sicbo: Array.isArray(p.sicbo) ? p.sicbo.slice(0, 10) : []
+        sicbo: Array.isArray(p.sicbo) ? p.sicbo.slice(0, 10) : [],
+        tower: Array.isArray(p.tower) ? p.tower.slice(0, 10) : []
       };
     }
   } catch (_) {}
-  return { bj: [], sicbo: [] };
+  return { bj: [], sicbo: [], tower: [] };
 }
 let challengeLB = loadChallengeLB();
 function saveChallengeLB() {
@@ -37,13 +38,20 @@ function saveChallengeLB() {
   } catch (_) {}
 }
 function submitChallengeScore(game, name, score, hands) {
-  const key = game === 'sicbo' ? 'sicbo' : 'bj';
+  const key = game === 'sicbo' ? 'sicbo' : (game === 'tower' ? 'tower' : 'bj');
+  if (!Array.isArray(challengeLB[key])) challengeLB[key] = [];
   const cleanName = String(name || '江湖客').trim().slice(0, 14) || '江湖客';
   const cleanScore = Math.max(0, Math.min(99999999, Math.floor(Number(score) || 0)));
-  const cleanHands = Math.max(1, Math.min(10, Math.floor(Number(hands) || 10)));
+  const cleanHands = key === 'tower'
+    ? Math.max(5, Math.min(9999, Math.floor(Number(hands) || 50)))
+    : Math.max(1, Math.min(10, Math.floor(Number(hands) || 10)));
   const entry = { id: crypto.randomBytes(4).toString('hex'), name: cleanName, score: cleanScore, hands: cleanHands, ts: Date.now() };
   challengeLB[key].push(entry);
-  challengeLB[key].sort((a, b) => b.score - a.score || a.ts - b.ts);
+  if (key === 'tower') {
+    challengeLB[key].sort((a, b) => a.hands - b.hands || b.score - a.score || a.ts - b.ts);
+  } else {
+    challengeLB[key].sort((a, b) => b.score - a.score || a.ts - b.ts);
+  }
   challengeLB[key] = challengeLB[key].slice(0, 10);
   saveChallengeLB();
   const rank = challengeLB[key].findIndex(x => x.id === entry.id) + 1;
@@ -168,10 +176,10 @@ const INDEX_PATH = path.join(__dirname, 'index.html');
 const STARTING_CHIPS = 10000;
 const INITIAL_SB = 50;
 const CASH_BLIND_PRESETS = {
-  '100_200': { sb: 100, bb: 200, maxBuyIn: 10000 },
-  '1_2': { sb: 100, bb: 200, maxBuyIn: 10000 },
-  '5_10': { sb: 100, bb: 200, maxBuyIn: 10000 },
-  '25_50': { sb: 100, bb: 200, maxBuyIn: 10000 }
+  '100_200': { sb: 100, bb: 200, maxBuyIn: 100000 },
+  '1_2': { sb: 100, bb: 200, maxBuyIn: 100000 },
+  '5_10': { sb: 100, bb: 200, maxBuyIn: 100000 },
+  '25_50': { sb: 100, bb: 200, maxBuyIn: 100000 }
 };
 const SUPERPOWER_SKILL_IDS = [
   'rub_card', 'killing_intent', 'clairvoyance', 'steal_swap',
@@ -2126,8 +2134,28 @@ function genRoomCode() {
         };
       }
 
+      // 4) 河牌偷鸡狂魔 (高频率河牌进攻 -> 宽跟抓鸡)
+      if (riverOpp >= 4 && riverAggRate >= 0.56) {
+        return {
+          bluffShift: -0.12, valShift: -0.04, callShift: -0.15,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
+          maniacType: 'river_bluff_maniac', foldToCbetRate, riverAggRate, tag: '河牌偷鸡狂(宽跟抓鸡)'
+        };
+      }
+      // 5) 紧弱岩石 (超低入池率 -> 积极偷盲与持续施压)
+      if (hands >= 8 && vpip <= 0.17) {
+        return {
+          bluffShift: +0.18, valShift: -0.02, callShift: +0.08,
+          vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate,
+          maniacType: 'nit_rock', foldToCbetRate, riverAggRate, tag: '紧弱岩石(高频偷盲)'
+        };
+      }
+
       const pf = st.postFacedBet || 0;
       if (pf < 6) {
+        if (hands >= 6 && vpip >= 0.52) {
+          return { bluffShift: -0.20, valShift: +0.15, callShift: -0.04, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'calling_station', foldToCbetRate, riverAggRate, tag: '松弱跟注站(少诈唬重价值)' };
+        }
         return { bluffShift: 0, valShift: 0, callShift: 0, vpipRate: vpip, pfShoveRate, pfOverbetRate, postOverbetRate, maniacType: 'none', foldToCbetRate, riverAggRate, tag: '观察中' };
       }
       const postFold = (st.postFoldedToBet || 0) / pf;
@@ -2302,6 +2330,7 @@ class PokerRoom {
         const cards = p.cards.map((c, ci) => {
           if (idx === myIdx) return c;
           if ((showAll || runoutReveal) && !p.folded && !p.eliminated) return c;
+          if (this.gameFormat === 'tournament' && mePlayer && mePlayer.eliminated && !p.eliminated) return c;
           if (rev.includes(ci) || peekedForP.includes(ci)) return c;
           return null;
         });
@@ -2876,6 +2905,19 @@ class PokerRoom {
       return;
     }
 
+    if (msg.type === 'cashReviveGrant') {
+      if (!this.started || (this.gameFormat !== 'cash' && this.gameFormat !== 'superpower')) return;
+      const idx = this.players.findIndex(pl => pl.peerId === clientId);
+      const amt = Math.max(0, Math.min(100000, Math.floor(Number(msg.amount) || 0)));
+      if (idx !== -1 && amt > 0 && this.players[idx].chips <= 0) {
+        this.players[idx].chips += amt;
+        this.players[idx].eliminated = false;
+        this.broadcastToast(`${this.players[idx].name} 完成绝境小游戏复活，获得 +${amt.toLocaleString()} 积分！`, 'emerald');
+        this.broadcastState();
+      }
+      return;
+    }
+
     if (msg.type === 'showCards') {
       if (!this.started) return;
       const idx = this.players.findIndex(pl => pl.peerId === clientId);
@@ -2911,7 +2953,7 @@ class PokerRoom {
       aiTier: lp.isAI ? (lp.aiTier || this.aiDifficulty || 'bracelet') : null,
       proId: lp.isAI ? (lp.proId || null) : null,
       proProfile: lp.isAI && lp.proId ? (BRACELET_PROS.find(pr => pr.id === lp.proId) || null) : null,
-      chips: this.gameFormat === 'superpower' ? 12 : (isCash ? (lp.isAI ? Math.min(cashPreset.maxBuyIn, this.bb * 100) : Math.min(cashPreset.maxBuyIn, Math.max(this.bb * 10, lp.buyInGold || (this.bb * 100)))) : STARTING_CHIPS),
+      chips: this.gameFormat === 'superpower' ? 12 : (isCash ? 100000 : STARTING_CHIPS),
       cards: [],
       bet: 0,
       totalContributed: 0,
