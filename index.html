@@ -19135,7 +19135,7 @@
           <div id="sh-story-tower" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
         </div>
         <button type="button" id="sh-btn-start-story" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-sm shadow-lg">
-          🚀 进入第 1 层 · 先做入场前置任务赚本金
+          🚀 免费进入第 1 层 · 开启 5 层爬塔挑战（起始 2,000 积分）
         </button>
       </div>
 
@@ -19144,7 +19144,7 @@
         <div class="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h2 class="text-base font-black text-emerald-300">🌐 联机多人沙蟹（10 角色全开放 · 自由加压）</h2>
-            <p class="text-xs text-slate-400 mt-0.5">开发者凭专属链接开 4 位房号房间，好友输入房号加入（开局自动补足 AI）；每赢 +1,200 积分触发大佬特权。</p>
+            <p class="text-xs text-slate-400 mt-0.5">任意玩家均可一键创建 4 位房号房间，好友输入房号加入（开局自动补足 AI，免费起始 2,000 积分）；每赢 +1,200 积分触发大佬特权。</p>
           </div>
         </div>
         <div>
@@ -19155,7 +19155,7 @@
           <input id="sh-inp-name" type="text" maxlength="10" placeholder="你的江湖昵称" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
           <input id="sh-inp-code" type="text" maxlength="4" placeholder="加入房号（4位数字）" class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="sh-btn-create-room" class="py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">👑 开发者开房</button>
+            <button type="button" id="sh-btn-create-room" class="py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">🏠 创建沙蟹房间</button>
             <button type="button" id="sh-btn-join-room" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">🚪 加入房间</button>
           </div>
         </div>
@@ -19760,10 +19760,12 @@
           me.stack = amt;
           me.folded = false;
           me.allIn = false;
-          shRender();
-          setTimeout(() => shDealStoryHand(), 260);
+          renderShTable();
+          setTimeout(() => storyStartHand(), 260);
         }, () => {
-          showShScreen('lobby');
+          $s('sh-screen-game').classList.add('hidden');
+          $s('sh-screen-lobby').classList.remove('hidden');
+          $s('sh-btn-back-shlobby').classList.add('hidden');
         });
       } else {
         openShChore(vil.name, vil.charId, true, () => {
@@ -19808,7 +19810,8 @@
     const alive = sh.players.filter(p => !p.folded);
     if (alive.length <= 1) { storyFinish(); return; }
     const other = 1 - afterI;
-    if (!sh.players[other].folded && !sh.players[other].allIn && !sh.players[other].acted) {
+    const op = sh.players[other];
+    if (op && !op.folded && !op.allIn && op.stack > 0 && (!op.acted || op.bet < sh.currentBet)) {
       sh.turnIdx = other; syncRaiseSliderBounds(); renderShTable(); maybeStoryAI(); return;
     }
     const canStillBet = alive.filter(p => !p.allIn && p.stack > 0).length >= 2;
@@ -19885,26 +19888,36 @@
       p.lastAction = toCall === 0 ? '过牌' : `跟注 ${pay}`;
       shAddLog(toCall === 0 ? `✋ ${p.name} 过牌` : `✅ ${p.name} 跟注 ${pay}`);
     } else if (action === 'raise') {
+      const prevBet = sh.currentBet;
       const add = Math.max(100, Math.min(p.stack, Number(amount) || 200));
       const pay = Math.min(p.stack, (sh.currentBet + add) - p.bet);
       p.stack -= pay; p.bet += pay; p.totalBet += pay; sh.pot += pay;
-      if (p.bet > sh.currentBet) {
+      if (p.stack === 0) p.allIn = true;
+      if (p.bet > prevBet) {
         sh.currentBet = p.bet;
         const o = sh.players[1 - pIdx];
-        if (!o.folded && !o.allIn) o.acted = false;
+        if (o && !o.folded && !o.allIn && o.stack > 0) o.acted = false;
+        p.lastAction = p.allIn ? '梭哈全下' : `加压 +${add}`;
+        shAddLog(p.allIn ? `💥 ${p.name} 喊出 SHOW HAND 梭哈全下（${pay} 积分）！` : `🔥 ${p.name} 自由加压至 ${sh.currentBet}（+${add}）`);
+      } else {
+        p.lastAction = p.allIn ? '跟注全下' : `跟注 ${pay}`;
+        shAddLog(p.allIn ? `✅ ${p.name} 跟注全下（${pay} 积分）！` : `✅ ${p.name} 跟注 ${pay}`);
       }
-      if (p.stack === 0) p.allIn = true; p.acted = true;
-      p.lastAction = p.allIn ? '梭哈全下' : `加压 +${add}`;
-      shAddLog(p.allIn ? `💥 ${p.name} 喊出 SHOW HAND 梭哈全下！` : `🔥 ${p.name} 自由加压至 ${sh.currentBet}（+${add}）`);
+      p.acted = true;
     } else if (action === 'allin') {
+      const prevBet = sh.currentBet;
       const pay = p.stack; p.stack = 0; p.bet += pay; p.totalBet += pay; sh.pot += pay; p.allIn = true;
-      if (p.bet > sh.currentBet) {
+      if (p.bet > prevBet) {
         sh.currentBet = p.bet;
         const o = sh.players[1 - pIdx];
-        if (!o.folded && !o.allIn) o.acted = false;
+        if (o && !o.folded && !o.allIn && o.stack > 0) o.acted = false;
+        p.lastAction = '梭哈全下';
+        shAddLog(`💥 ${p.name} 喊出 SHOW HAND 全下（${pay} 积分）！`);
+      } else {
+        p.lastAction = '跟注全下';
+        shAddLog(`✅ ${p.name} 跟注全下（${pay} 积分）！`);
       }
-      p.acted = true; p.lastAction = '梭哈全下';
-      shAddLog(`💥 ${p.name} 喊出 SHOW HAND 全下（${pay} 积分）！`);
+      p.acted = true;
     }
     storyAdvance(pIdx);
   }
@@ -20144,6 +20157,16 @@
     sh.phase = 'summary'; sh.turnIdx = -1; sh.holePeeked = true;
     const alive = sh.players.filter(p => !p.folded);
     const evalMap = {}; alive.forEach(p => evalMap[p.id] = shEval5(p.cards));
+    if (sh.players.length === 2) {
+      const p0 = sh.players[0], p1 = sh.players[1];
+      if (p0.totalBet > p1.totalBet) {
+        const excess = Math.min(sh.pot, p0.totalBet - p1.totalBet);
+        if (excess > 0) { p0.stack += excess; p0.totalBet -= excess; sh.pot -= excess; }
+      } else if (p1.totalBet > p0.totalBet) {
+        const excess = Math.min(sh.pot, p1.totalBet - p0.totalBet);
+        if (excess > 0) { p1.stack += excess; p1.totalBet -= excess; sh.pot -= excess; }
+      }
+    }
     let w = alive[0];
     if (alive.length > 1 && evalMap[alive[1].id].score > evalMap[alive[0].id].score) w = alive[1];
     w.stack += sh.pot;
@@ -20157,14 +20180,20 @@
     openShSummary(sum);
   }
 
-  $s('sh-btn-start-story').onclick = () => openShPreTask(s => startStoryRun(s));
+  $s('sh-btn-start-story').onclick = () => startStoryRun(2000);
 
   // ===== 7. ONLINE MODE (WebSocket) =====
   function connectShWS(onOpen) {
     if (sh.ws && sh.ws.readyState === 1) { onOpen(); return; }
+    if (sh.ws && sh.ws.readyState === 0) {
+      sh.ws.addEventListener('open', onOpen, { once: true });
+      return;
+    }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     sh.ws = new WebSocket(`${proto}//${location.host}`);
     sh.ws.onopen = onOpen;
+    sh.ws.onerror = () => { alert('联机连接失败，请稍后重试或刷新页面'); };
+    sh.ws.onclose = () => { sh.ws = null; };
     sh.ws.onmessage = e => {
       const d = JSON.parse(e.data);
       if (d.type === 'sh_error') { alert(d.message); return; }
@@ -20172,8 +20201,10 @@
         sh.roomCode = d.roomCode; sh.viewerId = d.playerId; sh.mode = 'online';
         $s('sh-online-wait').classList.remove('hidden');
         $s('sh-wait-code').textContent = d.roomCode;
-        if (d.isHost) $s('sh-btn-host-start').classList.remove('hidden');
-        openShPreTask(s => sh.ws.send(JSON.stringify({ type: 'sh_preTaskDone', stack: s })));
+        $s('sh-btn-host-start').classList.toggle('hidden', !d.isHost);
+        if (sh.ws && sh.ws.readyState === 1) {
+          sh.ws.send(JSON.stringify({ type: 'sh_preTaskDone', stack: 2000 }));
+        }
       }
       if (d.type === 'sh_state') {
         const prevHand = sh.handNumber;
@@ -20404,12 +20435,19 @@
     if (!me) return;
     const myTurn = sh.phase === 'playing' && sh.turnIdx === sh.viewerId && !me.folded && !me.allIn;
     const toCall = Math.max(0, sh.currentBet - me.bet);
+    const facingAllIn = myTurn && toCall > 0 && sh.players.some(p => p.id !== me.id && p.allIn && !p.folded);
+    if (facingAllIn) {
+      $s('sh-first-actor-badge').textContent = `🔥 对手已梭哈全下！轮到你表态：点击【🏳️ 弃牌】认输，或【${toCall >= me.stack ? '🔥 跟注全下' : '✅ 跟注'}】应战`;
+    }
     $s('sh-act-call').disabled = !myTurn;
-    $s('sh-act-call').textContent = toCall === 0 ? '过牌' : `跟注 ${Math.min(me.stack, toCall)}`;
-    const canRaise = myTurn && !me.muzzledNow && me.stack > toCall;
+    $s('sh-act-call').textContent = toCall === 0
+      ? '过牌'
+      : (toCall >= me.stack ? `🔥 跟注全下 (${me.stack})` : `✅ 跟注 ${toCall}`);
+    const canRaise = myTurn && !me.muzzledNow && me.stack > toCall && sh.players.some(p => p.id !== me.id && !p.folded && !p.allIn && p.stack > 0);
     $s('sh-act-raise').disabled = !canRaise;
-    $s('sh-act-allin').disabled = !myTurn || me.muzzledNow || me.stack <= 0;
+    $s('sh-act-allin').disabled = !myTurn || me.muzzledNow || me.stack <= 0 || toCall >= me.stack || !sh.players.some(p => p.id !== me.id && !p.folded && !p.allIn && p.stack > 0);
     $s('sh-act-fold').disabled = !myTurn;
+    $s('sh-act-fold').textContent = facingAllIn ? '🏳️ 弃牌认输' : '弃牌';
     $s('sh-raise-bar').style.opacity = canRaise ? '1' : '0.45';
     $s('sh-raise-slider').disabled = !canRaise;
 

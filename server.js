@@ -8751,13 +8751,13 @@ class ShowHandRoom {
     const picked = SH_CHARS[charId] ? charId : SH_CHAR_IDS.find(c => !this.players.some(p => p.charId === c)) || 'god';
     const p = {
       id, ws, name: (name || SH_CHARS[picked].name).slice(0, 12), charId: picked,
-      isHost: id === 0, isAI: false, stack: 1500, preTaskDone: false,
+      isHost: id === 0, isAI: false, stack: 2000, preTaskDone: true,
       needsChore: false, choreTarget: null, bankNoteLeft: true, bankNoteUsedThisHand: false,
-      skillMilestone: 2700, stickerTurns: 0, stickerText: '',
+      skillMilestone: 2000 + SH_SKILL_STEP, stickerTurns: 0, stickerText: '',
       teaPayerTargetId: null, bodyguardTargetId: null, muzzledNextHand: false, muzzledNow: false,
       cards: [], holeExposed: false, skillUsed: false, skillSealed: false,
       cheatedThisHand: false, caughtThisHand: false, catchAttemptedBy: {}, peekedMap: {},
-      bet: 0, totalBet: 0, folded: false, allIn: false, acted: false, lastAction: '', startStackHand: 1500
+      bet: 0, totalBet: 0, folded: false, allIn: false, acted: false, lastAction: '', startStackHand: 2000
     };
     this.players.push(p);
     this.broadcast();
@@ -8867,7 +8867,7 @@ class ShowHandRoom {
     for (let s = 1; s <= n; s++) {
       const i = (fromI + s) % n;
       const p = this.players[i];
-      if (p && !p.folded && !p.allIn && !p.acted) return i;
+      if (p && !p.folded && !p.allIn && (!p.acted || p.bet < this.currentBet)) return i;
     }
     return -1;
   }
@@ -8956,13 +8956,18 @@ class ShowHandRoom {
       this.addLog(`🔥 ${p.name} 加压至 ${this.currentBet}`);
     } else if (action === 'allin') {
       if (p.muzzledNow) return this.handleAction(pIdx, 'check_call');
+      const prevBet = this.currentBet;
       const pay = p.stack; p.stack = 0; p.bet += pay; p.totalBet += pay; this.pot += pay; p.allIn = true;
-      if (p.bet > this.currentBet) {
+      if (p.bet > prevBet) {
         this.currentBet = p.bet;
         this.players.forEach(o => { if (o.id !== p.id && !o.folded && !o.allIn) o.acted = false; });
+        p.lastAction = '梭哈全下';
+        this.addLog(`💥 ${p.name} 喊出 SHOW HAND 全下（${pay} 积分）！`);
+      } else {
+        p.lastAction = '跟注全下';
+        this.addLog(`✅ ${p.name} 跟注全下（${pay} 积分）！`);
       }
-      p.acted = true; p.lastAction = '全下';
-      this.addLog(`💥 ${p.name} 喊出 SHOW HAND 全下（${pay} 积分）！`);
+      p.acted = true;
     }
     this.advanceTurn(pIdx);
   }
@@ -9394,26 +9399,31 @@ wss.on('connection', (ws) => {
     // V27.1: 港式沙蟹（梭哈）联机路由 (sh_*)
     if (typeof msg.type === 'string' && msg.type.startsWith('sh_')) {
       if (msg.type === 'sh_createRoom') {
-        const hostSec = String(msg.hostSecret || '').trim();
-        if (HOST_URL_SECRET && hostSec !== HOST_URL_SECRET) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'sh_error', message: '请通过开发者专属开房链接进入后创建沙蟹房间（好友输入房间号即可加入）' }));
-          return;
-        }
-        const code = String(crypto.randomInt(1000, 9999));
+        let code = String(crypto.randomInt(1000, 9999));
+        for (let tries = 0; tries < 20 && shRooms.has(code); tries++) code = String(crypto.randomInt(1000, 9999));
         const r = new ShowHandRoom(code);
         shRooms.set(code, r);
         const p = r.addPlayer(ws, msg.name, msg.charId);
         ws.shRoom = r; ws.shPlayerId = p.id;
+        if (ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'sh_joined', roomCode: code, playerId: p.id, isHost: true }));
+        }
+        r.broadcast();
         return;
       }
       if (msg.type === 'sh_joinRoom') {
-        const r = shRooms.get(String(msg.code || '').trim());
-        if (!r || r.players.length >= 4) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'sh_error', message: '沙蟹房间不存在或已满（最多4人）' }));
+        const code = String(msg.roomCode || msg.code || '').trim();
+        const r = shRooms.get(code);
+        if (!r || r.phase !== 'lobby' || r.players.length >= 4) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'sh_error', message: '沙蟹房间不存在、已开局或已满（最多4人）' }));
           return;
         }
         const p = r.addPlayer(ws, msg.name, msg.charId);
         ws.shRoom = r; ws.shPlayerId = p.id;
+        if (ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'sh_joined', roomCode: code, playerId: p.id, isHost: false }));
+        }
+        r.broadcast();
         return;
       }
       const r = ws.shRoom;
