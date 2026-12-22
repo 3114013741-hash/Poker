@@ -14,14 +14,22 @@ function loadLegacyV1Engine() {
   const { execSync } = require('child_process');
   let src;
   try {
-    // Load unmodified Legacy V1 directly from git commit `ca2edf4` / `origin/main:server.js`
-    src = execSync('git show origin/main:server.js', {
+    // Load exact unmodified Legacy V1 directly from backup-pre-ai-v2 tag (pre-V2 server.js)
+    src = execSync('git show backup-pre-ai-v2:server.js', {
       cwd: path.resolve(__dirname, '..', '..'),
       maxBuffer: 20 * 1024 * 1024,
       encoding: 'utf8'
     });
   } catch (_) {
-    src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'server.js'), 'utf8');
+    try {
+      src = execSync('git show origin/main:server.js', {
+        cwd: path.resolve(__dirname, '..', '..'),
+        maxBuffer: 20 * 1024 * 1024,
+        encoding: 'utf8'
+      });
+    } catch (__) {
+      src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'server.js'), 'utf8');
+    }
   }
 
   // Extract pure AI sections from legacy server.js:

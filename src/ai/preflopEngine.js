@@ -168,8 +168,10 @@ function decidePreflopV2(ctx) {
       : { UTG: 69, MP: 64, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 });
 
   let openCut = cutTable[pos] !== undefined ? cutTable[pos] : 56;
-  openCut -= ex.nitScore * 6.5;     // steal wider vs nits
-  openCut -= ex.stationScore * 4.0; // iso value wider vs stations
+  const isStealPos = pos === 'BTN' || pos === 'SB';
+  const nitStealWeight = isStealPos ? (tableSize <= 2 ? 15.5 : 12.0) : 7.5;
+  openCut -= ex.nitScore * nitStealWeight; // aggressively steal blinds vs high-fold nits
+  openCut -= ex.stationScore * 4.0;        // iso value wider vs stations
   openCut += (sm.openMod || 0) * 60;
 
   let mix = { fold: 100, call: 0, raise: 0, allin: 0 };
@@ -179,6 +181,7 @@ function decidePreflopV2(ctx) {
   // ===================== SPOT 1: RFI / vsLimp =====================
   if (spot === 'RFI' || spot === 'vsLimp') {
     const isoCut = openCut + limpersInPot * 3.5;
+    const isNitStealSizing = isStealPos && ex.nitScore >= 0.35 && limpersInPot === 0;
     if (_toCall === 0) {
       // BB free check or iso-raise vs limpers
       if (score >= isoCut + 4 && chips > _bb) {
@@ -197,14 +200,19 @@ function decidePreflopV2(ctx) {
       targetRaiseTo = maxTotal;
       note = `${Math.round(_effBB)}BB 短码推挤范围`;
     } else if (score >= isoCut + 4 && chips > _toCall) {
-      const openMult = (isDeep ? 2.6 : (pos === 'BTN' || pos === 'CO' ? 2.3 : 2.5)) + limpersInPot * 0.9 + ex.stationScore * 0.6;
+      const openMult = isNitStealSizing
+        ? 2.15
+        : ((isDeep ? 2.6 : (pos === 'BTN' || pos === 'CO' ? 2.3 : 2.5)) + limpersInPot * 0.9 + ex.stationScore * 0.6);
       targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * openMult)));
       mix = { fold: 0, call: 0, raise: 100, allin: 0 };
-      note = `${pos} 位 ${Math.round(_effBB)}BB 标准开池(${pf.key})`;
+      note = isNitStealSizing
+        ? `${pos} 位针对紧弱岩石低成本 2.15BB 宽偷盲(${pf.key})`
+        : `${pos} 位 ${Math.round(_effBB)}BB 标准开池(${pf.key})`;
     } else if (score >= isoCut - 3 && chips > _toCall) {
       const rPct = Math.round(35 + (score - (isoCut - 3)) * 8);
       const cPct = (pos === 'SB' || (limpersInPot > 0 && isIP && isDeep)) ? Math.min(40, 100 - rPct) : 0;
-      targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * (pos === 'SB' ? 3.0 : 2.5))));
+      const edgeMult = isNitStealSizing ? 2.15 : (pos === 'SB' ? 3.0 : 2.5);
+      targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * edgeMult)));
       mix = { fold: Math.max(0, 100 - rPct - cPct), call: cPct, raise: rPct, allin: 0 };
       note = `${pos} 位边缘混合开池(${pf.key})`;
     } else if (pos === 'SB' && _toCall <= _bb * 0.6 && score >= 44) {

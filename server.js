@@ -5042,7 +5042,8 @@ class PokerRoom {
     recordPlayerLineAndHudV73(p, this.phase, type, toCall, _potBeforeAct, _putAmt);
     try {
       const _posInfo = holdemAI.computeExactPosition(this.players, this.dealerIdx, idx);
-      const _prof = holdemAI.getBayesianExploitProfile(p);
+      const _seatedAliveCount = this.players.filter(pl => !pl.eliminated).length;
+      const _prof = holdemAI.getBayesianExploitProfile(p, _seatedAliveCount);
       holdemAI.recordRollingAction(p, {
         phase: this.phase,
         type,
@@ -6663,7 +6664,7 @@ class PokerRoom {
         ? this.players.filter(pl => !pl.eliminated && !pl.folded && pl.id !== idx && pl.bet >= this.bb).length : 0;
 
       if (_tier === 'bracelet') {
-        const exProfV2 = holdemAI.getBayesianExploitProfile(primaryOpp);
+        const exProfV2 = holdemAI.getBayesianExploitProfile(primaryOpp, seatedAlive);
         const _v2Ctx = {
           phase: this.phase,
           community: this.community,
@@ -8503,7 +8504,7 @@ const server = http.createServer((req, res) => {
         const step = bb >= 10 ? 5 : 1;
         const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
         const exProfResolved = d.primaryOppStats
-          ? holdemAI.getBayesianExploitProfile({ stats: d.primaryOppStats })
+          ? holdemAI.getBayesianExploitProfile({ stats: d.primaryOppStats }, Number(d.tableSize) || 6)
           : (d.exProf || null);
         const evalRes = holdemAI.evaluateSpotForReviewV2({
           phase: d.phase || 'flop',

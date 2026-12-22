@@ -136,4 +136,97 @@ assert.strictEqual(nitHeavyCatch.deepOnePairFold, true, '500BB deep one-pair vs 
 assert.strictEqual(nitHeavyCatch.shouldCall, false, '500BB ordinary top pair should fold vs NitRock giant XR');
 console.log(`  PASS 500BB Moat vs NitRock XR: effCallEq=${nitHeavyCatch.effCallEq}, potOdds=${nitHeavyCatch.potOdds}, fold=${!nitHeavyCatch.shouldCall}`);
 
-console.log('\n✅ ALL V2.5 5-TABLE + MULTIWAY + BLUFF + BLUFF-CATCH UNIT TESTS PASSED!');
+console.log('\n=== 7. V2.5.1 Calibration Tests (Marginal C-Bet, NitRock Steal, Maniac Priority) ===');
+{
+  // Deterministic PRNG + full 52-card deck for reproducible Monte Carlo assertions
+  let s = 20260501;
+  const rand = () => { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 4294967296; };
+  const ranks = ['2','3','4','5','6','7','8','9','T','J','Q','K','A'];
+  const suits = ['s','h','d','c'];
+  const fullDeck = [];
+  for (const r of ranks) for (const su of suits) fullDeck.push(r + su);
+  const deal = (n) => {
+    const d = fullDeck.slice();
+    for (let i = d.length - 1; i > d.length - 1 - n; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = d[i]; d[i] = d[j]; d[j] = tmp;
+    }
+    return d.slice(d.length - n);
+  };
+
+  // 7a. Marginal C-Bet alignment across 1,500 HU BTN SRP flops (realistic BTN open range vs raw chart mean)
+  let rawBetSum = 0;
+  let allocBetSum = 0;
+  const N_FLOPS = 1500;
+  let sampled = 0;
+  while (sampled < N_FLOPS) {
+    const cards = deal(5);
+    const hole = cards.slice(0, 2);
+    if (ai.evaluatePreflopHand(hole).score < 38) continue; // realistic HU BTN open range
+    sampled++;
+    const flop = cards.slice(2, 5);
+    const strat = ai.getFlopRangeStrategy({
+      community: flop, pos: 'BTN', isIP: true, isPFA: true, is3BetPot: false, activeOpps: 1, effStackBB: 500
+    });
+    const bi = ai.analyzeBoardAndHand(hole, flop);
+    const alloc = ai.allocateHandToFlopStrategy(strat, {
+      handTier: bi.handTier,
+      boardInfo: bi,
+      exploitProfile: { archetype: 'balanced', nitScore: 0, stationScore: 0, maniacScore: 0, trapFreq: 0.08 },
+      effStackBB: 500,
+      activeOpps: 1
+    });
+    rawBetSum += (100 - (strat.rangeDist.chk || 0));
+    allocBetSum += (100 - (alloc.handDist.chk || 0));
+  }
+  const rawBetPct = rawBetSum / N_FLOPS;
+  const allocBetPct = allocBetSum / N_FLOPS;
+  assert(Math.abs(allocBetPct - rawBetPct) <= 2.5, `Marginal C-bet misaligned: alloc=${allocBetPct.toFixed(2)}% vs raw=${rawBetPct.toFixed(2)}%`);
+  console.log(`  PASS 7a Marginal C-Bet (1,500 HU BTN SRP flops): RawChart=${rawBetPct.toFixed(2)}% vs PostAlloc=${allocBetPct.toFixed(2)}% (delta=${(allocBetPct - rawBetPct).toFixed(2)}%)`);
+
+  // 7b. NitRock HU BTN Steal Rate (>= 82%) & economical 2.15BB sizing
+  let stealRaises = 0;
+  let sizingChecks = 0;
+  const N_STEAL = 500;
+  const round5 = v => Math.round(v / 5) * 5;
+  const nitEx = { archetype: 'nit_rock', nitScore: 0.85, stationScore: 0, maniacScore: 0, tag: '紧弱岩石' };
+  for (let i = 0; i < N_STEAL; i++) {
+    const hole = deal(2);
+    const dec = ai.decidePreflopV2({
+      holeCards: hole, toCall: 100, pot: 300, bb: 200, chips: 99900, bet: 100, minRaise: 200,
+      tableSize: 2, activeOpps: 1, pos: 'BTN', isIP: true, preflopRaiseCount: 0,
+      effStackBB: 500, exProf: nitEx, limpersInPot: 0, roundChips: round5
+    });
+    const raiseProb = (dec.mix.raise || 0) + (dec.mix.allin || 0);
+    stealRaises += raiseProb / 100;
+    if (dec.action === 'raise') {
+      assert.strictEqual(dec.raiseTo, 430, `Expected 2.15BB (430) NitRock steal sizing, got ${dec.raiseTo}`);
+      sizingChecks++;
+    }
+  }
+  const stealPct = (stealRaises / N_STEAL) * 100;
+  assert(stealPct >= 82, `NitRock HU BTN steal rate too tight: ${stealPct.toFixed(1)}% < 82%`);
+  assert(sizingChecks > 300, `Expected >300 steal sizing checks, got ${sizingChecks}`);
+  console.log(`  PASS 7b NitRock HU BTN Steal: ${stealPct.toFixed(1)}% open rate @ 2.15BB (430 chips, verified ${sizingChecks} hands)`);
+
+  // 7c. Maniac classification priority over CallingStation when both scores are extreme
+  const maniacPlayer = {
+    stats: {
+      hands: 30, vpip: 29, pfr: 22, pfShoves: 7, pfOverbets: 5,
+      postBets: 20, postOverbets: 11, postCalls: 18, postFacedBet: 20, postFoldedToBet: 2
+    }
+  };
+  const maniacProf = ai.getBayesianExploitProfile(maniacPlayer, 6);
+  assert.strictEqual(maniacProf.archetype, 'maniac', `Expected maniac archetype, got ${maniacProf.archetype} (mn=${maniacProf.maniacScore}, st=${maniacProf.stationScore})`);
+  console.log(`  PASS 7c Maniac Priority: archetype=${maniacProf.archetype} (maniacScore=${maniacProf.maniacScore}, stationScore=${maniacProf.stationScore})`);
+
+  // 7d. Table-size-aware HU NitRock vs Balanced VPIP classification
+  const huNitProf = ai.getBayesianExploitProfile({ stats: { hands: 40, vpip: 9, pfr: 5, postFacedBet: 20, postFoldedToBet: 10 } }, 2);
+  const huBalProf = ai.getBayesianExploitProfile({ stats: { hands: 40, vpip: 19, pfr: 15, postFacedBet: 20, postFoldedToBet: 9 } }, 2);
+  assert.strictEqual(huNitProf.archetype, 'nit_rock', `HU 22.5% VPIP must be nit_rock, got ${huNitProf.archetype} (nit=${huNitProf.nitScore})`);
+  assert.strictEqual(huBalProf.archetype, 'balanced', `HU 47.5% VPIP must be balanced, got ${huBalProf.archetype} (st=${huBalProf.stationScore})`);
+  console.log(`  PASS 7d HU Table-Size Calibration: 22.5% VPIP->${huNitProf.archetype}(nit=${huNitProf.nitScore}), 47.5% VPIP->${huBalProf.archetype}(st=${huBalProf.stationScore})`);
+}
+
+console.log('\n✅ ALL V2.5.1 5-TABLE + MULTIWAY + BLUFF + BLUFF-CATCH + CALIBRATION UNIT TESTS PASSED!');
+
