@@ -3810,6 +3810,13 @@
     }
     function getSkillMeta(id) { return SUPERPOWER_SKILLS.find(s => s.id === id) || null; }
     function getMySeatIdx() { return (state.mode === 'online' ? net.myPlayerIdx : 0); }
+    window.__v353GetHeroChips = function() {
+      try {
+        if (!state || !state.players || !state.players.length) return 0;
+        const me = state.players[getMySeatIdx()];
+        return me ? Math.max(0, Number(me.chips) || 0) : 0;
+      } catch (_) { return 0; }
+    };
     const SURRENDER_BEG_LINES = [
       '大佬饶命！我投降输一半行不行，留点买菜钱😭',
       '大哥别打了别打了，我认怂，拿走一半放我一条生路🙏',
@@ -21534,6 +21541,89 @@
     ctx.restore();
   }
 
+  // V35.3: True 3D Extruded Casino Chip Renderer (tall visible cylinder stacks even on a 2D top-down table!)
+  function drawTall3DChip(ctx, cx, baseY, zPx, rx, pal, drawShadow) {
+    const ry = rx * 0.52;
+    const thick = Math.max(3.6, rx * 0.34);
+    const botY = baseY - zPx;
+    const topY = botY - thick;
+
+    // Ground cast shadow (softens as chip lifts off felt)
+    if (drawShadow) {
+      const liftFade = Math.max(0.14, 0.48 - zPx * 0.008);
+      const liftSpread = 1.12 + Math.min(0.35, zPx * 0.006);
+      ctx.save();
+      ctx.fillStyle = `rgba(0, 0, 0, ${liftFade.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(cx + 2.5 + zPx * 0.08, baseY + 3.0, rx * liftSpread, ry * liftSpread, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3D Cylindrical Side Wall with subtle left-to-right specular shading
+    ctx.save();
+    const sideGrad = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0);
+    sideGrad.addColorStop(0, pal.sideDark || pal.side);
+    sideGrad.addColorStop(0.28, pal.side);
+    sideGrad.addColorStop(0.55, pal.sideLit || pal.top);
+    sideGrad.addColorStop(0.82, pal.side);
+    sideGrad.addColorStop(1, pal.sideDark || pal.side);
+    ctx.fillStyle = sideGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, botY, rx, ry, 0, 0, Math.PI);
+    ctx.lineTo(cx - rx, topY);
+    ctx.ellipse(cx, topY, rx, ry, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical casino edge stripes wrapped around the cylindrical side wall (makes every stacked chip countable!)
+    ctx.fillStyle = pal.stripe;
+    const stripeAngles = [0.22, 0.50, 0.78]; // front-facing arcs along 0..PI
+    for (const frac of stripeAngles) {
+      const a0 = (frac - 0.055) * Math.PI;
+      const a1 = (frac + 0.055) * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(cx, botY, rx, ry, 0, a0, a1);
+      ctx.lineTo(cx + Math.cos(a1) * rx, topY + Math.sin(a1) * ry);
+      ctx.ellipse(cx, topY, rx, ry, 0, a1, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Crisp dark rim seam along bottom edge so adjacent stacked chips separate cleanly
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(cx, botY, rx, ry, 0, 0, Math.PI);
+    ctx.stroke();
+
+    // Top 3D Elliptical Face with radial highlight
+    const topGrad = ctx.createRadialGradient(cx - rx * 0.25, topY - ry * 0.25, rx * 0.1, cx, topY, rx);
+    topGrad.addColorStop(0, pal.topLit || pal.top);
+    topGrad.addColorStop(1, pal.top);
+    ctx.fillStyle = topGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dashed outer edge inlays on top face
+    ctx.strokeStyle = pal.stripe;
+    ctx.lineWidth = Math.max(1.3, rx * 0.16);
+    ctx.setLineDash([Math.max(2.4, rx * 0.34), Math.max(2.2, rx * 0.26)]);
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx * 0.76, ry * 0.76, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Inner recessed casino medallion ring
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function renderHoldemArena3D() {
     const canvas = document.getElementById('v33-arena-3d-canvas');
     if (!canvas) return;
@@ -21680,12 +21770,20 @@
     ctx.fillText('TEXAS HOLD’EM · 8-SEAT', 0, 0);
     ctx.restore();
 
-    // V35.2: Hero's Right-Hand Pro Chip Cluster — Red (1,000) & Black (10,000) + Clickable Pro Chip Riffle!
+    // V35.3: Tall 3D Extruded Right-Hand Pro Chip Towers (Red = 1,000, Black = 10,000) + 10-Chip (5+5) Riffle!
     if (currentHeroStack > 0) {
-      const RED_PAL   = { top: '#dc2626', side: '#7f1d1d', stripe: '#fef2f2' }; // Red = 1,000
-      const BLACK_PAL = { top: '#18181b', side: '#020617', stripe: '#fbbf24' }; // Black = 10,000
+      const RED_PAL = {
+        top: '#dc2626', topLit: '#f87171',
+        side: '#991b1b', sideLit: '#ef4444', sideDark: '#5c0e0e',
+        stripe: '#fef2f2'
+      };
+      const BLACK_PAL = {
+        top: '#18181b', topLit: '#3f3f46',
+        side: '#09090b', sideLit: '#27272a', sideDark: '#020617',
+        stripe: '#fbbf24'
+      };
 
-      // Exact denomination split: when > 10,000, guarantee >= 10 red chips (at 100,000 -> 20 red + 8 black)
+      // Exact denomination breakdown: when > 10,000, guarantee >= 10 red chips (100,000 -> 20 red + 8 black)
       let blackCount = 0, redCount = 0;
       if (currentHeroStack > 10000) {
         blackCount = Math.floor(currentHeroStack / 10000);
@@ -21697,126 +21795,130 @@
         blackCount = 0;
         redCount = Math.max(1, Math.min(10, Math.ceil(currentHeroStack / 1000)));
       }
-      const visBlack = Math.min(56, blackCount);
-      const visRed   = Math.min(32, redCount);
+      const visBlack = Math.min(60, blackCount);
+      const visRed   = Math.min(36, redCount);
 
-      const dz = 0.0138;
-      // 1) Back-Right Zone: Black 10,000 stacks (painter's order: back row first)
+      // Anchor point on Hero's right-hand felt (guaranteed visible inside the 2D table, clear of Hero's cards & right seat)
+      const anchorPt = proj(0.42, 0.56, 0);
+      const chipRx = Math.max(10.5, Math.min(16, 0.068 * anchorPt.s));
+      const chipStep = Math.max(3.3, chipRx * 0.30);
+
+      // 1) Back-Right Zone: Tall Black 10,000 Towers (drawn first in painter's order)
       if (visBlack > 0) {
         const blackSlots = [
-          [0.52, 0.36], [0.62, 0.38], [0.72, 0.41],
-          [0.56, 0.47], [0.66, 0.49]
+          [0.64, 0.38], [0.78, 0.40], [0.91, 0.43],
+          [0.72, 0.49], [0.85, 0.51]
         ];
-        const bCols = visBlack >= 24 ? 5 : (visBlack >= 16 ? 4 : (visBlack >= 10 ? 3 : (visBlack >= 5 ? 2 : 1)));
+        const bCols = visBlack >= 32 ? 5 : (visBlack >= 22 ? 4 : (visBlack >= 14 ? 3 : (visBlack >= 10 ? 2 : 1)));
         let bRem = visBlack;
         for (let i = 0; i < bCols && bRem > 0; i++) {
           const share = i === bCols - 1 ? bRem : Math.ceil(bRem / (bCols - i));
           const cnt = Math.min(14, share);
           bRem -= cnt;
-          const [bx, by] = blackSlots[i];
+          const bPt = proj(blackSlots[i][0], blackSlots[i][1], 0);
           for (let c = 0; c < cnt; c++) {
-            draw3DChip(ctx, proj, bx, by, c * dz, BLACK_PAL.top, BLACK_PAL.side, BLACK_PAL.stripe);
+            drawTall3DChip(ctx, bPt.x, bPt.y, c * chipStep, chipRx, BLACK_PAL, c === 0);
           }
         }
       }
 
-      // 2) Inner-Right Zone: Red 1,000 reserve stacks + Primary Interactive Riffle Stack
-      const riffleCount = visRed >= 10 ? Math.min(12, Math.floor(visRed / 2) * 2) : Math.max(2, visRed);
+      // 2) Secondary Red 1,000 Reserve Towers (adjacent to the interactive 10-chip riffle tower)
+      const riffleCount = visRed >= 10 ? 10 : Math.max(2, Math.floor(visRed / 2) * 2 || visRed);
       const reserveRed = Math.max(0, visRed - riffleCount);
-      const reserveSlots = [[0.43, 0.44], [0.51, 0.55], [0.60, 0.58]];
+      const reserveSlots = [[0.56, 0.50], [0.68, 0.57], [0.51, 0.41]];
       let rRem = reserveRed;
       for (let i = 0; i < reserveSlots.length && rRem > 0; i++) {
-        const colsLeft = reserveSlots.length - i;
-        const cnt = Math.min(12, i === reserveSlots.length - 1 ? rRem : Math.ceil(rRem / Math.min(colsLeft, rRem >= 12 ? 2 : 1)));
+        const cnt = Math.min(12, i === reserveSlots.length - 1 ? rRem : Math.ceil(rRem / (rRem > 12 ? 2 : 1)));
         rRem -= cnt;
-        const [rx0, ry0] = reserveSlots[i];
+        const rPt = proj(reserveSlots[i][0], reserveSlots[i][1], 0);
         for (let c = 0; c < cnt; c++) {
-          draw3DChip(ctx, proj, rx0, ry0, c * dz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+          drawTall3DChip(ctx, rPt.x, rPt.y, c * chipStep, chipRx, RED_PAL, c === 0);
         }
       }
 
-      // 3) Primary Front Red Stack (Clickable for Pro Chip Riffle Animation!)
-      const rcx = 0.37, rcy = 0.56;
+      // 3) Primary Front Red 10-Chip Tower (Splits 5+5 and interleaves on click!)
+      const basePt = proj(0.42, 0.56, 0);
       const rf = window.__v352ChipRiffle;
       const isRiffling = !!(rf && rf.active);
       if (!isRiffling) {
-        // Subtle warm idle glow ring under the interactive red stack
-        const basePt = proj(rcx, rcy, 0);
+        // Warm golden ring beneath the interactive red tower so user knows it's clickable
         ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.ellipse(basePt.x, basePt.y + 1, 0.056 * basePt.s, 0.056 * basePt.s * 0.62, 0, 0, Math.PI * 2);
+        ctx.ellipse(basePt.x, basePt.y + 1.5, chipRx * 1.24, chipRx * 0.52 * 1.24, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
         for (let c = 0; c < riffleCount; c++) {
-          draw3DChip(ctx, proj, rcx, rcy, c * dz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+          drawTall3DChip(ctx, basePt.x, basePt.y, c * chipStep, chipRx, RED_PAL, c === 0);
         }
       } else {
         const now = performance.now();
-        const dur = rf.duration || 1050;
+        const dur = rf.duration || 1150;
         const t = Math.min(1, Math.max(0, (now - rf.startTime) / dur));
         const easeOut = (u) => 1 - Math.pow(1 - u, 3);
         const easeInOut = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
 
-        const half = Math.max(1, Math.floor(riffleCount / 2));
-        const splitDx = 0.058;
+        const half = Math.max(1, Math.floor(riffleCount / 2)); // 5 + 5 when riffleCount === 10
+        const splitPx = chipRx * 1.22; // Clearly separates into two distinct 5-chip towers side by side!
         const chipsToDraw = [];
 
         for (let i = 0; i < riffleCount; i++) {
           const isRightHalf = i >= half;
-          const k = isRightHalf ? (i - half) : i; // 0..half-1 within each half
-          let wx = rcx, wy = rcy, wz = i * dz;
+          const k = isRightHalf ? (i - half) : i; // 0..4 within each 5-chip half
+          let sx = basePt.x;
+          let sy = basePt.y;
+          let sz = i * chipStep;
 
           if (t < 0.24) {
-            // Phase 1: Split cleanly into two equal side-by-side stacks
+            // Phase 1: Split 10-chip tower cleanly into two 5-chip towers (Left 5 + Right 5)
             const u = easeOut(t / 0.24);
-            wx = rcx + (isRightHalf ? splitDx : -splitDx) * u;
-            wy = rcy + (isRightHalf ? 0.008 : -0.004) * u;
-            const targetZ = k * dz;
-            wz = i * dz * (1 - u) + targetZ * u + (isRightHalf ? Math.sin(u * Math.PI) * 0.028 : 0);
+            sx = basePt.x + (isRightHalf ? splitPx : -splitPx) * u;
+            sy = basePt.y + (isRightHalf ? 2.0 : -1.0) * u;
+            const targetZ = k * chipStep;
+            sz = i * chipStep * (1 - u) + targetZ * u + (isRightHalf ? Math.sin(u * Math.PI) * 14 : 0);
           } else if (t < 0.38) {
-            // Phase 2: Lift & ready both halves
+            // Phase 2: Lift both 5-chip towers slightly off the felt & poise inward
             const u = easeInOut((t - 0.24) / 0.14);
-            const curDx = splitDx * (1 - 0.12 * u);
-            wx = rcx + (isRightHalf ? curDx : -curDx);
-            wy = rcy + (isRightHalf ? 0.008 : -0.004) * (1 - 0.3 * u);
-            wz = k * dz + 0.020 * u;
-          } else if (t < 0.80) {
-            // Phase 3: Interleave cascade (left[0], right[0], left[1], right[1]...)
-            const startDx = splitDx * 0.88;
+            const curDx = splitPx * (1 - 0.12 * u);
+            sx = basePt.x + (isRightHalf ? curDx : -curDx);
+            sy = basePt.y + (isRightHalf ? 2.0 : -1.0) * (1 - 0.3 * u);
+            sz = k * chipStep + 10 * u;
+          } else if (t < 0.82) {
+            // Phase 3: Alternating Pro Riffle Interleave (L0, R0, L1, R1, L2, R2, L3, R3, L4, R4)
+            const startDx = splitPx * 0.88;
             const slotIdx = isRightHalf ? (2 * k + 1) : (2 * k);
-            const tStart = 0.38 + (k / Math.max(1, half)) * 0.22 + (isRightHalf ? 0.032 : 0);
+            const tStart = 0.38 + (k / Math.max(1, half)) * 0.24 + (isRightHalf ? 0.036 : 0);
             const tDur = 0.16;
             const p = Math.min(1, Math.max(0, (t - tStart) / tDur));
             const ep = easeInOut(p);
-            wx = rcx + (isRightHalf ? startDx : -startDx) * (1 - ep);
-            wy = rcy + (isRightHalf ? 0.005 : -0.003) * (1 - ep);
-            const zFrom = k * dz + 0.020;
-            const zTo = slotIdx * dz + 0.016;
-            const arc = Math.sin(p * Math.PI) * 0.016;
-            wz = zFrom * (1 - ep) + zTo * ep + arc;
+            sx = basePt.x + (isRightHalf ? startDx : -startDx) * (1 - ep);
+            sy = basePt.y + (isRightHalf ? 1.4 : -0.7) * (1 - ep);
+            const zFrom = k * chipStep + 10;
+            const zTo = slotIdx * chipStep + 8;
+            const arc = Math.sin(p * Math.PI) * 8.5;
+            sz = zFrom * (1 - ep) + zTo * ep + arc;
           } else {
-            // Phase 4: Square & settle smoothly onto the felt
-            const u = easeOut((t - 0.80) / 0.20);
+            // Phase 4: Unified 10-chip tower drops cleanly back onto the felt with subtle bounce
+            const u = easeOut((t - 0.82) / 0.18);
             const slotIdx = isRightHalf ? (2 * k + 1) : (2 * k);
-            const bounce = Math.sin(u * Math.PI) * 0.005 * (1 - u);
-            wx = rcx;
-            wy = rcy;
-            wz = slotIdx * dz + 0.016 * (1 - u) + bounce;
+            const bounce = Math.sin(u * Math.PI) * 2.5 * (1 - u);
+            sx = basePt.x;
+            sy = basePt.y;
+            sz = slotIdx * chipStep + 8 * (1 - u) + bounce;
           }
-          chipsToDraw.push({ wx, wy, wz });
+          chipsToDraw.push({ sx, sy, sz, isBottom: k === 0 });
         }
 
-        // True 2.5D Painter's order (sort by wy then wz) so interleaved chips overlap cleanly
-        chipsToDraw.sort((a, b) => (a.wy - b.wy) || (a.wz - b.wz));
+        // Draw bottom-to-top (by sz, then sy) so every interleaved chip overlaps realistically!
+        chipsToDraw.sort((a, b) => (a.sz - b.sz) || (a.sy - b.sy));
         for (const ch of chipsToDraw) {
-          draw3DChip(ctx, proj, ch.wx, ch.wy, ch.wz, RED_PAL.top, RED_PAL.side, RED_PAL.stripe);
+          drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, chipRx, RED_PAL, ch.isBottom && ch.sz < 16);
         }
         if (t >= 1) rf.active = false;
       }
 
-      // 4) Sync interactive DOM hitbox directly over the right-side red chip cluster (works in native & rotated landscape!)
+      // 4) Sync interactive DOM hitbox directly over the tall red chip towers
       const arenaWrap = document.getElementById('v34-arena-wrap');
       if (arenaWrap) {
         let hit = document.getElementById('v352-red-chip-hitbox');
@@ -21833,45 +21935,42 @@
           });
           arenaWrap.appendChild(hit);
         }
-        const pTop = proj(rcx, rcy, Math.max(4, riffleCount) * dz + 0.03);
-        const pBot = proj(rcx + (reserveRed > 0 ? 0.14 : 0.04), rcy + 0.03, 0);
-        const pLeft = proj(rcx - 0.075, rcy, 0);
-        const padX = Math.max(16, 0.05 * pBot.s);
-        const padY = Math.max(14, 0.04 * pBot.s);
-        const boxLeft = Math.max(0, Math.min(pLeft.x, pTop.x) - padX);
-        const boxRight = Math.min(w, Math.max(pBot.x, pTop.x) + padX);
-        const boxTop = Math.max(0, Math.min(pTop.y, pBot.y) - padY);
-        const boxBot = Math.min(h, Math.max(pBot.y, pTop.y) + padY);
+        const towerH = Math.max(6, riffleCount) * chipStep + chipRx * 1.2;
+        const boxLeft = Math.max(0, basePt.x - chipRx * 2.1);
+        const boxRight = Math.min(w, basePt.x + chipRx * (reserveRed > 0 ? 4.4 : 2.1));
+        const boxTop = Math.max(0, basePt.y - towerH - 12);
+        const boxBot = Math.min(h, basePt.y + chipRx * 1.1);
         hit.style.display = 'block';
         hit.style.left = Math.round(boxLeft) + 'px';
         hit.style.top = Math.round(boxTop) + 'px';
-        hit.style.width = Math.max(54, Math.round(boxRight - boxLeft)) + 'px';
-        hit.style.height = Math.max(48, Math.round(boxBot - boxTop)) + 'px';
+        hit.style.width = Math.max(64, Math.round(boxRight - boxLeft)) + 'px';
+        hit.style.height = Math.max(64, Math.round(boxBot - boxTop)) + 'px';
       }
     } else {
       const hit = document.getElementById('v352-red-chip-hitbox');
       if (hit) hit.style.display = 'none';
     }
 
-    // Pot Chips on Felt
+    // Pot Chips on Felt (also upgraded to crisp 3D vertical stacks!)
     if (currentHoldemPot > 0) {
       const denoms = [
-        { v: 1000, top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' },
-        { v: 500,  top: '#8b5cf6', side: '#4c1d95', stripe: '#ede9fe' },
-        { v: 100,  top: '#334155', side: '#0f172a', stripe: '#fde68a' },
-        { v: 25,   top: '#10b981', side: '#065f46', stripe: '#d1fae5' },
-        { v: 5,    top: '#ef4444', side: '#991b1b', stripe: '#fee2e2' }
+        { v: 10000, top: '#18181b', topLit: '#3f3f46', side: '#09090b', sideLit: '#27272a', sideDark: '#020617', stripe: '#fbbf24' },
+        { v: 1000,  top: '#dc2626', topLit: '#f87171', side: '#991b1b', sideLit: '#ef4444', sideDark: '#5c0e0e', stripe: '#fef2f2' },
+        { v: 500,   top: '#8b5cf6', topLit: '#a78bfa', side: '#4c1d95', sideLit: '#7c3aed', sideDark: '#2e1065', stripe: '#ede9fe' },
+        { v: 100,   top: '#10b981', topLit: '#34d399', side: '#065f46', sideLit: '#059669', sideDark: '#022c22', stripe: '#d1fae5' }
       ];
       let rem = currentHoldemPot, stacks = [];
       for (const d of denoms) {
         if (rem >= d.v && stacks.length < 4) {
-          const cnt = Math.min(6, Math.floor(rem / d.v)); rem -= cnt * d.v; stacks.push({ ...d, cnt });
+          const cnt = Math.min(8, Math.floor(rem / d.v)); rem -= cnt * d.v; stacks.push({ ...d, cnt });
         }
       }
-      if (!stacks.length) stacks.push({ top: '#ef4444', side: '#991b1b', stripe: '#fee2e2', cnt: 2 });
+      if (!stacks.length) stacks.push({ top: '#dc2626', topLit: '#f87171', side: '#991b1b', sideLit: '#ef4444', sideDark: '#5c0e0e', stripe: '#fef2f2', cnt: 3 });
       stacks.forEach((st, sIdx) => {
-        const sx = 0.66 + sIdx * 0.11, sy = -0.26 + (sIdx % 2 === 0 ? 0 : 0.04);
-        for (let c = 0; c < st.cnt; c++) draw3DChip(ctx, proj, sx, sy, c * 0.017, st.top, st.side, st.stripe);
+        const pt = proj(0.66 + sIdx * 0.13, -0.26 + (sIdx % 2 === 0 ? 0 : 0.04), 0);
+        const pRx = Math.max(8.5, Math.min(12, 0.052 * pt.s));
+        const pStep = Math.max(2.6, pRx * 0.28);
+        for (let c = 0; c < st.cnt; c++) drawTall3DChip(ctx, pt.x, pt.y, c * pStep, pRx, st, c === 0);
       });
     }
     ctx.restore();
@@ -21926,7 +22025,7 @@
     const rf = window.__v352ChipRiffle;
     rf.active = true;
     rf.startTime = performance.now();
-    rf.duration = 1050;
+    rf.duration = 1150;
     playV352ChipRiffleAudio();
     if (rf.rafId) cancelAnimationFrame(rf.rafId);
     const step = () => {
@@ -22357,6 +22456,10 @@
   }
 
   function readHeroLiveStack() {
+    if (typeof window.__v353GetHeroChips === 'function') {
+      const exact = window.__v353GetHeroChips();
+      if (exact > 0) return exact;
+    }
     const seatsLayer = document.getElementById('seats-layer');
     if (!seatsLayer) return 0;
     for (const ch of seatsLayer.children) {
