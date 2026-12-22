@@ -134,10 +134,12 @@ function createPlayer(id, name, botType, stack) {
   };
 }
 
-function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum, metrics, fastLegacyTrials = 120) {
+function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum, metrics, fastLegacyTrials = 80) {
   const n = players.length;
   const tracker = new ai.HandRangeTracker();
+  const mwBook = new ai.MultiwayRangeBook();
   tracker.reset(players.map(p => p.id));
+  mwBook.reset(players.map(p => p.id));
 
   for (let i = 0; i < n; i++) {
     const p = players[i];
@@ -182,6 +184,7 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
   let preflopRaiseCount = 0;
   let preflopAggressorIdx = -1;
   let lastRaiserIdx = -1;
+  let flopBetOccurred = false;
   let hadFlopCbetOpp = false;
   let didFlopCbet = false;
   const streets = ['preflop', 'flop', 'turn', 'river'];
@@ -217,7 +220,6 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
       if (actable.length === 1 && actable[0].bet >= currentBet && actable[0].acted) break;
       if (actable.every(p => p.acted && p.bet === currentBet)) break;
 
-      // Advance to next actable player
       let guard = 0;
       while ((players[turnIdx].folded || players[turnIdx].allIn) && guard++ < n) {
         turnIdx = (turnIdx + 1) % n;
@@ -230,7 +232,7 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
       const primaryOpp = activeOpps.find(o => o.id === lastRaiserIdx) || activeOpps[0];
       const maxOppEff = activeOpps.reduce((m, o) => Math.max(m, o.chips + o.bet), 0);
       const effStackBB = Math.min(p.chips + p.bet, maxOppEff || (p.chips + p.bet)) / bb;
-      const { pos, isIP } = ai.computeExactPosition(players, dealerIdx, turnIdx);
+      const { pos, isIP, playersBehindToAct } = ai.computeExactPosition(players, dealerIdx, turnIdx);
       const isPFA = preflopAggressorIdx === turnIdx;
       const roundChips = (v) => Math.max(bb, Math.round(v / 5) * 5);
 
@@ -248,6 +250,7 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
         activeOpps: activeOpps.length,
         pos,
         isIP,
+        playersBehindToAct,
         isPFA,
         is3BetPot: preflopRaiseCount >= 2,
         preflopRaiseCount,
@@ -262,6 +265,9 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
         primaryOppId: primaryOpp ? primaryOpp.id : null,
         heroId: p.id,
         rangeTracker: tracker,
+        multiwayBook: mwBook,
+        activeOppIds: activeOpps.map(o => o.id),
+        flopCheckedThrough: !flopBetOccurred,
         roundChips,
         mcTrials: fastLegacyTrials
       };
@@ -384,15 +390,18 @@ function simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, handNum
       ai.recordRollingAction(p, {
         phase, type: act, toCall, pot: potBefore, betAmount: putAmt, bb, isAllIn: p.allIn, pfRaiseCount: preflopRaiseCount
       });
+      if (phase === 'flop' && (act === 'raise' || act === 'allin')) flopBetOccurred = true;
       if (act !== 'fold') {
         if (phase === 'preflop') {
           tracker.updatePreflopAction(p.id, {
             pos, action: act, raiseCount: preflopRaiseCount, betBB: p.bet / bb, effStackBB, profile: profNow
           });
+          mwBook.updatePreflop(p.id, { pos, action: act, raiseCount: preflopRaiseCount, effStackBB });
         } else {
           tracker.updatePostflopAction(p.id, {
             community, action: act, betRatio: putAmt / Math.max(1, potBefore), isRaise: toCall > 0 && (act === 'raise' || act === 'allin'), profile: profNow
           });
+          mwBook.updatePostflop(p.id, { action: act, betRatio: putAmt / Math.max(1, potBefore), isRaise: toCall > 0 && (act === 'raise' || act === 'allin') });
         }
       }
 
@@ -527,25 +536,76 @@ function runMatchup({ title, heroType = 'V2', villainType = 'LegacyV1', stackBB 
   return res;
 }
 
+function runMultiwayTableMatchup({ title, seatTypes, stackBB = 500, hands = 1200, seed = 8008 }) {
+  const sb = 100;
+  const bb = 200;
+  const stackSize = stackBB * bb;
+  const rng = createRng(seed);
+  const players = seatTypes.map((t, i) => createPlayer(i, `${t}_${i}`, t, stackSize));
+
+  const metrics = {
+    v2Vpip: 0, v2Pfr: 0, v23Bet: 0, v23BetOpp: 0,
+    v2Cbet: 0, v2CbetOpp: 0, v2RiverBets: 0, v2RiverBluffs: 0,
+    v2PostRaises: 0, v2FacedBetOpp: 0, v2Allins: 0,
+    v2PostLatencies: [], legacyPostLatencies: []
+  };
+
+  const heroDeltas = [];
+  for (let h = 0; h < hands; h++) {
+    const deck = shuffledDeck(rng);
+    const dealerIdx = h % players.length;
+    const d = simulateSingleHand(players, deck, dealerIdx, sb, bb, stackSize, h, metrics, 60);
+    heroDeltas.push(d[0]);
+  }
+  const totalNet = heroDeltas.reduce((a, b) => a + b, 0);
+  const bbPer100 = (totalNet / hands) * 100;
+  const meanH = totalNet / hands;
+  const varH = heroDeltas.reduce((s, x) => s + Math.pow(x - meanH, 2), 0) / Math.max(1, hands - 1);
+  const ci95 = 1.96 * (Math.sqrt(varH * hands) / hands) * 100;
+  const avgMs = metrics.v2PostLatencies.length ? metrics.v2PostLatencies.reduce((a, b) => a + b, 0) / metrics.v2PostLatencies.length : 0;
+  const p95Ms = percentile(metrics.v2PostLatencies, 0.95);
+  const p99Ms = percentile(metrics.v2PostLatencies, 0.99);
+
+  console.log(
+    `[${title}] ${stackBB}BB (${hands} hands, ${players.length}-max) => Hero(V2) BB/100: ${bbPer100 >= 0 ? '+' : ''}${bbPer100.toFixed(2)} (±${ci95.toFixed(2)}) | ` +
+    `VPIP:${((metrics.v2Vpip / hands) * 100).toFixed(1)}% PFR:${((metrics.v2Pfr / hands) * 100).toFixed(1)}% ` +
+    `CBet:${((metrics.v2Cbet / Math.max(1, metrics.v2CbetOpp)) * 100).toFixed(1)}% RivBluff:${((metrics.v2RiverBluffs / Math.max(1, metrics.v2RiverBets)) * 100).toFixed(1)}% ` +
+    `V2 avg:${avgMs.toFixed(3)}ms P95:${p95Ms.toFixed(3)}ms P99:${p99Ms.toFixed(3)}ms`
+  );
+}
+
 console.log('=============================================================================');
-console.log('  HEADLESS HOLDEM AI V2 BENCHMARK (184-Flop Solver + Bayesian Range + 500BB)');
+console.log('  HEADLESS HOLDEM AI V2.5 BENCHMARK (5 GTO Charts + Multiway/Bluff/Catch)');
 console.log('=============================================================================');
 const rssStart = process.memoryUsage().rss / 1048576;
 
-// Core matchups: V2 vs LegacyV1 at 500BB and 100BB (2,000 hands total via Duplicate Deal)
-runMatchup({ title: 'V2 vs LegacyV1 (500BB)', villainType: 'LegacyV1', stackBB: 500, pairs: 500, seed: 1001 });
-runMatchup({ title: 'V2 vs LegacyV1 (100BB)', villainType: 'LegacyV1', stackBB: 100, pairs: 500, seed: 2002 });
+// 1. Core HU matchups: V2 vs LegacyV1 at 500BB and 100BB (2,000 hands via Duplicate Deal)
+runMatchup({ title: 'V2 vs LegacyV1 (500BB HU)', villainType: 'LegacyV1', stackBB: 500, pairs: 500, seed: 1001 });
+runMatchup({ title: 'V2 vs LegacyV1 (100BB HU)', villainType: 'LegacyV1', stackBB: 100, pairs: 500, seed: 2002 });
 
-// Archetype exploit & anti-counter-exploit suite (4,000 hands total @ 500BB)
+// 2. Archetype exploit & anti-counter-exploit suite (4,000 hands @ 500BB HU)
 runMatchup({ title: 'V2 vs CallingStation (500BB)', villainType: 'CallingStation', stackBB: 500, pairs: 500, seed: 3003 });
 runMatchup({ title: 'V2 vs NitRock (500BB)', villainType: 'NitRock', stackBB: 500, pairs: 500, seed: 4004 });
 runMatchup({ title: 'V2 vs Maniac (500BB)', villainType: 'Maniac', stackBB: 500, pairs: 500, seed: 5005 });
 runMatchup({ title: 'V2 vs SwitchTrap (500BB)', villainType: 'SwitchTrap', stackBB: 500, pairs: 500, seed: 6006 });
 
-// 5,000-hand continuous memory leak soak test (V2 vs V2 @ 500BB)
+// 3. Multiway 4-Max & 6-Max Mixed Tables (2,400 hands @ 500BB & 100BB)
+console.log('\n--- Multiway Table Benchmarks (4-Max & 6-Max) ---');
+runMultiwayTableMatchup({
+  title: '4-Max Mixed (V2 vs Station/Nit/Maniac)',
+  seatTypes: ['V2', 'CallingStation', 'NitRock', 'Maniac'],
+  stackBB: 500, hands: 1200, seed: 8008
+});
+runMultiwayTableMatchup({
+  title: '6-Max Mixed (V2 vs Station/Nit/Maniac/Switch/Station)',
+  seatTypes: ['V2', 'CallingStation', 'NitRock', 'Maniac', 'SwitchTrap', 'CallingStation'],
+  stackBB: 100, hands: 1200, seed: 9009
+});
+
+// 4. 5,000-hand continuous memory leak soak test (V2 vs V2 @ 500BB)
 console.log('\n--- 5,000-Hand Memory & Latency Soak Test (V2 vs V2 @ 500BB) ---');
 const rssBeforeSoak = process.memoryUsage().rss / 1048576;
-const soakRes = runMatchup({ title: 'V2 vs V2 Soak (500BB)', villainType: 'V2', stackBB: 500, pairs: 2500, seed: 7007 });
+runMatchup({ title: 'V2 vs V2 Soak (500BB)', villainType: 'V2', stackBB: 500, pairs: 2500, seed: 7007 });
 const mu = process.memoryUsage();
 const rssEnd = mu.rss / 1048576;
 const heapEnd = mu.heapUsed / 1048576;

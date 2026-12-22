@@ -2145,6 +2145,8 @@ class PokerRoom {
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
     this.rangeTracker = new holdemAI.HandRangeTracker();
+    this.multiwayBook = new holdemAI.MultiwayRangeBook();
+    this._flopBetOccurred = false;
     this.autoNextTimer = null;
 
     // Lobby entries: { clientId, name, isHost, isAI, disconnected }
@@ -4890,6 +4892,10 @@ class PokerRoom {
     if (this.rangeTracker) {
       this.rangeTracker.reset(this.players.filter(pl => !pl.eliminated).map(pl => pl.id));
     }
+    if (this.multiwayBook) {
+      this.multiwayBook.reset(this.players.filter(pl => !pl.eliminated).map(pl => pl.id));
+    }
+    this._flopBetOccurred = false;
 
     for (const p of this.players) {
       p.cards = [];
@@ -5047,6 +5053,9 @@ class PokerRoom {
         isAllIn: type === 'allin' || _putAmt >= p.chips,
         pfRaiseCount: this.preflopRaiseCount || 0
       });
+      if (this.phase === 'flop' && (type === 'raise' || type === 'allin')) {
+        this._flopBetOccurred = true;
+      }
       if (this.rangeTracker && type !== 'fold') {
         if (this.phase === 'preflop') {
           this.rangeTracker.updatePreflopAction(p.id, {
@@ -5057,6 +5066,14 @@ class PokerRoom {
             effStackBB: (p.chips + p.bet) / Math.max(1, this.bb || 200),
             profile: _prof
           });
+          if (this.multiwayBook) {
+            this.multiwayBook.updatePreflop(p.id, {
+              pos: _posInfo.pos,
+              action: type,
+              raiseCount: (type === 'raise' || type === 'allin') ? (this.preflopRaiseCount || 0) + 1 : (this.preflopRaiseCount || 0),
+              effStackBB: (p.chips + p.bet) / Math.max(1, this.bb || 200)
+            });
+          }
         } else if (this.community && this.community.length >= 3) {
           this.rangeTracker.updatePostflopAction(p.id, {
             community: this.community,
@@ -5065,6 +5082,13 @@ class PokerRoom {
             isRaise: toCall > 0 && (type === 'raise' || type === 'allin'),
             profile: _prof
           });
+          if (this.multiwayBook) {
+            this.multiwayBook.updatePostflop(p.id, {
+              action: type,
+              betRatio: _putAmt / Math.max(1, _potBeforeAct),
+              isRaise: toCall > 0 && (type === 'raise' || type === 'allin')
+            });
+          }
         }
       }
     } catch (_) {}
@@ -6654,6 +6678,7 @@ class PokerRoom {
           activeOpps: activeOpps.length,
           pos: posLabel,
           isIP,
+          playersBehindToAct: exactPos.playersBehindToAct || 0,
           isPFA: this.preflopAggressorIdx === idx,
           is3BetPot: (this.preflopRaiseCount || 0) >= 2,
           preflopRaiseCount: this.preflopRaiseCount || 0,
@@ -6665,6 +6690,9 @@ class PokerRoom {
           villainAllIn: !!(primaryOpp && primaryOpp.allIn),
           roundChips,
           rangeTracker: this.rangeTracker,
+          multiwayBook: this.multiwayBook,
+          activeOppIds: activeOpps.map(pl => pl.id),
+          flopCheckedThrough: !this._flopBetOccurred,
           heroId: p.id,
           primaryOppId: primaryOpp ? primaryOpp.id : null,
           oppActionLine: primaryOpp ? (primaryOpp._handLine || []) : [],
@@ -8465,7 +8493,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (urlPath === '/api/gto-eval' && req.method === 'POST') {
+  if ((urlPath === '/api/gto-eval' || urlPath === '/api/ai-decision') && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => { body += chunk; if (body.length > 65536) req.destroy(); });
     req.on('end', () => {
@@ -8474,6 +8502,9 @@ const server = http.createServer((req, res) => {
         const bb = Math.max(1, Number(d.bb) || 2);
         const step = bb >= 10 ? 5 : 1;
         const roundChips = (v) => Math.max(bb, Math.round(v / step) * step);
+        const exProfResolved = d.primaryOppStats
+          ? holdemAI.getBayesianExploitProfile({ stats: d.primaryOppStats })
+          : (d.exProf || null);
         const evalRes = holdemAI.evaluateSpotForReviewV2({
           phase: d.phase || 'flop',
           community: d.community || [],
@@ -8485,38 +8516,44 @@ const server = http.createServer((req, res) => {
           bet: Number(d.bet) || 0,
           minRaise: Number(d.minRaise) || bb,
           tableSize: Number(d.tableSize) || 6,
-          activeOpps: Number(d.numOpponents) || 1,
+          activeOpps: Number(d.numOpponents || d.activeOpps) || 1,
           pos: d.pos || (d.isIP ? 'BTN' : 'BB'),
           isIP: !!d.isIP,
+          playersBehindToAct: Number(d.playersBehindToAct) || 0,
           isPFA: !!d.isPFA,
           is3BetPot: !!d.is3BetPot,
           preflopRaiseCount: Number(d.preflopRaiseCount) || 0,
           effStackBB: Number(d.effStackBB) || 100,
           myCoversVillain: !!d.myCoversVillain,
           villainCoversMe: !!d.villainCoversMe,
-          exProf: d.exProf || null,
+          exProf: exProfResolved,
           limpersInPot: Number(d.limpersInPot) || 0,
           styleMod: d.styleMod || null,
           villainAllIn: !!d.villainAllIn,
           oppActionLine: Array.isArray(d.oppActionLine) ? d.oppActionLine : [],
+          flopCheckedThrough: !!d.flopCheckedThrough,
           userAction: d.userAction || null,
           roundChips
         });
         const bInfo = evalRes.boardInfo || {};
         const fc = evalRes.flopChart || null;
+        const mwInfo = evalRes.multiwayInfo || null;
         let engineTag = fc
-          ? `V2 Solver 184表 · ${fc.canonicalKey} (${fc.matchDesc}) · ${fc.spotType}`
-          : `V2 引擎 · ${bInfo.textureTag || '翻前'}${bInfo.blockerNote ? ' · ' + bInfo.blockerNote : ''}`;
+          ? `V2.5 Solver · ${fc.canonicalKey} (${fc.matchDesc}) · ${fc.spotType}`
+          : `V2.5 引擎 · ${bInfo.textureTag || '翻前'}${bInfo.blockerNote ? ' · ' + bInfo.blockerNote : ''}`;
         let exploitNote = '';
-        const hdrTok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
-        if (isAuthorizedOwnerDevice(hdrTok)) {
-          const expProf = loadOwnerExploitV19();
-          const expCalc = computeExploitAdjustmentsV19(expProf);
-          if (expCalc.warnings.length) exploitNote = expCalc.warnings[0];
+        if (urlPath === '/api/gto-eval') {
+          const hdrTok = String(req.headers['x-owner-device-token'] || parseCookieToken(req) || '').trim();
+          if (isAuthorizedOwnerDevice(hdrTok)) {
+            const expProf = loadOwnerExploitV19();
+            const expCalc = computeExploitAdjustmentsV19(expProf);
+            if (expCalc.warnings.length) exploitNote = expCalc.warnings[0];
+          }
         }
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({
           ok: true,
+          engineVersion: 'v2.5',
           action: evalRes.action,
           raiseTo: evalRes.raiseTo,
           equity: evalRes.realizedEq,
@@ -8528,6 +8565,7 @@ const server = http.createServer((req, res) => {
           mix: evalRes.mix,
           engineTag,
           flopChart: fc,
+          multiwayInfo: mwInfo,
           fiveDimReview: evalRes.fiveDimReview,
           boardInfoV19: {
             wetness: bInfo.wetness || 0.3,

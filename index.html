@@ -9522,15 +9522,36 @@
           styleMod = { openMod: -0.02, bluffMod: +0.04, callMod: -0.03, valMod: +0.02, guts: 0.50 };
         }
 
+        // 计算真实相对位置（关门位 IP vs 夹心位 playersBehindToAct）与翻牌是否全过（Delayed C-Bet）
+        const _order = [];
+        for (let _off = 0; _off < state.players.length; _off++) {
+          const _si = ((state.dealerIdx || 0) + _off) % state.players.length;
+          if (state.players[_si] && !state.players[_si].eliminated) _order.push(_si);
+        }
+        const _postRank = (si) => { const _k = _order.indexOf(si); return _k === -1 ? -1 : (_k === 0 ? _order.length : _k); };
+        const _myPR = _postRank(idx);
+        let _activeAfter = 0, _behindUnacted = 0;
+        for (const _si of _order) {
+          if (_si === idx) continue;
+          const _pl = state.players[_si];
+          if (!_pl || _pl.folded || _pl.eliminated) continue;
+          if (_postRank(_si) > _myPR) { _activeAfter++; if (!_pl.allIn) _behindUnacted++; }
+        }
+        const _exactIsIP = _activeAfter === 0;
+        const _flopCheckedThrough = !state.players.some(pl => pl && Array.isArray(pl._handLine) && pl._handLine.some(t => t === 'F:B' || t === 'F:OB' || t === 'F:XR'));
+
         const payload = {
           phase: state.phase, community: state.community, holeCards: p.cards,
           toCall, pot, bb: state.bb, chips: p.chips, bet: p.bet, minRaise: state.minRaise,
           tableSize: seatedAlive, numOpponents: activeOpps.length || 1, activeOpps: activeOpps.length || 1,
           pos, is3BetPot: (state.preflopRaiseCount || 0) >= 2, preflopRaiseCount: state.preflopRaiseCount || 0,
-          isPFA: state.preflopAggressorIdx === idx, isIP: inPos, isEarlyPos: !inPos && pos !== 'BB' && pos !== 'SB',
+          isPFA: state.preflopAggressorIdx === idx, isIP: _exactIsIP, playersBehindToAct: _behindUnacted,
+          isEarlyPos: !_exactIsIP && pos !== 'BB' && pos !== 'SB',
           effStackBB, myCoversVillain: activeOpps.length > 0 && myEffChips > maxOppChips * 1.05,
           villainCoversMe: activeOpps.length > 0 && maxOppChips > myEffChips * 1.05,
-          fallbackEquity: eq, exProf, limpersInPot, styleMod, villainAllIn: !!(primaryOpp && primaryOpp.allIn)
+          fallbackEquity: eq, exProf, primaryOppStats: primaryOpp && primaryOpp.stats ? primaryOpp.stats : null,
+          flopCheckedThrough: _flopCheckedThrough,
+          limpersInPot, styleMod, villainAllIn: !!(primaryOpp && primaryOpp.allIn)
         };
 
         const applyGtoDecision = (dec) => {
@@ -9566,7 +9587,7 @@
           applyGtoDecision(dec);
         };
 
-        // 翻后(且为联网环境、高阶难度)将重算力蒙特卡洛转移至后端 /api/gto-eval，450ms 超时秒切本地 V3 引擎
+        // 单机模式高阶 AI / AI 教练优先调用后端 /api/ai-decision (V2.5 5表Solver + 多人池/吓唬/抓鸡引擎，<2ms)，断网/超时秒切本地兜底
         payload.isTournament = state.gameFormat === 'tournament';
         payload.aliveStacks = state.players.filter(pl => !pl.eliminated && pl.chips + pl.bet > 0).map(pl => pl.chips + pl.bet);
         payload.villainStack = primaryOpp ? (primaryOpp.chips + primaryOpp.bet) : (p.chips + p.bet);
@@ -9579,8 +9600,8 @@
             settled = true;
             if (ctrl) try { ctrl.abort(); } catch (_) {}
             runLocalV3();
-          }, 450);
-          fetch('/api/gto-eval', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.v13GetDeviceToken && window.v13GetDeviceToken() ? { 'X-Owner-Device-Token': window.v13GetDeviceToken() } : {}) }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined })
+          }, 1200);
+          fetch('/api/ai-decision', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.v13GetDeviceToken && window.v13GetDeviceToken() ? { 'X-Owner-Device-Token': window.v13GetDeviceToken() } : {}) }, body: JSON.stringify(payload), signal: ctrl ? ctrl.signal : undefined })
             .then(r => r.ok ? r.json() : null)
             .then(res => {
               if (settled) return;
@@ -9597,32 +9618,7 @@
                     }
                   }
                 }
-                if ((_tier === 'bracelet' || _tier === 'hard') && _cfrFreq) {
-                  const f = { ..._cfrFreq };
-                  // V20.0 Adaptive Exploit Modulation when owner enabled 进化对抗
-                  if (window.v19ExploitEnabled && window.v19ExploitAdj && state.mode !== 'online') {
-                    const adj = window.v19ExploitAdj;
-                    if (state.phase === 'preflop' && adj.bot3BetBoost > 0) {
-                      const shift = Math.round(adj.bot3BetBoost * 100);
-                      f.raise = Math.min(95, (f.raise || 0) + shift);
-                      f.fold = Math.max(0, (f.fold || 0) - shift);
-                    } else if (state.phase === 'river') {
-                      const shift = Math.round(((adj.botRiverBluffShift || 0) + (adj.botValueThinShift || 0)) * 50);
-                      f.raise = Math.max(0, Math.min(95, (f.raise || 0) + shift));
-                    }
-                  }
-                  const tc = Math.max(0, state.currentBet - p.bet);
-                  const wSum = (tc > 0 ? (f.fold || 0) : 0) + (f.call || 0) + (f.raise || 0) + (f.allin || 0);
-                  if (wSum > 0) {
-                    let r = Math.random() * wSum;
-                    let act = res.action;
-                    if (tc > 0 && r < (f.fold || 0)) act = 'fold';
-                    else if ((r -= (tc > 0 ? (f.fold || 0) : 0)) < (f.call || 0)) act = tc === 0 ? 'check' : 'call';
-                    else if ((r -= (f.call || 0)) < (f.raise || 0)) act = 'raise';
-                    else act = 'allin';
-                    res = { ...res, action: act };
-                  }
-                }
+                // 直接执行 V2.5 后端权威决策与精准尺度（不再做破坏性的客户端二次重采样）
                 applyGtoDecision(res);
               }
               else runLocalV3();

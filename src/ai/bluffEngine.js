@@ -1,0 +1,260 @@
+'use strict';
+
+/**
+ * Balanced Bluffing & Pressure Engine (吓唬引擎)
+ *
+ * Implements solver-grounded bluff construction:
+ * 1. Sizing-anchored optimal bluff ratio:
+ *      River pure bluff share = b / (1 + 2b)
+ *        33% -> 19.9% | 75% -> 30.0% | 100% -> 33.3% | 125% -> 35.7% | 150% -> 37.5%
+ *      Flop/Turn semi-bluff quota = b / (1 + 2b) + 0.05..0.10 (draws retain realization equity)
+ * 2. Lightweight Blocker Scoring:
+ *      + Rewards blocking villain's calling value (nut flush A/K, 2nd nut flush, straight, trips/set, top pair)
+ *      - Penalizes blocking villain's folding range (missed flush draw cards, low disconnected trash)
+ * 3. Scare-Card Multi-Street Barrels + Delayed Turn C-Bet + OOP Check-Raise Semi-Bluff (10%-25% XR semi-bluff mix)
+ * 4. Opponent Profile Modulation:
+ *      - NitRock / high fold-to-bet -> +10%..+20% bluff boost
+ *      - CallingStation -> slashes pure river air bluffs toward 0%, shifts to thin value
+ */
+
+function theoreticalBluffShare(betFrac, phase = 'river') {
+  const b = Math.max(0.15, Math.min(2.5, Number(betFrac) || 0.75));
+  const riverOptimal = b / (1 + 2 * b);
+  if (phase === 'river') return Number(riverOptimal.toFixed(4));
+  // Flop/Turn draws retain showdown equity -> +6%..+9% semi-bluff allowance
+  const semiBoost = phase === 'flop' ? 0.08 : 0.06;
+  return Number(Math.min(0.48, riverOptimal + semiBoost).toFixed(4));
+}
+
+/**
+ * Fast zero-allocation Blocker Bluff Candidate Scorer (-0.30 .. +0.45).
+ */
+function scoreBluffCandidate(boardInfo) {
+  if (!boardInfo) return { score: 0, reasons: [] };
+  let score = 0;
+  const reasons = [];
+
+  if (boardInfo.nutFlushBlocker) {
+    score += 0.26;
+    reasons.push('持有坚果同花阻断牌');
+  } else if (boardInfo.secondNutFlushBlocker) {
+    score += 0.13;
+    reasons.push('持有次坚果同花阻断牌');
+  }
+
+  if (boardInfo.straightBlocker) {
+    score += (boardInfo.fourStraight || boardInfo.isStraightCompleting) ? 0.18 : 0.09;
+    reasons.push('阻断对手顺子价值组合');
+  }
+
+  if (boardInfo.tripsBlocker && boardInfo.pairedBoard) {
+    score += 0.15;
+    reasons.push('阻断公对三条/葫芦');
+  }
+
+  if (boardInfo.hasNutFlushDraw) {
+    score += 0.12;
+    reasons.push('坚果同花听牌高后备胜率');
+  } else if (boardInfo.hasFlushDraw || boardInfo.hasOESD) {
+    score += 0.08;
+    reasons.push('强听牌半诈唬权益');
+  }
+
+  // Penalty for blocking opponent's folding range (missed flush draw cards!)
+  if (boardInfo.blocksMissedFlushDraw) {
+    score -= 0.20;
+    reasons.push('阻断对手落空听牌(不利诈唬)');
+  } else if (boardInfo.unblocksMissedDraws) {
+    score += 0.05;
+    reasons.push('不阻断对手弃牌听牌');
+  }
+
+  return {
+    score: Number(Math.max(-0.30, Math.min(0.45, score)).toFixed(3)),
+    reasons
+  };
+}
+
+/**
+ * Evaluate whether Hero should fire a Bluff / Semi-Bluff / Delayed C-Bet / Scare-Card Barrel
+ * when checked to (toCall === 0).
+ */
+function evaluateLeadBluff({
+  phase = 'river',
+  boardInfo,
+  exploitProfile = null,
+  multiwayInfo = null,
+  isPFA = false,
+  isDelayedCbetSpot = false,
+  rangeAdv = 0,
+  nutAdv = 0,
+  spr = 10,
+  styleMod = null
+}) {
+  const isRiver = phase === 'river';
+  const ex = exploitProfile || { stationScore: 0, nitScore: 0, maniacScore: 0, foldToBetEst: 0.43, foldToCbetEst: 0.45 };
+  const mw = multiwayInfo || { isMultiway: false, banAirMultiBarrel: false, isSandwiched: false };
+  const sm = styleMod || { bluffMod: 0 };
+
+  // Never bluff with made value hands (handled by value branch)
+  if (!boardInfo || boardInfo.effectiveMadeCat >= 1) {
+    return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '' };
+  }
+
+  // Multiway pure-air multi-barrel ban on Turn/River
+  const hasStrongDraw = !isRiver && (boardInfo.hasFlushDraw || boardInfo.hasOESD);
+  if (mw.banAirMultiBarrel && !hasStrongDraw) {
+    return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '多人底池禁止无胜率空气连开' };
+  }
+
+  // CallingStation protection: crush river pure air bluff frequency toward 0%
+  if (isRiver && ex.stationScore >= 0.40) {
+    return { shouldBluff: false, bluffFreq: 0.01, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '面对跟注站砍掉河牌纯空气诈唬' };
+  }
+
+  const blocker = scoreBluffCandidate(boardInfo);
+
+  // Pick optimal polarized sizing based on blocker strength, scare runout, and street
+  let sizingMult = isRiver ? 0.75 : 0.66;
+  const isScareBarrel = !!(
+    (boardInfo.isOvercardScare && isPFA) ||
+    (boardInfo.isFlushCompleting && (boardInfo.nutFlushBlocker || boardInfo.secondNutFlushBlocker)) ||
+    (boardInfo.isStraightCompleting && boardInfo.straightBlocker) ||
+    (boardInfo.isBoardPairing && isPFA && boardInfo.tripsBlocker)
+  );
+
+  if (isRiver && (boardInfo.nutFlushBlocker || blocker.score >= 0.22 || nutAdv >= 0.08)) {
+    sizingMult = spr >= 2.2 ? 1.25 : 1.00;
+  } else if (isScareBarrel) {
+    sizingMult = isRiver ? 1.00 : 0.78;
+  } else if (isDelayedCbetSpot) {
+    sizingMult = 0.55;
+  } else if (hasStrongDraw) {
+    sizingMult = (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)) ? 0.75 : 0.55;
+  }
+
+  // Anchor frequency directly to theoretical bluff share b / (1 + 2b)
+  const targetBluffShare = theoreticalBluffShare(sizingMult, phase);
+  let freq = targetBluffShare;
+
+  // Blocker selection shifts probability sharply toward high-blocker combos and away from bad blockers
+  freq += blocker.score * 0.90;
+
+  // Scare-card barrel & Delayed C-bet boosts
+  if (isScareBarrel) freq += 0.10;
+  if (isDelayedCbetSpot && !mw.isMultiway) freq += 0.08;
+  if (rangeAdv >= 0.05) freq += 0.06;
+  if (nutAdv >= 0.06) freq += 0.05;
+
+  // Turn strong draw semi-bluff boost (equity + fold equity)
+  if (hasStrongDraw) freq = Math.max(freq, targetBluffShare + 0.20);
+
+  // Opponent Exploit Adjustments
+  // NitRock / High Fold-to-Bet -> +10%..+20% bluff quota
+  const highFoldBonus = Math.max(0, (ex.foldToBetEst || 0.43) - 0.48) * 0.85;
+  freq += ex.nitScore * 0.18 + highFoldBonus;
+  // CallingStation -> sharp cut
+  freq -= ex.stationScore * (isRiver ? 0.55 : 0.35);
+  // Maniac -> less air bluffing (let them hang themselves)
+  freq -= ex.maniacScore * 0.22;
+  freq += (sm.bluffMod || 0) * 0.6;
+
+  // Multiway / Sandwich contraction
+  if (mw.isMultiway) freq *= (hasStrongDraw ? 0.60 : 0.22);
+  if (mw.isSandwiched) freq *= 0.65;
+
+  // Hard cap: never bluff river with blocksMissedFlushDraw unless high-score nut blocker overrides
+  if (isRiver && boardInfo.blocksMissedFlushDraw && blocker.score < 0.05) {
+    freq *= 0.25;
+  }
+
+  freq = Math.max(0, Math.min(0.68, Number(freq.toFixed(3))));
+  const shouldBluff = freq > 0.02 && Math.random() < freq;
+
+  const tagParts = [];
+  if (isScareBarrel) tagParts.push('惊悚牌连枪');
+  else if (isDelayedCbetSpot) tagParts.push('延迟持续下注(Delayed C-Bet)');
+  else if (hasStrongDraw) tagParts.push('强听牌半诈唬');
+  else tagParts.push('尺码锚定平衡诈唬');
+  if (blocker.reasons.length) tagParts.push(blocker.reasons[0]);
+
+  return {
+    shouldBluff,
+    bluffFreq: freq,
+    targetBluffShare,
+    sizingMult,
+    blockerScore: blocker.score,
+    isScareBarrel,
+    isDelayedCbetSpot,
+    reason: `${tagParts.join(' · ')}（理论诈唬占比 ${Math.round(targetBluffShare * 100)}%，阻断评分 ${blocker.score >= 0 ? '+' : ''}${blocker.score.toFixed(2)}）`
+  };
+}
+
+/**
+ * Evaluate OOP / IP Check-Raise Semi-Bluff (or River Blocker Check-Raise Bluff) when facing a bet.
+ * Keeps Check-Raise range ~10%–25% semi-bluffs with randomized mixed frequencies.
+ */
+function evaluateCheckRaiseBluff({
+  phase = 'flop',
+  boardInfo,
+  betRatio = 0.5,
+  exploitProfile = null,
+  multiwayInfo = null,
+  facingRaise = false
+}) {
+  const isRiver = phase === 'river';
+  const ex = exploitProfile || { stationScore: 0, nitScore: 0, maniacScore: 0 };
+  const mw = multiwayInfo || { isMultiway: false, semiBluffRaiseScale: 1.0, isSandwiched: false };
+
+  if (facingRaise || !boardInfo || boardInfo.effectiveMadeCat >= 1) {
+    return { shouldRaiseBluff: false, freq: 0, reason: '' };
+  }
+  if (ex.stationScore >= 0.35 || ex.maniacScore >= 0.40 || betRatio > 0.90) {
+    return { shouldRaiseBluff: false, freq: 0, reason: '' };
+  }
+
+  const blocker = scoreBluffCandidate(boardInfo);
+  let baseFreq = 0;
+  let tag = '';
+
+  if (!isRiver) {
+    if (boardInfo.hasFlushDraw && boardInfo.hasOESD) {
+      baseFreq = 0.42;
+      tag = '组合听牌半诈唬过牌加注';
+    } else if (boardInfo.hasNutFlushDraw) {
+      baseFreq = 0.25;
+      tag = '坚果同花听牌过牌加注';
+    } else if (boardInfo.hasFlushDraw || boardInfo.hasOESD) {
+      baseFreq = 0.16;
+      tag = '强听牌混合过牌加注';
+    } else if (phase === 'flop' && boardInfo.hasBackdoorFlush && (boardInfo.hasGutshot || blocker.score >= 0.10)) {
+      baseFreq = 0.12;
+      tag = '后门强听+阻断过牌加注';
+    }
+  } else if (boardInfo.nutFlushBlocker && !boardInfo.blocksMissedFlushDraw && betRatio <= 0.80) {
+    // Polarized river nut-blocker check-raise bluff (~14%–22%)
+    baseFreq = 0.16 + Math.max(0, blocker.score - 0.15) * 0.35;
+    tag = '河牌坚果阻断极化反加诈唬';
+  }
+
+  if (baseFreq <= 0) return { shouldRaiseBluff: false, freq: 0, reason: '' };
+
+  let freq = baseFreq * (mw.semiBluffRaiseScale || 1.0);
+  freq += ex.nitScore * 0.08;
+  freq -= ex.stationScore * 0.20;
+  freq = Math.max(0, Math.min(0.45, Number(freq.toFixed(3))));
+
+  return {
+    shouldRaiseBluff: freq > 0.02 && Math.random() < freq,
+    freq,
+    blockerScore: blocker.score,
+    reason: `${tag}（混合频率 ${Math.round(freq * 100)}%）`
+  };
+}
+
+module.exports = {
+  theoreticalBluffShare,
+  scoreBluffCandidate,
+  evaluateLeadBluff,
+  evaluateCheckRaiseBluff
+};
