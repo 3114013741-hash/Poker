@@ -957,12 +957,11 @@
   </style>
 
 <!-- V29_VELVET3D_HEAD_START -->
-<style id="v33-landscape-3d-style">
+<style id="v34-pokerist-exact-style">
   /* =========================================================================
-   * V33.0 POKERIST-GRADE AUTO-LANDSCAPE 3D 8-SEAT CASINO ROOM
+   * V34.0 EXACT POKERIST LANDSCAPE 3D LAYOUT (TABLE+CHAIRS 75-82% + FLAT DOCK)
    * ========================================================================= */
 
-  /* Auto-Landscape Full-Viewport Lock when Texas Hold'em #game-view is active */
   body.v33-game-active {
     overflow: hidden !important;
     background: #0d1b2a !important;
@@ -981,12 +980,9 @@
     overflow: hidden !important;
     background: #0f1f30 !important;
     z-index: 40 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    gap: 0 !important;
+    display: block !important;
   }
-  /* Auto-rotate into true widescreen landscape on portrait mobile devices! */
+  /* Auto-rotate into true widescreen landscape on portrait mobile devices */
   @media (orientation: portrait) {
     body.v33-game-active.v33-auto-landscape #game-view {
       width: 100dvh !important;
@@ -1000,25 +996,31 @@
     }
   }
 
-  /* Hide legacy bulky vertical AI coach panel & footer inside landscape 3D room (mirrored into bottom AI bar!) */
-  body.v33-game-active #ai-coach-panel,
-  body.v33-game-active #v33-legacy-footer,
+  /* BULLETPROOF PURGE OF ALL LEGACY VERTICAL PANELS INSIDE #game-view */
+  body.v33-game-active #game-view > *:not(#v34-arena-wrap):not(#v33-top-right-hud):not(#v33-bottom-dock):not(#v33-menu-backdrop):not(#v33-menu-drawer):not(#v34-ai-hub-modal):not(#v33-hand-rules-modal) {
+    display: none !important;
+  }
   body.v33-game-active #table-eggplant-wrap {
     display: none !important;
   }
-  body.v33-game-active #game-view > div:first-child {
-    position: relative !important;
+
+  /* Full-Screen 3D Arena occupying top 89% of the viewport above the 44px flat dock */
+  body.v33-game-active #v34-arena-wrap {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 44px !important;
     width: 100% !important;
-    height: 100% !important;
+    height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
-    flex: 1 1 auto !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+    overflow: hidden !important;
   }
 
-  /* Full-Arena 3D Canvas (Carpet + 8 Tufted Leather Armchairs + 8-Seat 3D Oval Table + 3D Chips) */
   #v33-arena-3d-canvas {
     position: absolute;
     inset: 0;
@@ -1028,7 +1030,7 @@
     z-index: 1;
   }
 
-  /* Transparent #poker-table center host (NO 2D borders, NO ::before/::after!) */
+  /* Transparent #poker-table center host scaled cleanly with the big 3D table */
   #poker-table {
     background: transparent !important;
     border: none !important;
@@ -1036,8 +1038,8 @@
     border-radius: 0 !important;
     position: relative !important;
     overflow: visible !important;
-    width: 68% !important;
-    height: 58% !important;
+    width: 72% !important;
+    height: 66% !important;
     padding-top: 0 !important;
     z-index: 10 !important;
   }
@@ -1048,28 +1050,28 @@
     display: none !important;
   }
 
-  /* Dealer cleanly positioned behind top-center rail (just like Pokerist reference!) */
+  /* Dealer neatly perched behind the far top-center rail, NEVER overlapping Pot or Live Hand Bar */
   body.v33-game-active #dealer-eggplant-box {
     position: absolute !important;
-    top: -18% !important;
+    top: -16% !important;
     left: 50% !important;
-    transform: translateX(-50%) scale(0.72) !important;
-    transform-origin: 50% 80% !important;
+    transform: translateX(-50%) scale(0.68) !important;
+    transform-origin: 50% 85% !important;
     z-index: 18 !important;
   }
 
-  /* 8 Seats Layer sits directly over the 8 Tufted Leather Armchairs */
+  /* 8 Seats Layer directly seated on the 8 Tufted Leather Armchairs */
   body.v33-game-active #seats-layer {
     position: absolute !important;
     inset: 0 !important;
     z-index: 22 !important;
   }
   body.v33-game-active #seats-layer > div {
-    transform: translate(-50%, -50%) scale(0.82) !important;
+    transform: translate(-50%, -50%) scale(0.84) !important;
   }
   @media (min-width: 900px) and (orientation: landscape) {
     body.v33-game-active #seats-layer > div {
-      transform: translate(-50%, -50%) scale(0.92) !important;
+      transform: translate(-50%, -50%) scale(0.94) !important;
     }
   }
 
@@ -1077,16 +1079,15 @@
   #v33-live-hand-bar {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 3px 12px;
+    gap: 7px;
+    padding: 3px 11px;
     border-radius: 9999px;
-    background: rgba(6, 20, 32, 0.82);
-    border: 1px solid rgba(245, 198, 92, 0.52);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    background: rgba(6, 20, 32, 0.84);
+    border: 1px solid rgba(245, 198, 92, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
     color: #fef3c7;
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: 0.02em;
     margin-bottom: 4px;
     z-index: 16;
     backdrop-filter: blur(6px);
@@ -1095,8 +1096,8 @@
   #v33-live-hand-bar .v33-draw-pill {
     padding: 1px 7px;
     border-radius: 9999px;
-    background: rgba(14, 116, 144, 0.45);
-    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: rgba(14, 116, 144, 0.48);
+    border: 1px solid rgba(56, 189, 248, 0.58);
     color: #7dd3fc;
     font-size: 10.5px;
     font-weight: 900;
@@ -1109,10 +1110,10 @@
     margin-top: 2px !important;
     padding: 6px 12px !important;
     border-radius: 12px;
-    background: rgba(3, 22, 14, 0.36);
+    background: rgba(3, 22, 14, 0.34);
     border: 1px solid rgba(234, 188, 86, 0.34);
     box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.48), 0 6px 16px rgba(0, 0, 0, 0.35);
-    transform: perspective(880px) rotateX(9deg);
+    transform: perspective(880px) rotateX(8deg);
     min-width: 210px;
     justify-content: center;
   }
@@ -1120,7 +1121,7 @@
     box-shadow: 0 8px 16px rgba(0, 0, 0, 0.65), 0 2px 5px rgba(0, 0, 0, 0.48) !important;
   }
 
-  /* === TOP-RIGHT POKERIST HUD: [2D/3D] + [菜单] === */
+  /* === TOP-RIGHT POKERIST HUD: [3D] + [☰ 菜单] === */
   #v33-top-right-hud {
     position: absolute;
     top: 8px;
@@ -1131,250 +1132,279 @@
     gap: 6px;
   }
   .v33-hud-btn {
-    height: 32px;
-    padding: 0 13px;
-    border-radius: 7px;
-    background: linear-gradient(180deg, rgba(24, 42, 62, 0.92), rgba(13, 25, 39, 0.94));
-    border: 1px solid rgba(148, 185, 220, 0.38);
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(24, 42, 62, 0.90), rgba(13, 25, 39, 0.94));
+    border: 1px solid rgba(148, 185, 220, 0.36);
     color: #f1f5f9;
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.04em;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
-    transition: transform 0.12s ease, border-color 0.15s ease;
   }
   .v33-hud-btn:active { transform: scale(0.95); }
   .v33-hud-btn.active { border-color: #38bdf8; color: #7dd3fc; }
 
-  /* Top-Left Compact Room / Status Pill */
-  #v33-top-left-hud {
-    position: absolute;
-    top: 8px;
-    left: 10px;
-    z-index: 55;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   /* === RIGHT-SIDE 2-LEVEL CATEGORIZED SLIDE-OVER MENU (POKERIST BLUE THEME) === */
   #v33-menu-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(3, 10, 18, 0.48);
-    z-index: 68;
-    display: none;
+    position: absolute; inset: 0; background: rgba(3, 10, 18, 0.48); z-index: 68; display: none;
   }
   #v33-menu-backdrop.open { display: block; }
   #v33-menu-drawer {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 244px;
-    max-width: 72%;
+    position: absolute; top: 0; right: 0; bottom: 0; width: 244px; max-width: 70%;
     background: linear-gradient(180deg, #0b4a78 0%, #08395e 45%, #062a47 100%);
     border-left: 1.5px solid rgba(125, 211, 252, 0.45);
     box-shadow: -12px 0 36px rgba(0, 0, 0, 0.78);
-    z-index: 70;
-    transform: translateX(104%);
+    z-index: 70; transform: translateX(104%);
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    color: #f8fafc;
+    display: flex; flex-direction: column; overflow-y: auto; color: #f8fafc;
   }
   #v33-menu-drawer.open { transform: translateX(0); }
   .v33-menu-top-item {
-    width: 100%;
-    padding: 11px 16px;
-    text-align: center;
-    font-size: 13px;
-    font-weight: 800;
-    color: #ffffff;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(148, 210, 255, 0.22);
-    cursor: pointer;
+    width: 100%; padding: 11px 16px; text-align: center; font-size: 13px; font-weight: 800;
+    color: #fff; background: transparent; border: none;
+    border-bottom: 1px solid rgba(148, 210, 255, 0.22); cursor: pointer;
   }
   .v33-menu-top-item:hover { background: rgba(255, 255, 255, 0.10); }
   .v33-menu-group-btn {
+    width: 100%; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 800; color: #e0f2fe; background: rgba(2, 24, 43, 0.34);
+    border: none; border-bottom: 1px solid rgba(148, 210, 255, 0.20); cursor: pointer;
+  }
+  .v33-menu-sublist { display: none; flex-direction: column; background: rgba(3, 19, 34, 0.42); }
+  .v33-menu-sublist.open { display: flex; }
+  .v33-menu-subitem {
+    width: 100%; padding: 8px 18px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; font-weight: 700; color: #cbd5e1; background: transparent;
+    border: none; border-bottom: 1px solid rgba(148, 210, 255, 0.10); cursor: pointer; text-align: left;
+  }
+  .v33-menu-subitem:hover { background: rgba(56, 189, 248, 0.18); color: #fff; }
+
+  /* === EXACT POKERIST FLAT BOTTOM ACTION BAR (HEIGHT 44px) === */
+  #v33-bottom-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 44px;
+    padding: 4px 8px;
+    background: linear-gradient(180deg, rgba(8, 20, 34, 0.88) 0%, rgba(5, 13, 23, 0.96) 100%);
+    border-top: 1px solid rgba(125, 211, 252, 0.24);
+    z-index: 56;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+  .v34-dock-icon {
+    height: 36px;
+    min-width: 42px;
+    padding: 0 9px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #0e6f9c 0%, #094a6b 100%);
+    border: 1px solid rgba(125, 211, 252, 0.52);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 6px rgba(0,0,0,0.45);
+  }
+  .v34-dock-icon.ai-btn {
+    background: linear-gradient(180deg, #0d7490 0%, #0a4c66 100%);
+    border-color: rgba(251, 191, 36, 0.65);
+    color: #fef3c7;
+  }
+  .v34-dock-icon:active { transform: scale(0.95); }
+
+  /* Center Flat Action Buttons Slot (hosts #action-bar & #btn-next-hand!) */
+  #v34-bottom-actions-slot {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+  }
+  body.v33-game-active #v34-bottom-actions-slot #action-bar {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+  /* Flatten the grid inside #action-bar into a single crisp Pokerist horizontal row! */
+  body.v33-game-active #v34-bottom-actions-slot #action-bar > div:not(#raise-controls) {
+    display: flex !important;
+    flex: 1 !important;
+    width: 100% !important;
+    height: 36px !important;
+    gap: 6px !important;
+    margin: 0 !important;
+  }
+  body.v33-game-active #v34-bottom-actions-slot #action-bar button:not(.quick-bet):not(#btn-cancel-raise-pop):not(#btn-confirm-raise-pop) {
+    flex: 1 1 0% !important;
+    height: 36px !important;
+    padding: 0 8px !important;
+    border-radius: 6px !important;
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.03em !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 6px rgba(0,0,0,0.45) !important;
+  }
+  /* Pokerist flat casino button palette */
+  body.v33-game-active #btn-fold {
+    background: linear-gradient(180deg, #1b4f72 0%, #12344d 100%) !important;
+    border: 1px solid rgba(125, 211, 252, 0.42) !important;
+    color: #e2e8f0 !important;
+  }
+  body.v33-game-active #btn-check-call {
+    background: linear-gradient(180deg, #0e7490 0%, #094c61 100%) !important;
+    border: 1px solid rgba(103, 232, 249, 0.55) !important;
+    color: #ffffff !important;
+  }
+  body.v33-game-active #btn-raise {
+    background: linear-gradient(180deg, #d97706 0%, #92400e 100%) !important;
+    border: 1px solid rgba(253, 224, 71, 0.65) !important;
+    color: #fffbeb !important;
+  }
+  body.v33-game-active #btn-allin {
+    background: linear-gradient(180deg, #be123c 0%, #7f1d1d 100%) !important;
+    border: 1px solid rgba(253, 164, 175, 0.55) !important;
+    color: #fff1f2 !important;
+  }
+  body.v33-game-active #btn-next-hand {
+    height: 36px !important;
+    padding: 0 18px !important;
+    border-radius: 6px !important;
+    font-size: 12.5px !important;
+    font-weight: 900 !important;
+    flex-shrink: 0 !important;
+  }
+  /* Raise slider pops cleanly UP right above the bottom flat bar (matching 00:15 in video!) */
+  body.v33-game-active #raise-controls {
+    bottom: 42px !important;
+    right: 8% !important;
+    left: auto !important;
+    transform: none !important;
+    z-index: 80 !important;
+  }
+
+  /* === BOTTOM-LEFT 2-TAB AI HUB MODAL (AI辅助推荐 / AI智能复盘) === */
+  #v34-ai-hub-modal {
+    position: absolute;
+    left: 10px;
+    bottom: 50px;
+    width: 340px;
+    max-width: 88%;
+    max-height: 78%;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(11, 31, 52, 0.96) 0%, rgba(6, 17, 30, 0.98) 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.88);
+    z-index: 85;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    color: #f8fafc;
+    backdrop-filter: blur(10px);
+  }
+  #v34-ai-hub-modal.open { display: flex; }
+  .v34-ai-tabs {
+    display: flex;
+    border-bottom: 1px solid rgba(148, 185, 220, 0.22);
+    background: rgba(3, 12, 22, 0.65);
+  }
+  .v34-ai-tab {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #94a3b8;
+    background: transparent;
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    cursor: pointer;
+  }
+  .v34-ai-tab.active {
+    color: #fde68a;
+    border-bottom-color: #fbbf24;
+    background: rgba(251, 191, 36, 0.10);
+  }
+  .v34-ai-body {
+    padding: 12px;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+  .v34-ai-pane { display: none; flex-direction: column; gap: 9px; }
+  .v34-ai-pane.active { display: flex; }
+  .v34-review-card-btn {
     width: 100%;
-    padding: 10px 14px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(15, 38, 62, 0.82);
+    border: 1px solid rgba(125, 211, 252, 0.30);
+    color: #f1f5f9;
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-size: 12.5px;
     font-weight: 800;
-    color: #e0f2fe;
-    background: rgba(2, 24, 43, 0.34);
-    border: none;
-    border-bottom: 1px solid rgba(148, 210, 255, 0.20);
     cursor: pointer;
   }
-  .v33-menu-sublist {
-    display: none;
-    flex-direction: column;
-    background: rgba(3, 19, 34, 0.42);
-  }
-  .v33-menu-sublist.open { display: flex; }
-  .v33-menu-subitem {
-    width: 100%;
-    padding: 8px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #cbd5e1;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(148, 210, 255, 0.10);
-    cursor: pointer;
-    text-align: left;
-  }
-  .v33-menu-subitem:hover { background: rgba(56, 189, 248, 0.18); color: #ffffff; }
+  .v34-review-card-btn:hover { background: rgba(14, 116, 144, 0.42); border-color: #38bdf8; }
 
-  /* === BOTTOM POKERIST DOCK: [牌型规则] + [AI 提示长条] + [聊天] === */
-  #v33-bottom-dock {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 6px;
-    z-index: 56;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    pointer-events: auto;
-  }
-  .v33-corner-btn {
-    width: 38px;
-    height: 36px;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #0e6f9c 0%, #094a6b 100%);
-    border: 1.5px solid rgba(125, 211, 252, 0.55);
-    color: #ffffff;
-    font-size: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-  }
-  .v33-corner-btn:active { transform: scale(0.94); }
-
-  /* Center Bottom Blue Translucent AI Advice Bar (matching "请等待其他玩家加入" bar!) */
-  #v33-bottom-ai-bar {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    background: linear-gradient(180deg, rgba(11, 114, 152, 0.90) 0%, rgba(7, 74, 104, 0.94) 100%);
-    border: 1.5px solid rgba(125, 211, 252, 0.48);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 800;
-    overflow: hidden;
-  }
-  #v33-ai-bar-text {
-    flex: 1;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  #v33-ai-bar-detail {
-    padding: 3px 9px;
-    border-radius: 6px;
-    background: rgba(251, 191, 36, 0.22);
-    border: 1px solid rgba(251, 191, 36, 0.65);
-    color: #fde68a;
-    font-size: 10.5px;
-    font-weight: 900;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-
-  /* Compact Floating Action Bar right above bottom dock when it's Hero's turn */
-  body.v33-game-active #action-bar {
-    position: absolute !important;
-    left: 50% !important;
-    bottom: 46px !important;
-    transform: translateX(-50%) !important;
-    width: auto !important;
-    max-width: 92% !important;
-    padding: 5px 10px !important;
-    border-radius: 12px !important;
-    background: rgba(9, 18, 30, 0.86) !important;
-    border: 1px solid rgba(148, 185, 220, 0.34) !important;
-    backdrop-filter: blur(8px) !important;
-    z-index: 54 !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72) !important;
-  }
-  body.v33-game-active #action-bar button {
-    padding-top: 6px !important;
-    padding-bottom: 6px !important;
-    font-size: 12px !important;
-  }
-
-  /* === HAND RANKING RULES MODAL (BOTTOM-LEFT BUTTON) === */
+  /* === HAND RANKING RULES MODAL === */
   #v33-hand-rules-modal {
-    position: fixed;
+    position: absolute;
     inset: 0;
-    background: rgba(3, 10, 20, 0.74);
-    z-index: 120;
+    background: rgba(3, 10, 20, 0.72);
+    z-index: 95;
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 14px;
+    padding: 12px;
     backdrop-filter: blur(4px);
   }
   #v33-hand-rules-modal.open { display: flex; }
   .v33-rules-card {
-    width: 440px;
-    max-width: 96vw;
-    max-height: 86vh;
-    overflow-y: auto;
-    border-radius: 16px;
-    background: linear-gradient(180deg, #0d2740 0%, #081828 100%);
+    width: 420px; max-width: 92%; max-height: 86%; overflow-y: auto;
+    border-radius: 14px; background: linear-gradient(180deg, #0d2740 0%, #081828 100%);
     border: 1.5px solid rgba(125, 211, 252, 0.45);
-    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.88);
-    padding: 14px 16px;
-    color: #f8fafc;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.88); padding: 12px 14px; color: #f8fafc;
   }
   .v33-rule-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 8px;
-    border-bottom: 1px solid rgba(148, 185, 220, 0.14);
-    font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 6px; border-bottom: 1px solid rgba(148, 185, 220, 0.14); font-size: 11.5px;
   }
-  .v33-rule-cards {
-    font-family: ui-monospace, monospace;
-    font-weight: 900;
-    letter-spacing: 0.04em;
-    color: #fde68a;
-  }
+  .v33-rule-cards { font-family: ui-monospace, monospace; font-weight: 900; color: #fde68a; }
 
-  /* === BLACKJACK 3D CANVAS & OPAQUE WHITE CARDS (PRESERVED FROM V32.0) === */
-  .v32-bj-3d-stage {
-    position: absolute;
-    inset: -14px -16px -28px -16px;
-    pointer-events: none;
-    z-index: 0;
-  }
+  /* === BLACKJACK 3D CANVAS & OPAQUE WHITE CARDS (PRESERVED) === */
+  .v32-bj-3d-stage { position: absolute; inset: -14px -16px -28px -16px; pointer-events: none; z-index: 0; }
   #v32-bj-3d-canvas { width: 100%; height: 100%; display: block; }
   #blackjack-modal .v31-bj-face {
     background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
@@ -1384,18 +1414,13 @@
 
   /* === SHOW HAND & SIC BO TABLES === */
   #v27-sh-overlay .sh-casino-table {
-    background:
-      radial-gradient(ellipse 72% 62% at 50% 45%, #167650 0%, #0c4d33 56%, #062a1b 100%) !important;
+    background: radial-gradient(ellipse 72% 62% at 50% 45%, #167650 0%, #0c4d33 56%, #062a1b 100%) !important;
     border: 5px solid #4a2312 !important;
-    box-shadow:
-      inset 0 0 46px rgba(0, 0, 0, 0.68),
-      inset 0 0 0 2px rgba(245, 198, 92, 0.44),
-      0 8px 0 #261006, 0 14px 0 #150904, 0 24px 54px rgba(0, 0, 0, 0.86) !important;
+    box-shadow: inset 0 0 46px rgba(0,0,0,0.68), inset 0 0 0 2px rgba(245,198,92,0.44), 0 8px 0 #261006, 0 14px 0 #150904, 0 24px 54px rgba(0,0,0,0.86) !important;
   }
   #v27-sh-overlay .sh-card { box-shadow: 0 6px 12px rgba(0, 0, 0, 0.54) !important; }
   #sicbo-modal > div {
-    background:
-      radial-gradient(ellipse 80% 60% at 50% 28%, rgba(16, 86, 58, 0.96) 0%, rgba(7, 42, 28, 0.98) 65%, rgba(6, 22, 16, 0.99) 100%) !important;
+    background: radial-gradient(ellipse 80% 60% at 50% 28%, rgba(16,86,58,0.96) 0%, rgba(7,42,28,0.98) 65%, rgba(6,22,16,0.99) 100%) !important;
     border: 2px solid rgba(245, 198, 92, 0.68) !important;
     box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.60), 0 24px 64px rgba(0, 0, 0, 0.90) !important;
   }
@@ -21259,33 +21284,10 @@
   <div class="v29-title">ALL-IN</div>
   <div class="v29-sub" id="v29-allin-sub">全力出击 · 决胜时刻</div>
 </div>
-<!-- Hand Ranking Rules Modal (Bottom-Left Icon) -->
-<div id="v33-hand-rules-modal">
-  <div class="v33-rules-card">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div style="font-size:15px;font-weight:900;color:#fde68a;">🃏 德州扑克牌型大小规则</div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button id="v33-open-full-rules" type="button" style="padding:4px 10px;border-radius:6px;background:rgba(56,189,248,0.22);border:1px solid rgba(56,189,248,0.55);color:#7dd3fc;font-size:11px;font-weight:800;cursor:pointer;">详细赛制</button>
-        <button id="v33-close-hand-rules" type="button" style="width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.12);border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button>
-      </div>
-    </div>
-    <div class="v33-rule-row"><span>1. 皇家同花顺</span><span class="v33-rule-cards">A♠ K♠ Q♠ J♠ 10♠</span></div>
-    <div class="v33-rule-row"><span>2. 同花顺</span><span class="v33-rule-cards">9♥ 8♥ 7♥ 6♥ 5♥</span></div>
-    <div class="v33-rule-row"><span>3. 四条 (金刚)</span><span class="v33-rule-cards">K♠ K♥ K♦ K♣ 9♠</span></div>
-    <div class="v33-rule-row"><span>4. 葫芦 (满堂红)</span><span class="v33-rule-cards">Q♠ Q♥ Q♦ J♣ J♠</span></div>
-    <div class="v33-rule-row"><span>5. 同花</span><span class="v33-rule-cards">A♦ J♦ 8♦ 5♦ 2♦</span></div>
-    <div class="v33-rule-row"><span>6. 顺子</span><span class="v33-rule-cards">10♣ 9♦ 8♥ 7♠ 6♣</span></div>
-    <div class="v33-rule-row"><span>7. 三条</span><span class="v33-rule-cards">8♠ 8♥ 8♦ A♣ K♠</span></div>
-    <div class="v33-rule-row"><span>8. 两对</span><span class="v33-rule-cards">A♠ A♥ 10♦ 10♣ 7♠</span></div>
-    <div class="v33-rule-row"><span>9. 一对</span><span class="v33-rule-cards">J♠ J♦ A♣ 9♥ 4♠</span></div>
-    <div class="v33-rule-row" style="border-bottom:none;"><span>10. 高牌 (散牌)</span><span class="v33-rule-cards">A♠ Q♦ 9♣ 6♥ 2♠</span></div>
-  </div>
-</div>
-
 <script>
 (function() {
   /* =========================================================================
-   * V33.0 POKERIST-STYLE LANDSCAPE 3D 8-SEAT CASINO ENGINE
+   * V34.0 EXACT POKERIST 3D LANDSCAPE ENGINE (75-82% TABLE + FLAT ACTION BAR)
    * ========================================================================= */
   let is3DMode = true;
   let autoLandscapeEnabled = true;
@@ -21303,7 +21305,6 @@
     { left: 85, top: 80 }  // 7: Bottom-Right
   ];
 
-  // Reusable micro-textured baize cloth & casino carpet patterns
   let feltGrainPattern = null;
   let carpetPattern = null;
   function getFeltGrain(ctx) {
@@ -21336,34 +21337,27 @@
     c.moveTo(28, 4); c.lineTo(52, 28); c.lineTo(28, 52); c.lineTo(4, 28); c.closePath();
     c.stroke();
     c.fillStyle = 'rgba(148, 198, 245, 0.07)';
-    c.beginPath();
-    c.arc(28, 28, 5, 0, Math.PI * 2);
-    c.fill();
+    c.beginPath(); c.arc(28, 28, 5, 0, Math.PI * 2); c.fill();
     carpetPattern = ctx.createPattern(tile, 'repeat');
     return carpetPattern;
   }
 
   function stadiumPoints(rx, ry, straightHalf, segments) {
-    const pts = [];
-    const r = ry;
-    const s = Math.max(0, Math.min(straightHalf, rx - r));
+    const pts = [], r = ry, s = Math.max(0, Math.min(straightHalf, rx - r));
     for (let i = 0; i < segments; i++) {
       const t = (i / segments) * Math.PI * 2;
       const cos = Math.cos(t), sin = Math.sin(t);
-      const x = (cos >= 0 ? s : -s) + cos * (rx - s);
-      const y = sin * r;
-      pts.push([x, y]);
+      pts.push([(cos >= 0 ? s : -s) + cos * (rx - s), sin * r]);
     }
     return pts;
   }
 
   function makeProjector(w, h, opts) {
-    const pitch = (opts.pitchDeg || 38) * Math.PI / 180;
+    const pitch = (opts.pitchDeg || 36) * Math.PI / 180;
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-    const camDist = opts.camDist || 3.6;
-    const fov = opts.fov || (Math.min(w, h) * 1.48);
-    const cx = w * 0.5;
-    const cy = h * (opts.centerYRatio || 0.48);
+    const camDist = opts.camDist || 3.4;
+    const fov = opts.fov || (Math.min(w, h) * 1.5);
+    const cx = w * 0.5, cy = h * (opts.centerYRatio || 0.49);
     return function proj(x, y, z) {
       const yRot = y * cosP - z * sinP;
       const zRot = y * sinP + z * cosP;
@@ -21381,125 +21375,85 @@
     ctx.closePath();
   }
 
-  // Draw a luxury diamond-tufted black leather VIP casino armchair facing the table center
+  // Luxury diamond-tufted black leather VIP casino armchair
   function drawTuftedArmchair(ctx, x, y, angleRad, scale) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angleRad);
     ctx.scale(scale, scale);
 
-    // 1. Soft floor shadow beneath chair
     ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
     ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.ellipse(0, 4, 48, 38, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 4, 52, 40, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // 2. Seat cushion base (closer to table, +y is facing table)
-    const seatGrad = ctx.createLinearGradient(0, -10, 0, 32);
-    seatGrad.addColorStop(0, '#1e2631');
-    seatGrad.addColorStop(1, '#0e131a');
+    const seatGrad = ctx.createLinearGradient(0, -10, 0, 34);
+    seatGrad.addColorStop(0, '#1e2631'); seatGrad.addColorStop(1, '#0e131a');
     ctx.fillStyle = seatGrad;
-    ctx.beginPath();
-    ctx.roundRect(-34, -6, 68, 36, 12);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-36, -6, 72, 38, 12); ctx.fill();
 
-    // 3. Left & Right Padded Leather Armrests
     [-1, 1].forEach(side => {
-      const ax = side < 0 ? -44 : 26;
-      const aGrad = ctx.createLinearGradient(ax, -22, ax + 18, 28);
-      aGrad.addColorStop(0, '#364150');
-      aGrad.addColorStop(0.45, '#1d242e');
-      aGrad.addColorStop(1, '#0d1117');
+      const ax = side < 0 ? -48 : 28;
+      const aGrad = ctx.createLinearGradient(ax, -24, ax + 20, 30);
+      aGrad.addColorStop(0, '#3a4657'); aGrad.addColorStop(0.45, '#1d242e'); aGrad.addColorStop(1, '#0d1117');
       ctx.fillStyle = aGrad;
-      ctx.beginPath();
-      ctx.roundRect(ax, -22, 18, 52, 9);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(ax, -24, 20, 56, 9); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; ctx.stroke();
     });
 
-    // 4. High Diamond-Tufted Leather Backrest (behind seat, y from -36 to 2)
-    const backGrad = ctx.createLinearGradient(0, -38, 0, 6);
-    backGrad.addColorStop(0, '#3f4b5c');
-    backGrad.addColorStop(0.32, '#242c37');
-    backGrad.addColorStop(0.78, '#131820');
-    backGrad.addColorStop(1, '#0b0e14');
+    const backGrad = ctx.createLinearGradient(0, -42, 0, 6);
+    backGrad.addColorStop(0, '#445164'); backGrad.addColorStop(0.32, '#242c37');
+    backGrad.addColorStop(0.78, '#131820'); backGrad.addColorStop(1, '#0b0e14');
     ctx.fillStyle = backGrad;
-    ctx.beginPath();
-    ctx.roundRect(-36, -38, 72, 42, [14, 14, 8, 8]);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.20)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-38, -42, 76, 46, [14, 14, 8, 8]); ctx.fill();
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)'; ctx.lineWidth = 1.4; ctx.stroke();
 
-    // Diamond quilting stitch lines & leather tuft buttons
     ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(-33, -34, 66, 34, 10);
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-    ctx.lineWidth = 1.1;
-    for (let dx = -44; dx <= 44; dx += 16) {
-      ctx.beginPath(); ctx.moveTo(dx, -38); ctx.lineTo(dx + 28, 4); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(dx + 28, -38); ctx.lineTo(dx, 4); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(-35, -38, 70, 38, 10); ctx.clip();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.58)'; ctx.lineWidth = 1.2;
+    for (let dx = -46; dx <= 46; dx += 16) {
+      ctx.beginPath(); ctx.moveTo(dx, -42); ctx.lineTo(dx + 30, 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(dx + 30, -42); ctx.lineTo(dx, 4); ctx.stroke();
     }
-    // Subtle specular pillows & tuft buttons
-    [[-16, -24], [0, -24], [16, -24], [-8, -12], [8, -12]].forEach(([bx, by]) => {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.beginPath(); ctx.arc(bx, by - 3, 4.2, 0, Math.PI * 2); ctx.fill();
+    [[-18, -26], [0, -26], [18, -26], [-9, -13], [9, -13]].forEach(([bx, by]) => {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.beginPath(); ctx.arc(bx, by - 3, 4.4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#070a0f';
-      ctx.beginPath(); ctx.arc(bx, by, 2.0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, 2.1, 0, Math.PI * 2); ctx.fill();
     });
     ctx.restore();
-
     ctx.restore();
   }
 
-  // Draw a true 3D cylindrical casino chip at world (wx, wy, wz)
   function draw3DChip(ctx, proj, wx, wy, wz, colorTop, colorSide, stripeColor) {
-    const r = 0.044;
-    const thickness = 0.017;
-    const bot = proj(wx, wy, wz);
-    const top = proj(wx, wy, wz + thickness);
-    const rx = r * bot.s;
-    const ry = r * bot.s * 0.62;
+    const r = 0.046, thickness = 0.017;
+    const bot = proj(wx, wy, wz), top = proj(wx, wy, wz + thickness);
+    const rx = r * bot.s, ry = r * bot.s * 0.62;
     if (wz < 0.004) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(bot.x + 2, bot.y + 2.5, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bot.x + 2, bot.y + 2.5, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = colorSide;
     ctx.beginPath();
     ctx.ellipse(bot.x, bot.y, rx, ry, 0, 0, Math.PI);
     ctx.lineTo(top.x - rx, top.y);
     ctx.ellipse(top.x, top.y, rx, ry, 0, Math.PI, 0, true);
-    ctx.closePath();
-    ctx.fill();
+    ctx.closePath(); ctx.fill();
     ctx.fillStyle = colorTop;
-    ctx.beginPath();
-    ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
-    ctx.strokeStyle = stripeColor;
-    ctx.lineWidth = Math.max(1.1, rx * 0.16);
+    ctx.strokeStyle = stripeColor; ctx.lineWidth = Math.max(1.1, rx * 0.16);
     ctx.setLineDash([Math.max(2, rx * 0.36), Math.max(2, rx * 0.28)]);
-    ctx.beginPath();
-    ctx.ellipse(top.x, top.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(top.x, top.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
   function renderHoldemArena3D() {
     const canvas = document.getElementById('v33-arena-3d-canvas');
     if (!canvas) return;
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 60 || h < 60) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -21511,63 +21465,56 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Royal Dark-Navy Patterned Casino Carpet Floor
-    const carpet = getCarpetPattern(ctx);
-    ctx.fillStyle = carpet || '#12263a';
+    // 1. Royal Dark-Navy Patterned Casino Carpet
+    ctx.fillStyle = getCarpetPattern(ctx) || '#12263a';
     ctx.fillRect(0, 0, w, h);
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.46, Math.min(w, h) * 0.14, w * 0.5, h * 0.48, Math.max(w, h) * 0.68);
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.16, w * 0.5, h * 0.48, Math.max(w, h) * 0.68);
     vig.addColorStop(0, 'rgba(38, 86, 128, 0.16)');
     vig.addColorStop(0.65, 'rgba(6, 16, 28, 0.42)');
     vig.addColorStop(1, 'rgba(2, 7, 14, 0.82)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Render 8 Luxury Tufted Leather Armchairs around the table (BEFORE table so table rail overlaps front edge naturally!)
-    const chairScale = Math.max(0.58, Math.min(1.12, Math.min(w, h) / 480));
-    const tcx = w * 0.50, tcy = h * 0.47;
+    // 2. Render 8 Large Luxury Tufted Leather Armchairs around the table
+    const chairScale = Math.max(0.76, Math.min(1.32, Math.min(w, h) / 380));
+    const tcx = w * 0.50, tcy = h * 0.49;
     CHAIR_COORDS.forEach((pt, idx) => {
       const cx = (pt.left / 100) * w;
       const cy = (pt.top / 100) * h;
-      // Pull chair slightly outward from seat badge so backrest frames the player avatar cleanly
       const dx = cx - tcx, dy = cy - tcy;
       const dist = Math.hypot(dx, dy) || 1;
-      const push = idx === 0 ? 10 : 14;
+      const push = idx === 0 ? 8 : 12;
       const chX = cx + (dx / dist) * push;
       const chY = cy + (dy / dist) * push;
-      // Rotate armchair so its front (+y) faces directly toward table center
       const angleToCenter = Math.atan2(tcy - chY, tcx - chX) - Math.PI / 2;
-      drawTuftedArmchair(ctx, chX, chY, angleToCenter, chairScale * (idx === 0 ? 1.06 : 0.96));
+      drawTuftedArmchair(ctx, chX, chY, angleToCenter, chairScale * (idx === 0 ? 1.08 : 0.98));
     });
 
-    // 3. Elongated 8-Seat 3D Perspective Oval Casino Table
-    const rx = 1.74;
-    const ry = 0.84;
-    const straight = 0.88;
-    const pitchDeg = is3DMode ? 36 : 4;
-    const camDist = is3DMode ? 3.55 : 9.0;
+    // 3. BOLD 75-82% VIEWPORT Elongated 8-Seat 3D Perspective Oval Table!
+    const rx = 1.82;
+    const ry = 0.88;
+    const straight = 0.94;
+    const pitchDeg = is3DMode ? 35 : 4;
+    const camDist = is3DMode ? 3.35 : 8.8;
     const fov = is3DMode
-      ? Math.min(w * 0.62, h * 1.24)
-      : Math.min(w * 1.56, h * 3.10);
-    const proj = makeProjector(w, h, { pitchDeg, camDist, fov, centerYRatio: 0.47 });
+      ? Math.min(w * 0.78, h * 1.54)
+      : Math.min(w * 1.92, h * 3.80);
+    const proj = makeProjector(w, h, { pitchDeg, camDist, fov, centerYRatio: 0.49 });
 
     const N = 128;
     const outerContour = stadiumPoints(rx, ry, straight, N);
     const woodOuter  = outerContour.map(([x, y]) => proj(x * 1.03, y * 1.03, 0.0));
-    const woodBottom = outerContour.map(([x, y]) => proj(x * 1.03, y * 1.03, is3DMode ? -0.22 : -0.04));
-    const railOuter  = outerContour.map(([x, y]) => proj(x, y, is3DMode ? 0.055 : 0.01));
-    const railInner  = stadiumPoints(rx * 0.88, ry * 0.82, straight * 0.93, N).map(([x, y]) => proj(x, y, is3DMode ? 0.055 : 0.01));
+    const woodBottom = outerContour.map(([x, y]) => proj(x * 1.03, y * 1.03, is3DMode ? -0.23 : -0.04));
+    const railOuter  = outerContour.map(([x, y]) => proj(x, y, is3DMode ? 0.06 : 0.01));
+    const railInner  = stadiumPoints(rx * 0.88, ry * 0.82, straight * 0.93, N).map(([x, y]) => proj(x, y, is3DMode ? 0.06 : 0.01));
     const feltEdge   = stadiumPoints(rx * 0.865, ry * 0.80, straight * 0.92, N).map(([x, y]) => proj(x, y, 0.0));
     const goldTrack  = stadiumPoints(rx * 0.76, ry * 0.66, straight * 0.88, N).map(([x, y]) => proj(x, y, 0.002));
 
-    // Cast shadow beneath table
+    // Cast shadow
     ctx.save();
-    const shadowPts = outerContour.map(([x, y]) => proj(x * 1.06, y * 1.06, is3DMode ? -0.26 : -0.06));
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 12;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.70)';
-    traceLoop(ctx, shadowPts);
-    ctx.fill();
+    const shadowPts = outerContour.map(([x, y]) => proj(x * 1.06, y * 1.06, is3DMode ? -0.27 : -0.06));
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 12;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.70)'; traceLoop(ctx, shadowPts); ctx.fill();
     ctx.restore();
 
     // Extruded 3D mahogany wood skirt
@@ -21579,20 +21526,14 @@
       const light = Math.max(0.24, 1.0 - Math.abs(xMid) / (rx * 1.25));
       ctx.fillStyle = `rgb(${Math.round(50 + light * 58)},${Math.round(22 + light * 24)},${Math.round(10 + light * 12)})`;
       ctx.beginPath();
-      ctx.moveTo(woodOuter[i].x, woodOuter[i].y);
-      ctx.lineTo(woodOuter[next].x, woodOuter[next].y);
-      ctx.lineTo(woodBottom[next].x, woodBottom[next].y);
-      ctx.lineTo(woodBottom[i].x, woodBottom[i].y);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(woodOuter[i].x, woodOuter[i].y); ctx.lineTo(woodOuter[next].x, woodOuter[next].y);
+      ctx.lineTo(woodBottom[next].x, woodBottom[next].y); ctx.lineTo(woodBottom[i].x, woodBottom[i].y);
+      ctx.closePath(); ctx.fill();
     }
 
-    // Brushed gold lower molding
-    ctx.save();
-    ctx.strokeStyle = 'rgba(218, 174, 78, 0.56)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    let started = false;
+    // Gold lower trim
+    ctx.save(); ctx.strokeStyle = 'rgba(218, 174, 78, 0.58)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); let started = false;
     for (let i = 0; i <= N; i++) {
       const idx = i % N;
       if (outerContour[idx][1] >= 0) {
@@ -21600,113 +21541,62 @@
         else ctx.lineTo(woodBottom[idx].x, woodBottom[idx].y);
       } else started = false;
     }
-    ctx.stroke();
-    ctx.restore();
+    ctx.stroke(); ctx.restore();
 
-    // Mahogany rim base
-    const rimGrad = ctx.createLinearGradient(0, h * 0.16, 0, h * 0.82);
-    rimGrad.addColorStop(0, '#502410');
-    rimGrad.addColorStop(0.5, '#6d341a');
-    rimGrad.addColorStop(1, '#2b1106');
-    ctx.fillStyle = rimGrad;
-    traceLoop(ctx, woodOuter);
-    ctx.fill();
+    // Mahogany rim & padded leather rail
+    const rimGrad = ctx.createLinearGradient(0, h * 0.10, 0, h * 0.88);
+    rimGrad.addColorStop(0, '#502410'); rimGrad.addColorStop(0.5, '#6d341a'); rimGrad.addColorStop(1, '#2b1106');
+    ctx.fillStyle = rimGrad; traceLoop(ctx, woodOuter); ctx.fill();
 
-    // Padded dark leather armrest rail
-    const railGrad = ctx.createLinearGradient(0, h * 0.16, 0, h * 0.80);
-    railGrad.addColorStop(0, '#46505e');
-    railGrad.addColorStop(0.28, '#282f3a');
-    railGrad.addColorStop(0.68, '#171c24');
-    railGrad.addColorStop(1, '#313946');
-    ctx.fillStyle = railGrad;
-    traceLoop(ctx, railOuter);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 2;
-    traceLoop(ctx, railOuter);
-    ctx.stroke();
+    const railGrad = ctx.createLinearGradient(0, h * 0.10, 0, h * 0.86);
+    railGrad.addColorStop(0, '#495463'); railGrad.addColorStop(0.28, '#282f3a');
+    railGrad.addColorStop(0.68, '#171c24'); railGrad.addColorStop(1, '#313946');
+    ctx.fillStyle = railGrad; traceLoop(ctx, railOuter); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)'; ctx.lineWidth = 2.2; traceLoop(ctx, railOuter); ctx.stroke();
 
-    // 8 Recessed Metallic Silver Cupholders along the Leather Rail (Pokerist signature!)
-    const cupAngles = [-2.52, -0.62, 0.28, 0.92, 1.57, 2.22, 2.86, -1.57];
-    cupAngles.forEach(ang => {
-      if (Math.abs(ang + 1.57) < 0.1) return; // skip dealer tray center
+    // 8 Metallic Silver Cupholders along the Leather Rail
+    [-2.52, -0.62, 0.28, 0.92, 1.57, 2.22, 2.86].forEach(ang => {
       const cx3 = (Math.cos(ang) >= 0 ? straight * 0.92 : -straight * 0.92) + Math.cos(ang) * (rx * 0.94 - straight * 0.92);
       const cy3 = Math.sin(ang) * (ry * 0.91);
-      const p = proj(cx3, cy3, is3DMode ? 0.056 : 0.01);
-      const rCup = Math.max(4.5, p.s * 0.044);
-      ctx.save();
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y, rCup, rCup * 0.66, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const p = proj(cx3, cy3, is3DMode ? 0.061 : 0.01);
+      const rCup = Math.max(5, p.s * 0.044);
+      ctx.save(); ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, rCup, rCup * 0.66, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
     });
 
-    // Recessed gold inner bezel
-    const bevGrad = ctx.createLinearGradient(0, h * 0.20, 0, h * 0.78);
-    bevGrad.addColorStop(0, '#9a7125');
-    bevGrad.addColorStop(0.45, '#f0ca6e');
-    bevGrad.addColorStop(1, '#7a561a');
-    ctx.fillStyle = bevGrad;
-    traceLoop(ctx, railInner);
-    ctx.fill();
+    // Gold inner bezel
+    const bevGrad = ctx.createLinearGradient(0, h * 0.14, 0, h * 0.84);
+    bevGrad.addColorStop(0, '#9a7125'); bevGrad.addColorStop(0.45, '#f0ca6e'); bevGrad.addColorStop(1, '#7a561a');
+    ctx.fillStyle = bevGrad; traceLoop(ctx, railInner); ctx.fill();
 
-    // Sunken Emerald-Velvet Casino Felt
-    ctx.save();
-    traceLoop(ctx, feltEdge);
-    ctx.clip();
+    // Sunken Emerald-Velvet Felt
+    ctx.save(); traceLoop(ctx, feltEdge); ctx.clip();
     const cPt = proj(0, -0.04, 0);
-    const feltGrad = ctx.createRadialGradient(cPt.x, cPt.y, 14, cPt.x, cPt.y, w * 0.42);
-    feltGrad.addColorStop(0, '#1f8f62');
-    feltGrad.addColorStop(0.42, '#116343');
-    feltGrad.addColorStop(0.80, '#083b27');
-    feltGrad.addColorStop(1, '#042216');
-    ctx.fillStyle = feltGrad;
-    ctx.fillRect(0, 0, w, h);
+    const feltGrad = ctx.createRadialGradient(cPt.x, cPt.y, 16, cPt.x, cPt.y, w * 0.48);
+    feltGrad.addColorStop(0, '#1f8f62'); feltGrad.addColorStop(0.42, '#116343');
+    feltGrad.addColorStop(0.80, '#083b27'); feltGrad.addColorStop(1, '#042216');
+    ctx.fillStyle = feltGrad; ctx.fillRect(0, 0, w, h);
 
     const grain = getFeltGrain(ctx);
-    if (grain) {
-      ctx.globalAlpha = 0.24;
-      ctx.fillStyle = grain;
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
+    if (grain) { ctx.globalAlpha = 0.24; ctx.fillStyle = grain; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1; }
 
-    // Overhead spotlight sheen
-    const spot = ctx.createRadialGradient(cPt.x, cPt.y - h * 0.05, 8, cPt.x, cPt.y, w * 0.30);
-    spot.addColorStop(0, 'rgba(255, 248, 214, 0.14)');
-    spot.addColorStop(0.65, 'rgba(255, 248, 214, 0.03)');
-    spot.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, w, h);
+    const spot = ctx.createRadialGradient(cPt.x, cPt.y - h * 0.05, 8, cPt.x, cPt.y, w * 0.34);
+    spot.addColorStop(0, 'rgba(255, 248, 214, 0.14)'); spot.addColorStop(0.65, 'rgba(255, 248, 214, 0.03)'); spot.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = spot; ctx.fillRect(0, 0, w, h);
 
-    // Inner rail ambient occlusion
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.68)';
-    ctx.lineWidth = 18;
-    traceLoop(ctx, feltEdge);
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.68)'; ctx.lineWidth = 20; traceLoop(ctx, feltEdge); ctx.stroke();
+    ctx.strokeStyle = 'rgba(242, 198, 96, 0.40)'; ctx.lineWidth = 1.8; traceLoop(ctx, goldTrack); ctx.stroke();
 
-    // Perspective inner gold track
-    ctx.strokeStyle = 'rgba(242, 198, 96, 0.38)';
-    ctx.lineWidth = 1.6;
-    traceLoop(ctx, goldTrack);
-    ctx.stroke();
-
-    // Perspective center watermark
     ctx.save();
-    const emPt = proj(0, 0.06, 0.002);
-    ctx.translate(emPt.x, emPt.y);
-    ctx.scale(1, is3DMode ? 0.72 : 0.94);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(245, 212, 130, 0.11)';
-    ctx.font = '900 20px system-ui, -apple-system, sans-serif';
+    const emPt = proj(0, 0.08, 0.002);
+    ctx.translate(emPt.x, emPt.y); ctx.scale(1, is3DMode ? 0.72 : 0.94);
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(245, 212, 130, 0.11)';
+    ctx.font = '900 22px system-ui, -apple-system, sans-serif';
     ctx.fillText('TEXAS HOLD’EM · 8-SEAT 3D', 0, 0);
     ctx.restore();
 
-    // True 3D Stacked Pot Chips resting on the felt
+    // True 3D Stacked Pot Chips on Felt
     if (currentHoldemPot > 0) {
       const denoms = [
         { v: 1000, top: '#f59e0b', side: '#92400e', stripe: '#fef3c7' },
@@ -21718,24 +21608,19 @@
       let rem = currentHoldemPot, stacks = [];
       for (const d of denoms) {
         if (rem >= d.v && stacks.length < 4) {
-          const cnt = Math.min(6, Math.floor(rem / d.v));
-          rem -= cnt * d.v;
-          stacks.push({ ...d, cnt });
+          const cnt = Math.min(6, Math.floor(rem / d.v)); rem -= cnt * d.v; stacks.push({ ...d, cnt });
         }
       }
       if (!stacks.length) stacks.push({ top: '#ef4444', side: '#991b1b', stripe: '#fee2e2', cnt: 2 });
       stacks.forEach((st, sIdx) => {
-        const sx = 0.62 + sIdx * 0.105;
-        const sy = -0.28 + (sIdx % 2 === 0 ? 0 : 0.04);
-        for (let c = 0; c < st.cnt; c++) {
-          draw3DChip(ctx, proj, sx, sy, c * 0.017, st.top, st.side, st.stripe);
-        }
+        const sx = 0.66 + sIdx * 0.11, sy = -0.26 + (sIdx % 2 === 0 ? 0 : 0.04);
+        for (let c = 0; c < st.cnt; c++) draw3DChip(ctx, proj, sx, sy, c * 0.017, st.top, st.side, st.stripe);
       });
     }
     ctx.restore();
   }
 
-  // Semicircular 3D Blackjack Table Renderer (preserved from V32.0)
+  // Semicircular 3D Blackjack Table Renderer (preserved)
   function renderBlackjack3DTable() {
     const canvas = document.getElementById('v32-bj-3d-canvas');
     if (!canvas) return;
@@ -21799,20 +21684,14 @@
   const RANK_LBL = { 14:'A',13:'K',12:'Q',11:'J',10:'10',9:'9',8:'8',7:'7',6:'6',5:'5',4:'4',3:'3',2:'2' };
 
   function parseCardTokens(text) {
-    const cards = [];
-    const seen = new Set();
+    const cards = [], seen = new Set();
     const re = /(10|[2-9TJQKA])\s*([♠♥♦♣])|([♠♥♦♣])\s*(10|[2-9TJQKA])/g;
     let m;
     while ((m = re.exec(text || '')) !== null) {
-      const rStr = m[1] || m[4];
-      const suit = m[2] || m[3];
-      const rank = RANK_MAP[rStr];
+      const rStr = m[1] || m[4], suit = m[2] || m[3], rank = RANK_MAP[rStr];
       if (!rank) continue;
       const key = rank + suit;
-      if (!seen.has(key)) {
-        seen.add(key);
-        cards.push({ rank, suit, key });
-      }
+      if (!seen.has(key)) { seen.add(key); cards.push({ rank, suit, key }); }
     }
     return cards;
   }
@@ -21823,12 +21702,8 @@
     arr.sort((a, b) => b - a);
     let run = 1, bestHigh = 0;
     for (let i = 1; i < arr.length; i++) {
-      if (arr[i] === arr[i - 1] - 1) {
-        run++;
-        if (run >= 5) { bestHigh = arr[i - 4]; break; }
-      } else if (arr[i] !== arr[i - 1]) {
-        run = 1;
-      }
+      if (arr[i] === arr[i - 1] - 1) { run++; if (run >= 5) { bestHigh = arr[i - 4]; break; } }
+      else if (arr[i] !== arr[i - 1]) run = 1;
     }
     return bestHigh;
   }
@@ -21836,36 +21711,18 @@
   function evaluateHandAndDraws(holeCards, boardCards) {
     const all = [...holeCards, ...boardCards];
     if (holeCards.length < 2) return null;
+    const rankCounts = {}, suitGroups = { '♠':[], '♥':[], '♦':[], '♣':[] }, rankSet = new Set();
+    all.forEach(c => { rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1; suitGroups[c.suit].push(c.rank); rankSet.add(c.rank); });
 
-    // Count ranks & suits
-    const rankCounts = {};
-    const suitGroups = { '♠':[], '♥':[], '♦':[], '♣':[] };
-    const rankSet = new Set();
-    all.forEach(c => {
-      rankCounts[c.rank] = (rankCounts[c.rank] || 0) + 1;
-      suitGroups[c.suit].push(c.rank);
-      rankSet.add(c.rank);
-    });
-
-    // Check flush & straight flush
     let flushSuit = null;
-    for (const s of ['♠','♥','♦','♣']) {
-      if (suitGroups[s].length >= 5) { flushSuit = s; break; }
-    }
-    let madeLabel = '';
-    let isFlush = !!flushSuit;
-    let straightHigh = hasStraightInRanks(rankSet);
-    let isStraight = straightHigh > 0;
-
+    for (const s of ['♠','♥','♦','♣']) if (suitGroups[s].length >= 5) { flushSuit = s; break; }
+    let madeLabel = '', isFlush = !!flushSuit, straightHigh = hasStraightInRanks(rankSet), isStraight = straightHigh > 0;
     if (flushSuit) {
       const sfHigh = hasStraightInRanks(new Set(suitGroups[flushSuit]));
       if (sfHigh === 14) madeLabel = '皇家同花顺';
       else if (sfHigh > 0) madeLabel = '同花顺';
     }
-    const groups = Object.entries(rankCounts)
-      .map(([r, cnt]) => ({ rank: Number(r), cnt }))
-      .sort((a, b) => b.cnt - a.cnt || b.rank - a.rank);
-
+    const groups = Object.entries(rankCounts).map(([r, cnt]) => ({ rank: Number(r), cnt })).sort((a, b) => b.cnt - a.cnt || b.rank - a.rank);
     if (!madeLabel) {
       if (groups[0].cnt === 4) madeLabel = `四条 ${RANK_LBL[groups[0].rank]}`;
       else if (groups[0].cnt === 3 && groups[1] && groups[1].cnt >= 2) madeLabel = `葫芦 ${RANK_LBL[groups[0].rank]}带${RANK_LBL[groups[1].rank]}`;
@@ -21876,58 +21733,32 @@
       else if (groups[0].cnt === 2) madeLabel = `一对 ${RANK_LBL[groups[0].rank]}`;
       else madeLabel = `高牌 ${RANK_LBL[groups[0].rank]}`;
     }
-
-    // Compute exact draw outs on Flop (3 board) or Turn (4 board)
     const draws = [];
     if (boardCards.length === 3 || boardCards.length === 4) {
-      const unseen = 52 - all.length; // 47 on flop, 46 on turn
-      const cardsLeft = boardCards.length === 3 ? 2 : 1;
-      const calcProb = (outs) => {
-        if (outs <= 0) return 0;
-        if (cardsLeft === 1) return (outs / unseen) * 100;
-        return (1 - ((unseen - outs) * (unseen - outs - 1)) / (unseen * (unseen - 1))) * 100;
-      };
-
-      const usedKeys = new Set(all.map(c => c.key));
-      const flushOutKeys = new Set();
-      const straightOutKeys = new Set();
-
-      // 1. Flush draw (4 cards of one suit, not yet a flush)
+      const unseen = 52 - all.length, cardsLeft = boardCards.length === 3 ? 2 : 1;
+      const calcProb = (outs) => outs <= 0 ? 0 : (cardsLeft === 1 ? (outs / unseen) * 100 : (1 - ((unseen - outs) * (unseen - outs - 1)) / (unseen * (unseen - 1))) * 100);
+      const usedKeys = new Set(all.map(c => c.key)), flushOutKeys = new Set(), straightOutKeys = new Set();
       if (!isFlush) {
-        for (const s of ['♠','♥','♦','♣']) {
-          if (suitGroups[s].length === 4) {
-            for (let r = 2; r <= 14; r++) {
-              const k = r + s;
-              if (!usedKeys.has(k)) flushOutKeys.add(k);
-            }
-          }
+        for (const s of ['♠','♥','♦','♣']) if (suitGroups[s].length === 4) {
+          for (let r = 2; r <= 14; r++) { const k = r + s; if (!usedKeys.has(k)) flushOutKeys.add(k); }
         }
       }
-
-      // 2. Straight draw (test every unseen card rank to see if adding it creates a straight)
       if (!isStraight) {
         for (let r = 2; r <= 14; r++) {
           if (rankSet.has(r)) continue;
-          const testSet = new Set(rankSet);
-          testSet.add(r);
+          const testSet = new Set(rankSet); testSet.add(r);
           if (hasStraightInRanks(testSet) > 0) {
-            for (const s of ['♠','♥','♦','♣']) {
-              const k = r + s;
-              if (!usedKeys.has(k)) straightOutKeys.add(k);
-            }
+            for (const s of ['♠','♥','♦','♣']) { const k = r + s; if (!usedKeys.has(k)) straightOutKeys.add(k); }
           }
         }
       }
-
-      const fOuts = flushOutKeys.size;
-      const sOuts = straightOutKeys.size;
-      if (fOuts > 0 && sOuts > 0) {
+      if (flushOutKeys.size > 0 && straightOutKeys.size > 0) {
         const combo = new Set([...flushOutKeys, ...straightOutKeys]);
         draws.push(`🔥 花顺双抽 ${calcProb(combo.size).toFixed(1)}%`);
       } else {
-        if (fOuts > 0) draws.push(`🌊 追同花 ${calcProb(fOuts).toFixed(1)}%`);
-        if (sOuts >= 8) draws.push(`⚡ 两头顺 ${calcProb(sOuts).toFixed(1)}%`);
-        else if (sOuts > 0) draws.push(`⚡ 卡顺 ${calcProb(sOuts).toFixed(1)}%`);
+        if (flushOutKeys.size > 0) draws.push(`🌊 追同花 ${calcProb(flushOutKeys.size).toFixed(1)}%`);
+        if (straightOutKeys.size >= 8) draws.push(`⚡ 两头顺 ${calcProb(straightOutKeys.size).toFixed(1)}%`);
+        else if (straightOutKeys.size > 0) draws.push(`⚡ 卡顺 ${calcProb(straightOutKeys.size).toFixed(1)}%`);
       }
     }
     return { madeLabel, draws };
@@ -21937,7 +21768,6 @@
   function updateLiveHandStrengthBar() {
     const bar = document.getElementById('v33-live-hand-bar');
     if (!bar) return;
-    // Find Hero seat (bottom center seat at left:50%, top:90%)
     const seatsLayer = document.getElementById('seats-layer');
     let heroEl = null;
     if (seatsLayer) {
@@ -21949,21 +21779,16 @@
     const holeCards = heroEl ? parseCardTokens(heroEl.textContent) : [];
     const boardEl = document.getElementById('community-cards');
     const boardCards = boardEl ? parseCardTokens(boardEl.textContent) : [];
-
-    if (holeCards.length < 2) {
-      bar.style.display = 'none';
-      return;
-    }
+    if (holeCards.length < 2) { bar.style.display = 'none'; return; }
     const res = evaluateHandAndDraws(holeCards.slice(0, 2), boardCards.slice(0, 5));
     if (!res) { bar.style.display = 'none'; return; }
-
     bar.style.display = 'inline-flex';
     const drawHtml = res.draws.map(d => `<span class="v33-draw-pill">${d}</span>`).join('');
     bar.innerHTML = `<span>✨ 实时牌力: <b style="color:#fbbf24;">${res.madeLabel}</b></span>${drawHtml}`;
   }
 
   /* =========================================================================
-   * POKERIST HUD INJECTION: TOP-RIGHT MENU + BOTTOM-LEFT RULES + BOTTOM AI BAR + CHAT
+   * POKERIST V34.0 HUD: FLAT BOTTOM ACTION BAR + BOTTOM-LEFT 2-TAB AI HUB
    * ========================================================================= */
   function clickById(id) {
     const el = document.getElementById(id);
@@ -21972,15 +21797,18 @@
 
   function buildPokeristHUD() {
     const gameView = document.getElementById('game-view');
-    if (!gameView || document.getElementById('v33-top-right-hud')) return;
+    if (!gameView || document.getElementById('v33-bottom-dock')) return;
 
-    // 1. Mount full-arena 3D canvas inside game-view's arena wrapper
+    // 1. Tag the Table Arena container as #v34-arena-wrap & mount full-arena 3D canvas
     const arenaWrap = gameView.firstElementChild;
-    if (arenaWrap && !document.getElementById('v33-arena-3d-canvas')) {
-      const c = document.createElement('canvas');
-      c.id = 'v33-arena-3d-canvas';
-      c.setAttribute('aria-hidden', 'true');
-      arenaWrap.insertBefore(c, arenaWrap.firstChild);
+    if (arenaWrap) {
+      arenaWrap.id = 'v34-arena-wrap';
+      if (!document.getElementById('v33-arena-3d-canvas')) {
+        const c = document.createElement('canvas');
+        c.id = 'v33-arena-3d-canvas';
+        c.setAttribute('aria-hidden', 'true');
+        arenaWrap.insertBefore(c, arenaWrap.firstChild);
+      }
     }
 
     // 2. Mount live hand strength + draw odds bar right above #community-wrap
@@ -21992,18 +21820,7 @@
       commWrap.parentElement.insertBefore(handBar, commWrap);
     }
 
-    // 3. Top-Left Compact Pill (Quick Info / Whip Eggplant)
-    const tlHud = document.createElement('div');
-    tlHud.id = 'v33-top-left-hud';
-    tlHud.innerHTML = `
-      <button type="button" class="v33-hud-btn" id="v33-quick-gto" title="GTO 策略视角">🧭 策略</button>
-      <button type="button" class="v33-hud-btn" id="v33-quick-5d" title="五维复盘">📊 复盘</button>
-    `;
-    gameView.appendChild(tlHud);
-    tlHud.querySelector('#v33-quick-gto').addEventListener('click', () => clickById('btn-v30-gto-view'));
-    tlHud.querySelector('#v33-quick-5d').addEventListener('click', () => clickById('btn-v30-5d-review'));
-
-    // 4. Top-Right HUD: [2D/3D] + [菜单] (Reference Screenshot 1 & 2!)
+    // 3. Top-Right HUD: [3D] + [☰ 菜单] (clean corners, zero top-left clutter!)
     const trHud = document.createElement('div');
     trHud.id = 'v33-top-right-hud';
     trHud.innerHTML = `
@@ -22012,7 +21829,7 @@
     `;
     gameView.appendChild(trHud);
 
-    // 5. Right-Side 2-Level Categorized Menu Drawer (Reference Screenshot 2!)
+    // 4. Right-Side 2-Level Categorized Slide-Over Menu
     const backdrop = document.createElement('div');
     backdrop.id = 'v33-menu-backdrop';
     const drawer = document.createElement('div');
@@ -22030,16 +21847,6 @@
         <button type="button" class="v33-menu-subitem" data-click="btn-rules"><span>📋 锦标赛制说明</span><span>›</span></button>
       </div>
 
-      <button type="button" class="v33-menu-group-btn" data-grp="ai"><span>🧠 AI 与复盘工具</span><span>▾</span></button>
-      <div class="v33-menu-sublist" id="v33-grp-ai">
-        <button type="button" class="v33-menu-subitem" data-click="btn-ai-coach-toggle"><span>🤖 AI 辅助提示开关</span><span>›</span></button>
-        <button type="button" class="v33-menu-subitem" data-click="btn-v30-gto-view"><span>🧭 GTO 策略视角</span><span>›</span></button>
-        <button type="button" class="v33-menu-subitem" data-click="btn-v30-5d-review"><span>📊 五维能力复盘</span><span>›</span></button>
-        <button type="button" class="v33-menu-subitem" data-click="btn-v19-exploit-toggle"><span>🧬 进化对抗模式</span><span>›</span></button>
-        <button type="button" class="v33-menu-subitem" data-click="btn-v19-puzzles"><span>🧩 残局训练题库</span><span>›</span></button>
-        <button type="button" class="v33-menu-subitem" data-click="btn-career-review"><span>🏆 生涯复盘档案</span><span>›</span></button>
-      </div>
-
       <button type="button" class="v33-menu-group-btn" data-grp="display"><span>⚙️ 画面与音效设置</span><span>▾</span></button>
       <div class="v33-menu-sublist" id="v33-grp-display">
         <button type="button" class="v33-menu-subitem" id="v33-m-orient"><span>📱 自动横屏开关</span><span id="v33-m-orient-val">开</span></button>
@@ -22050,6 +21857,7 @@
 
       <button type="button" class="v33-menu-group-btn" data-grp="more"><span>🎲 更多娱乐与账号</span><span>▾</span></button>
       <div class="v33-menu-sublist" id="v33-grp-more">
+        <button type="button" class="v33-menu-subitem" data-click="btn-v19-exploit-toggle"><span>🧬 AI 进化对抗开关</span><span>›</span></button>
         <button type="button" class="v33-menu-subitem" data-click="btn-ingame-sicbo"><span>🎲 切换猜大小</span><span>›</span></button>
         <button type="button" class="v33-menu-subitem" data-click="dealer-eggplant-box"><span>🍆 抽一下茄子荷官</span><span>›</span></button>
         <button type="button" class="v33-menu-subitem" data-click="btn-account-status"><span>👤 玩家账号与 ID</span><span>›</span></button>
@@ -22059,26 +21867,17 @@
     gameView.appendChild(drawer);
 
     const closeMenu = () => { drawer.classList.remove('open'); backdrop.classList.remove('open'); };
-    const openMenu = () => { drawer.classList.add('open'); backdrop.classList.add('open'); };
-    trHud.querySelector('#v33-open-menu').addEventListener('click', openMenu);
+    trHud.querySelector('#v33-open-menu').addEventListener('click', () => { drawer.classList.add('open'); backdrop.classList.add('open'); });
     backdrop.addEventListener('click', closeMenu);
     drawer.querySelector('#v33-m-continue').addEventListener('click', closeMenu);
     drawer.querySelector('#v33-m-leave').addEventListener('click', () => { closeMenu(); clickById('btn-back-lobby'); });
-
     drawer.querySelectorAll('.v33-menu-group-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = drawer.querySelector('#v33-grp-' + btn.dataset.grp);
-        if (target) target.classList.toggle('open');
-      });
+      btn.addEventListener('click', () => drawer.querySelector('#v33-grp-' + btn.dataset.grp)?.classList.toggle('open'));
     });
     drawer.querySelectorAll('[data-click]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        closeMenu();
-        clickById(btn.dataset.click);
-      });
+      btn.addEventListener('click', () => { closeMenu(); clickById(btn.dataset.click); });
     });
 
-    // 2D/3D Toggle
     const btn3D = trHud.querySelector('#v33-toggle-3d');
     btn3D.addEventListener('click', () => {
       is3DMode = !is3DMode;
@@ -22086,8 +21885,6 @@
       btn3D.classList.toggle('active', is3DMode);
       renderHoldemArena3D();
     });
-
-    // Auto-Landscape Toggle inside Menu
     drawer.querySelector('#v33-m-orient').addEventListener('click', () => {
       autoLandscapeEnabled = !autoLandscapeEnabled;
       document.body.classList.toggle('v33-auto-landscape', autoLandscapeEnabled);
@@ -22096,62 +21893,136 @@
       setTimeout(renderHoldemArena3D, 80);
     });
 
-    // 6. Bottom Dock: [牌型规则] + [AI 提示长条] + [聊天] (Reference Screenshot 1!)
+    // 5. Bottom-Left 2-Tab AI Hub Modal (AI辅助推荐 / AI智能复盘 — hidden until tapped!)
+    const aiHub = document.createElement('div');
+    aiHub.id = 'v34-ai-hub-modal';
+    aiHub.innerHTML = `
+      <div class="v34-ai-tabs">
+        <button type="button" class="v34-ai-tab active" data-tab="rec">🧠 AI 辅助推荐</button>
+        <button type="button" class="v34-ai-tab" data-tab="rev">📊 AI 智能复盘</button>
+        <button type="button" id="v34-close-ai-hub" style="padding:0 12px;background:transparent;border:none;color:#94a3b8;font-weight:900;cursor:pointer;">✕</button>
+      </div>
+      <div class="v34-ai-body">
+        <div class="v34-ai-pane active" id="v34-pane-rec">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);">
+            <div>
+              <div style="font-size:10px;color:#fcd34d;font-weight:800;">实时最优建议</div>
+              <div id="v34-ai-action" style="font-size:14px;font-weight:900;color:#ffffff;margin-top:2px;">等待发牌分析...</div>
+            </div>
+            <span id="v34-ai-pos" style="padding:3px 8px;border-radius:6px;background:rgba(15,23,42,0.85);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-family:monospace;font-weight:900;font-size:11px;">--</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
+            <div style="padding:6px;border-radius:8px;background:rgba(15,35,58,0.85);"><div style="font-size:10px;color:#94a3b8;">实时胜率</div><div id="v34-ai-eq" style="font-weight:900;color:#34d399;font-size:13px;">--</div></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,35,58,0.85);"><div style="font-size:10px;color:#94a3b8;">底池赔率</div><div id="v34-ai-odds" style="font-weight:900;color:#38bdf8;font-size:13px;">--</div></div>
+            <div style="padding:6px;border-radius:8px;background:rgba(15,35,58,0.85);"><div style="font-size:10px;color:#94a3b8;">SPR / EV</div><div id="v34-ai-ev" style="font-weight:900;color:#fbbf24;font-size:13px;">--</div></div>
+          </div>
+          <div id="v34-ai-reason" style="padding:8px 10px;border-radius:8px;background:rgba(8,20,34,0.85);border:1px solid rgba(148,185,220,0.18);color:#cbd5e1;font-size:11.5px;line-height:1.5;">点击下方按钮可开启/关闭 AI 实时推演，或直接查看 GTO 策略矩阵。</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="v34-ai-adopt" style="flex:1;padding:8px;border-radius:8px;background:linear-gradient(180deg,#fbbf24,#d97706);border:none;color:#0f172a;font-weight:900;font-size:12px;cursor:pointer;">⚡ 一键采纳建议</button>
+            <button type="button" id="v34-ai-gto" style="flex:1;padding:8px;border-radius:8px;background:rgba(14,116,144,0.55);border:1px solid rgba(56,189,248,0.55);color:#e0f2fe;font-weight:900;font-size:12px;cursor:pointer;">🧭 GTO 策略视角</button>
+          </div>
+          <button type="button" id="v34-ai-toggle" style="width:100%;padding:7px;border-radius:8px;background:rgba(30,41,59,0.85);border:1px solid rgba(148,163,184,0.30);color:#e2e8f0;font-weight:800;font-size:11.5px;cursor:pointer;">切换 AI 辅助引擎开关</button>
+        </div>
+
+        <div class="v34-ai-pane" id="v34-pane-rev">
+          <button type="button" class="v34-review-card-btn" data-rev="btn-v30-5d-review"><span>📊 五维能力雷达复盘</span><span>打开 ›</span></button>
+          <button type="button" class="v34-review-card-btn" data-rev="btn-career-review"><span>🏆 生涯对局复盘档案</span><span>打开 ›</span></button>
+          <button type="button" class="v34-review-card-btn" data-rev="btn-history"><span>📜 本局逐手历史回放</span><span>打开 ›</span></button>
+          <button type="button" class="v34-review-card-btn" data-rev="btn-v19-puzzles"><span>🧩 GTO 经典残局训练</span><span>打开 ›</span></button>
+        </div>
+      </div>
+    `;
+    gameView.appendChild(aiHub);
+
+    aiHub.querySelectorAll('.v34-ai-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        aiHub.querySelectorAll('.v34-ai-tab').forEach(t => t.classList.remove('active'));
+        aiHub.querySelectorAll('.v34-ai-pane').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        aiHub.querySelector('#v34-pane-' + tab.dataset.tab)?.classList.add('active');
+      });
+    });
+    aiHub.querySelector('#v34-close-ai-hub').addEventListener('click', () => aiHub.classList.remove('open'));
+    aiHub.querySelector('#v34-ai-adopt').addEventListener('click', () => { aiHub.classList.remove('open'); clickById('btn-apply-coach'); });
+    aiHub.querySelector('#v34-ai-gto').addEventListener('click', () => { aiHub.classList.remove('open'); clickById('btn-v30-gto-view'); });
+    aiHub.querySelector('#v34-ai-toggle').addEventListener('click', () => clickById('btn-ai-coach-toggle'));
+    aiHub.querySelectorAll('[data-rev]').forEach(btn => {
+      btn.addEventListener('click', () => { aiHub.classList.remove('open'); clickById(btn.dataset.rev); });
+    });
+
+    // 6. Hand Ranking Rules Modal (inside #game-view so it stays landscape-aligned!)
+    const rulesModal = document.createElement('div');
+    rulesModal.id = 'v33-hand-rules-modal';
+    rulesModal.innerHTML = `
+      <div class="v33-rules-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="font-size:14px;font-weight:900;color:#fde68a;">🃏 德州扑克牌型大小规则</div>
+          <div style="display:flex;gap:8px;">
+            <button id="v33-open-full-rules" type="button" style="padding:3px 9px;border-radius:6px;background:rgba(56,189,248,0.22);border:1px solid rgba(56,189,248,0.55);color:#7dd3fc;font-size:11px;font-weight:800;cursor:pointer;">详细赛制</button>
+            <button id="v33-close-hand-rules" type="button" style="width:26px;height:26px;border-radius:6px;background:rgba(255,255,255,0.12);border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button>
+          </div>
+        </div>
+        <div class="v33-rule-row"><span>1. 皇家同花顺</span><span class="v33-rule-cards">A♠ K♠ Q♠ J♠ 10♠</span></div>
+        <div class="v33-rule-row"><span>2. 同花顺</span><span class="v33-rule-cards">9♥ 8♥ 7♥ 6♥ 5♥</span></div>
+        <div class="v33-rule-row"><span>3. 四条 (金刚)</span><span class="v33-rule-cards">K♠ K♥ K♦ K♣ 9♠</span></div>
+        <div class="v33-rule-row"><span>4. 葫芦 (满堂红)</span><span class="v33-rule-cards">Q♠ Q♥ Q♦ J♣ J♠</span></div>
+        <div class="v33-rule-row"><span>5. 同花</span><span class="v33-rule-cards">A♦ J♦ 8♦ 5♦ 2♦</span></div>
+        <div class="v33-rule-row"><span>6. 顺子</span><span class="v33-rule-cards">10♣ 9♦ 8♥ 7♠ 6♣</span></div>
+        <div class="v33-rule-row"><span>7. 三条</span><span class="v33-rule-cards">8♠ 8♥ 8♦ A♣ K♠</span></div>
+        <div class="v33-rule-row"><span>8. 两对</span><span class="v33-rule-cards">A♠ A♥ 10♦ 10♣ 7♠</span></div>
+        <div class="v33-rule-row"><span>9. 一对</span><span class="v33-rule-cards">J♠ J♦ A♣ 9♥ 4♠</span></div>
+        <div class="v33-rule-row" style="border-bottom:none;"><span>10. 高牌 (散牌)</span><span class="v33-rule-cards">A♠ Q♦ 9♣ 6♥ 2♠</span></div>
+      </div>
+    `;
+    gameView.appendChild(rulesModal);
+
+    // 7. EXACT POKERIST FLAT BOTTOM BAR: [🧠 AI] | [扁平操作按钮们] | [🃏] [💬]
     const dock = document.createElement('div');
     dock.id = 'v33-bottom-dock';
     dock.innerHTML = `
-      <button type="button" class="v33-corner-btn" id="v33-btn-rules" title="牌型规则">🃏</button>
-      <div id="v33-bottom-ai-bar">
-        <span id="v33-ai-bar-text">🧠 AI 实时教练就绪 · 发牌后自动为您计算最优策略</span>
-        <button type="button" id="v33-ai-bar-detail">详细解读</button>
-      </div>
-      <button type="button" class="v33-corner-btn" id="v33-btn-chat" title="牌桌聊天">💬</button>
+      <button type="button" class="v34-dock-icon ai-btn" id="v34-btn-ai-hub" title="AI 辅助推荐 & 智能复盘">🧠 AI</button>
+      <div id="v34-bottom-actions-slot"></div>
+      <button type="button" class="v34-dock-icon" id="v33-btn-rules" title="牌型规则">🃏</button>
+      <button type="button" class="v34-dock-icon" id="v33-btn-chat" title="牌桌聊天">💬</button>
     `;
     gameView.appendChild(dock);
 
-    // Wire Bottom-Left Rules Modal
-    const rulesModal = document.getElementById('v33-hand-rules-modal');
-    dock.querySelector('#v33-btn-rules').addEventListener('click', () => rulesModal && rulesModal.classList.add('open'));
-    document.getElementById('v33-close-hand-rules')?.addEventListener('click', () => rulesModal && rulesModal.classList.remove('open'));
-    rulesModal?.addEventListener('click', (e) => { if (e.target === rulesModal) rulesModal.classList.remove('open'); });
-    document.getElementById('v33-open-full-rules')?.addEventListener('click', () => {
-      rulesModal && rulesModal.classList.remove('open');
+    // Move live #action-bar & #btn-next-hand directly into the flat bottom bar!
+    const slot = dock.querySelector('#v34-bottom-actions-slot');
+    const actionBar = document.getElementById('action-bar');
+    const btnNext = document.getElementById('btn-next-hand');
+    if (actionBar) slot.appendChild(actionBar);
+    if (btnNext) slot.appendChild(btnNext);
+
+    // Wire dock buttons
+    dock.querySelector('#v34-btn-ai-hub').addEventListener('click', () => {
+      syncAiHubContent();
+      aiHub.classList.toggle('open');
+    });
+    dock.querySelector('#v33-btn-rules').addEventListener('click', () => rulesModal.classList.add('open'));
+    rulesModal.querySelector('#v33-close-hand-rules').addEventListener('click', () => rulesModal.classList.remove('open'));
+    rulesModal.addEventListener('click', (e) => { if (e.target === rulesModal) rulesModal.classList.remove('open'); });
+    rulesModal.querySelector('#v33-open-full-rules').addEventListener('click', () => {
+      rulesModal.classList.remove('open');
       clickById('btn-rules');
     });
-
-    // Wire Bottom-Right Chat Button directly to existing #btn-chat
     dock.querySelector('#v33-btn-chat').addEventListener('click', () => clickById('btn-chat'));
-
-    // Wire Bottom-Center AI Bar Detail button to existing AI detail drawer / GTO view
-    dock.querySelector('#v33-ai-bar-detail').addEventListener('click', () => {
-      const detailBtn = document.getElementById('btn-ai-detail-toggle') || document.querySelector('#ai-coach-panel button');
-      if (detailBtn) detailBtn.click();
-      else clickById('btn-v30-gto-view');
-    });
   }
 
-  // Mirror live AI Coach advice into the bottom-center Pokerist bar
-  function syncBottomAIBar() {
-    const out = document.getElementById('v33-ai-bar-text');
-    if (!out) return;
-    const actionBadge = document.getElementById('coach-action-badge');
-    const eqEl = document.getElementById('coach-equity');
-    const posEl = document.getElementById('coach-pos-pill');
-    const statusEl = document.getElementById('table-status-banner');
-    const actTxt = actionBadge ? (actionBadge.textContent || '').trim() : '';
-    const eqTxt = eqEl ? (eqEl.textContent || '').trim() : '';
-    const posTxt = posEl ? (posEl.textContent || '').trim() : '';
-    if (actTxt && actTxt !== '--') {
-      const parts = [`🧠 AI 提示: ${actTxt}`];
-      if (posTxt && posTxt !== '--') parts.push(posTxt);
-      if (eqTxt && eqTxt !== '--') parts.push(`胜率 ${eqTxt}`);
-      out.textContent = parts.join('  ·  ');
-    } else if (statusEl && statusEl.textContent.trim()) {
-      out.textContent = '🧠 ' + statusEl.textContent.trim();
-    }
+  // Sync live AI coach values into the on-demand 2-Tab AI Hub
+  function syncAiHubContent() {
+    const setTxt = (id, srcId, fallback) => {
+      const dst = document.getElementById(id), src = document.getElementById(srcId);
+      if (dst) dst.textContent = (src && src.textContent.trim()) ? src.textContent.trim() : fallback;
+    };
+    setTxt('v34-ai-action', 'coach-action-badge', '等待轮到你行动或开启 AI 辅助...');
+    setTxt('v34-ai-pos', 'coach-pos-pill', '--');
+    setTxt('v34-ai-eq', 'coach-equity', '--');
+    setTxt('v34-ai-odds', 'coach-pot-odds', '--');
+    setTxt('v34-ai-ev', 'coach-ev', '--');
+    setTxt('v34-ai-reason', 'coach-reason', '提示：在菜单或下方开启 AI 辅助后，轮到你行动时将实时推演最优策略。');
   }
 
-  // Watch #game-view visibility to automatically engage/disengage Landscape 3D Mode
   function syncGameViewMode() {
     const gv = document.getElementById('game-view');
     const active = !!(gv && !gv.classList.contains('hidden'));
@@ -22159,11 +22030,7 @@
     document.body.classList.toggle('v33-game-active', active);
     document.body.classList.toggle('v33-auto-landscape', active && autoLandscapeEnabled);
     if (active && !wasActive) {
-      try {
-        if (screen.orientation && screen.orientation.lock) {
-          screen.orientation.lock('landscape').catch(() => {});
-        }
-      } catch (_) {}
+      try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
       setTimeout(renderHoldemArena3D, 60);
       setTimeout(renderHoldemArena3D, 250);
     }
@@ -22268,7 +22135,6 @@
   }
   window.VelvetFX = { triggerAllIn, renderAll3DTables: () => { renderHoldemArena3D(); renderBlackjack3DTable(); } };
 
-  /* === SMART DIFF-BASED CARD FLIP (ONLY NEWLY DEALT REAL CARDS FLIP) === */
   function observeRealCards(id, maxStaggerMs) {
     const container = document.getElementById(id);
     if (!container) return;
@@ -22292,10 +22158,10 @@
   }
 
   let lastArenaKey = '', lastBjKey = '';
-  function tickV33() {
+  function tickV34() {
     syncGameViewMode();
-    syncBottomAIBar();
     updateLiveHandStrengthBar();
+    if (document.getElementById('v34-ai-hub-modal')?.classList.contains('open')) syncAiHubContent();
 
     const potEl = document.getElementById('pot-amount');
     const val = potEl ? (parseInt((potEl.textContent || '0').replace(/[^\d]/g, ''), 10) || 0) : 0;
@@ -22319,7 +22185,7 @@
     }
   }
 
-  function initV33() {
+  function initV34() {
     buildPokeristHUD();
     observeRealCards('community-cards', 110);
     observeRealCards('community-cards-2', 110);
@@ -22350,12 +22216,12 @@
       }, true);
     }
 
-    tickV33();
-    setInterval(tickV33, 300);
+    tickV34();
+    setInterval(tickV34, 300);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV33);
-  else initV33();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV34);
+  else initV34();
 })();
 </script>
 <!-- V29_VELVET3D_BODY_END -->
