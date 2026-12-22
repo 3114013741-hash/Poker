@@ -3810,6 +3810,64 @@
     }
     function getSkillMeta(id) { return SUPERPOWER_SKILLS.find(s => s.id === id) || null; }
     function getMySeatIdx() { return (state.mode === 'online' ? net.myPlayerIdx : 0); }
+
+    // V35.4: Infinite Cash Hold'em Revive Controller (guaranteed clean state reset & immediate next hand)
+    window.__v354HoldemReviveOpen = false;
+    window.__v354OpenHoldemRevive = function() {
+      if (window.__v354HoldemReviveOpen) return;
+      if (!state || !isCashLikeFormat()) return;
+      const myIdx = (state.mode === 'online' && typeof net !== 'undefined') ? net.myPlayerIdx : 0;
+      const me = (myIdx >= 0 && state.players) ? state.players[myIdx] : null;
+      if (!me || me.chips > 0) return;
+      if (!window.V35ReviveHub) return;
+      window.__v354HoldemReviveOpen = true;
+      if (state.autoNextHandId) { clearTimeout(state.autoNextHandId); state.autoNextHandId = null; }
+      window.V35ReviveHub.open('holdem', 10000, (amt) => {
+        window.__v354HoldemReviveOpen = false;
+        if (state.mode === 'online' && typeof wsSend === 'function') {
+          wsSend({ type: 'cashReviveGrant', amount: amt });
+          showToast(`🔥 复活成功！正在向牌桌发放 +${amt.toLocaleString()} 积分...`, 'emerald');
+        } else {
+          state.tournamentOver = false;
+          if (el.championModal) el.championModal.classList.add('hidden');
+          me.chips = amt;
+          me.eliminated = false;
+          me.allIn = false;
+          me.folded = false;
+          me.bet = 0;
+          me.totalBet = 0;
+          me.lastAction = '绝境复活';
+          if (Array.isArray(state.eliminationOrder)) {
+            state.eliminationOrder = state.eliminationOrder.filter(x => x && x.id !== me.id);
+          }
+          // Ensure at least 1 AI opponent also has chips so startNewHand never hits alive<=1
+          const otherAlive = state.players.filter(pl => pl.id !== me.id && !pl.eliminated && pl.chips > 0);
+          if (otherAlive.length === 0) {
+            state.players.forEach(pl => {
+              if (pl.id !== me.id) {
+                pl.chips = 100000;
+                pl.eliminated = false;
+                pl.allIn = false;
+                pl.folded = false;
+                pl.lastAction = '自动补码';
+              }
+            });
+          }
+          showToast(`🔥 绝境复活成功！携带 +${amt.toLocaleString()} 积分重返牌桌！`, 'emerald');
+          renderAll();
+          if (state.handOver) {
+            setTimeout(() => {
+              if (state.handOver && !state.tournamentOver && me.chips > 0) startNewHand();
+            }, 350);
+          }
+        }
+      }, () => {
+        window.__v354HoldemReviveOpen = false;
+        showToast('已暂缓复活，点击下方「进入下一手」可随时重新打开复活挑战！', 'amber');
+        if (el.btnNextHand) el.btnNextHand.classList.remove('hidden');
+      });
+    };
+
     window.__v353GetHeroChips = function() {
       try {
         if (!state || !state.players || !state.players.length) return 0;
@@ -5746,9 +5804,11 @@
         }
       }
       if (isCashLikeFormat() && state.players[0] && state.players[0].chips <= 0) {
-        showToast('你的桌上🪙积分已耗尽！点击自己头像从钱包带入金币，或返回大厅抽茄子赚金币！', 'rose');
-        el.btnNextHand.classList.add('hidden');
+        state.handOver = true;
+        state.tournamentOver = false;
+        el.btnNextHand.classList.remove('hidden');
         renderAll();
+        if (typeof window.__v354OpenHoldemRevive === 'function') window.__v354OpenHoldemRevive();
         return;
       }
 
@@ -6618,7 +6678,18 @@
         }
         broadcastGameState();
         renderAll();
-        setTimeout(() => finishTournament(survivors[0]), 1600);
+        if (isCashLikeFormat()) {
+          // V35.4: Cash mode supports infinite revives — NEVER terminate table with finishTournament!
+          state.tournamentOver = false;
+          el.btnNextHand.classList.remove('hidden');
+          const _myIdxC = (state.mode === 'online' && typeof net !== 'undefined') ? net.myPlayerIdx : 0;
+          const _meC = state.players[_myIdxC];
+          if (_meC && _meC.chips <= 0 && typeof window.__v354OpenHoldemRevive === 'function') {
+            setTimeout(() => window.__v354OpenHoldemRevive(), 750);
+          }
+        } else {
+          setTimeout(() => finishTournament(survivors[0]), 1600);
+        }
       } else {
         el.btnNextHand.classList.remove('hidden');
         broadcastGameState();
@@ -19673,9 +19744,21 @@
       return;
     }
     if (me.stack <= 0) {
-      openShChore(vil.name, vil.charId, true, () => {
-        openShPreTask(s => startStoryRun(s));
-      });
+      if (window.V35ReviveHub) {
+        window.V35ReviveHub.open('showhand', 800, (amt) => {
+          me.stack = amt;
+          me.folded = false;
+          me.allIn = false;
+          shRender();
+          setTimeout(() => shDealStoryHand(), 260);
+        }, () => {
+          showShScreen('lobby');
+        });
+      } else {
+        openShChore(vil.name, vil.charId, true, () => {
+          openShPreTask(s => startStoryRun(s));
+        });
+      }
       return;
     }
     sh.handNumber++;
@@ -20107,9 +20190,15 @@
           const me = sh.players[sh.viewerId];
           if (me && me.needsChore && me.choreTarget && $s('sh-modal-chore').classList.contains('hidden') && $s('sh-modal-pretask').classList.contains('hidden')) {
             $s('sh-modal-summary').classList.add('hidden');
-            openShChore(me.choreTarget.name, me.choreTarget.charId, false, () => {
-              openShPreTask(s => sh.ws.send(JSON.stringify({ type: 'sh_preTaskDone', stack: s })));
-            });
+            if (window.V35ReviveHub) {
+              window.V35ReviveHub.open('showhand', 800, (amt) => {
+                if (sh.ws && sh.ws.readyState === 1) sh.ws.send(JSON.stringify({ type: 'sh_preTaskDone', stack: amt }));
+              });
+            } else {
+              openShChore(me.choreTarget.name, me.choreTarget.charId, false, () => {
+                openShPreTask(s => sh.ws.send(JSON.stringify({ type: 'sh_preTaskDone', stack: s })));
+              });
+            }
           }
         }
       }
@@ -22776,6 +22865,8 @@
     padding: 12px;
   }
   #v35-revive-modal.open { display: flex; }
+  #game-view > #v35-revive-modal { position: absolute !important; inset: 0 !important; z-index: 9996 !important; }
+  #game-view > #v35-revive-modal .v35-revive-card { max-height: 94%; max-width: 94%; padding: 12px; }
   .v35-revive-card {
     width: 560px;
     max-width: 96vw;
@@ -22994,7 +23085,8 @@
   }
 
   function startMiniGame(id) {
-    if (revState.played[id]) return;
+    const maxA = revState.maxAttempts || 2;
+    if ((revState.attempts[id] || 0) >= maxA) return;
     clearActiveStage();
     const box = document.getElementById('v35-stage-box');
     if (!box) return;
@@ -23141,7 +23233,7 @@
   }
 
   window.V35ReviveHub = {
-    open(mode, rewardPerWin, onClaim) {
+    open(mode, rewardPerWin, onClaim, onGiveUp) {
       clearActiveStage();
       revState.mode = mode;
       revState.maxAttempts = 2;
@@ -23149,18 +23241,29 @@
       revState.attempts = {};
       revState.wins = {};
       revState.earned = 0;
-      revState.onClaim = onClaim;
+      revState.onClaim = onClaim || null;
+      revState.onGiveUp = onGiveUp || null;
       const maxTotalWin = revState.rewardPerWin * 5 * revState.maxAttempts;
       const sub = document.getElementById('v35-rev-sub');
       if (sub) {
         sub.textContent = mode === 'showhand'
-          ? `沙蟹爬塔复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`
-          : `常规德州复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`;
+          ? `沙蟹无限复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`
+          : `常规德州无限复活：5种小游戏各可玩2次，每通关1次 +${revState.rewardPerWin.toLocaleString()} 积分（最高 +${maxTotalWin.toLocaleString()}）`;
       }
       const box = document.getElementById('v35-stage-box');
-      if (box) box.innerHTML = '<div style="font-size:12.5px;color:#cbd5e1;">👆 从上方任意选择一个小游戏开始挑战（每种模式各可挑战 2 次）</div>';
+      if (box) box.innerHTML = '<div style="font-size:12.5px;color:#cbd5e1;">👆 从上方任意选择一个小游戏开始挑战（每种模式各可挑战 2 次，通关即可领积分回桌）</div>';
       renderReviveGrid();
-      document.getElementById('v35-revive-modal')?.classList.add('open');
+      const modal = document.getElementById('v35-revive-modal');
+      if (modal) {
+        // Parent inside #game-view when in Hold'em so auto-landscape rotation applies cleanly!
+        const gv = document.getElementById('game-view');
+        if (mode === 'holdem' && gv && !gv.classList.contains('hidden')) {
+          if (modal.parentElement !== gv) gv.appendChild(modal);
+        } else if (modal.parentElement !== document.body) {
+          document.body.appendChild(modal);
+        }
+        modal.classList.add('open');
+      }
     },
     close() {
       clearActiveStage();
@@ -23172,11 +23275,17 @@
     if (revState.earned <= 0) return;
     const amt = revState.earned;
     const cb = revState.onClaim;
+    revState.onClaim = null;
+    revState.onGiveUp = null;
     window.V35ReviveHub.close();
     if (typeof cb === 'function') cb(amt);
   });
   document.getElementById('v35-rev-giveup')?.addEventListener('click', () => {
+    const gu = revState.onGiveUp;
+    revState.onClaim = null;
+    revState.onGiveUp = null;
     window.V35ReviveHub.close();
+    if (typeof gu === 'function') gu();
   });
 
   /* =========================================================================
@@ -23340,31 +23449,22 @@
       }).observe(shLog, { childList: true, subtree: true });
     }
 
-    // 3. Normal Texas Hold'em Bust Detector -> Pop 5-Mini-Game Revive Hub (+10,000 per win)
-    let holdemRevivePrompted = false;
+    // 3. Normal Texas Hold'em Infinite Bust Detector -> triggers window.__v354OpenHoldemRevive on every bust
+    let lastBustHandNum = -1;
     setInterval(() => {
       const gv = document.getElementById('game-view');
-      if (!gv || gv.classList.contains('hidden')) { holdemRevivePrompted = false; return; }
-      const isCashMode = typeof state !== 'undefined' && state && (state.gameFormat === 'cash' || state.gameFormat === 'superpower');
-      if (!isCashMode) return;
-      const myIdx = (state.mode === 'online' && typeof net !== 'undefined') ? net.myPlayerIdx : 0;
-      const me = (myIdx >= 0 && state.players) ? state.players[myIdx] : null;
-      if (me && me.chips <= 0 && state.handOver && !holdemRevivePrompted) {
-        holdemRevivePrompted = true;
-        window.V35ReviveHub.open('holdem', 10000, (amt) => {
-          if (state.mode === 'online' && typeof wsSend === 'function') {
-            wsSend({ type: 'cashReviveGrant', amount: amt });
-          } else if (me) {
-            me.chips += amt;
-            me.eliminated = false;
-            if (typeof renderAll === 'function') renderAll();
-          }
-          holdemRevivePrompted = false;
-        });
-      } else if (me && me.chips > 0) {
-        holdemRevivePrompted = false;
+      if (!gv || gv.classList.contains('hidden')) { lastBustHandNum = -1; return; }
+      if (typeof window.__v353GetHeroChips !== 'function') return;
+      const chips = window.__v353GetHeroChips();
+      if (chips > 0) { lastBustHandNum = -1; return; }
+      if (typeof state !== 'undefined' && state && (state.gameFormat === 'cash' || state.gameFormat === 'superpower') && state.handOver) {
+        const hNum = state.handNumber || 0;
+        if (hNum !== lastBustHandNum && !window.__v354HoldemReviveOpen && typeof window.__v354OpenHoldemRevive === 'function') {
+          lastBustHandNum = hNum;
+          window.__v354OpenHoldemRevive();
+        }
       }
-    }, 600);
+    }, 550);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initV35Wiring);

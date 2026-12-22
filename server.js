@@ -2910,10 +2910,22 @@ class PokerRoom {
       const idx = this.players.findIndex(pl => pl.peerId === clientId);
       const amt = Math.max(0, Math.min(100000, Math.floor(Number(msg.amount) || 0)));
       if (idx !== -1 && amt > 0 && this.players[idx].chips <= 0) {
-        this.players[idx].chips += amt;
-        this.players[idx].eliminated = false;
-        this.broadcastToast(`${this.players[idx].name} 完成绝境小游戏复活，获得 +${amt.toLocaleString()} 积分！`, 'emerald');
+        const rp = this.players[idx];
+        rp.chips += amt;
+        rp.eliminated = false;
+        rp.allIn = false;
+        rp.folded = false;
+        rp.bet = 0;
+        rp.lastAction = '绝境复活';
+        this.tournamentOver = false;
+        this.broadcastToast(`${rp.name} 完成绝境小游戏复活，获得 +${amt.toLocaleString()} 积分！`, 'emerald');
         this.broadcastState();
+        if (this.handOver && this.players.filter(pl => !pl.eliminated && pl.chips > 0).length >= 2) {
+          if (this.autoNextTimer) { clearTimeout(this.autoNextTimer); this.autoNextTimer = null; }
+          this.autoNextTimer = setTimeout(() => {
+            if (this.handOver && !this.tournamentOver) this.startNewHand();
+          }, 1200);
+        }
       }
       return;
     }
