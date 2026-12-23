@@ -210,10 +210,12 @@
   function updateTableViewportLayout() {
     if (el.tableView.classList.contains('hidden')) return;
     const vv = window.visualViewport;
-    const vw = vv ? vv.width : window.innerWidth;
-    const vh = vv ? vv.height : window.innerHeight;
-    const offsetLeft = vv ? vv.offsetLeft : 0;
-    const offsetTop = vv ? vv.offsetTop : 0;
+    const rawW = vv ? vv.width : window.innerWidth;
+    const rawH = vv ? vv.height : window.innerHeight;
+    const vw = (Number.isFinite(rawW) && rawW > 0) ? rawW : (window.innerWidth || 390);
+    const vh = (Number.isFinite(rawH) && rawH > 0) ? rawH : (window.innerHeight || 844);
+    const offsetLeft = (vv && Number.isFinite(vv.offsetLeft)) ? vv.offsetLeft : 0;
+    const offsetTop = (vv && Number.isFinite(vv.offsetTop)) ? vv.offsetTop : 0;
 
     // Pin #table-view strictly to the live visible Safari viewport (below thick address/tab bar!)
     el.tableView.style.left = `${offsetLeft}px`;
@@ -225,15 +227,18 @@
     // Portrait phone -> auto-rotate 90deg into standard landscape! Physical landscape -> 0deg!
     const availW = isPortrait ? vh : vw;
     const availH = isPortrait ? vw : vh;
-    const scale = Math.min(availW / LOGICAL_W, availH / LOGICAL_H);
+    const scale = Math.max(0.15, Math.min(availW / LOGICAL_W, availH / LOGICAL_H));
     isTableRotated90 = isPortrait;
-    currentTableScale = Math.max(0.15, scale);
+    currentTableScale = scale;
 
     el.landscapeShell.style.transform = isPortrait
       ? `translate(-50%, -50%) rotate(90deg) scale(${scale.toFixed(5)})`
       : `translate(-50%, -50%) scale(${scale.toFixed(5)})`;
 
-    if (renderer) renderer.resize();
+    if (renderer) {
+      renderer.resize();
+      if (typeof renderer.ensureRunning === 'function') renderer.ensureRunning();
+    }
   }
 
   window.addEventListener('resize', updateTableViewportLayout);
@@ -1769,17 +1774,19 @@
 
   function handleAppBackground() {
     // Pause canvas RAF & suspend audio in background for BOTH Solo & Online (prevents iOS Safari lag & frame burst!)
-    if (renderer) renderer.pauseLoop();
-    if (window.HoldemAudio) window.HoldemAudio.suspend();
+    if (renderer && typeof renderer.pauseLoop === 'function') renderer.pauseLoop();
+    if (window.HoldemAudio && typeof window.HoldemAudio.suspend === 'function') window.HoldemAudio.suspend();
     if (activeTransport === 'solo' && solo.active) {
       pauseSoloGame('background');
     }
   }
 
   function handleAppForeground() {
-    if (window.HoldemAudio) window.HoldemAudio.resume();
+    if (window.HoldemAudio && typeof window.HoldemAudio.resume === 'function') window.HoldemAudio.resume();
     if (renderer && !el.tableView.classList.contains('hidden')) {
-      renderer.resumeLoop();
+      if (typeof renderer.resumeLoop === 'function') renderer.resumeLoop();
+      else if (typeof renderer.ensureRunning === 'function') renderer.ensureRunning();
+      else if (typeof renderer.start === 'function') renderer.start();
     }
     if (activeTransport === 'solo' && solo.active) {
       if (soloPaused && soloPauseReason === 'background') {
@@ -2087,6 +2094,12 @@
     if (!renderer) {
       renderer = new window.HoldemTableRenderer(el.tableCanvas);
       renderer.start();
+    } else if (typeof renderer.ensureRunning === 'function') {
+      renderer.ensureRunning();
+    } else if (typeof renderer.resumeLoop === 'function') {
+      renderer.resumeLoop();
+    } else {
+      renderer.start();
     }
     syncSoloPauseUI();
     updateTableViewportLayout();
@@ -2165,7 +2178,12 @@
 
     const seatToSlot = mapSeatsToVisualSlots(st);
     const renderSt = isRunout ? { ...st, pot: displayPot, community: effectiveComm, winnerIds: [] } : st;
-    if (renderer) renderer.updateState(renderSt, seatToSlot);
+    if (renderer) {
+      renderer.updateState(renderSt, seatToSlot);
+      if (!el.tableView.classList.contains('hidden') && typeof renderer.ensureRunning === 'function') {
+        renderer.ensureRunning();
+      }
+    }
 
     // Auto-compact styling when >= 7 seats to guarantee zero overlap on 9-Max!
     el.seatsLayer.classList.toggle('compact-9max', st.players.length >= 7);

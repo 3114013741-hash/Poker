@@ -91,18 +91,20 @@
 
   // Upgraded V35.3 True 3D Extruded Glossy Casino Chip Renderer (with optional tiltRad for Pro Zipper Riffle!)
   function drawTall3DChip(ctx, cx, baseY, zPx, rx, pal, drawShadow, tiltRad = 0) {
+    if (!ctx || !pal || !Number.isFinite(cx) || !Number.isFinite(baseY) || !Number.isFinite(rx) || rx <= 0.5) return;
+    const safeZ = Number.isFinite(zPx) ? zPx : 0;
     const ry = rx * 0.52;
     const thick = Math.max(3.4, rx * 0.34);
-    const botY = baseY - zPx;
+    const botY = baseY - safeZ;
     const topY = botY - thick;
 
     if (drawShadow) {
-      const liftFade = Math.max(0.14, 0.40 - zPx * 0.008);
-      const liftSpread = 1.14 + Math.min(0.32, zPx * 0.006);
+      const liftFade = Math.max(0.14, 0.40 - safeZ * 0.008);
+      const liftSpread = 1.14 + Math.min(0.32, safeZ * 0.006);
       ctx.save();
       ctx.fillStyle = `rgba(10, 22, 38, ${liftFade.toFixed(2)})`;
       ctx.beginPath();
-      ctx.ellipse(cx + 2.2 + zPx * 0.06, baseY + 2.6, rx * liftSpread, ry * liftSpread, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 2.2 + safeZ * 0.06, baseY + 2.6, rx * liftSpread, ry * liftSpread, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -670,15 +672,49 @@
     }
 
     start() {
-      if (this.running) return;
+      if (this.running && this.rafId) return;
       this.running = true;
       this.resize();
       const loop = (ts) => {
-        if (!this.running) return;
-        this.renderFrame(ts);
-        this.rafId = requestAnimationFrame(loop);
+        if (!this.running) {
+          this.rafId = null;
+          return;
+        }
+        try {
+          this.renderFrame(typeof ts === 'number' && Number.isFinite(ts) ? ts : performance.now());
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.error) {
+            console.error('[TableRenderer:loop]', err);
+          }
+        }
+        if (this.running) {
+          this.rafId = requestAnimationFrame(loop);
+        } else {
+          this.rafId = null;
+        }
       };
+      // Paint one frame synchronously so Canvas is NEVER transparent even before first RAF tick!
+      try {
+        this.renderFrame(performance.now());
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) {
+          console.error('[TableRenderer:firstFrame]', err);
+        }
+      }
       this.rafId = requestAnimationFrame(loop);
+    }
+
+    // Guarantee RAF loop & backing store are alive (safe to call from enterTableView / renderTable / foreground)
+    ensureRunning() {
+      if (!this.canvas) return;
+      if (this.canvas.width <= 0 || this.canvas.height <= 0 || !this.ctx) {
+        this.resize(true);
+      }
+      if (!this.running || !this.rafId) {
+        this.running = false;
+        this.rafId = null;
+        this.start();
+      }
     }
 
     stop() {
@@ -697,19 +733,41 @@
 
     resumeLoop() {
       this.clearMidAirAnimations();
-      if (!this.running) {
-        this.start();
-      }
+      this.ensureRunning();
     }
 
-    resize() {
+    resize(force = false) {
       if (!this.canvas) return;
       // Fixed 1280x680 logical design resolution scaled smoothly by CSS transform on #table-landscape-shell
       this.width = 1280;
       this.height = 680;
-      this.dpr = Math.min(2, global.devicePixelRatio || 1);
-      this.canvas.width = Math.round(this.width * this.dpr);
-      this.canvas.height = Math.round(this.height * this.dpr);
+      const rawDpr = Number(global.devicePixelRatio);
+      const safeDpr = (Number.isFinite(rawDpr) && rawDpr > 0) ? rawDpr : 1;
+      const ua = (global.navigator && global.navigator.userAgent) ? global.navigator.userAgent : '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      // Strict Canvas pixel budget: cap at 2x desktop, 1.5x on iOS (1920x1020) so WebKit NEVER evicts GPU backing memory!
+      const maxDpr = isIOS ? 1.5 : 2;
+      this.dpr = Math.max(1, Math.min(maxDpr, safeDpr));
+      const targetW = Math.max(640, Math.round(this.width * this.dpr));
+      const targetH = Math.max(340, Math.round(this.height * this.dpr));
+
+      // CRITICAL iOS Safari fix: NEVER reassign canvas.width/height when unchanged (reassigning wipes backing store!)
+      if (force || this.canvas.width !== targetW || this.canvas.height !== targetH) {
+        this.canvas.width = targetW;
+        this.canvas.height = targetH;
+        this.ctx = this.canvas.getContext('2d');
+        if (this.ctx) {
+          try {
+            this.renderFrame(performance.now());
+          } catch (err) {
+            if (typeof console !== 'undefined' && console.error) {
+              console.error('[TableRenderer:resizeDraw]', err);
+            }
+          }
+        }
+      } else if (!this.ctx) {
+        this.ctx = this.canvas.getContext('2d');
+      }
     }
 
     getLayoutSlots(playerCount) {
@@ -1013,52 +1071,93 @@
     }
 
     renderFrame(nowMs) {
+      if (!this.canvas) return;
+      if (!this.ctx) this.ctx = this.canvas.getContext('2d');
       const ctx = this.ctx;
-      const w = this.width;
-      const h = this.height;
+      if (!ctx) return;
+
+      const w = (Number.isFinite(this.width) && this.width > 0) ? this.width : 1280;
+      const h = (Number.isFinite(this.height) && this.height > 0) ? this.height : 680;
+      const dpr = (Number.isFinite(this.dpr) && this.dpr > 0) ? this.dpr : 1;
+      const safeNow = (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : performance.now();
+
       ctx.save();
-      ctx.scale(this.dpr, this.dpr);
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } else {
+        ctx.scale(dpr, dpr);
+      }
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Bright 2.5D Perspective Oval Lake-Blue Table + Silver Leather Rail + Recessed Cupholders
-      this.drawPokerTable(ctx, w, h, nowMs);
+      // Layer 1: Bright 2.5D Perspective Oval Lake-Blue Table + Silver Leather Rail + Recessed Cupholders
+      ctx.save();
+      try {
+        this.drawPokerTable(ctx, w, h, safeNow);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:table]', err);
+      }
+      ctx.restore();
 
-      // 2. Exclusive Top-Center Eggplant Dealer ("茄子荷官") sitting right behind the rail
-      drawEggplantDealer(ctx, w, h, nowMs, this.dealerState);
+      // Layer 2: Exclusive Top-Center Eggplant Dealer ("茄子荷官") + Resting Burn/Muck Pile
+      ctx.save();
+      try {
+        drawEggplantDealer(ctx, w, h, safeNow, this.dealerState);
+        this.drawBurnPile(ctx, w, h);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:dealer]', err);
+      }
+      ctx.restore();
 
-      // 2.5 Resting Burn/Muck Pile (up to 3 slightly staggered face-down cards to dealer's right)
-      this.drawBurnPile(ctx, w, h);
-
-      // 3. All Seated Players' Glossy 3D Chip Stacks + Center Pot 3D Chip Stacks
+      // Layer 3: Center Pot 3D Chip Stacks + All Seated Players' 3D Chip Stacks (incl. Hero 10-Chip Pro Riffle)
       const chipRx = Math.max(8, Math.min(12.5, w * 0.0098));
-      const pCount = (this.state && Array.isArray(this.state.players)) ? this.state.players.length : 0;
-      const isCompact9 = pCount >= 7;
-      if (this.state && Array.isArray(this.state.players)) {
-        // Center pot stack right in front of the Eggplant Dealer
-        if (this.state.pot > 0) {
-          drawChipCluster(ctx, w * 0.50, h * 0.316, this.state.pot, chipRx * 0.92, 4, 6);
-        }
-
-        // Personal 3D chip stacks in front of EVERY seated player (Hero gets interactive 10-chip Pro Riffle!)
-        for (const p of this.state.players) {
-          if (p.eliminated && p.chips <= 0) continue;
-          const sl = this.seatToSlot.get(p.id);
-          if (!sl) continue;
-          const isHero = sl.id === 0;
-          if (p.chips > 0) {
-            if (isHero) {
-              this.drawHeroInteractiveChips(ctx, w * sl.chipX, h * sl.chipY, p.chips, chipRx, nowMs);
-            } else {
-              const rxUse = isCompact9 ? chipRx * 0.72 : chipRx * 0.85;
-              const perColUse = isCompact9 ? 5 : 6;
-              drawChipCluster(ctx, w * sl.chipX, h * sl.chipY, p.chips, rxUse, 3, perColUse);
+      ctx.save();
+      try {
+        const pCount = (this.state && Array.isArray(this.state.players)) ? this.state.players.length : 0;
+        const isCompact9 = pCount >= 7;
+        if (this.state && Array.isArray(this.state.players)) {
+          // Center pot stack right in front of the Eggplant Dealer
+          if (this.state.pot > 0) {
+            try {
+              drawChipCluster(ctx, w * 0.50, h * 0.316, this.state.pot, chipRx * 0.92, 4, 6);
+            } catch (err) {
+              if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:potChips]', err);
             }
           }
-        }
-      }
 
-      // 4. Active Physics Animations (Tap Ripple / Burn Card / Deal / Fold / Bet Chips / Pot Sweep)
-      this.drawAnimations(ctx, w, h, nowMs, chipRx);
+          // Personal 3D chip stacks in front of EVERY seated player (each seat isolated!)
+          for (const p of this.state.players) {
+            if (!p || (p.eliminated && p.chips <= 0) || !(p.chips > 0)) continue;
+            const sl = this.seatToSlot.get(p.id);
+            if (!sl) continue;
+            const isHero = sl.id === 0;
+            ctx.save();
+            try {
+              if (isHero) {
+                this.drawHeroInteractiveChips(ctx, w * sl.chipX, h * sl.chipY, p.chips, chipRx, safeNow);
+              } else {
+                const rxUse = isCompact9 ? chipRx * 0.72 : chipRx * 0.85;
+                const perColUse = isCompact9 ? 5 : 6;
+                drawChipCluster(ctx, w * sl.chipX, h * sl.chipY, p.chips, rxUse, 3, perColUse);
+              }
+            } catch (err) {
+              if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:seatChips]', p.id, err);
+            }
+            ctx.restore();
+          }
+        }
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:chips]', err);
+      }
+      ctx.restore();
+
+      // Layer 4: Active Physics Animations (Tap Ripple / Burn Card / Deal / Fold / Bet Chips / Pot Sweep)
+      ctx.save();
+      try {
+        this.drawAnimations(ctx, w, h, safeNow, chipRx);
+      } catch (err) {
+        if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:animations]', err);
+      }
+      ctx.restore();
 
       ctx.restore();
     }

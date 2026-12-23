@@ -1413,9 +1413,10 @@ function serveStaticFile(res, filePath) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    const isCodeOrHtml = ext === '.html' || ext === '.js' || ext === '.css';
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache, no-store, must-revalidate' : 'public, max-age=300'
+      'Cache-Control': isCodeOrHtml ? 'no-cache, must-revalidate' : 'public, max-age=300'
     });
     res.end(content);
   });

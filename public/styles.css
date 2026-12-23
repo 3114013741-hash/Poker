@@ -422,8 +422,12 @@ html, body {
   width: 1280px;
   height: 680px;
   display: block;
+  opacity: 1;
+  visibility: visible;
   pointer-events: none;
   z-index: 12;
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
 }
 
 /* Center Pot Pill */
