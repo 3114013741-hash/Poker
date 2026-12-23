@@ -150,7 +150,8 @@ function evaluateBluffCatch({
   oppActionLine = [],
   usedRangeTracker = false,
   styleMod = null,
-  story = null
+  story = null,
+  blockerDefAdj = 0
 }) {
   const isRiver = phase === 'river';
   const isDeep = effStackBB > 200 || spr > 18;
@@ -163,7 +164,8 @@ function evaluateBluffCatch({
   const lineInfo = analyzeLineConsistency(oppActionLine, { phase, betRatio, facingRaise, exploitProfile: ex });
 
   const storyAdj = (story && typeof story.villainStoryCallAdj === 'number') ? story.villainStoryCallAdj : 0;
-  let eqAdj = unblocker.adj + lineInfo.eqAdj + storyAdj;
+  const blkAdj = Number(blockerDefAdj) || 0;
+  let eqAdj = unblocker.adj + lineInfo.eqAdj + storyAdj + blkAdj;
 
   // Only apply static sizing range penalty if stateless (RangeTracker already narrowed opponent's range!)
   if (!usedRangeTracker) {

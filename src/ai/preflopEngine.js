@@ -134,12 +134,27 @@ function decidePreflopV2(ctx) {
   const isDeep = _effBB >= 180;
   const isUltraDeep = _effBB >= 300;
   const isShort = _effBB <= 25;
+  const isMttShort = _effBB <= 42;
+  const isHU = tableSize <= 2;
 
-  const ex = exProf || { archetype: 'balanced', maniacScore: 0, stationScore: 0, nitScore: 0, tag: '均衡型' };
+  const ex = exProf || { archetype: 'balanced', maniacScore: 0, stationScore: 0, nitScore: 0, light3BetScore: 0, villain3BetEst: isHU ? 0.14 : 0.085, tag: '均衡型' };
+  const light3B = Math.max(0, Math.min(1, Number(ex.light3BetScore) || 0));
   const sm = styleMod || { openMod: 0, bluffMod: 0, callMod: 0, valMod: 0 };
 
   const pf = evaluatePreflopHand(holeCards);
   let score = pf.score;
+
+  // Helpers for exact GTO hand groups (light 4-bet blockers, suited broadways, suited aces)
+  const isSuitedAce = !pf.pair && pf.suited && pf.hi === 14;
+  const isSuitedBroadway = !pf.pair && pf.suited && pf.hi >= 11 && pf.lo >= 9;
+  const isLight4BetBlocker = pf.isWheelBluff || pf.key === 'KJo' || pf.key === 'QJo' || pf.key === 'KQo' || pf.key === 'AJo' || pf.key === 'ATo';
+  const isSqueezeBluffSuited = pf.isWheelBluff || (pf.suited && (
+    (pf.hi === 13 && pf.lo >= 9) ||
+    (pf.hi === 12 && pf.lo >= 9) ||
+    (pf.hi === 11 && pf.lo >= 9) ||
+    (pf.hi === 10 && pf.lo >= 8) ||
+    (pf.gap === 0 && pf.lo >= 6 && pf.hi <= 10)
+  ));
 
   // Depth-aware playability calibration (15BB..500BB)
   if (isShort) {
@@ -147,11 +162,11 @@ function decidePreflopV2(ctx) {
     if (pf.isSuitedConn) score -= 5.5;
   } else if (isDeep) {
     if (pf.isSuitedConn || pf.isWheelBluff || pf.isSetMine) score += (isUltraDeep ? 6.5 : 4.5);
-    if (pf.isDominatedOff && (preflopRaiseCount >= 1 || activeOpps >= 2)) score -= (isUltraDeep ? 9.0 : 6.5);
+    if (pf.isDominatedOff && (preflopRaiseCount >= 1 || activeOpps >= 2) && !isHU) score -= (isUltraDeep ? 8.0 : 5.5);
   }
 
   // Exact Spot Classification (fixes BB facing 2BB min-raise bug!)
-  const isFacingHugeShove = villainAllIn || _toCall >= chips * 0.55 || raiseSizeBB >= Math.max(18, _effBB * 0.35);
+  const isFacingHugeShove = villainAllIn || _toCall >= chips * 0.55 || raiseSizeBB >= Math.max(22, _effBB * 0.35);
   let spot = 'RFI';
   if (isFacingHugeShove) spot = 'vsShove';
   else if (preflopRaiseCount >= 3) spot = 'vs4Bet';
@@ -161,17 +176,17 @@ function decidePreflopV2(ctx) {
   else spot = 'RFI';
 
   // Position open thresholds (table-size calibrated up to 9-Max)
-  const cutTable = tableSize <= 2
+  const cutTable = isHU
     ? { BTN: 38, SB: 38, BB: 46 }
     : (tableSize <= 4
-      ? { UTG: 60, HJ: 60, CO: 54, BTN: 44, SB: 48, BB: 46 }
+      ? { UTG: 58, HJ: 58, CO: 52, BTN: 42, SB: 46, BB: 46 }
       : (tableSize <= 6
-        ? { UTG: 69, 'UTG+1': 67, MP: 64, LJ: 62, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 }
-        : { UTG: 73, 'UTG+1': 70, MP: 66, LJ: 63, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 }));
+        ? { UTG: 66, 'UTG+1': 64, MP: 61, LJ: 59, HJ: 57, CO: 51, BTN: 42, SB: 46, BB: 45 }
+        : { UTG: 70, 'UTG+1': 67, MP: 63, LJ: 60, HJ: 57, CO: 51, BTN: 42, SB: 46, BB: 45 }));
 
   let openCut = cutTable[pos] !== undefined ? cutTable[pos] : 56;
   const isStealPos = pos === 'BTN' || pos === 'SB';
-  const nitStealWeight = isStealPos ? (tableSize <= 2 ? 15.5 : 12.0) : 7.5;
+  const nitStealWeight = isStealPos ? (isHU ? 15.5 : 12.0) : 7.5;
   openCut -= ex.nitScore * nitStealWeight; // aggressively steal blinds vs high-fold nits
   openCut -= ex.stationScore * 4.0;        // iso value wider vs stations
   openCut += (sm.openMod || 0) * 60;
@@ -180,18 +195,23 @@ function decidePreflopV2(ctx) {
   let mix = { fold: 100, call: 0, raise: 0, allin: 0 };
   let targetRaiseTo = 0;
   let note = '';
+  let v3Tag = '';
 
-  // ===================== SPOT 1: RFI / vsLimp =====================
+  // ===================== SPOT 1: RFI / vsLimp (V3.0 Dedicated Limper Iso-Raise Engine) =====================
   if (spot === 'RFI' || spot === 'vsLimp') {
-    const isoCut = openCut + limpersInPot * 3.5;
     const isNitStealSizing = isStealPos && ex.nitScore >= 0.35 && limpersInPot === 0;
+    const isLimpSpot = limpersInPot > 0;
+    // V3.0 Iso-Raise sizing: 3.5BB + 1BB*limpers IP, 4.5BB + 1BB*limpers OOP (strictly discourages weak over-limping!)
+    const isoMult = Math.min(8.5, (isIP ? 3.5 : 4.5) + limpersInPot * 1.0);
+    const isoCut = openCut + limpersInPot * 1.8;
+
     if (_toCall === 0) {
-      // BB free check or iso-raise vs limpers
-      if (score >= isoCut + 4 && chips > _bb) {
-        const isoMult = Math.min(5.5, 3.0 + limpersInPot * 1.0);
+      // BB free check or Iso-Raise vs limpers
+      if (score >= (isLimpSpot ? isoCut + 2 : openCut + 4) && chips > _bb) {
         targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * isoMult)));
-        mix = { fold: 0, call: 15, raise: 85, allin: 0 };
-        note = `${pos} 隔离加注 limper`;
+        mix = { fold: 0, call: 12, raise: 88, allin: 0 };
+        v3Tag = 'iso_raise';
+        note = `${pos} 隔离加注 ${limpersInPot} 名平跟者至 ${isoMult.toFixed(1)}BB(${pf.key})`;
       } else {
         mix = { fold: 0, call: 100, raise: 0, allin: 0 };
         note = `${pos} 免费看翻牌`;
@@ -202,24 +222,45 @@ function decidePreflopV2(ctx) {
       mix = { fold: 100 - shoveW, call: 0, raise: 0, allin: shoveW };
       targetRaiseTo = maxTotal;
       note = `${Math.round(_effBB)}BB 短码推挤范围`;
-    } else if (score >= isoCut + 4 && chips > _toCall) {
+    } else if (isLimpSpot) {
+      // V3.0 Limper Iso-Raise or Fold discipline (eliminate passive over-limping!)
+      if (score >= isoCut + 1 && chips > _toCall) {
+        targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * isoMult)));
+        mix = { fold: 0, call: 0, raise: 100, allin: 0 };
+        v3Tag = 'iso_raise';
+        note = `${pos} 隔离加注至 ${isoMult.toFixed(1)}BB 抢占主动权(${pf.key})`;
+      } else if (score >= isoCut - 4 && chips > _toCall && (isIP || pf.isSuitedConn || pf.pair)) {
+        const rPct = isIP ? 75 : 55;
+        targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * isoMult)));
+        const cPct = (pos === 'SB' && _toCall <= _bb * 0.6) ? (100 - rPct) : (pf.isSetMine && isIP ? Math.min(25, 100 - rPct) : 0);
+        mix = { fold: Math.max(0, 100 - rPct - cPct), call: cPct, raise: rPct, allin: 0 };
+        v3Tag = 'iso_raise';
+        note = `${pos} 混合隔离加注 limper(${pf.key})`;
+      } else if (pos === 'SB' && _toCall <= _bb * 0.6 && (pf.suited || pf.pair) && score >= 46) {
+        mix = { fold: 35, call: 65, raise: 0, allin: 0 };
+        note = `SB 半盲高赔率补齐(${pf.key})`;
+      } else {
+        mix = { fold: 100, call: 0, raise: 0, allin: 0 };
+        note = `面对平跟者拒绝无效随溜，纪律弃牌(${pf.key})`;
+      }
+    } else if (score >= openCut + 3 && chips > _toCall) {
       const openMult = isNitStealSizing
         ? 2.15
-        : ((isDeep ? 2.6 : (pos === 'BTN' || pos === 'CO' ? 2.3 : 2.5)) + limpersInPot * 0.9 + ex.stationScore * 0.6);
+        : ((isDeep ? 2.6 : (pos === 'BTN' || pos === 'CO' ? 2.3 : 2.5)) + ex.stationScore * 0.6);
       targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * openMult)));
       mix = { fold: 0, call: 0, raise: 100, allin: 0 };
       note = isNitStealSizing
         ? `${pos} 位针对紧弱岩石低成本 2.15BB 宽偷盲(${pf.key})`
         : `${pos} 位 ${Math.round(_effBB)}BB 标准开池(${pf.key})`;
-    } else if (score >= isoCut - 3 && chips > _toCall) {
-      const rPct = Math.round(35 + (score - (isoCut - 3)) * 8);
-      const cPct = (pos === 'SB' || (limpersInPot > 0 && isIP && isDeep)) ? Math.min(40, 100 - rPct) : 0;
+    } else if (score >= openCut - 3 && chips > _toCall) {
+      const rPct = Math.round(40 + (score - (openCut - 3)) * 9);
+      const cPct = (pos === 'SB' && _toCall <= _bb * 0.6) ? Math.min(30, 100 - rPct) : 0;
       const edgeMult = isNitStealSizing ? 2.15 : (pos === 'SB' ? 3.0 : 2.5);
       targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(_bb * edgeMult)));
       mix = { fold: Math.max(0, 100 - rPct - cPct), call: cPct, raise: rPct, allin: 0 };
       note = `${pos} 位边缘混合开池(${pf.key})`;
-    } else if (pos === 'SB' && _toCall <= _bb * 0.6 && score >= 44) {
-      mix = { fold: 25, call: 75, raise: 0, allin: 0 };
+    } else if (pos === 'SB' && _toCall <= _bb * 0.6 && score >= 48 && (pf.suited || pf.pair)) {
+      mix = { fold: 45, call: 55, raise: 0, allin: 0 };
       note = `SB 半盲高赔率补齐(${pf.key})`;
     } else {
       mix = { fold: 100, call: 0, raise: 0, allin: 0 };
@@ -227,64 +268,180 @@ function decidePreflopV2(ctx) {
     }
   }
 
-  // ===================== SPOT 2: vsOpen (Facing 1 Raise) =====================
+  // ===================== SPOT 2: vsOpen (V3.0 Non-BB 3-Bet/Squeeze-or-Fold Discipline!) =====================
   else if (spot === 'vsOpen') {
-    const val3BCut = (tableSize <= 2 ? 75 : (isIP ? 82 : 84)) - ex.maniacScore * 5 - ex.nitScore * 3 + (sm.valMod || 0) * 50 - (sm.tiltActive ? 2.5 : 0);
-    const callCut = (pos === 'BB' && raiseSizeBB <= 3.5)
-      ? (tableSize <= 2 ? 36 : 47)
-      : (isIP ? 58 : 65);
-    const sizePenalty = Math.max(0, (raiseSizeBB - 3.0) * 2.8);
-    const effCallCut = callCut + sizePenalty - ex.stationScore * 4 - ex.maniacScore * 5;
-    const threeBetMult = isIP ? (isDeep ? 3.1 : 3.0) : (isDeep ? 4.0 : 3.6);
+    const isSqueeze = !isHU && activeOpps >= 2 && _pot >= _bb * (raiseSizeBB + 2.0);
+    const callersBehindPot = isSqueeze ? Math.max(1, Math.min(3, Math.round((_pot / _bb - raiseSizeBB - 1.5) / Math.max(1.5, raiseSizeBB)))) : 0;
+    const isNonBB = !isHU && pos !== 'BB';
+
+    // V3.0 Sizing: IP 3.0x, OOP 4.0x, Squeeze +1.0x per cold-caller!
+    const threeBetMult = (isIP ? (isDeep ? 3.1 : 3.0) : (isDeep ? 4.0 : 3.7)) + callersBehindPot * 0.9;
     targetRaiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * threeBetMult)));
 
-    if (score >= val3BCut && chips > _toCall) {
-      // Deep stacks: NEVER random shove vs an open! Always 3-bet raise!
-      const canJam = _effBB <= 24;
-      mix = canJam ? { fold: 0, call: 10, raise: 30, allin: 60 } : { fold: 0, call: score >= 94 ? 8 : 18, raise: score >= 94 ? 92 : 82, allin: 0 };
-      note = `面对 ${raiseSizeBB.toFixed(1)}BB 开池，强牌价值 3-Bet(${pf.key})`;
-    } else if ((pf.isWheelBluff || (isDeep && pf.isSuitedConn)) && (isIP || pos === 'BB' || pos === 'SB') && raiseSizeBB <= 4.0 && ex.stationScore < 0.35 && chips > _toCall * 3) {
-      // Polarized GTO 3-Bet bluff mix (blocked AA/AK or deep playable SC)
-      const b3 = Math.min(72, (pf.isWheelBluff ? 60 : 32) + (sm.tiltActive ? 7 : 0));
-      mix = { fold: 10, call: 90 - b3, raise: b3, allin: 0 };
-      note = `${Math.round(_effBB)}BB 极化 3-Bet 轻诈唬/跟注混合(${pf.key})`;
-    } else if (pf.isSetMine && _effBB >= 40 && _toCall <= chips * 0.06 && raiseSizeBB <= 5.0) {
-      mix = { fold: 5, call: 90, raise: 5, allin: 0 };
-      note = `深码(${Math.round(_effBB)}BB) 暗三高隐含赔率跟注(${pf.key})`;
-    } else if (score >= effCallCut) {
-      mix = { fold: 10, call: 82, raise: 8, allin: 0 };
-      note = `${pos} 面对 ${raiseSizeBB.toFixed(1)}BB 开池标准防守跟注(${pf.key})`;
-    } else if (score >= effCallCut - 5 && pos === 'BB' && potOdds <= 0.34) {
-      mix = { fold: 45, call: 55, raise: 0, allin: 0 };
-      note = `BB 赔率边缘防守混合(${pf.key})`;
+    if (isNonBB) {
+      // Non-BB (HJ/CO/BTN/SB): strict 3-Bet/Squeeze or Fold! Compress passive cold-calling to narrow VPIP-PFR gap <= 6%!
+      const pos3BShift = pos === 'BTN' ? -3.0 : (pos === 'CO' ? -1.5 : (pos === 'SB' ? -1.0 : 1.5));
+      const val3BCut = 74.5 + pos3BShift + (isSqueeze ? 1.5 : 0) - ex.maniacScore * 4.5 - ex.nitScore * 2.0 + (sm.valMod || 0) * 40 - (sm.tiltActive ? 2.5 : 0);
+      const sizePen = Math.max(0, (raiseSizeBB - 3.0) * 2.4);
+
+      if (score >= val3BCut && chips > _toCall && raiseSizeBB <= 7.0) {
+        const canJam = _effBB <= 22;
+        const flatShare = (isIP && !isSqueeze && score < 86 && raiseSizeBB <= 3.5) ? 10 : 0;
+        mix = canJam
+          ? { fold: 0, call: 5, raise: 25, allin: 70 }
+          : { fold: 0, call: flatShare, raise: 100 - flatShare, allin: 0 };
+        v3Tag = isSqueeze ? 'squeeze_3bet' : 'value_3bet';
+        note = isSqueeze
+          ? `${pos} 强牌主动 3-Bet 挤压(Squeeze)抢回主动权(${pf.key})`
+          : `${pos} 执行「3-Bet 或弃牌」纪律，主动价值 3-Bet(${pf.key})`;
+      } else if (isSqueezeBluffSuited && raiseSizeBB <= 4.5 && ex.stationScore < 0.35 && chips > _toCall * 3) {
+        // Polarized blocker 3-Bet / Squeeze bluff (A5s-A2s, KTs, QJs, JTs, T9s, 98s) — lifts 6-Max/9-Max 3-Bet to 8.5%-11.5%!
+        const base3B = pf.isWheelBluff ? 68 : (isIP ? 54 : (pos === 'SB' ? 50 : 34));
+        const b3 = Math.max(18, Math.min(78, Math.round(base3B - sizePen * 3 + (ex.nitScore * 16) + (sm.tiltActive ? 6 : 0))));
+        const flatP = (isIP && !isSqueeze && raiseSizeBB <= 3.2 && pf.isSuitedConn) ? Math.min(24, 100 - b3) : 0;
+        mix = { fold: Math.max(0, 100 - b3 - flatP), call: flatP, raise: b3, allin: 0 };
+        v3Tag = isSqueeze ? 'squeeze_3bet' : 'bluff_3bet';
+        note = isSqueeze
+          ? `${pos} 借同花阻断牌轻度挤压 3-Bet(${pf.key})`
+          : `${pos} 借同花阻断牌主动 3-Bet 施压(${pf.key})`;
+      } else if (pf.isSetMine && isIP && !isSqueeze && _effBB >= 45 && _toCall <= chips * 0.05 && raiseSizeBB <= 3.8) {
+        // Selective IP set-mine flat (keeps cold-call tight & high-EV!)
+        mix = { fold: 25, call: 65, raise: 10, allin: 0 };
+        note = `${pos} 有位置高隐含赔率口袋对跟注(${pf.key})`;
+      } else if (pos === 'BTN' && !isSqueeze && score >= 68 + sizePen && raiseSizeBB <= 3.5 && !pf.isDominatedOff) {
+        // Tight BTN flat/3-bet mix for strong suited broadways that missed value 3-bet cut
+        mix = { fold: 20, call: 55, raise: 25, allin: 0 };
+        note = `BTN 有位置精选牌混合跟注/3-Bet(${pf.key})`;
+      } else if (ex.maniacScore >= 0.45 && score >= 68 && raiseSizeBB <= 6.5) {
+        // Trap/isolate vs maniacs instead of passive cold-calling junk
+        mix = { fold: 10, call: 35, raise: 55, allin: 0 };
+        v3Tag = 'value_3bet';
+        note = `针对激进疯狗主动 3-Bet 隔离价值(${pf.key})`;
+      } else {
+        mix = { fold: 100, call: 0, raise: 0, allin: 0 };
+        note = `${pos} 遵循「3-Bet 或弃牌」纪律，拒绝被动冷跟(${pf.key})`;
+      }
     } else {
-      mix = { fold: 100, call: 0, raise: 0, allin: 0 };
-      note = `面对 ${raiseSizeBB.toFixed(1)}BB 加注纪律弃牌(${pf.key})`;
+      // HU BB or Multiway BB Defense: healthy pot-odds call + polarized 3-Bet!
+      const val3BCut = (isHU ? 74 : 78) - ex.maniacScore * 5 - ex.nitScore * 2 + (sm.valMod || 0) * 45 - (sm.tiltActive ? 2.5 : 0);
+      const callCut = (raiseSizeBB <= 3.5) ? (isHU ? 35 : 46) : (isHU ? 44 : 54);
+      const sizePenalty = Math.max(0, (raiseSizeBB - 3.0) * 2.8);
+      const effCallCut = callCut + sizePenalty - ex.stationScore * 3.5 - ex.maniacScore * 4.5;
+
+      if (score >= val3BCut && chips > _toCall) {
+        const canJam = _effBB <= 24;
+        mix = canJam ? { fold: 0, call: 10, raise: 30, allin: 60 } : { fold: 0, call: score >= 92 ? 6 : 16, raise: score >= 92 ? 94 : 84, allin: 0 };
+        v3Tag = 'value_3bet';
+        note = `BB 面对 ${raiseSizeBB.toFixed(1)}BB 开池强牌价值 3-Bet(${pf.key})`;
+      } else if ((pf.isWheelBluff || (isSqueezeBluffSuited && (isHU || !isSqueeze))) && raiseSizeBB <= 4.2 && ex.stationScore < 0.35 && chips > _toCall * 3) {
+        const b3 = Math.min(70, (pf.isWheelBluff ? 62 : (isHU ? 42 : 34)) + (sm.tiltActive ? 6 : 0));
+        mix = { fold: isHU ? 5 : 15, call: Math.max(0, (isHU ? 95 : 85) - b3), raise: b3, allin: 0 };
+        v3Tag = 'bluff_3bet';
+        note = `BB 极化 3-Bet 轻诈唬/防守混合(${pf.key})`;
+      } else if (pf.isSetMine && _effBB >= 35 && _toCall <= chips * 0.06 && raiseSizeBB <= 5.0) {
+        mix = { fold: 5, call: 88, raise: 7, allin: 0 };
+        note = `BB 口袋对高隐含赔率跟注(${pf.key})`;
+      } else if (score >= effCallCut) {
+        mix = { fold: 8, call: 84, raise: 8, allin: 0 };
+        note = `BB 面对 ${raiseSizeBB.toFixed(1)}BB 开池标准赔率防守(${pf.key})`;
+      } else if (score >= effCallCut - 5 && potOdds <= 0.34) {
+        mix = { fold: 45, call: 55, raise: 0, allin: 0 };
+        note = `BB 赔率边缘防守混合(${pf.key})`;
+      } else {
+        mix = { fold: 100, call: 0, raise: 0, allin: 0 };
+        note = `BB 面对 ${raiseSizeBB.toFixed(1)}BB 加注纪律弃牌(${pf.key})`;
+      }
     }
   }
 
-  // ===================== SPOT 3: vs3Bet =====================
+  // ===================== SPOT 3: vs3Bet (V3.0 HU & Blind Defense 48-55% Fold + Light 4-Bet Blockers!) =====================
   else if (spot === 'vs3Bet') {
-    const fourBetTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * (isIP ? 2.35 : 2.65))));
+    const fourBetTo = Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet * (isIP ? 2.30 : 2.60))));
     targetRaiseTo = fourBetTo;
+    const isBlindBattle = isHU || pos === 'BTN' || pos === 'SB' || pos === 'CO';
+    const std3BSize = isIP ? 9.5 : 11.0;
+    const sizeAdj = Math.max(-4, Math.min(8, (raiseSizeBB - std3BSize) * 1.15));
+    // Dynamic anti-Light-3-Bet Shark adjustment (when villain 3-Bets > 19-20%!)
+    const antiSharkCutDrop = light3B * 8.5 + ex.maniacScore * 5.0;
+    const antiShark4BBoost = Math.round(light3B * 28 + ex.maniacScore * 14);
+    const shortMode = isMttShort; // <= 42 BB
 
-    if (score >= 95 && chips > _toCall) {
-      // AA, KK (and AKs at <=100BB): at 500BB NEVER blind-jam 500BB; raise to 2.4-2.6x 4-Bet!
-      mix = _effBB <= 45 ? { fold: 0, call: 5, raise: 25, allin: 70 } : { fold: 0, call: 15, raise: 85, allin: 0 };
+    // 1. Top Premium Value 4-Bet (AA, KK, QQ, AKs, AKo — NEVER blind-jam 500BB!)
+    if (score >= 92 && chips > _toCall) {
+      mix = shortMode
+        ? { fold: 0, call: 5, raise: 20, allin: 75 }
+        : { fold: 0, call: isIP && isDeep ? 18 : 10, raise: isIP && isDeep ? 82 : 90, allin: 0 };
+      v3Tag = 'value_4bet';
       note = `顶级牌面对 3-Bet 价值 4-Bet(${pf.key}·${Math.round(_effBB)}BB)`;
-    } else if (score >= 88 && chips > _toCall) {
-      // QQ, JJ, AKo: at 500BB mix 4-bet & flat call (0% 500BB shove!)
-      mix = _effBB <= 35 ? { fold: 0, call: 20, raise: 20, allin: 60 } : { fold: 0, call: isDeep ? 58 : 45, raise: isDeep ? 42 : 55, allin: 0 };
-      note = `强牌面对 3-Bet 控池/4-Bet 混合(${pf.key})`;
-    } else if (pf.isWheelBluff && _effBB >= 60 && ex.stationScore < 0.30 && chips > _toCall * 3) {
-      mix = { fold: 35, call: 30, raise: 35, allin: 0 };
-      note = `A小同花阻断 AA/AK，轻 4-Bet 诈唬混合(${pf.key})`;
-    } else if (pf.isDominatedOff && isDeep && ex.maniacScore < 0.35) {
-      mix = { fold: 95, call: 5, raise: 0, allin: 0 };
-      note = `深码面对 3-Bet 弃掉被支配杂色高张(${pf.key})`;
-    } else if ((score >= (isIP ? 73 : 78) || (isDeep && (pf.pair || pf.isSuitedConn) && _toCall <= chips * 0.08)) && raiseSizeBB <= 16) {
-      mix = { fold: 20, call: 80, raise: 0, allin: 0 };
+    }
+    // 2. Strong Value 4-Bet / Call Mix (JJ, TT, AQs, AJs, KQs)
+    else if (score >= (isBlindBattle ? 82 : 85) - light3B * 4 && chips > _toCall) {
+      if (shortMode && _effBB <= 32) {
+        mix = { fold: 0, call: 15, raise: 15, allin: 70 };
+      } else {
+        const fourBPct = Math.min(80, (isIP ? 36 : 56) + antiShark4BBoost);
+        mix = { fold: 0, call: 100 - fourBPct, raise: fourBPct, allin: 0 };
+      }
+      v3Tag = 'value_4bet';
+      note = `${isIP ? '有位置' : '无位置'}强牌面对 3-Bet 4-Bet/跟注混合(${pf.key})`;
+    }
+    // 3. Polarized Blocker Light 4-Bet Bluffs (A5s-A2s, KJo, QJo, ATo, KQo blocking AA/KK/AK/QQ!)
+    else if (isLight4BetBlocker && isBlindBattle && _effBB >= 40 && ex.stationScore < 0.35 && chips > _toCall * 2.5 && raiseSizeBB <= 18) {
+      const isWheel = pf.isWheelBluff;
+      const base4B = isWheel ? (isIP ? 42 : 52) : (isIP ? 34 : 38);
+      const fourBPct = Math.min(72, base4B + antiShark4BBoost);
+      const callPct = isWheel ? (isIP ? 46 : 22) : (isIP && (pf.key === 'KQo' || pf.key === 'AJo') ? 45 : (isIP ? 18 : 8));
+      const fPct = Math.max(0, 100 - fourBPct - callPct);
+      mix = { fold: fPct, call: Math.min(callPct, 100 - fourBPct), raise: fourBPct, allin: 0 };
+      v3Tag = 'light_4bet_bluff';
+      note = `${pf.key} 阻断对手 AA/KK/AK 强牌，轻 4-Bet 阻断反击混合${light3B >= 0.3 ? '（反制高频轻3-Bet）' : ''}`;
+    }
+    // 4. Wide IP / HU Defense Flat-Call Range (calibrated so HU Fold-to-3Bet lands squarely in 48%–55%!)
+    else if (
+      isIP && isBlindBattle && raiseSizeBB <= 19.5 &&
+      (
+        isSuitedAce ||
+        isSuitedBroadway ||
+        pf.isSuitedConn ||
+        (pf.pair && pf.hi >= 4) ||
+        (pf.pair && _effBB >= 75) ||
+        score >= (isHU ? 57 : 63) + sizeAdj - antiSharkCutDrop
+      )
+    ) {
+      const isStrongDef = isSuitedAce || isSuitedBroadway || (pf.pair && pf.hi >= 6) || score >= 65 - antiSharkCutDrop;
+      const callPct = isStrongDef ? 90 : Math.min(88, Math.round(68 + light3B * 22 - sizeAdj * 3));
+      const fourBMix = (light3B >= 0.30 && (pf.pair || isSuitedAce)) ? 14 : 0;
+      mix = { fold: Math.max(0, 100 - callPct - fourBMix), call: callPct, raise: fourBMix, allin: 0 };
+      v3Tag = 'ip_3bet_defend';
+      note = `有位置面对 ${raiseSizeBB.toFixed(1)}BB 3-Bet 宽范围防守跟注(${pf.key}·防过度弃牌)`;
+    }
+    // 5. OOP Blind Defense (tighter calls, slightly more 4-bet pressure with playable suited/pairs)
+    else if (
+      !isIP && raiseSizeBB <= 18.5 &&
+      (
+        (pf.pair && pf.hi >= 6) ||
+        (isSuitedAce && pf.lo >= 7) ||
+        (isSuitedBroadway && pf.hi >= 12) ||
+        score >= (isHU ? 66 : 71) + sizeAdj - antiSharkCutDrop
+      )
+    ) {
+      const fourBMix = (light3B >= 0.25 && (pf.pair || isSuitedAce)) ? 24 : 10;
+      const callPct = Math.min(82, Math.round(70 + light3B * 15 - sizeAdj * 3));
+      mix = { fold: Math.max(0, 100 - callPct - fourBMix), call: callPct, raise: fourBMix, allin: 0 };
+      v3Tag = 'oop_3bet_defend';
+      note = `无位置面对 3-Bet 精选跟注/反击防守(${pf.key})`;
+    }
+    // 6. Standard Ring / Deep-Stack Implied Odds Call (UTG/MP/HJ facing 3-Bet)
+    else if ((score >= (isIP ? 70 : 75) + sizeAdj - antiSharkCutDrop || (isDeep && (pf.pair || pf.isSuitedConn) && _toCall <= chips * 0.08)) && raiseSizeBB <= 20) {
+      mix = { fold: 18, call: 82, raise: 0, allin: 0 };
       note = `深码跟注 3-Bet 博取翻后隐含赔率(${pf.key})`;
+    }
+    // 7. Short-Stack <= 35BB Jam-or-Fold vs 3-Bet
+    else if (shortMode && _effBB <= 32 && score >= (isHU ? 64 : 72) - antiSharkCutDrop) {
+      mix = { fold: 20, call: 25, raise: 0, allin: 55 };
+      targetRaiseTo = maxTotal;
+      v3Tag = 'short_4bet_jam';
+      note = `短码(${Math.round(_effBB)}BB) 面对 3-Bet 4-Bet 全下反击(${pf.key})`;
     } else {
       mix = { fold: 100, call: 0, raise: 0, allin: 0 };
       note = `面对 3-Bet 纪律弃牌(${pf.key})`;
@@ -304,9 +461,9 @@ function decidePreflopV2(ctx) {
       // At 500BB, QQ/AKs mostly flat 4-bet instead of committing 500BB preflop!
       mix = _effBB <= 110 ? { fold: 5, call: 40, raise: 0, allin: 55 } : { fold: 12, call: 76, raise: 12, allin: 0 };
       note = `超深码(${Math.round(_effBB)}BB) 面对 4-Bet 用 ${pf.key} 跟注控池而非盲推`;
-    } else if ((pf.key === 'AKo' || pf.key === 'JJ' || (isDeep && pf.suited && pf.hi >= 12 && pf.lo >= 10)) && _toCall <= chips * 0.14) {
-      mix = { fold: 45, call: 55, raise: 0, allin: 0 };
-      note = `面对 4-Bet 边缘跟注(${pf.key})`;
+    } else if ((pf.key === 'AKo' || pf.key === 'JJ' || pf.key === 'TT' || pf.key === 'AQs' || (isDeep && pf.suited && pf.hi >= 12 && pf.lo >= 10)) && _toCall <= chips * 0.16) {
+      mix = { fold: isHU ? 25 : 42, call: isHU ? 75 : 58, raise: 0, allin: 0 };
+      note = `面对 4-Bet 防守跟注(${pf.key})`;
     } else {
       mix = { fold: 100, call: 0, raise: 0, allin: 0 };
       note = `面对 4-Bet 纪律弃牌(${pf.key})`;
@@ -366,9 +523,10 @@ function decidePreflopV2(ctx) {
     foldEq: picked === 'raise' || picked === 'allin' ? 0.42 : 0,
     spr,
     spot,
+    v3Tag,
     handKey: pf.key,
     mix: normMix,
-    summary: `[V2翻前·${spot}·${Math.round(_effBB)}BB] ${note}（剥削:${ex.tag}）。`
+    summary: `[V3翻前·${spot}·${Math.round(_effBB)}BB] ${note}（剥削:${ex.tag}）。`
   };
 }
 

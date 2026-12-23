@@ -1617,7 +1617,7 @@
       : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
 
     const limpersInPot = solo.phase === 'preflop' && solo.preflopRaiseCount === 0
-      ? solo.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.bet >= solo.bb).length
+      ? solo.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.acted && o.bet >= solo.bb).length
       : 0;
 
     let dec = null;

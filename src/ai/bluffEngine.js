@@ -277,17 +277,30 @@ function evaluateCheckRaiseBluff({
   exploitProfile = null,
   multiwayInfo = null,
   facingRaise = false,
-  story = null
+  story = null,
+  isIP = false
 }) {
   const isRiver = phase === 'river';
   const ex = exploitProfile || { stationScore: 0, nitScore: 0, maniacScore: 0 };
   const mw = multiwayInfo || { isMultiway: false, semiBluffRaiseScale: 1.0, isSandwiched: false };
   const isLowBoardXr = !!(story && story.isLowBoardXrSpot && !facingRaise);
+  const isSmallFlopCbet = phase === 'flop' && !facingRaise && betRatio <= 0.48;
+  const isMedFlopCbet = phase === 'flop' && !facingRaise && betRatio <= 0.72;
 
-  if (facingRaise || !boardInfo || boardInfo.effectiveMadeCat >= 1) {
+  if (facingRaise || !boardInfo) {
     return { shouldRaiseBluff: false, freq: 0, reason: '' };
   }
-  if (ex.stationScore >= 0.35 || ex.maniacScore >= 0.40 || betRatio > 0.90) {
+  if (ex.stationScore >= 0.42 || ex.maniacScore >= 0.45 || betRatio > 0.90) {
+    return { shouldRaiseBluff: false, freq: 0, reason: '' };
+  }
+
+  // Allow weak/bottom pair with backdoor draw/gutshot to XR-protect vs small range C-bets on Flop!
+  const isWeakPairBackdoorXr = phase === 'flop' && isSmallFlopCbet && !isIP &&
+    boardInfo.effectiveMadeCat === 1 && boardInfo.handTier === 'MEDIUM_SDV' &&
+    !boardInfo.isOverpair && !boardInfo.isTopPair &&
+    (boardInfo.hasBackdoorFlush || boardInfo.hasGutshot);
+
+  if (boardInfo.effectiveMadeCat >= 1 && !isWeakPairBackdoorXr) {
     return { shouldRaiseBluff: false, freq: 0, reason: '' };
   }
 
@@ -297,21 +310,28 @@ function evaluateCheckRaiseBluff({
 
   if (!isRiver) {
     if (boardInfo.hasFlushDraw && boardInfo.hasOESD) {
-      baseFreq = isLowBoardXr ? 0.52 : 0.42;
+      baseFreq = isLowBoardXr ? 0.54 : (isSmallFlopCbet ? 0.52 : 0.44);
       tag = isLowBoardXr ? '低牌面组合听牌反打过牌加注' : '组合听牌半诈唬过牌加注';
     } else if (boardInfo.hasNutFlushDraw) {
-      baseFreq = isLowBoardXr ? 0.34 : 0.25;
+      baseFreq = isLowBoardXr ? 0.36 : (isSmallFlopCbet ? 0.36 : 0.28);
       tag = isLowBoardXr ? '低牌面坚果听花反打过牌加注' : '坚果同花听牌过牌加注';
     } else if (boardInfo.hasFlushDraw || boardInfo.hasOESD) {
-      baseFreq = isLowBoardXr ? 0.26 : 0.16;
-      tag = isLowBoardXr ? '低牌面强听牌过牌加注压榨高牌' : '强听牌混合过牌加注';
+      baseFreq = isLowBoardXr ? 0.28 : (isSmallFlopCbet ? 0.28 : 0.19);
+      tag = isLowBoardXr ? '低牌面强听牌过牌加注压榨高牌' : '强听牌全牌面混合过牌加注';
+    } else if (isWeakPairBackdoorXr) {
+      baseFreq = isLowBoardXr ? 0.22 : 0.17;
+      tag = '面对小注弱对+后门听牌过牌加注反打';
     } else if (isLowBoardXr && (boardInfo.hasGutshot || boardInfo.hasBackdoorFlush || blocker.score >= 0.08)) {
-      // Punish big preflop opener / 3-bettor's whiffed AK/AQ on <=8-high low boards (8%–16% bluff XR!)
-      baseFreq = (boardInfo.hasGutshot && boardInfo.hasBackdoorFlush) ? 0.22
-        : (boardInfo.hasGutshot ? 0.16 : 0.13);
+      baseFreq = (boardInfo.hasGutshot && boardInfo.hasBackdoorFlush) ? 0.24
+        : (boardInfo.hasGutshot ? 0.18 : 0.15);
       tag = '低小牌面后门/卡顺过牌加注反制(压榨对手落空AK/AQ)';
-    } else if (phase === 'flop' && boardInfo.hasBackdoorFlush && (boardInfo.hasGutshot || blocker.score >= 0.10)) {
-      baseFreq = 0.12;
+    } else if (isSmallFlopCbet && !isIP && (boardInfo.hasGutshot || boardInfo.hasBackdoorFlush || blocker.score >= 0.08)) {
+      // V3.0 Full-Board OOP Check-Raise vs small 25-45% range C-bets (dry A/K-high, paired, two-tone, connected!)
+      baseFreq = (boardInfo.hasGutshot && boardInfo.hasBackdoorFlush) ? 0.22
+        : (boardInfo.hasGutshot ? 0.16 : (boardInfo.hasBackdoorFlush ? 0.14 : 0.12));
+      tag = '面对小注全牌面后门/阻断过牌加注反击';
+    } else if (isMedFlopCbet && !isIP && boardInfo.hasBackdoorFlush && (boardInfo.hasGutshot || blocker.score >= 0.10)) {
+      baseFreq = 0.14;
       tag = '后门强听+阻断过牌加注';
     }
   } else if (boardInfo.nutFlushBlocker && !boardInfo.blocksMissedFlushDraw && betRatio <= 0.80) {
@@ -325,14 +345,15 @@ function evaluateCheckRaiseBluff({
   let freq = baseFreq * (mw.semiBluffRaiseScale || 1.0);
   if (isLowBoardXr && story.villainBigPreflop) freq += 0.03;
   freq += ex.nitScore * 0.08;
-  freq -= ex.stationScore * 0.20;
-  freq = Math.max(0, Math.min(0.50, Number(freq.toFixed(3))));
+  freq -= ex.stationScore * 0.22;
+  freq = Math.max(0, Math.min(0.55, Number(freq.toFixed(3))));
 
   return {
     shouldRaiseBluff: freq > 0.02 && Math.random() < freq,
     freq,
     blockerScore: blocker.score,
     isLowBoardXr,
+    isFullBoardSmallCbetXr: isSmallFlopCbet && !isIP,
     reason: `${tag}（混合频率 ${Math.round(freq * 100)}%）`
   };
 }

@@ -423,7 +423,7 @@ function simulateHand(players, deck, dealerIdx, sb, bb, stackSize, isTournament,
       const primaryPos = primaryOpp ? ai.computeExactPosition(players, dealerIdx, primaryOpp.id).pos : '';
       const exProf = primaryOpp ? ai.getBayesianExploitProfile(primaryOpp, n) : null;
       const limpersInPot = (phase === 'preflop' && preflopRaiseCount === 0)
-        ? players.filter(o => !o.folded && o.id !== p.id && o.bet >= bb).length
+        ? players.filter(o => !o.folded && o.id !== p.id && o.acted && o.bet >= bb).length
         : 0;
 
       const ctx = {

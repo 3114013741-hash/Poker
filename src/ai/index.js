@@ -14,6 +14,7 @@ const personaEngine = require('./personaEngine');
 const runItTwiceEngine = require('./runItTwiceEngine');
 const thinkTime = require('./thinkTime');
 const storyEngine = require('./storyEngine');
+const turnRiverGameTree = require('./turnRiverGameTree');
 
 /**
  * Compute exact table position label (`UTG`, `MP`, `HJ`, `CO`, `BTN`, `SB`, `BB`),
@@ -83,5 +84,6 @@ module.exports = {
   ...runItTwiceEngine,
   ...thinkTime,
   ...storyEngine,
+  ...turnRiverGameTree,
   computeExactPosition
 };

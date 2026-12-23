@@ -899,7 +899,7 @@ class HoldemRoom {
       : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
 
     const limpersInPot = this.phase === 'preflop' && this.preflopRaiseCount === 0
-      ? this.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.bet >= this.bb).length
+      ? this.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.acted && o.bet >= this.bb).length
       : 0;
 
     let dec;
