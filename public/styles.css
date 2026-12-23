@@ -991,6 +991,171 @@ html, body {
   cursor: pointer;
 }
 
+/* ===================== V3.3 ALL-IN RUNOUT DRAMA, LIVE EQUITY BARS & SOLO PAUSE/RESUME ===================== */
+.solo-resume-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border: 1.5px solid #93c5fd;
+  flex-shrink: 0;
+}
+.solo-resume-label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.solo-resume-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.resume-discard-btn {
+  width: 28px; height: 28px; border-radius: 8px;
+  border: 1px solid #bfdbfe; background: #ffffff; color: #64748b;
+  font-size: 12px; font-weight: 800; cursor: pointer;
+}
+
+.solo-paused-pill {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 2px solid #fbbf24;
+  background: rgba(15, 23, 42, 0.88);
+  color: #fef3c7;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+}
+
+.allin-drama-banner {
+  position: absolute;
+  top: 250px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.96) 0%, rgba(217, 119, 6, 0.96) 100%);
+  border: 1.5px solid #fef3c7;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.42);
+  animation: dramaPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.allin-drama-banner.suckout {
+  background: linear-gradient(135deg, #ef4444 0%, #f59e0b 100%);
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.38), 0 10px 26px rgba(220, 38, 38, 0.5);
+  font-size: 15.5px;
+}
+.allin-drama-banner.winner {
+  background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+  border-color: #bbf7d0;
+  box-shadow: 0 8px 22px rgba(22, 163, 74, 0.45);
+}
+@keyframes dramaPop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.75); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* Live All-in Seat Equity Bars (Opponent + Hero) */
+.seat-eq-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 112px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.3);
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+.seat-eq-bar.hero-eq-bar {
+  position: relative;
+  z-index: 6;
+  margin-top: 2px;
+  min-width: 176px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.seat-eq-bar.leading { border-color: #4ade80; }
+.seat-eq-bar.trailing { border-color: #fbbf24; }
+.seat-eq-bar.dead { border-color: #94a3b8; opacity: 0.78; }
+.seat-eq-bar.eq-surge {
+  animation: eqSurgePulse 0.65s ease;
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.85);
+}
+@keyframes eqSurgePulse {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.20); }
+  100% { transform: scale(1); }
+}
+.seat-eq-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  min-width: 44px;
+}
+.seat-eq-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+  transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.seat-eq-bar.leading .seat-eq-fill {
+  background: linear-gradient(90deg, #22c55e 0%, #4ade80 100%);
+}
+.seat-eq-pct { font-variant-numeric: tabular-nums; color: #fef08a; }
+.seat-eq-bar.leading .seat-eq-pct { color: #86efac; }
+.seat-eq-outs {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+/* Crisp Card Flip-In, River Slow-Zoom Reveal & Winning 5-Card Golden Glow */
+.comm-slot.just-revealed .pcard {
+  animation: commFlipReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.comm-slot.river-reveal .pcard {
+  animation: riverDramaReveal 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 0 3px #fbbf24, 0 0 24px rgba(251, 191, 36, 0.8), 0 8px 18px rgba(15, 23, 42, 0.35);
+}
+@keyframes commFlipReveal {
+  0% { opacity: 0.25; transform: perspective(400px) rotateY(75deg) scale(0.86); }
+  100% { opacity: 1; transform: perspective(400px) rotateY(0deg) scale(1); }
+}
+@keyframes riverDramaReveal {
+  0% { opacity: 0.2; transform: perspective(480px) rotateY(88deg) scale(1.24); }
+  55% { opacity: 1; transform: perspective(480px) rotateY(0deg) scale(1.12); }
+  100% { opacity: 1; transform: perspective(480px) rotateY(0deg) scale(1); }
+}
+
+.pcard.best5-glow {
+  box-shadow: 0 0 0 3px #fbbf24, 0 0 20px rgba(250, 204, 21, 0.82), 0 8px 18px rgba(15, 23, 42, 0.32);
+  transform: translateY(-4px);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
 /* ===================== 10-ROUND 3-DICE REVIVE MODAL ===================== */
 .revive-card {
   width: 520px; max-height: 640px; overflow-y: auto;

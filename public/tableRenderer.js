@@ -262,10 +262,22 @@
     ctx.restore();
 
     // 2. White Dress Shirt Sleeves (left & right arms resting over the table rail)
+    let tapDown = 0;
+    if (dealerState.tapStartMs && nowMs >= dealerState.tapStartMs && nowMs <= dealerState.tapStartMs + (dealerState.tapDurationMs || 260)) {
+      const tp = (nowMs - dealerState.tapStartMs) / (dealerState.tapDurationMs || 260);
+      // Two crisp rhythmic felt taps: beat 1 (0..0.46), beat 2 (0.50..0.96)
+      if (tp < 0.46) {
+        const u = tp / 0.46;
+        tapDown = u < 0.45 ? -Math.sin((u / 0.45) * Math.PI) * 14 : Math.sin(((u - 0.45) / 0.55) * Math.PI) * 13;
+      } else if (tp >= 0.50 && tp <= 0.96) {
+        const u = (tp - 0.50) / 0.46;
+        tapDown = u < 0.45 ? -Math.sin((u / 0.45) * Math.PI) * 12 : Math.sin(((u - 0.45) / 0.55) * Math.PI) * 12;
+      }
+    }
     const leftHandReachX = -82 - dealPulse * 14;
     const leftHandReachY = 30 + dealPulse * 16;
-    const rightHandReachX = 48 + dealPulse * 6;
-    const rightHandReachY = 24 + dealPulse * 5;
+    const rightHandReachX = 48 + dealPulse * 6 + (tapDown > 0 ? 4 : 0);
+    const rightHandReachY = 24 + dealPulse * 5 + tapDown;
 
     ctx.save();
     // Left white sleeve
@@ -499,9 +511,13 @@
       this.dealerState = {
         dealUntil: 0,
         winUntil: 0,
+        tapStartMs: 0,
+        tapDurationMs: 280,
         gazeNormX: 0.5,
         gazeNormY: 0.72
       };
+      this.burnPileCount = 0; // 0..3 resting face-down burn cards in dealer muck pile
+      this.allinSpotlight = false;
       // Restored V35.3 10-Chip (5+5) Pro Chip Riffle state (supports click, hold-repeat & interactive drag-split!)
       this.riffle = {
         active: false,
@@ -513,6 +529,74 @@
       };
       this.rafId = null;
       this.running = false;
+    }
+
+    // Official Casino Dealer Tap on felt + soft luminous ripple (pre-burn ceremony)
+    triggerDealerTap() {
+      const now = performance.now();
+      this.dealerState.tapStartMs = now;
+      this.dealerState.tapDurationMs = 280;
+      if (global.HoldemAudio && typeof global.HoldemAudio.dealerTap === 'function') {
+        global.HoldemAudio.dealerTap();
+      }
+      // Two gentle luminous felt ripples synced to the 2 knuckle taps
+      [60, 175].forEach((dt) => {
+        this.animations.push({
+          kind: 'tapRipple',
+          startAt: now + dt,
+          duration: 320,
+          x: 0.542,
+          y: 0.278
+        });
+      });
+    }
+
+    // Burn 1 face-down card from dealer hand to Muck/Burn Pile (stays stacked up to 3 cards!)
+    triggerBurnCard(burnSlotIdx = null) {
+      const idx = burnSlotIdx !== null
+        ? Math.max(0, Math.min(2, burnSlotIdx))
+        : Math.max(0, Math.min(2, this.burnPileCount));
+      const now = performance.now();
+      this.dealerState.dealUntil = now + 260;
+      const toX = 0.584 + idx * 0.0085;
+      const toY = 0.286 + idx * 0.007;
+      this.animations.push({
+        kind: 'burnCard',
+        startAt: now,
+        duration: 240,
+        fromX: 0.455,
+        fromY: 0.268,
+        toX,
+        toY,
+        targetCount: idx + 1,
+        endRot: 0.16 + idx * 0.09
+      });
+      if (global.HoldemAudio && typeof global.HoldemAudio.burnCard === 'function') {
+        global.HoldemAudio.burnCard(0);
+      }
+    }
+
+    setBurnCount(n) {
+      this.burnPileCount = Math.max(0, Math.min(3, Math.floor(Number(n) || 0)));
+    }
+
+    clearBurnPile() {
+      this.burnPileCount = 0;
+      this.animations = this.animations.filter(a => a.kind !== 'burnCard');
+    }
+
+    setAllInSpotlight(active) {
+      this.allinSpotlight = !!active;
+    }
+
+    // Cleanly settle mid-air flights after iOS background resume so cards/chips don't freeze mid-flight
+    clearMidAirAnimations() {
+      for (const a of this.animations) {
+        if (a.kind === 'burnCard' && a.targetCount > this.burnPileCount) {
+          this.burnPileCount = Math.min(3, a.targetCount);
+        }
+      }
+      this.animations = [];
     }
 
     // Trigger full 4-phase 10-chip (5+5) Pro Chip Riffle on Hero's 3D stack
@@ -868,10 +952,13 @@
       ctx.clearRect(0, 0, w, h);
 
       // 1. Bright 2.5D Perspective Oval Lake-Blue Table + Silver Leather Rail + Recessed Cupholders
-      this.drawPokerTable(ctx, w, h);
+      this.drawPokerTable(ctx, w, h, nowMs);
 
       // 2. Exclusive Top-Center Eggplant Dealer ("茄子荷官") sitting right behind the rail
       drawEggplantDealer(ctx, w, h, nowMs, this.dealerState);
+
+      // 2.5 Resting Burn/Muck Pile (up to 3 slightly staggered face-down cards to dealer's right)
+      this.drawBurnPile(ctx, w, h);
 
       // 3. All Seated Players' Glossy 3D Chip Stacks + Center Pot 3D Chip Stacks
       const chipRx = Math.max(8, Math.min(12.5, w * 0.0098));
@@ -901,13 +988,35 @@
         }
       }
 
-      // 4. Active Physics Animations (Deal / Fold / Bet Chips / Pot Sweep)
+      // 4. Active Physics Animations (Tap Ripple / Burn Card / Deal / Fold / Bet Chips / Pot Sweep)
       this.drawAnimations(ctx, w, h, nowMs, chipRx);
 
       ctx.restore();
     }
 
-    drawPokerTable(ctx, w, h) {
+    drawBurnPile(ctx, w, h) {
+      if (this.burnPileCount <= 0) return;
+      const cardW = Math.max(22, w * 0.025);
+      const cardH = cardW * 1.38;
+      ctx.save();
+      for (let i = 0; i < Math.min(3, this.burnPileCount); i++) {
+        const bx = (0.584 + i * 0.0085) * w;
+        const by = (0.286 + i * 0.007) * h;
+        const rot = 0.16 + i * 0.09;
+        // Soft shadow under each burn card
+        ctx.save();
+        ctx.translate(bx + 2, by + 3);
+        ctx.rotate(rot);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        roundRectPath(ctx, -cardW / 2, -cardH / 2, cardW, cardH, 3.5);
+        ctx.fill();
+        ctx.restore();
+        drawMiniCardBack(ctx, bx, by, cardW, cardH, rot, 0.96);
+      }
+      ctx.restore();
+    }
+
+    drawPokerTable(ctx, w, h, nowMs = 0) {
       const cx = w * 0.50;
       const cy = h * 0.485;
       const rx = w * 0.378;
@@ -962,12 +1071,31 @@
       ctx.ellipse(cx, cy, feltRx, feltRy, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle inner felt racetrack betting line
-      ctx.strokeStyle = 'rgba(226, 240, 252, 0.22)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, feltRx * 0.86, feltRy * 0.81, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // Subtle inner felt racetrack betting line (turns into breathing warm gold aura during All-in Runout!)
+      if (this.allinSpotlight) {
+        const pulse = 0.55 + 0.45 * Math.sin(nowMs * 0.0052);
+        // Bright warm center spotlight on the community board (zero dark gloom!)
+        const spotG = ctx.createRadialGradient(cx, cy, feltRx * 0.06, cx, cy, feltRx * 0.86);
+        spotG.addColorStop(0, `rgba(254, 243, 199, ${(0.16 + 0.06 * pulse).toFixed(3)})`);
+        spotG.addColorStop(0.55, 'rgba(251, 191, 36, 0.05)');
+        spotG.addColorStop(1, 'rgba(15, 23, 42, 0.12)');
+        ctx.fillStyle = spotG;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, feltRx, feltRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.45 + 0.35 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, feltRx * 0.88, feltRy * 0.83, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(226, 240, 252, 0.22)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, feltRx * 0.86, feltRy * 0.81, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // 8 Embedded Recessed Metallic Cupholders along the silver rail
       const cupAngles = [-2.58, -1.98, -1.16, -0.56, 0.44, 1.18, 1.96, 2.70];
@@ -1006,10 +1134,46 @@
           continue;
         }
         const t = (nowMs - anim.startAt) / anim.duration;
-        if (t >= 1) continue;
+        if (t >= 1) {
+          if (anim.kind === 'burnCard' && anim.targetCount > this.burnPileCount) {
+            this.burnPileCount = Math.min(3, anim.targetCount);
+          }
+          continue;
+        }
         alive.push(anim);
 
-        if (anim.kind === 'dealCard') {
+        if (anim.kind === 'tapRipple') {
+          const e = easeOutCubic(t);
+          const x = anim.x * w;
+          const y = anim.y * h;
+          const r = 10 + e * 38;
+          const alpha = Math.max(0, (1 - e) * 0.52);
+          ctx.save();
+          ctx.strokeStyle = `rgba(248, 250, 252, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.2, 2.8 * (1 - e));
+          ctx.beginPath();
+          ctx.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (anim.kind === 'burnCard') {
+          const e = easeOutCubic(t);
+          const x = (anim.fromX + (anim.toX - anim.fromX) * e) * w;
+          const arcY = Math.sin(e * Math.PI) * 0.032 * h;
+          const y = (anim.fromY + (anim.toY - anim.fromY) * e) * h - arcY;
+          const cardW = Math.max(22, w * 0.025);
+          const cardH = cardW * 1.38;
+          const rot = -0.35 * (1 - e) + anim.endRot * e;
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.28 * (1 - e)).toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(anim.fromX * w, anim.fromY * h);
+          ctx.quadraticCurveTo((anim.fromX + anim.toX) * 0.5 * w, (anim.fromY + anim.toY) * 0.5 * h - 14, x, y);
+          ctx.stroke();
+          ctx.restore();
+          drawMiniCardBack(ctx, x, y, cardW, cardH, rot, 0.96);
+        } else if (anim.kind === 'dealCard') {
           const e = easeOutCubic(t);
           const x = (anim.fromX + (anim.toX - anim.fromX) * e) * w;
           const arcY = Math.sin(e * Math.PI) * anim.arcLift * h;

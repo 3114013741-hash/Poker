@@ -112,6 +112,16 @@
     unlock() {
       ensureCtx();
     },
+    suspend() {
+      if (ctx && ctx.state === 'running') {
+        ctx.suspend().catch(() => {});
+      }
+    },
+    resume() {
+      if (!muted && ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    },
 
     // Small bet / call: 1-2 crisp ceramic taps
     chipSmall() {
@@ -227,6 +237,119 @@
       if (!ac) return;
       const t = ac.currentTime + delaySec;
       playFeltSlide(ac, t, 0.065, 2800, 1100, 0.11);
+    },
+
+    // Official casino Dealer Tap on padded velvet felt before burning (warm muted low thump, NOT sharp!)
+    dealerTap() {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      [0, 0.115].forEach((dt, idx) => {
+        const t = now + dt;
+        const osc = ac.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 148 : 138, t);
+        osc.frequency.exponentialRampToValueAtTime(56, t + 0.068);
+        const lp = ac.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(280, t);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.26 : 0.21, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.075);
+        osc.connect(lp).connect(g).connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.082);
+        // Subtle soft felt knuckle contact brush
+        playFeltSlide(ac, t, 0.035, 650, 260, 0.045);
+      });
+    },
+
+    // Burn Card slide across felt into dealer muck pile
+    burnCard(delaySec = 0) {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const t = ac.currentTime + delaySec;
+      playFeltSlide(ac, t, 0.11, 1850, 620, 0.095);
+    },
+
+    // All-in runout card flip snap (river adds a clean resonant shimmer)
+    cardRevealFlip(isRiver = false) {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      playFeltSlide(ac, now, 0.075, 3200, 1300, 0.13);
+      const osc = ac.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isRiver ? 620 : 440, now);
+      osc.frequency.exponentialRampToValueAtTime(isRiver ? 880 : 320, now + (isRiver ? 0.22 : 0.07));
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(isRiver ? 0.09 : 0.055, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + (isRiver ? 0.26 : 0.08));
+      osc.connect(g).connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + (isRiver ? 0.28 : 0.09));
+    },
+
+    // Subtle restrained low heartbeat pulse during the 1000ms All-in runout pause
+    allinHeartbeat() {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      [0, 0.22].forEach((dt, idx) => {
+        const t = now + dt;
+        const osc = ac.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 74 : 62, t);
+        osc.frequency.exponentialRampToValueAtTime(38, t + 0.13);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.095, t + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0006, t + 0.15);
+        osc.connect(g).connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.16);
+      });
+    },
+
+    // Dramatic river showdown reveal chord
+    riverShowdownSting() {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      [392.0, 523.25, 659.25].forEach((f, i) => {
+        const osc = ac.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + i * 0.03);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, now + i * 0.03);
+        g.gain.linearRampToValueAtTime(0.065, now + 0.025 + i * 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + 0.42 + i * 0.03);
+        osc.connect(g).connect(ac.destination);
+        osc.start(now + i * 0.03);
+        osc.stop(now + 0.45 + i * 0.03);
+      });
+    },
+
+    // Electric bright suckout / massive equity swing chime!
+    allinSuckout() {
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      [587.33, 739.99, 880.0, 1174.66].forEach((f, i) => {
+        const t = now + i * 0.055;
+        const osc = ac.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.095, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.36);
+        osc.connect(g).connect(ac.destination);
+        osc.start(t);
+        osc.stop(t + 0.38);
+      });
     },
 
     // Fold card whoosh slide

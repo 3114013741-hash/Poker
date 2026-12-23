@@ -397,6 +397,89 @@ async function main() {
     const avgEvalMs = totalEvalMs / quickSpots.length;
     assert(avgEvalMs < 10, `Average /api/gto-eval latency (${avgEvalMs.toFixed(2)}ms) must stay < 10ms`);
     console.log(`  PASS All 8 quickSummary spots passed! Avg latency: ${avgEvalMs.toFixed(2)}ms (< 10ms budget)`);
+
+    console.log('\n=== 9. V3.3 Real Burn Cards (9-Max), All-in Runout Timing & Live Equity / Best-5 Tests ===');
+    // 9a. 9-Max real burn card consumption + zero duplicate cards across 18 hole + 3 burn + 5 board = 26 <= 52
+    const noopWs = { readyState: 1, send: () => {} };
+    const burnRoom = new HoldemRoom('BRN9', { format: 'cash', maxSeats: 9, aiDifficulty: 'master' });
+    burnRoom.addHuman(noopWs, 'hc1', 'Hero', 'pt_brn');
+    for (let i = 0; i < 8; i++) burnRoom.addAI('master');
+    burnRoom.startGame('hc1');
+    assert.strictEqual(burnRoom.burnCount, 0, 'Preflop burnCount must be 0');
+    const deckAfterPreflop = burnRoom.deck.length;
+    assert.strictEqual(deckAfterPreflop, 52 - 18, '9-Max preflop deck must have 34 cards left');
+    burnRoom.advanceStreet(); // Flop: burns 1 + deals 3
+    assert.strictEqual(burnRoom.burnCount, 1, 'Flop must burn 1 card');
+    assert.strictEqual(burnRoom.community.length, 3);
+    assert.strictEqual(burnRoom.deck.length, deckAfterPreflop - 4);
+    burnRoom.advanceStreet(); // Turn: burns 1 + deals 1
+    assert.strictEqual(burnRoom.burnCount, 2, 'Turn must burn 1 card');
+    assert.strictEqual(burnRoom.community.length, 4);
+    assert.strictEqual(burnRoom.deck.length, deckAfterPreflop - 6);
+    burnRoom.advanceStreet(); // River: burns 1 + deals 1
+    assert.strictEqual(burnRoom.burnCount, 3, 'River must burn 1 card');
+    assert.strictEqual(burnRoom.community.length, 5);
+    assert.strictEqual(burnRoom.deck.length, deckAfterPreflop - 8);
+    // Verify ZERO duplicates across all 9 players' hole cards + 5 community cards
+    const seenCards = new Set();
+    for (const pl of burnRoom.players) {
+      for (const c of pl.cards) {
+        const k = `${c.rank}${c.suit}`;
+        assert(!seenCards.has(k), `Duplicate card detected: ${k}`);
+        seenCards.add(k);
+      }
+    }
+    for (const c of burnRoom.community) {
+      const k = `${c.rank}${c.suit}`;
+      assert(!seenCards.has(k), `Duplicate board card detected: ${k}`);
+      seenCards.add(k);
+    }
+    assert.strictEqual(seenCards.size, 23, '18 hole cards + 5 board cards must all be 23 unique cards');
+    burnRoom.clearTimers(true);
+    console.log('  PASS 9-Max real burn cards: burnCount 0->1->2->3, 26 deck cards used, 23 dealt cards 100% unique!');
+
+    // 9b. Preflop & Flop All-in Runout metadata & extended server nextHandTimer budget
+    const aiRunRoom = new HoldemRoom('AIR1', { format: 'cash', maxSeats: 2, aiDifficulty: 'master' });
+    aiRunRoom.addHuman(noopWs, 'h_ai1', 'Hero', 'pt_air1');
+    aiRunRoom.addAI('master');
+    aiRunRoom.startGame('h_ai1');
+    aiRunRoom.players[0].chips += 50000; // ensure Human remains playable regardless of coin-flip outcome
+    // Both shove preflop!
+    const firstTurn = aiRunRoom.turnIdx;
+    aiRunRoom.applyAction(firstTurn, 'allin', 0);
+    const secondTurn = aiRunRoom.turnIdx;
+    aiRunRoom.applyAction(secondTurn, 'call', 0);
+    assert.strictEqual(aiRunRoom.handOver, true);
+    assert.strictEqual(aiRunRoom.burnCount, 3, 'Preflop All-in runout must burn 3 cards (Flop/Turn/River)');
+    assert(aiRunRoom.allinRunout && aiRunRoom.allinRunout.active, 'Preflop All-in must populate allinRunout metadata');
+    assert.strictEqual(aiRunRoom.allinRunout.startLen, 0);
+    assert.strictEqual(aiRunRoom.allinRunout.cardsToDeal, 5);
+    assert.strictEqual(aiRunRoom.allinRunout.streetsToDeal, 3);
+    assert(aiRunRoom.allinRunout.durationMs >= 10000, `Preflop 5-card runout durationMs (${aiRunRoom.allinRunout.durationMs}) must >= 10000ms`);
+    assert(aiRunRoom.nextHandTimer !== null, 'Extended nextHandTimer must be armed');
+    aiRunRoom.clearTimers(true);
+    console.log(`  PASS Preflop All-in Runout metadata -> startLen=0, cards=5, burns=3, duration=${aiRunRoom.allinRunout.durationMs}ms`);
+
+    // 9c. Multi-player live equity (AA vs KK preflop -> Turn exact 2 outs -> River suckout 100% + best-5)
+    const contenders = [
+      { id: 0, cards: [{ rank: 14, suit: '♠' }, { rank: 14, suit: '♥' }] },
+      { id: 1, cards: [{ rank: 13, suit: '♠' }, { rank: 13, suit: '♦' }] }
+    ];
+    const eqPre = outs.computeShowdownEquities(contenders, []);
+    assert(eqPre[0].pct >= 72 && eqPre[1].pct <= 28, `AA vs KK preflop expected ~82/18, got ${eqPre[0].pct}/${eqPre[1].pct}`);
+    const turnBoard = [
+      { rank: 12, suit: '♣' }, { rank: 8, suit: '♦' }, { rank: 4, suit: '♠' }, { rank: 2, suit: '♥' }
+    ];
+    const eqTurn = outs.computeShowdownEquities(contenders, turnBoard);
+    assert.strictEqual(eqTurn[1].exactOuts, 2, 'KK vs AA on dry Q842 turn must have exact 2 outs');
+    assert(eqTurn[1].pct >= 4 && eqTurn[1].pct <= 6, `KK exact turn equity should be ~5%, got ${eqTurn[1].pct}%`);
+    const riverSuckoutBoard = [...turnBoard, { rank: 13, suit: '♣' }];
+    const eqRiver = outs.computeShowdownEquities(contenders, riverSuckoutBoard);
+    assert.strictEqual(eqRiver[1].pct, 100, 'KK hitting K on river must jump to 100%');
+    assert.strictEqual(eqRiver[0].pct, 0, 'AA losing on river must drop to 0%');
+    const best5 = outs.findBest5CardCodes(contenders[1].cards, riverSuckoutBoard);
+    assert.strictEqual(best5.length, 5, 'findBest5CardCodes must return 5 winning card codes');
+    console.log(`  PASS Live All-in Equity -> Preflop AA ${eqPre[0].pct}%/KK ${eqPre[1].pct}% | Turn KK exact ${eqTurn[1].exactOuts} outs (${eqTurn[1].pct}%) | River K♣ suckout -> KK 100%!`);
   } finally {
     for (const r of rooms.values()) r.clearTimers(true);
     rooms.clear();
@@ -405,7 +488,7 @@ async function main() {
     await new Promise(r => server.close(r));
   }
 
-  console.log('\n✅ ALL V3.2 PURE-HOLDEM 9-MAX, RIFFLE, QUICK-SUMMARY, OUTS, REVIVE & 90s REJOIN TESTS PASSED!');
+  console.log('\n✅ ALL V3.3 PURE-HOLDEM CEREMONY, ALL-IN RUNOUT, 9-MAX, RIFFLE, QUICK-SUMMARY, OUTS, REVIVE & 90s REJOIN TESTS PASSED!');
 }
 
 main().catch(err => {

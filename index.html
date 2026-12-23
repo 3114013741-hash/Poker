@@ -70,6 +70,14 @@
       </div>
 
       <!-- Compact Single-Row Bottom Action Bar (2-9 Players) -->
+      <div id="solo-resume-bar" class="solo-resume-bar hidden">
+        <span id="solo-resume-label" class="solo-resume-label">⚡ 发现上次单机牌局</span>
+        <div class="solo-resume-actions">
+          <button type="button" id="btn-resume-saved-solo" class="primary-cta compact-btn">继续原局</button>
+          <button type="button" id="btn-discard-saved-solo" class="resume-discard-btn" aria-label="忽略">✕</button>
+        </div>
+      </div>
+
       <div id="solo-config-bar" class="lobby-action-row">
         <div class="compact-selects">
           <select id="solo-seats-select" class="pill-select" aria-label="人数">
@@ -133,6 +141,9 @@
       <!-- Subtle Reconnecting Status Pill -->
       <div id="reconnect-pill" class="reconnect-pill hidden" aria-live="polite">正在恢复连接…</div>
 
+      <!-- Solo Manual Pause Quick-Resume Pill -->
+      <button type="button" id="solo-paused-pill" class="solo-paused-pill hidden" aria-live="polite">⏸️ 单机牌局已暂停 · 点击继续</button>
+
       <!-- Minimalist Top HUD: Left = 1 Table Info Pill | Right = ONLY AI 复盘 + 菜单 -->
       <header class="top-hud">
         <div id="hud-table-info" class="hud-pill">德州扑克 · 100/200</div>
@@ -148,6 +159,9 @@
 
         <!-- Center Pot Pill -->
         <div id="center-pot-pill" class="center-pot-pill">总底池 0</div>
+
+        <!-- Dramatic All-in Runout / River Suckout Callout Pill -->
+        <div id="allin-drama-banner" class="allin-drama-banner hidden" aria-live="polite">🔥 ALL-IN 跑马对决！</div>
 
         <!-- Community Cards (5 slots) + Live Real-Time OUTS Panel -->
         <div class="community-zone">
@@ -172,6 +186,7 @@
         <!-- Hero Bottom Center: 100% Unclipped Large White Hole Cards + Strength/Equity + Nameplate -->
         <div id="hero-area" class="hero-area">
           <div id="hero-cards-fan" class="hero-cards-fan"></div>
+          <div id="hero-allin-eq" class="seat-eq-bar hero-eq-bar hidden"></div>
           <div id="hero-equity-pill" class="hero-equity-pill hidden">高牌 · 胜率 50%</div>
           <div id="hero-nameplate" class="hero-nameplate">
             <span id="hero-clock" class="hero-clock hidden">⏰ <span id="hero-clock-sec">30s</span></span>
@@ -227,6 +242,10 @@
             <div class="menu-item">
               <span>🃏 四色扑克牌（♦蓝 ♣绿）</span>
               <button type="button" id="btn-toggle-fourcolor" class="toggle-btn">已关闭</button>
+            </div>
+            <div id="menu-pause-row" class="menu-item hidden">
+              <span>⏸️ 单机牌局暂停</span>
+              <button type="button" id="btn-toggle-pause" class="toggle-btn on">进行中</button>
             </div>
             <div id="menu-room-row" class="menu-item hidden">
               <span id="menu-room-code-label">房间号：----</span>

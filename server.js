@@ -570,6 +570,8 @@ class HoldemRoom {
     this.phase = 'preflop';
     this.deck = createShuffledDeck();
     this.community = [];
+    this.burnCount = 0;
+    this.allinRunout = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -932,16 +934,19 @@ class HoldemRoom {
 
     if (this.phase === 'preflop') {
       this.phase = 'flop';
+      if (this.deck.length > 3) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
       this.community.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
-      this.lastActionEvent = { kind: 'flop', count: 3, ts: Date.now() };
+      this.lastActionEvent = { kind: 'flop', count: 3, burnCount: this.burnCount, ts: Date.now() };
     } else if (this.phase === 'flop') {
       this.phase = 'turn';
+      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
       this.community.push(this.deck.pop());
-      this.lastActionEvent = { kind: 'turn', count: 1, ts: Date.now() };
+      this.lastActionEvent = { kind: 'turn', count: 1, burnCount: this.burnCount, ts: Date.now() };
     } else if (this.phase === 'turn') {
       this.phase = 'river';
+      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
       this.community.push(this.deck.pop());
-      this.lastActionEvent = { kind: 'river', count: 1, ts: Date.now() };
+      this.lastActionEvent = { kind: 'river', count: 1, burnCount: this.burnCount, ts: Date.now() };
     } else {
       this.concludeHand();
       return;
@@ -958,7 +963,45 @@ class HoldemRoom {
   }
 
   runOutBoardAndConclude() {
-    while (this.community.length < 5) this.community.push(this.deck.pop());
+    const startLen = this.community.length;
+    const startBurnCount = this.burnCount || 0;
+    let streetsToDeal = 0;
+
+    // Deal remaining streets with official 1 burn card before each street!
+    if (this.community.length === 0) {
+      if (this.deck.length > 3) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
+      this.community.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
+      streetsToDeal++;
+    }
+    if (this.community.length === 3) {
+      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
+      this.community.push(this.deck.pop());
+      streetsToDeal++;
+    }
+    if (this.community.length === 4) {
+      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
+      this.community.push(this.deck.pop());
+      streetsToDeal++;
+    }
+
+    const cardsToDeal = Math.max(0, this.community.length - startLen);
+    if (cardsToDeal > 0) {
+      // Exact timing budget: 650ms opening + 560ms per street (tap+burn) + 1240ms per card (flip+1000ms pause) + 2800ms winner sweep
+      const durationMs = 650 + streetsToDeal * 560 + cardsToDeal * 1240 + 2800;
+      this.allinRunout = {
+        active: true,
+        handNumber: this.handNumber,
+        startLen,
+        startBurnCount,
+        cardsToDeal,
+        streetsToDeal,
+        durationMs,
+        ts: Date.now()
+      };
+    } else {
+      this.allinRunout = null;
+    }
+
     this.phase = 'showdown';
     this.concludeHand();
   }
@@ -1052,28 +1095,34 @@ class HoldemRoom {
       const survivorsLeft = this.players.filter(p => !p.eliminated && p.chips > 0);
       if (survivorsLeft.length <= 1) {
         this.sendStateToAll();
-        setTimeout(() => this.finishTournament(survivorsLeft[0] || null), 1200);
+        const finishDelay = (this.allinRunout && this.allinRunout.active) ? (this.allinRunout.durationMs + 800) : 1200;
+        this.nextHandTimer = setTimeout(() => this.finishTournament(survivorsLeft[0] || null), finishDelay);
         return;
       }
     }
 
     this.sendStateToAll();
 
-    // Explicitly push reviveRequired event to busted cash players
+    // Explicitly push reviveRequired event to busted cash players (delayed slightly if All-in runout is playing)
     for (const p of bustedHumansForRevive) {
       this.sendTo(this.clients.get(p.clientId), {
         type: 'reviveRequired',
         reason: 'chips_zero',
-        roomCode: this.code
+        roomCode: this.code,
+        deferForRunout: !!(this.allinRunout && this.allinRunout.active)
       });
     }
 
     // Schedule next hand automatically only if playable humans exist (or in MTT)
+    // Dynamically extend wait time when All-in Runout is playing so clients never get cut off mid-river!
     const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && p.chips > 0);
     if (this.format === 'tournament' || playableHumans.length > 0) {
+      const nextDelay = (this.allinRunout && this.allinRunout.active)
+        ? (this.allinRunout.durationMs + 1200)
+        : 3600;
       this.nextHandTimer = setTimeout(() => {
         if (this.handOver && !this.tournamentOver) this.startNewHand();
-      }, 3600);
+      }, nextDelay);
     }
   }
 
@@ -1117,6 +1166,8 @@ class HoldemRoom {
       handOver: this.handOver,
       handNumber: this.handNumber,
       phase: this.phase,
+      burnCount: this.burnCount || 0,
+      allinRunout: this.allinRunout || null,
       sb: this.sb,
       bb: this.bb,
       ante: this.ante,

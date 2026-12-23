@@ -403,10 +403,172 @@
     return Math.max(0.01, Math.min(0.99, wins / trials));
   }
 
+  // Exact winning 5-card code subset (for highlighting the 5 cards forming the winning river hand!)
+  function findBest5CardCodes(holeCards, community) {
+    const h = (holeCards || []).map(normalizeCard).filter(Boolean);
+    const b = (community || []).map(normalizeCard).filter(Boolean);
+    const all = h.concat(b).map(x => x.code);
+    if (all.length < 5) return [];
+    let bestScore = -1;
+    let best5 = all.slice(0, 5);
+    const n = all.length;
+    for (let i = 0; i < n - 4; i++) {
+      for (let j = i + 1; j < n - 3; j++) {
+        for (let k = j + 1; k < n - 2; k++) {
+          for (let l = k + 1; l < n - 1; l++) {
+            for (let m = l + 1; m < n; m++) {
+              const sub = [all[i], all[j], all[k], all[l], all[m]];
+              const sc = evalCodes(sub).score;
+              if (sc > bestScore) {
+                bestScore = sc;
+                best5 = sub;
+              }
+            }
+          }
+        }
+      }
+    }
+    return best5;
+  }
+
+  /**
+   * Broadcast-accurate Live All-in Equity & Trailing OUTS calculator for 2..9 exposed hands.
+   * - River (5 board cards): 100% exact showdown split
+   * - Turn (4 board cards): 100% exact enumeration over all remaining ~44 unseen cards + exact win outs!
+   * - Flop (3 board cards): exact C(N,2) for 2-way (~990 combos, <1.5ms) or 500-trial MC for 3+ way
+   * - Preflop (0..2 board cards): fast 480-trial MC (<2ms)
+   */
+  function computeShowdownEquities(contenders, community) {
+    const valid = [];
+    const used = new Uint8Array(52);
+    const bNorm = (community || []).map(normalizeCard).filter(Boolean);
+    const bCodes = bNorm.map(c => { used[c.code] = 1; return c.code; });
+
+    for (const ct of (contenders || [])) {
+      const h = (ct.cards || []).map(normalizeCard).filter(Boolean);
+      if (h.length === 2) {
+        used[h[0].code] = 1;
+        used[h[1].code] = 1;
+        valid.push({ id: ct.id, codes: [h[0].code, h[1].code] });
+      }
+    }
+    const result = {};
+    if (valid.length === 0) return result;
+    if (valid.length === 1) {
+      const ev = evalCodes(valid[0].codes.concat(bCodes));
+      result[valid[0].id] = { pct: 100, exactOuts: 0, outsText: '', bestCatName: ev.catName, isLeader: true, isDrawingDead: false };
+      return result;
+    }
+
+    const pool = [];
+    for (let c = 0; c < 52; c++) if (!used[c]) pool.push(c);
+    const nPlayers = valid.length;
+    const wins = new Float64Array(nPlayers);
+    const cleanWinCards = valid.map(() => []);
+    let totalSamples = 0;
+
+    const scoreAndAccum = (board5, recordOutCard = -1) => {
+      let best = -1;
+      let tieCnt = 0;
+      const sc = new Int32Array(nPlayers);
+      for (let p = 0; p < nPlayers; p++) {
+        const s = evalCodes([valid[p].codes[0], valid[p].codes[1], board5[0], board5[1], board5[2], board5[3], board5[4]]).score;
+        sc[p] = s;
+        if (s > best) { best = s; tieCnt = 1; }
+        else if (s === best) tieCnt++;
+      }
+      const share = 1 / Math.max(1, tieCnt);
+      for (let p = 0; p < nPlayers; p++) {
+        if (sc[p] === best) {
+          wins[p] += share;
+          if (recordOutCard >= 0 && tieCnt === 1) cleanWinCards[p].push(recordOutCard);
+        }
+      }
+      totalSamples++;
+    };
+
+    if (bCodes.length >= 5) {
+      scoreAndAccum(bCodes.slice(0, 5), -1);
+    } else if (bCodes.length === 4) {
+      // Exact Turn -> River enumeration (~44 unseen cards)
+      const board5 = [bCodes[0], bCodes[1], bCodes[2], bCodes[3], 0];
+      for (let i = 0; i < pool.length; i++) {
+        board5[4] = pool[i];
+        scoreAndAccum(board5, pool[i]);
+      }
+    } else if (bCodes.length === 3 && nPlayers === 2) {
+      // Exact 2-way Flop enumeration: C(45, 2) = 990 pairs (< 1.5ms!)
+      const board5 = [bCodes[0], bCodes[1], bCodes[2], 0, 0];
+      for (let i = 0; i < pool.length; i++) {
+        board5[3] = pool[i];
+        for (let j = i + 1; j < pool.length; j++) {
+          board5[4] = pool[j];
+          scoreAndAccum(board5, -1);
+        }
+      }
+    } else {
+      // Fast Monte Carlo for Preflop / Multiway Flop
+      const need = 5 - bCodes.length;
+      const trials = 480;
+      const board5 = bCodes.slice();
+      for (let k = 0; k < need; k++) board5.push(0);
+      for (let t = 0; t < trials; t++) {
+        for (let i = 0; i < need; i++) {
+          const j = i + Math.floor(Math.random() * (pool.length - i));
+          const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+          board5[bCodes.length + i] = pool[i];
+        }
+        scoreAndAccum(board5, -1);
+      }
+    }
+
+    // Compute rounded percentages summing cleanly near 100
+    const rawPcts = valid.map((_, p) => (totalSamples > 0 ? (wins[p] / totalSamples) * 100 : 100 / nPlayers));
+    const maxPct = Math.max(...rawPcts);
+
+    for (let p = 0; p < nPlayers; p++) {
+      const pct = bCodes.length >= 5 ? Math.round(rawPcts[p]) : Math.max(0, Math.min(100, Math.round(rawPcts[p])));
+      const evNow = evalCodes(valid[p].codes.concat(bCodes));
+      const isLeader = rawPcts[p] >= maxPct - 0.2;
+      let exactOuts = 0;
+      let outsText = '';
+      if (bCodes.length === 4 && !isLeader) {
+        exactOuts = cleanWinCards[p].length;
+        if (exactOuts === 0) {
+          outsText = pct > 0 ? '仅能平池' : '已听死';
+        } else if (exactOuts <= 6) {
+          const ranks = [...new Set(cleanWinCards[p].map(c => RANK_LABEL[(c >> 2) + 2]))].slice(0, 3);
+          outsText = `${exactOuts}张补牌(${ranks.join('/')})`;
+        } else {
+          outsText = `${exactOuts}张反超补牌`;
+        }
+      } else if (bCodes.length === 3 && !isLeader) {
+        const drawInfo = calculateOuts(contenders.find(c => c.id === valid[p].id).cards, community);
+        if (drawInfo && drawInfo.active) {
+          exactOuts = drawInfo.outsCount;
+          outsText = `${drawInfo.outsCount}张补牌(${drawInfo.targetCatName})`;
+        }
+      }
+      result[valid[p].id] = {
+        pct,
+        exactOuts,
+        outsText,
+        bestCatName: evNow.catName,
+        isLeader,
+        isDrawingDead: bCodes.length < 5 && pct === 0
+      };
+    }
+
+    return result;
+  }
+
   const api = {
     evaluateHand,
     calculateOuts,
     estimateEquity,
+    computeShowdownEquities,
+    findBest5CardCodes,
+    normalizeCard,
     CAT_NAMES,
     RANK_LABEL
   };

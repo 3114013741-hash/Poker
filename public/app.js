@@ -67,6 +67,11 @@
     lobbyToastSlot: $('lobby-toast-slot'),
     tableToastSlot: $('table-toast-slot'),
     reconnectPill: $('reconnect-pill'),
+    soloPausedPill: $('solo-paused-pill'),
+    soloResumeBar: $('solo-resume-bar'),
+    soloResumeLabel: $('solo-resume-label'),
+    btnResumeSavedSolo: $('btn-resume-saved-solo'),
+    btnDiscardSavedSolo: $('btn-discard-saved-solo'),
     playerNameInput: $('player-name-input'),
     soloConfigBar: $('solo-config-bar'),
     onlineConfigBar: $('online-config-bar'),
@@ -80,6 +85,7 @@
     hudTableInfo: $('hud-table-info'),
     tableCanvas: $('table-canvas'),
     centerPotPill: $('center-pot-pill'),
+    allinDramaBanner: $('allin-drama-banner'),
     outsPanel: $('outs-panel'),
     outsMiniCard: $('outs-mini-card'),
     outsMiniTop: $('outs-mini-top'),
@@ -87,6 +93,7 @@
     outsSub: $('outs-sub'),
     seatsLayer: $('seats-layer'),
     heroCardsFan: $('hero-cards-fan'),
+    heroAllinEq: $('hero-allin-eq'),
     heroEquityPill: $('hero-equity-pill'),
     heroNameplate: $('hero-nameplate'),
     heroClock: $('hero-clock'),
@@ -107,6 +114,8 @@
     menuBackdrop: $('menu-drawer-backdrop'),
     btnToggleMute: $('btn-toggle-mute'),
     btnToggleFourcolor: $('btn-toggle-fourcolor'),
+    menuPauseRow: $('menu-pause-row'),
+    btnTogglePause: $('btn-toggle-pause'),
     menuRoomRow: $('menu-room-row'),
     menuRoomCodeLabel: $('menu-room-code-label'),
     menuModeDesc: $('menu-mode-desc'),
@@ -127,7 +136,7 @@
   let toastFadeTimer = null;
   let toastRemoveTimer = null;
 
-  function showToast(text, tone = 'info') {
+  function showToast(text, tone = 'info', durationMs = 2000) {
     const inTable = !el.tableView.classList.contains('hidden');
     const slot = inTable ? el.tableToastSlot : el.lobbyToastSlot;
     const otherSlot = inTable ? el.lobbyToastSlot : el.tableToastSlot;
@@ -142,12 +151,13 @@
     div.textContent = text;
     slot.appendChild(div);
 
+    const fadeAt = Math.max(900, durationMs - 250);
     toastFadeTimer = setTimeout(() => {
       div.classList.add('fade-out');
-    }, 1850);
+    }, fadeAt);
     toastRemoveTimer = setTimeout(() => {
       if (div.parentElement === slot) div.remove();
-    }, 2150);
+    }, fadeAt + 280);
   }
 
   function showReconnectPill(text, isOk = false) {
@@ -168,12 +178,19 @@
     return Math.max(bb, Math.round(v / step) * step);
   }
 
-  function renderCardHtml(card) {
+  function cardKeyCode(card) {
+    if (!card || card.hidden || !window.HoldemOuts || !window.HoldemOuts.normalizeCard) return -1;
+    const n = window.HoldemOuts.normalizeCard(card);
+    return n ? n.code : -1;
+  }
+
+  function renderCardHtml(card, isBest5 = false) {
     if (!card || card.hidden) return '<div class="pcard-back"></div>';
     const rTxt = RANK_TEXT[card.rank] || String(card.rank);
     const sCls = SUIT_CLS[card.suit] || 'suit-s';
+    const glowCls = isBest5 ? ' best5-glow' : '';
     return `
-      <div class="pcard ${sCls}">
+      <div class="pcard ${sCls}${glowCls}">
         <div class="pcard-corner">
           <span class="pcard-rank">${rTxt}</span>
           <span class="pcard-suit-sm">${card.suit}</span>
@@ -247,6 +264,293 @@
   let pingTimer = null;
   let reconnectOkHideTimer = null;
 
+  // ===================== UNIFIED PAUSABLE SCHEDULER (Solo Mode Auto-Pause + Manual Pause) =====================
+  const SOLO_SNAPSHOT_KEY = 'holdem_v3_solo_snapshot';
+  const SOLO_SNAPSHOT_TTL_MS = 30 * 60 * 1000;
+
+  function createPausableScheduler() {
+    let nextId = 1;
+    let paused = false;
+    const entries = new Map();
+
+    function armEntry(entry) {
+      entry.startedAt = Date.now();
+      entry.timerId = setTimeout(() => {
+        entries.delete(entry.id);
+        entry.timerId = null;
+        try { entry.fn(); } catch (err) { console.error('[SoloScheduler]', err); }
+      }, Math.max(0, entry.remaining));
+    }
+
+    return {
+      schedule(fn, delayMs, tag = 'general') {
+        const id = nextId++;
+        const entry = { id, fn, remaining: Math.max(0, Number(delayMs) || 0), startedAt: 0, timerId: null, tag };
+        entries.set(id, entry);
+        if (!paused) armEntry(entry);
+        return id;
+      },
+      cancel(id) {
+        const e = entries.get(id);
+        if (!e) return;
+        if (e.timerId) clearTimeout(e.timerId);
+        entries.delete(id);
+      },
+      cancelTag(tag) {
+        for (const [id, e] of entries.entries()) {
+          if (e.tag === tag) {
+            if (e.timerId) clearTimeout(e.timerId);
+            entries.delete(id);
+          }
+        }
+      },
+      clearAll() {
+        for (const e of entries.values()) {
+          if (e.timerId) clearTimeout(e.timerId);
+        }
+        entries.clear();
+      },
+      pause() {
+        if (paused) return;
+        paused = true;
+        const now = Date.now();
+        for (const e of entries.values()) {
+          if (e.timerId) {
+            clearTimeout(e.timerId);
+            e.timerId = null;
+            e.remaining = Math.max(15, e.remaining - (now - e.startedAt));
+          }
+        }
+      },
+      resume() {
+        if (!paused) return;
+        paused = false;
+        const list = [...entries.values()];
+        for (const e of list) {
+          if (entries.has(e.id) && !e.timerId) armEntry(e);
+        }
+      },
+      isPaused() { return paused; },
+      pendingCount() { return entries.size; }
+    };
+  }
+
+  const soloScheduler = createPausableScheduler();
+  let soloPaused = false;
+  let soloPauseReason = null; // 'background' | 'manual' | null
+  let pendingAiDecision = null; // { seatId, turnVer, dec } buffered if fetch returns while paused
+  let pendingAiRetry = null;    // { seatId, turnVer } if fetch failed due to iOS backgrounding
+
+  // Shared Online Ceremony / Runout Timers (NOT paused by soloScheduler)
+  let onlineFxTimers = [];
+  let onlineStreetMaskLen = null;
+  let lastRunoutHandNum = -1;
+  let deferredOnlineRevive = false;
+
+  function clearOnlineFxTimers() {
+    for (const id of onlineFxTimers) clearTimeout(id);
+    onlineFxTimers = [];
+    onlineStreetMaskLen = null;
+  }
+
+  function scheduleOnlineFx(fn, ms) {
+    const id = setTimeout(() => {
+      onlineFxTimers = onlineFxTimers.filter(x => x !== id);
+      fn();
+    }, Math.max(0, ms));
+    onlineFxTimers.push(id);
+    return id;
+  }
+
+  // ===================== SHARED DRAMATIC ALL-IN RUNOUT & BEST-5 STATE =====================
+  let winningBest5Set = new Set();
+  const runoutView = {
+    active: false,
+    transport: 'solo',
+    handNumber: 0,
+    visibleComm: [],
+    fullComm: [],
+    contenders: [],
+    equities: {},
+    prevEquities: {},
+    surgedSeats: new Set(),
+    justRevealedSlot: -1,
+    riverRevealSlot: -1,
+    potDisplay: 0,
+    finalOnlineState: null
+  };
+
+  function showDramaBanner(text, tone = '') {
+    if (!el.allinDramaBanner) return;
+    el.allinDramaBanner.textContent = text;
+    el.allinDramaBanner.className = `allin-drama-banner${tone ? ' ' + tone : ''}`;
+  }
+
+  function hideDramaBanner() {
+    if (!el.allinDramaBanner) return;
+    el.allinDramaBanner.classList.add('hidden');
+  }
+
+  function resetRunoutView() {
+    runoutView.active = false;
+    runoutView.visibleComm = [];
+    runoutView.fullComm = [];
+    runoutView.contenders = [];
+    runoutView.equities = {};
+    runoutView.prevEquities = {};
+    runoutView.surgedSeats = new Set();
+    runoutView.justRevealedSlot = -1;
+    runoutView.riverRevealSlot = -1;
+    runoutView.potDisplay = 0;
+    runoutView.finalOnlineState = null;
+    winningBest5Set = new Set();
+    hideDramaBanner();
+    if (renderer) renderer.setAllInSpotlight(false);
+  }
+
+  function applyBest5HighlightForWinners(players, winnerIds, community) {
+    winningBest5Set = new Set();
+    if (!window.HoldemOuts || !window.HoldemOuts.findBest5CardCodes || !community || community.length < 5) return;
+    const wid = Array.isArray(winnerIds) && winnerIds.length ? winnerIds[0] : -1;
+    const wp = (players || []).find(p => p.id === wid);
+    if (wp && wp.cards && wp.cards.length === 2 && !wp.cards[0].hidden) {
+      const best5 = window.HoldemOuts.findBest5CardCodes(wp.cards, community);
+      winningBest5Set = new Set(best5);
+    }
+  }
+
+  /**
+   * High-Drama All-in Runout Sequencer (Used identically for BOTH Solo & Online!):
+   * - Opening 650ms freeze-frame with exposed hole cards, golden spotlight & live starting equities
+   * - Per missing street (Flop/Turn/River): Eggplant Dealer Tap (280ms) -> Burn Card (260ms)
+   * - Strict 1-by-1 card reveal + 1000ms dramatic pause after EACH card with live equity/OUTS refresh
+   * - Detects dramatic equity surges & river suckouts ("河杀逆转！") + winning 5-card glow!
+   */
+  function playAllInRunout({ transport, handNumber, startLen, startBurnCount, fullComm, contenders, potDisplay, finalOnlineState = null, onComplete }) {
+    const sched = (fn, ms) => (transport === 'solo'
+      ? soloScheduler.schedule(fn, ms, 'runout')
+      : scheduleOnlineFx(fn, ms));
+
+    if (transport === 'solo') soloScheduler.cancelTag('runout');
+    else clearOnlineFxTimers();
+
+    runoutView.active = true;
+    runoutView.transport = transport;
+    runoutView.handNumber = handNumber;
+    runoutView.fullComm = (fullComm || []).slice(0, 5);
+    runoutView.visibleComm = runoutView.fullComm.slice(0, Math.max(0, startLen));
+    runoutView.contenders = contenders || [];
+    runoutView.prevEquities = {};
+    runoutView.equities = window.HoldemOuts
+      ? window.HoldemOuts.computeShowdownEquities(runoutView.contenders, runoutView.visibleComm)
+      : {};
+    runoutView.surgedSeats = new Set();
+    runoutView.justRevealedSlot = -1;
+    runoutView.riverRevealSlot = -1;
+    runoutView.potDisplay = potDisplay || 0;
+    runoutView.finalOnlineState = finalOnlineState;
+    winningBest5Set = new Set();
+
+    if (renderer) {
+      renderer.setBurnCount(startBurnCount || 0);
+      renderer.setAllInSpotlight(true);
+    }
+    showDramaBanner('🔥 ALL-IN 跑马对决！');
+    renderTable(getCurrentViewState());
+
+    // Build exact step queue: [opening 650ms] -> for each card slot: (if new street: tap -> burn) -> reveal 1 card -> 1000ms pause -> finish
+    const steps = [];
+    let burnIdx = Math.max(0, startBurnCount || 0);
+    let suckoutHappened = false;
+
+    for (let slot = Math.max(0, startLen); slot < runoutView.fullComm.length; slot++) {
+      if (slot === 0 || slot === 3 || slot === 4) {
+        const curBurn = Math.min(2, burnIdx++);
+        steps.push({
+          delayAfter: 280,
+          run: () => {
+            if (renderer) renderer.triggerDealerTap();
+          }
+        });
+        steps.push({
+          delayAfter: 260,
+          run: () => {
+            if (renderer) renderer.triggerBurnCard(curBurn);
+          }
+        });
+      }
+
+      const cardSlot = slot;
+      const isRiver = cardSlot === 4;
+      steps.push({
+        delayAfter: 1000, // STRICT 1000ms dramatic pause after EVERY single revealed card!
+        run: () => {
+          runoutView.visibleComm = runoutView.fullComm.slice(0, cardSlot + 1);
+          runoutView.justRevealedSlot = cardSlot;
+          runoutView.riverRevealSlot = isRiver ? cardSlot : -1;
+          if (renderer) renderer.triggerDealCommunity([cardSlot]);
+          if (window.HoldemAudio) window.HoldemAudio.cardRevealFlip(isRiver);
+
+          // Live multi-player equity recalculation & dramatic suckout / surge detection
+          runoutView.prevEquities = { ...runoutView.equities };
+          runoutView.equities = window.HoldemOuts
+            ? window.HoldemOuts.computeShowdownEquities(runoutView.contenders, runoutView.visibleComm)
+            : {};
+
+          const surged = new Set();
+          let bigRiverSuckout = false;
+          let bigMidSwing = false;
+          for (const [sidStr, info] of Object.entries(runoutView.equities)) {
+            const prev = runoutView.prevEquities[sidStr];
+            if (prev) {
+              const delta = info.pct - prev.pct;
+              if (isRiver && prev.pct <= 38 && info.pct >= 99) {
+                surged.add(Number(sidStr));
+                bigRiverSuckout = true;
+                suckoutHappened = true;
+              } else if (delta >= 28) {
+                surged.add(Number(sidStr));
+                bigMidSwing = true;
+              }
+            }
+          }
+          runoutView.surgedSeats = surged;
+
+          if (bigRiverSuckout) {
+            showDramaBanner('⚡ 河杀逆转！惊天翻盘！', 'suckout');
+            if (window.HoldemAudio) window.HoldemAudio.allinSuckout();
+          } else if (bigMidSwing) {
+            showDramaBanner(isRiver ? '⚡ 河牌反超！' : '🔥 局势逆转！', 'suckout');
+            if (window.HoldemAudio) window.HoldemAudio.allinSuckout();
+          } else if (isRiver) {
+            if (window.HoldemAudio) window.HoldemAudio.riverShowdownSting();
+          } else {
+            // Restrained subtle low heartbeat pulse mid-pause before the next card
+            sched(() => {
+              if (runoutView.active && window.HoldemAudio) window.HoldemAudio.allinHeartbeat();
+            }, 420);
+          }
+
+          renderTable(getCurrentViewState());
+        }
+      });
+    }
+
+    let stepIdx = 0;
+    const runNextStep = () => {
+      if (!runoutView.active) return;
+      if (stepIdx >= steps.length) {
+        if (onComplete) onComplete({ suckoutHappened });
+        return;
+      }
+      const cur = steps[stepIdx++];
+      cur.run();
+      sched(runNextStep, cur.delayAfter);
+    };
+
+    sched(runNextStep, 650);
+  }
+
   // ===================== SOLO HOLD'EM ENGINE (2-9 Players + Backend /api/ai-decision) =====================
   const solo = {
     active: false,
@@ -261,6 +565,7 @@
     phase: 'waiting',
     deck: [],
     community: [],
+    burnCount: 0,
     pot: 0,
     currentBet: 0,
     minRaise: 200,
@@ -268,6 +573,8 @@
     sbIdx: -1,
     bbIdx: -1,
     turnIdx: -1,
+    turnVersion: 0,
+    ceremonyActive: false,
     preflopRaiseCount: 0,
     streetRaiseCount: 0,
     preflopAggressorIdx: -1,
@@ -279,9 +586,7 @@
     lastPotWon: 0,
     eliminationOrder: [],
     standings: [],
-    players: [],
-    aiTimer: null,
-    nextHandTimer: null
+    players: []
   };
 
   function makeDeck() {
@@ -309,12 +614,249 @@
   }
 
   function clearSoloTimers() {
-    if (solo.aiTimer) { clearTimeout(solo.aiTimer); solo.aiTimer = null; }
-    if (solo.nextHandTimer) { clearTimeout(solo.nextHandTimer); solo.nextHandTimer = null; }
+    soloScheduler.clearAll();
+    pendingAiDecision = null;
+    pendingAiRetry = null;
+  }
+
+  // Persist Solo game snapshot to localStorage (30-min TTL) so iOS Safari tab reload recovers cleanly!
+  function saveSoloSnapshot() {
+    if (!solo.active || activeTransport !== 'solo' || solo.tournamentOver) return;
+    try {
+      const snap = {
+        savedAt: Date.now(),
+        format: solo.format,
+        aiDifficulty: solo.aiDifficulty,
+        seatCount: solo.seatCount,
+        handNumber: solo.handNumber,
+        blindLevelIdx: solo.blindLevelIdx,
+        sb: solo.sb,
+        bb: solo.bb,
+        ante: solo.ante,
+        phase: solo.phase,
+        deck: solo.deck,
+        community: solo.community,
+        burnCount: solo.burnCount,
+        pot: solo.pot,
+        currentBet: solo.currentBet,
+        minRaise: solo.minRaise,
+        dealerIdx: solo.dealerIdx,
+        sbIdx: solo.sbIdx,
+        bbIdx: solo.bbIdx,
+        turnIdx: solo.turnIdx,
+        preflopRaiseCount: solo.preflopRaiseCount,
+        streetRaiseCount: solo.streetRaiseCount,
+        preflopAggressorIdx: solo.preflopAggressorIdx,
+        lastRaiserIdx: solo.lastRaiserIdx,
+        flopBetOccurred: solo.flopBetOccurred,
+        handOver: solo.handOver,
+        winnerIds: solo.winnerIds,
+        lastPotWon: solo.lastPotWon,
+        eliminationOrder: solo.eliminationOrder.map(p => p.id),
+        players: solo.players,
+        wasMidRunout: runoutView.active && runoutView.transport === 'solo',
+        runoutStartLen: runoutView.active ? runoutView.visibleComm.length : 0,
+        runoutFullComm: runoutView.active ? runoutView.fullComm : []
+      };
+      localStorage.setItem(SOLO_SNAPSHOT_KEY, JSON.stringify(snap));
+    } catch (_) {}
+  }
+
+  function clearSoloSnapshot() {
+    try { localStorage.removeItem(SOLO_SNAPSHOT_KEY); } catch (_) {}
+  }
+
+  function loadValidSoloSnapshot() {
+    try {
+      const raw = localStorage.getItem(SOLO_SNAPSHOT_KEY);
+      if (!raw) return null;
+      const snap = JSON.parse(raw);
+      if (!snap || !snap.savedAt || Date.now() - snap.savedAt > SOLO_SNAPSHOT_TTL_MS) {
+        clearSoloSnapshot();
+        return null;
+      }
+      if (!Array.isArray(snap.players) || snap.players.length < 2) return null;
+      return snap;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function refreshLobbyResumeBar() {
+    if (!el.soloResumeBar) return;
+    const snap = loadValidSoloSnapshot();
+    if (!snap) {
+      el.soloResumeBar.classList.add('hidden');
+      return;
+    }
+    const modeTxt = snap.format === 'tournament' ? `MTT L${(snap.blindLevelIdx || 0) + 1}` : '正常桌';
+    const hero = snap.players[0];
+    el.soloResumeLabel.textContent = `⚡ 上次单机未完：${modeTxt} · 第${snap.handNumber}手 · 筹码 ${fmtNum(hero ? hero.chips : 0)}`;
+    el.soloResumeBar.classList.remove('hidden');
+  }
+
+  function syncSoloPauseUI() {
+    const isSoloTable = activeTransport === 'solo' && solo.active && !el.tableView.classList.contains('hidden');
+    if (el.menuPauseRow) el.menuPauseRow.classList.toggle('hidden', !isSoloTable);
+    if (el.btnTogglePause) {
+      el.btnTogglePause.textContent = soloPaused ? '已暂停 · 点击继续' : '进行中';
+      el.btnTogglePause.classList.toggle('on', !soloPaused);
+    }
+    if (el.soloPausedPill) {
+      el.soloPausedPill.classList.toggle('hidden', !(isSoloTable && soloPaused && soloPauseReason === 'manual'));
+    }
+  }
+
+  function pauseSoloGame(reason = 'manual') {
+    if (activeTransport !== 'solo' || !solo.active) return;
+    if (soloPaused && soloPauseReason === 'manual' && reason === 'background') {
+      // Keep manual pause sticky even after returning from background
+      saveSoloSnapshot();
+      if (window.HoldemAudio) window.HoldemAudio.suspend();
+      return;
+    }
+    soloPaused = true;
+    soloPauseReason = reason;
+    soloScheduler.pause();
+    if (window.HoldemAudio) window.HoldemAudio.suspend();
+    saveSoloSnapshot();
+    syncSoloPauseUI();
+    renderTable(buildSoloViewState());
+  }
+
+  function resumeSoloGame(showResumeToast = true) {
+    if (activeTransport !== 'solo' || !solo.active || !soloPaused) return;
+    soloPaused = false;
+    soloPauseReason = null;
+    if (window.HoldemAudio) window.HoldemAudio.resume();
+    if (renderer) renderer.clearMidAirAnimations();
+    soloScheduler.resume();
+    syncSoloPauseUI();
+    renderTable(buildSoloViewState());
+
+    // Flush any buffered in-flight AI decision OR silently retry failed background fetch (turnVersion-guarded!)
+    if (pendingAiDecision) {
+      const buffered = pendingAiDecision;
+      pendingAiDecision = null;
+      if (buffered.turnVer === solo.turnVersion && !solo.handOver && solo.turnIdx === buffered.seatId) {
+        soloScheduler.schedule(() => {
+          if (buffered.turnVer === solo.turnVersion && !solo.handOver && solo.turnIdx === buffered.seatId) {
+            soloFinalizeAiDecision(buffered.seatId, buffered.dec);
+          }
+        }, 120, 'ai');
+      }
+    } else if (pendingAiRetry) {
+      const retry = pendingAiRetry;
+      pendingAiRetry = null;
+      if (retry.turnVer === solo.turnVersion && !solo.handOver && solo.turnIdx === retry.seatId) {
+        soloScheduler.schedule(() => {
+          if (retry.turnVer === solo.turnVersion && !solo.handOver && solo.turnIdx === retry.seatId) {
+            soloRunAI(retry.seatId, retry.turnVer);
+          }
+        }, 160, 'ai');
+      }
+    }
+
+    if (showResumeToast) showToast('▶️ 牌局已继续', 'emerald', 1500);
+  }
+
+  function restoreSoloFromSnapshot() {
+    const snap = loadValidSoloSnapshot();
+    if (!snap) {
+      refreshLobbyResumeBar();
+      return;
+    }
+    clearSoloTimers();
+    resetRunoutView();
+    if (window.HoldemRevive) window.HoldemRevive.closeHard();
+    el.mttFinishModal.classList.add('hidden');
+
+    activeTransport = 'solo';
+    activeFormat = snap.format === 'tournament' ? 'tournament' : 'cash';
+    soloPaused = false;
+    soloPauseReason = null;
+    if (soloScheduler.isPaused()) soloScheduler.resume();
+
+    solo.active = true;
+    solo.format = activeFormat;
+    solo.aiDifficulty = snap.aiDifficulty || 'master';
+    solo.seatCount = snap.seatCount || snap.players.length;
+    solo.handNumber = snap.handNumber || 1;
+    solo.blindLevelIdx = snap.blindLevelIdx || 0;
+    solo.sb = snap.sb || 100;
+    solo.bb = snap.bb || 200;
+    solo.ante = snap.ante || 0;
+    solo.phase = snap.phase || 'preflop';
+    solo.deck = Array.isArray(snap.deck) ? snap.deck : makeDeck();
+    solo.community = Array.isArray(snap.community) ? snap.community : [];
+    solo.burnCount = snap.burnCount || 0;
+    solo.pot = snap.pot || 0;
+    solo.currentBet = snap.currentBet || 0;
+    solo.minRaise = snap.minRaise || solo.bb;
+    solo.dealerIdx = snap.dealerIdx ?? 0;
+    solo.sbIdx = snap.sbIdx ?? 0;
+    solo.bbIdx = snap.bbIdx ?? 1;
+    solo.turnIdx = snap.turnIdx ?? 0;
+    solo.turnVersion++;
+    solo.ceremonyActive = false;
+    solo.preflopRaiseCount = snap.preflopRaiseCount || 0;
+    solo.streetRaiseCount = snap.streetRaiseCount || 0;
+    solo.preflopAggressorIdx = snap.preflopAggressorIdx ?? -1;
+    solo.lastRaiserIdx = snap.lastRaiserIdx ?? -1;
+    solo.flopBetOccurred = !!snap.flopBetOccurred;
+    solo.handOver = !!snap.handOver;
+    solo.tournamentOver = false;
+    solo.winnerIds = snap.winnerIds || [];
+    solo.lastPotWon = snap.lastPotWon || 0;
+    solo.players = snap.players;
+    solo.eliminationOrder = (snap.eliminationOrder || []).map(id => solo.players.find(p => p.id === id)).filter(Boolean);
+    solo.standings = [];
+    reviewSnapshots = [];
+
+    enterTableView();
+    if (renderer) renderer.setBurnCount(solo.burnCount);
+    syncSoloPauseUI();
+
+    if (snap.wasMidRunout && Array.isArray(snap.runoutFullComm) && snap.runoutFullComm.length === 5) {
+      const contenders = solo.players.filter(p => !p.eliminated && !p.folded);
+      playAllInRunout({
+        transport: 'solo',
+        handNumber: solo.handNumber,
+        startLen: Math.min(4, snap.runoutStartLen || solo.community.length),
+        startBurnCount: solo.burnCount,
+        fullComm: snap.runoutFullComm,
+        contenders,
+        potDisplay: solo.pot,
+        onComplete: ({ suckoutHappened }) => {
+          solo.community = snap.runoutFullComm.slice();
+          solo.phase = 'showdown';
+          soloConcludeHand(suckoutHappened);
+        }
+      });
+    } else if (solo.handOver) {
+      const hero = solo.players[0];
+      renderTable(buildSoloViewState());
+      if (solo.format === 'cash' && hero && hero.chips <= 0) {
+        openCashReviveFlow();
+      } else {
+        soloScheduler.schedule(() => {
+          if (solo.active && solo.handOver && !solo.tournamentOver) soloStartNewHand();
+        }, 1200, 'nextHand');
+      }
+    } else {
+      renderTable(buildSoloViewState());
+      soloScheduleTurn();
+    }
+    showToast('⚡ 已无缝恢复上次单机牌局', 'emerald', 1800);
   }
 
   function startSoloSession(format, seatCount, diff) {
     clearSoloTimers();
+    resetRunoutView();
+    clearSoloSnapshot();
+    soloPaused = false;
+    soloPauseReason = null;
+    if (soloScheduler.isPaused()) soloScheduler.resume();
     if (window.HoldemRevive) window.HoldemRevive.closeHard();
     el.mttFinishModal.classList.add('hidden');
 
@@ -330,6 +872,9 @@
     solo.bb = format === 'tournament' ? MTT_LEVELS[0].bb : 200;
     solo.ante = format === 'tournament' ? MTT_LEVELS[0].ante : 0;
     solo.dealerIdx = -1;
+    solo.burnCount = 0;
+    solo.ceremonyActive = false;
+    solo.turnVersion++;
     solo.tournamentOver = false;
     solo.handOver = true;
     solo.eliminationOrder = [];
@@ -344,6 +889,7 @@
     }
 
     enterTableView();
+    syncSoloPauseUI();
     soloStartNewHand();
   }
 
@@ -379,6 +925,8 @@
 
   function soloStartNewHand() {
     clearSoloTimers();
+    resetRunoutView();
+    if (renderer) renderer.clearBurnPile();
     if (!solo.active || solo.tournamentOver) return;
 
     const hero = solo.players[0];
@@ -396,6 +944,7 @@
         hero.needsRevive = true;
         solo.handOver = true;
         solo.phase = 'waiting';
+        saveSoloSnapshot();
         renderTable(buildSoloViewState());
         openCashReviveFlow();
         return;
@@ -430,6 +979,9 @@
     solo.phase = 'preflop';
     solo.deck = makeDeck();
     solo.community = [];
+    solo.burnCount = 0;
+    solo.ceremonyActive = false;
+    solo.turnVersion++;
     solo.pot = 0;
     solo.currentBet = 0;
     solo.minRaise = solo.bb;
@@ -480,6 +1032,7 @@
     }
 
     solo.turnIdx = isHU ? solo.sbIdx : soloNextActiveSeat(solo.bbIdx);
+    saveSoloSnapshot();
     const viewSt = buildSoloViewState();
     renderTable(viewSt);
     if (renderer) renderer.triggerDealToSeats(activeSeats.map(p => p.id));
@@ -522,24 +1075,58 @@
   }
 
   function soloScheduleTurn() {
-    clearSoloTimers();
-    if (!solo.active || solo.handOver || solo.turnIdx < 0) return;
+    soloScheduler.cancelTag('ai');
+    pendingAiDecision = null;
+    pendingAiRetry = null;
+    if (!solo.active || solo.handOver || solo.turnIdx < 0 || solo.ceremonyActive || runoutView.active) return;
     const p = solo.players[solo.turnIdx];
     if (!p || p.folded || p.allIn || p.eliminated) {
       soloAdvanceTurnOrStreet();
       return;
     }
+    solo.turnVersion++;
+    const turnVer = solo.turnVersion;
     if (p.isAI) {
       const delay = solo.players.length >= 7 ? (340 + Math.floor(Math.random() * 240)) : (460 + Math.floor(Math.random() * 320));
-      solo.aiTimer = setTimeout(() => soloRunAI(p.id), delay);
+      soloScheduler.schedule(() => {
+        if (turnVer === solo.turnVersion) soloRunAI(p.id, turnVer);
+      }, delay, 'ai');
     } else {
+      saveSoloSnapshot();
       captureHeroReviewSnapshot(buildSoloViewState());
       renderTable(buildSoloViewState());
     }
   }
 
-  async function soloRunAI(seatId) {
+  function soloFinalizeAiDecision(seatId, dec) {
     if (!solo.active || solo.handOver || solo.turnIdx !== seatId) return;
+    const p = solo.players[seatId];
+    if (!p || p.folded || p.allIn) return;
+    const toCall = Math.max(0, solo.currentBet - p.bet);
+    const activeOpps = solo.players.filter(o => o.id !== seatId && !o.eliminated && !o.folded);
+    let finalDec = dec;
+    if (!finalDec) {
+      const eq = window.HoldemOuts ? window.HoldemOuts.estimateEquity(p.cards, solo.community, activeOpps.length, 90) : 0.5;
+      if (toCall === 0) {
+        finalDec = eq > 0.62 ? { action: 'raise', raiseTo: p.bet + roundToStep(solo.pot * 0.5, solo.bb) } : { action: 'check', raiseTo: 0 };
+      } else {
+        const potOdds = toCall / Math.max(1, solo.pot + toCall);
+        finalDec = eq >= potOdds ? { action: 'call', raiseTo: 0 } : { action: 'fold', raiseTo: 0 };
+      }
+    }
+    let act = finalDec.action || (toCall === 0 ? 'check' : 'fold');
+    if ((act === 'raise' || act === 'allin') && solo.streetRaiseCount >= 4 && toCall > 0) {
+      act = toCall >= p.chips ? 'allin' : 'call';
+    }
+    soloApplyAction(seatId, act, finalDec.raiseTo || 0);
+  }
+
+  async function soloRunAI(seatId, turnVer = solo.turnVersion) {
+    if (!solo.active || solo.handOver || solo.turnIdx !== seatId || turnVer !== solo.turnVersion) return;
+    if (soloPaused) {
+      pendingAiRetry = { seatId, turnVer };
+      return;
+    }
     const p = solo.players[seatId];
     if (!p || p.folded || p.allIn) return;
 
@@ -556,6 +1143,7 @@
       : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
 
     let dec = null;
+    let fetchFailed = false;
     try {
       const resp = await fetch('/api/ai-decision', {
         method: 'POST',
@@ -590,25 +1178,20 @@
         const data = await resp.json();
         if (data && data.ok && data.decision) dec = data.decision;
       }
-    } catch (_) {}
-
-    if (!solo.active || solo.handOver || solo.turnIdx !== seatId) return;
-
-    if (!dec) {
-      const eq = window.HoldemOuts ? window.HoldemOuts.estimateEquity(p.cards, solo.community, activeOpps.length, 90) : 0.5;
-      if (toCall === 0) {
-        dec = eq > 0.62 ? { action: 'raise', raiseTo: p.bet + roundToStep(solo.pot * 0.5, solo.bb) } : { action: 'check', raiseTo: 0 };
-      } else {
-        const potOdds = toCall / Math.max(1, solo.pot + toCall);
-        dec = eq >= potOdds ? { action: 'call', raiseTo: 0 } : { action: 'fold', raiseTo: 0 };
-      }
+    } catch (_) {
+      fetchFailed = true;
     }
 
-    let act = dec.action || (toCall === 0 ? 'check' : 'fold');
-    if ((act === 'raise' || act === 'allin') && solo.streetRaiseCount >= 4 && toCall > 0) {
-      act = toCall >= p.chips ? 'allin' : 'call';
+    if (!solo.active || solo.handOver || solo.turnIdx !== seatId || turnVer !== solo.turnVersion) return;
+
+    // If user switched to background while fetch was in-flight: buffer result (or mark retry) — NEVER act in background!
+    if (soloPaused) {
+      if (fetchFailed && !dec) pendingAiRetry = { seatId, turnVer };
+      else pendingAiDecision = { seatId, turnVer, dec };
+      return;
     }
-    soloApplyAction(seatId, act, dec.raiseTo || 0);
+
+    soloFinalizeAiDecision(seatId, dec);
   }
 
   function soloApplyAction(seatId, rawAct, rawRaiseTo = 0) {
@@ -700,23 +1283,58 @@
     soloAdvanceTurnOrStreet();
   }
 
+  function soloStartAllInRunout() {
+    solo.ceremonyActive = true;
+    solo.turnIdx = -1;
+    solo.turnVersion++;
+    const startLen = solo.community.length;
+    const startBurnCount = solo.burnCount || 0;
+    const fullComm = solo.community.slice();
+
+    // Real deck burn before every missing street (9-Max: max 18 + 3 + 5 = 26 <= 52 cards!)
+    if (fullComm.length === 0) {
+      if (solo.deck.length > 3) { solo.deck.pop(); solo.burnCount++; }
+      fullComm.push(solo.deck.pop(), solo.deck.pop(), solo.deck.pop());
+    }
+    if (fullComm.length === 3) {
+      if (solo.deck.length > 1) { solo.deck.pop(); solo.burnCount++; }
+      fullComm.push(solo.deck.pop());
+    }
+    if (fullComm.length === 4) {
+      if (solo.deck.length > 1) { solo.deck.pop(); solo.burnCount++; }
+      fullComm.push(solo.deck.pop());
+    }
+
+    const contenders = solo.players.filter(p => !p.eliminated && !p.folded);
+    playAllInRunout({
+      transport: 'solo',
+      handNumber: solo.handNumber,
+      startLen,
+      startBurnCount,
+      fullComm,
+      contenders,
+      potDisplay: solo.pot,
+      onComplete: ({ suckoutHappened }) => {
+        solo.community = fullComm.slice();
+        solo.phase = 'showdown';
+        solo.ceremonyActive = false;
+        soloConcludeHand(suckoutHappened);
+      }
+    });
+    saveSoloSnapshot();
+  }
+
   function soloAdvanceTurnOrStreet() {
     const alive = solo.players.filter(p => !p.eliminated && !p.folded);
     if (alive.length <= 1) {
-      soloConcludeHand();
+      soloConcludeHand(false);
       return;
     }
     const canAct = alive.filter(p => !p.allIn);
     const streetDone = canAct.length === 0 || canAct.every(p => p.acted && p.bet === solo.currentBet);
     if (streetDone) {
       if (canAct.length <= 1 && solo.phase !== 'river') {
-        const prevLen = solo.community.length;
-        while (solo.community.length < 5) solo.community.push(solo.deck.pop());
-        const newSlots = [];
-        for (let i = prevLen; i < 5; i++) newSlots.push(i);
-        if (renderer && newSlots.length) renderer.triggerDealCommunity(newSlots);
-        solo.phase = 'showdown';
-        soloConcludeHand();
+        soloStartAllInRunout();
         return;
       }
       soloAdvanceStreet();
@@ -744,39 +1362,73 @@
     cachedEquityKey = '';
 
     let dealSlots = [];
+    let nextPhase = '';
+    let newCards = [];
     if (solo.phase === 'preflop') {
-      solo.phase = 'flop';
-      solo.community.push(solo.deck.pop(), solo.deck.pop(), solo.deck.pop());
+      nextPhase = 'flop';
+      if (solo.deck.length > 3) { solo.deck.pop(); solo.burnCount++; }
+      newCards = [solo.deck.pop(), solo.deck.pop(), solo.deck.pop()];
       dealSlots = [0, 1, 2];
     } else if (solo.phase === 'flop') {
-      solo.phase = 'turn';
-      solo.community.push(solo.deck.pop());
+      nextPhase = 'turn';
+      if (solo.deck.length > 1) { solo.deck.pop(); solo.burnCount++; }
+      newCards = [solo.deck.pop()];
       dealSlots = [3];
     } else if (solo.phase === 'turn') {
-      solo.phase = 'river';
-      solo.community.push(solo.deck.pop());
+      nextPhase = 'river';
+      if (solo.deck.length > 1) { solo.deck.pop(); solo.burnCount++; }
+      newCards = [solo.deck.pop()];
       dealSlots = [4];
     } else {
-      soloConcludeHand();
+      soloConcludeHand(false);
       return;
     }
 
-    if (renderer && dealSlots.length) renderer.triggerDealCommunity(dealSlots);
-    solo.turnIdx = soloNextActingSeat(solo.dealerIdx);
-    if (solo.turnIdx === -1) {
-      while (solo.community.length < 5) solo.community.push(solo.deck.pop());
-      solo.phase = 'showdown';
-      soloConcludeHand();
-      return;
-    }
+    // Official Snappy Casino Deal Ceremony (~0.52s total): Eggplant Dealer Tap -> Burn Card -> Deal Street!
+    const burnSlotIdx = Math.max(0, Math.min(2, solo.burnCount - 1));
+    solo.ceremonyActive = true;
+    solo.turnIdx = -1;
+    solo.turnVersion++;
+    soloScheduler.cancelTag('ceremony');
     renderTable(buildSoloViewState());
-    soloScheduleTurn();
+
+    if (renderer) renderer.triggerDealerTap();
+
+    soloScheduler.schedule(() => {
+      if (!solo.active || solo.handOver) return;
+      if (renderer) renderer.triggerBurnCard(burnSlotIdx);
+    }, 240, 'ceremony');
+
+    soloScheduler.schedule(() => {
+      if (!solo.active || solo.handOver) return;
+      solo.phase = nextPhase;
+      solo.community.push(...newCards);
+      solo.ceremonyActive = false;
+      if (renderer && dealSlots.length) renderer.triggerDealCommunity(dealSlots);
+
+      solo.turnIdx = soloNextActingSeat(solo.dealerIdx);
+      if (solo.turnIdx === -1) {
+        if (solo.community.length < 5) {
+          soloStartAllInRunout();
+        } else {
+          solo.phase = 'showdown';
+          soloConcludeHand(false);
+        }
+        return;
+      }
+      saveSoloSnapshot();
+      renderTable(buildSoloViewState());
+      soloScheduleTurn();
+    }, 450, 'ceremony');
   }
 
-  function soloConcludeHand() {
+  function soloConcludeHand(fromSuckout = false) {
     clearSoloTimers();
+    solo.ceremonyActive = false;
     solo.handOver = true;
     solo.turnIdx = -1;
+    solo.turnVersion++;
+    const wasAllInRunout = runoutView.active;
     const survivors = solo.players.filter(p => !p.eliminated && !p.folded);
     solo.winnerIds = [];
     solo.lastPotWon = solo.pot;
@@ -818,8 +1470,19 @@
           pl.lastAction = `${pl.handCat} +${fmtNum(amt)}`;
         }
       }
+      applyBest5HighlightForWinners(solo.players, solo.winnerIds, solo.community);
+      if (wasAllInRunout && solo.winnerIds.length > 0) {
+        const wp = solo.players[solo.winnerIds[0]];
+        if (wp) {
+          const msg = fromSuckout
+            ? `⚡ 河杀逆转！${wp.name} ${wp.handCat}赢池！`
+            : `🏆 ${wp.name} · ${wp.handCat} 赢池 +${fmtNum(solo.lastPotWon)}`;
+          showDramaBanner(msg, fromSuckout ? 'suckout' : 'winner');
+        }
+      }
     }
 
+    runoutView.active = false;
     if (renderer) renderer.triggerPotSweep(solo.winnerIds, solo.lastPotWon);
     solo.pot = 0;
     for (const p of solo.players) p.bet = 0;
@@ -837,10 +1500,11 @@
         hero.eliminated = true;
         hero.needsRevive = true;
         hero.lastAction = '待复活';
+        saveSoloSnapshot();
         renderTable(buildSoloViewState());
-        setTimeout(() => {
+        soloScheduler.schedule(() => {
           if (solo.active && solo.format === 'cash' && hero.chips <= 0) openCashReviveFlow();
-        }, 700);
+        }, wasAllInRunout ? 1300 : 700, 'nextHand');
         return;
       }
     } else {
@@ -855,21 +1519,24 @@
       const survivorsLeft = solo.players.filter(p => !p.eliminated && p.chips > 0);
       if (hero.eliminated || hero.chips <= 0 || survivorsLeft.length <= 1) {
         renderTable(buildSoloViewState());
-        setTimeout(() => soloFinishMtt(survivorsLeft[0] || null), 1200);
+        soloScheduler.schedule(() => soloFinishMtt(survivorsLeft[0] || null), wasAllInRunout ? 1600 : 1200, 'nextHand');
         return;
       }
     }
 
+    saveSoloSnapshot();
     renderTable(buildSoloViewState());
-    solo.nextHandTimer = setTimeout(() => {
+    soloScheduler.schedule(() => {
       if (solo.active && solo.handOver && !solo.tournamentOver && hero.chips > 0) {
         soloStartNewHand();
       }
-    }, 3400);
+    }, wasAllInRunout ? 3600 : 3200, 'nextHand');
   }
 
   function soloFinishMtt() {
     clearSoloTimers();
+    resetRunoutView();
+    clearSoloSnapshot();
     solo.tournamentOver = true;
     solo.handOver = true;
     const aliveLeft = solo.players.filter(p => !p.eliminated && p.chips > 0).sort((a, b) => b.chips - a.chips);
@@ -884,7 +1551,7 @@
   }
 
   function buildSoloViewState() {
-    const isShowdown = solo.phase === 'showdown' && solo.players.filter(p => !p.eliminated && !p.folded).length > 1;
+    const isShowdown = (solo.phase === 'showdown' || runoutView.active) && solo.players.filter(p => !p.eliminated && !p.folded).length > 1;
     const lv = solo.format === 'tournament' ? MTT_LEVELS[solo.blindLevelIdx] : null;
     const aliveCount = solo.players.filter(p => !p.eliminated && (p.chips > 0 || p.totalBet > 0)).length;
     const hero = solo.players[0];
@@ -895,6 +1562,7 @@
       handOver: solo.handOver,
       handNumber: solo.handNumber,
       phase: solo.phase,
+      burnCount: solo.burnCount || 0,
       sb: solo.sb,
       bb: solo.bb,
       ante: solo.ante,
@@ -945,11 +1613,12 @@
         hero.totalBet = 0;
         hero.lastAction = `复活 +${fmtNum(grantedChips)}`;
         solo.tournamentOver = false;
+        saveSoloSnapshot();
         showToast(`🔥 复活成功 +${fmtNum(grantedChips)} 筹码`, 'emerald');
         renderTable(buildSoloViewState());
-        setTimeout(() => {
+        soloScheduler.schedule(() => {
           if (solo.active && solo.handOver && hero.chips > 0) soloStartNewHand();
-        }, 420);
+        }, 420, 'nextHand');
       }
     }, () => {
       showToast('点击下方金色按钮可随时继续复活任务', 'amber');
@@ -1047,10 +1716,28 @@
     }
   }
 
+  function handleAppBackground() {
+    if (activeTransport === 'solo' && solo.active) {
+      pauseSoloGame('background');
+    }
+  }
+
+  function handleAppForeground() {
+    if (activeTransport === 'solo' && solo.active) {
+      if (soloPaused && soloPauseReason === 'background') {
+        resumeSoloGame(true);
+      }
+      return;
+    }
+    triggerForegroundReconnectIfNeeded();
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') triggerForegroundReconnectIfNeeded();
+    if (document.visibilityState === 'hidden') handleAppBackground();
+    else if (document.visibilityState === 'visible') handleAppForeground();
   });
-  window.addEventListener('pageshow', triggerForegroundReconnectIfNeeded);
+  window.addEventListener('pagehide', handleAppBackground);
+  window.addEventListener('pageshow', handleAppForeground);
   window.addEventListener('online', triggerForegroundReconnectIfNeeded);
 
   function wsSend(payload) {
@@ -1102,7 +1789,10 @@
       return;
     }
     if (msg.type === 'reviveRequired') {
-      if (activeFormat === 'cash') openCashReviveFlow();
+      if (activeFormat === 'cash') {
+        if (msg.deferForRunout || runoutView.active) deferredOnlineRevive = true;
+        else openCashReviveFlow();
+      }
       return;
     }
     if (msg.type === 'tournamentFinished') {
@@ -1121,6 +1811,8 @@
       onlineRoomCode = msg.roomCode;
 
       if (!msg.started) {
+        clearOnlineFxTimers();
+        resetRunoutView();
         renderWaitingRoom(msg);
         return;
       }
@@ -1128,13 +1820,67 @@
       if (el.tableView.classList.contains('hidden')) {
         enterTableView();
       }
-      renderTable(msg);
+
+      // Check if server concluded via All-in Runout -> play full 1-by-1 1000ms drama ceremony!
+      const ro = msg.allinRunout;
+      if (ro && ro.active && ro.handNumber !== lastRunoutHandNum && Array.isArray(msg.community) && msg.community.length === 5) {
+        lastRunoutHandNum = ro.handNumber;
+        lastRenderedCommLen = 5;
+        if (msg.lastActionEvent) lastRenderedEventTs = msg.lastActionEvent.ts;
+        const contenders = (msg.players || []).filter(p => !p.folded && p.cards && p.cards.length === 2 && !p.cards[0].hidden);
+        if (contenders.length >= 2) {
+          if (msg.myNeedsRevive && activeFormat === 'cash') deferredOnlineRevive = true;
+          playAllInRunout({
+            transport: 'online',
+            handNumber: ro.handNumber,
+            startLen: ro.startLen || 0,
+            startBurnCount: ro.startBurnCount || 0,
+            fullComm: msg.community.slice(),
+            contenders,
+            potDisplay: msg.lastPotWon || msg.pot || 0,
+            finalOnlineState: msg,
+            onComplete: ({ suckoutHappened }) => {
+              const fin = runoutView.finalOnlineState || onlineState;
+              runoutView.active = false;
+              if (fin) {
+                applyBest5HighlightForWinners(fin.players, fin.winnerIds, fin.community);
+                if (fin.winnerIds && fin.winnerIds.length) {
+                  const wp = fin.players.find(p => p.id === fin.winnerIds[0]);
+                  if (wp) {
+                    const bMsg = suckoutHappened
+                      ? `⚡ 河杀逆转！${wp.name} ${wp.handCat || ''}赢池！`
+                      : `🏆 ${wp.name} · ${wp.handCat || ''} 赢池 +${fmtNum(fin.lastPotWon || 0)}`;
+                    showDramaBanner(bMsg, suckoutHappened ? 'suckout' : 'winner');
+                  }
+                }
+                if (renderer) renderer.triggerPotSweep(fin.winnerIds || [], fin.lastPotWon || 0);
+                renderTable(fin);
+              }
+              if (deferredOnlineRevive && activeFormat === 'cash') {
+                deferredOnlineRevive = false;
+                scheduleOnlineFx(() => openCashReviveFlow(), 1100);
+              }
+            }
+          });
+          return;
+        }
+      }
+
+      // If a brand-new hand arrives while previous runout banner/state existed, clean up immediately
+      if (msg.lastActionEvent && msg.lastActionEvent.kind === 'deal' && msg.handNumber !== lastRenderedHandNum) {
+        clearOnlineFxTimers();
+        resetRunoutView();
+        deferredOnlineRevive = false;
+        if (renderer) renderer.clearBurnPile();
+      }
+
       triggerOnlineEventFx(msg);
+      renderTable(msg);
 
       if (msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver) {
         captureHeroReviewSnapshot(msg);
       }
-      if (msg.myNeedsRevive && activeFormat === 'cash') {
+      if (msg.myNeedsRevive && activeFormat === 'cash' && !runoutView.active && !deferredOnlineRevive) {
         openCashReviveFlow();
       }
     }
@@ -1148,14 +1894,34 @@
     if (ev.kind === 'deal' && st.handNumber !== lastRenderedHandNum) {
       lastRenderedHandNum = st.handNumber;
       lastRenderedCommLen = 0;
+      winningBest5Set = new Set();
+      hideDramaBanner();
       const activeIds = st.players.filter(p => !p.eliminated && !p.folded).map(p => p.id);
-      if (renderer) renderer.triggerDealToSeats(activeIds);
+      if (renderer) {
+        renderer.clearBurnPile();
+        renderer.setAllInSpotlight(false);
+        renderer.triggerDealToSeats(activeIds);
+      }
     } else if (ev.kind === 'flop' || ev.kind === 'turn' || ev.kind === 'river') {
+      const prevLen = lastRenderedCommLen;
       const newLen = st.community.length;
       const slots = [];
-      for (let i = lastRenderedCommLen; i < newLen; i++) slots.push(i);
+      for (let i = prevLen; i < newLen; i++) slots.push(i);
       lastRenderedCommLen = newLen;
-      if (renderer && slots.length) renderer.triggerDealCommunity(slots);
+      if (slots.length > 0) {
+        // Official Snappy Casino Deal Ceremony (~0.48s): Tap -> Burn -> Deal Street!
+        const burnIdx = Math.max(0, Math.min(2, (ev.burnCount || st.burnCount || 1) - 1));
+        onlineStreetMaskLen = prevLen;
+        if (renderer) renderer.triggerDealerTap();
+        scheduleOnlineFx(() => {
+          if (renderer) renderer.triggerBurnCard(burnIdx);
+        }, 220);
+        scheduleOnlineFx(() => {
+          onlineStreetMaskLen = null;
+          if (renderer) renderer.triggerDealCommunity(slots);
+          if (onlineState) renderTable(onlineState);
+        }, 430);
+      }
     } else if (ev.kind === 'fold') {
       if (renderer) renderer.triggerFold(ev.seatId);
     } else if (ev.kind === 'check') {
@@ -1164,6 +1930,7 @@
       if (renderer && ev.amount > 0) renderer.triggerBetChips(ev.seatId, ev.amount);
       if (window.HoldemAudio) window.HoldemAudio.playBet(ev.amount || 0, st.pot, ev.kind === 'allin');
     } else if (ev.kind === 'potWin') {
+      applyBest5HighlightForWinners(st.players, ev.winnerIds || st.winnerIds, st.community);
       if (renderer) renderer.triggerPotSweep(ev.winnerIds || [], ev.amount || st.lastPotWon);
     }
   }
@@ -1220,6 +1987,7 @@
       renderer = new window.HoldemTableRenderer(el.tableCanvas);
       renderer.start();
     }
+    syncSoloPauseUI();
     updateTableViewportLayout();
   }
 
@@ -1238,8 +2006,34 @@
     return map;
   }
 
+  function buildSeatEquityBarHtml(eqInfo, isSurged, isHero = false) {
+    if (!eqInfo) return '';
+    const pct = Math.max(0, Math.min(100, Math.round(eqInfo.pct || 0)));
+    const cls = [
+      'seat-eq-bar',
+      isHero ? 'hero-eq-bar' : '',
+      eqInfo.isLeader ? 'leading' : (eqInfo.isDrawingDead ? 'dead' : 'trailing'),
+      isSurged ? 'eq-surge' : ''
+    ].filter(Boolean).join(' ');
+    const outsHtml = eqInfo.outsText ? `<span class="seat-eq-outs">${eqInfo.outsText}</span>` : '';
+    return `
+      <div class="${cls}">
+        <span class="seat-eq-pct">${pct}%</span>
+        <div class="seat-eq-track"><div class="seat-eq-fill" style="width:${pct}%;"></div></div>
+        ${outsHtml}
+      </div>
+    `;
+  }
+
   function renderTable(st) {
     if (!st) return;
+
+    const isRunout = runoutView.active;
+    const effectiveComm = isRunout
+      ? runoutView.visibleComm
+      : (onlineStreetMaskLen !== null ? (st.community || []).slice(0, onlineStreetMaskLen) : (st.community || []));
+    const displayPot = isRunout ? (runoutView.potDisplay || st.pot || st.lastPotWon || 0) : st.pot;
+    const effectiveWinners = isRunout ? [] : (st.winnerIds || []);
 
     if (st.format === 'tournament') {
       el.hudTableInfo.textContent = `MTT L${st.blindLevel || 1} · ${fmtNum(st.sb)}/${fmtNum(st.bb)} · 剩${st.aliveCount}人`;
@@ -1247,20 +2041,30 @@
       el.hudTableInfo.textContent = `德州扑克 · ${fmtNum(st.sb)}/${fmtNum(st.bb)}`;
     }
 
-    el.centerPotPill.textContent = `总底池 ${fmtNum(st.pot)}`;
+    el.centerPotPill.textContent = `总底池 ${fmtNum(displayPot)}`;
 
     for (let i = 0; i < 5; i++) {
       const slotEl = $(`comm-slot-${i}`);
-      const card = st.community && st.community[i];
-      const nextKey = card ? `${card.rank}${card.suit}` : '';
+      const card = effectiveComm[i];
+      const isBest5 = !isRunout && winningBest5Set.size > 0 && winningBest5Set.has(cardKeyCode(card));
+      const nextKey = card ? `${card.rank}${card.suit}${isBest5 ? '_B5' : ''}` : '';
+      const isFresh = slotEl.dataset.rawCard !== (card ? `${card.rank}${card.suit}` : '');
       if (slotEl.dataset.cardKey !== nextKey) {
         slotEl.dataset.cardKey = nextKey;
-        slotEl.innerHTML = card ? renderCardHtml(card) : '';
+        slotEl.dataset.rawCard = card ? `${card.rank}${card.suit}` : '';
+        slotEl.innerHTML = card ? renderCardHtml(card, isBest5) : '';
+        slotEl.classList.remove('just-revealed', 'river-reveal');
+        if (card && isFresh) {
+          void slotEl.offsetWidth;
+          if (isRunout && i === 4) slotEl.classList.add('river-reveal');
+          else slotEl.classList.add('just-revealed');
+        }
       }
     }
 
     const seatToSlot = mapSeatsToVisualSlots(st);
-    if (renderer) renderer.updateState(st, seatToSlot);
+    const renderSt = isRunout ? { ...st, pot: displayPot, community: effectiveComm, winnerIds: [] } : st;
+    if (renderer) renderer.updateState(renderSt, seatToSlot);
 
     // Auto-compact styling when >= 7 seats to guarantee zero overlap on 9-Max!
     el.seatsLayer.classList.toggle('compact-9max', st.players.length >= 7);
@@ -1273,19 +2077,34 @@
       if (p.id === hero.id) continue;
       const sl = seatToSlot.get(p.id);
       if (!sl) continue;
-      const isTurn = !st.handOver && st.turnIdx === p.id;
-      const isWinner = (st.winnerIds || []).includes(p.id);
+      const isTurn = !isRunout && !st.handOver && st.turnIdx === p.id;
+      const isWinner = effectiveWinners.includes(p.id);
       const roleHtml = p.id === st.dealerIdx
         ? '<span class="role-chip dealer">D</span>'
         : (p.id === st.sbIdx ? '<span class="role-chip sb">SB</span>' : (p.id === st.bbIdx ? '<span class="role-chip bb">BB</span>' : ''));
 
-      const cardsHtml = (p.cards && p.cards.length && !p.folded)
-        ? `<div class="seat-mini-cards">${p.cards.map(c => `<div class="seat-mini-card">${renderCardHtml(c)}</div>`).join('')}</div>`
+      const displayCards = (isRunout && !p.folded && !p.eliminated)
+        ? ((runoutView.contenders.find(c => c.id === p.id) || p).cards || p.cards)
+        : p.cards;
+
+      const cardsHtml = (displayCards && displayCards.length && !p.folded)
+        ? `<div class="seat-mini-cards">${displayCards.map(c => {
+            const b5 = isWinner && !isRunout && winningBest5Set.has(cardKeyCode(c));
+            return `<div class="seat-mini-card">${renderCardHtml(c, b5)}</div>`;
+          }).join('')}</div>`
+        : '';
+
+      const eqBarHtml = isRunout && runoutView.equities[p.id]
+        ? buildSeatEquityBarHtml(runoutView.equities[p.id], runoutView.surgedSeats.has(p.id), false)
         : '';
 
       let actCls = '';
       let actLabel = p.lastAction || '';
-      if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
+      if (isRunout && !p.folded && !p.eliminated) {
+        actCls = 'allin';
+        const eqInfo = runoutView.equities[p.id];
+        actLabel = eqInfo && eqInfo.bestCatName ? `ALL-IN · ${eqInfo.bestCatName}` : 'ALL-IN';
+      } else if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
       else if (p.folded) { actCls = 'fold'; actLabel = actLabel || '弃牌'; }
       else if (isWinner) actCls = 'win';
       else if (p.allIn) actCls = 'allin';
@@ -1305,6 +2124,7 @@
               <span class="seat-chips">${fmtNum(p.chips)}</span>
             </div>
           </div>
+          ${eqBarHtml}
           ${actBadge}
           ${cardsHtml}
         </div>
@@ -1313,21 +2133,42 @@
     el.seatsLayer.innerHTML = oppHtml.join('');
 
     if (hero) {
-      const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}`).join('_');
+      const heroIsWinner = effectiveWinners.includes(hero.id);
+      const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}${heroIsWinner && !isRunout && winningBest5Set.has(cardKeyCode(c)) ? '_B5' : ''}`).join('_');
       if (el.heroCardsFan.dataset.heroKey !== heroKey) {
         el.heroCardsFan.dataset.heroKey = heroKey;
-        el.heroCardsFan.innerHTML = (hero.cards || []).map(c => `<div class="hero-card-wrap">${renderCardHtml(c)}</div>`).join('');
+        el.heroCardsFan.innerHTML = (hero.cards || []).map(c => {
+          const b5 = heroIsWinner && !isRunout && winningBest5Set.has(cardKeyCode(c));
+          return `<div class="hero-card-wrap">${renderCardHtml(c, b5)}</div>`;
+        }).join('');
       }
 
       const heroRole = hero.id === st.dealerIdx ? ' (D)' : (hero.id === st.sbIdx ? ' (SB)' : (hero.id === st.bbIdx ? ' (BB)' : ''));
       el.heroNameChips.textContent = `${hero.name}${heroRole} · ${fmtNum(hero.chips)}`;
-      const isHeroTurn = !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn;
+      const isHeroTurn = !isRunout && !solo.ceremonyActive && !(activeTransport === 'solo' && soloPaused) && !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn;
       el.heroNameplate.classList.toggle('active-turn', isHeroTurn);
 
       updateTurnClock(st, isHeroTurn);
 
-      if (!hero.folded && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden && st.community && (st.community.length === 3 || st.community.length === 4)) {
-        const outsRes = window.HoldemOuts.calculateOuts(hero.cards, st.community);
+      // Live Hero All-in Equity Bar during Runout
+      if (el.heroAllinEq) {
+        if (isRunout && runoutView.equities[hero.id]) {
+          const eqInfo = runoutView.equities[hero.id];
+          el.heroAllinEq.className = [
+            'seat-eq-bar hero-eq-bar',
+            eqInfo.isLeader ? 'leading' : (eqInfo.isDrawingDead ? 'dead' : 'trailing'),
+            runoutView.surgedSeats.has(hero.id) ? 'eq-surge' : ''
+          ].filter(Boolean).join(' ');
+          const pct = Math.max(0, Math.min(100, Math.round(eqInfo.pct || 0)));
+          const outsHtml = eqInfo.outsText ? `<span class="seat-eq-outs">${eqInfo.outsText}</span>` : '';
+          el.heroAllinEq.innerHTML = `<span class="seat-eq-pct">${pct}%</span><div class="seat-eq-track"><div class="seat-eq-fill" style="width:${pct}%;"></div></div>${outsHtml}`;
+        } else {
+          el.heroAllinEq.classList.add('hidden');
+        }
+      }
+
+      if (!hero.folded && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden && effectiveComm && (effectiveComm.length === 3 || effectiveComm.length === 4)) {
+        const outsRes = window.HoldemOuts.calculateOuts(hero.cards, effectiveComm);
         if (outsRes && outsRes.active) {
           el.outsPanel.classList.remove('hidden');
           el.outsMiniTop.textContent = outsRes.cardTop;
@@ -1342,15 +2183,21 @@
       }
 
       if (!hero.folded && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden) {
-        const ev = window.HoldemOuts.evaluateHand(hero.cards, st.community || []);
-        const oppCnt = Math.max(1, st.players.filter(p => p.id !== hero.id && !p.folded && !p.eliminated).length);
-        const eqKey = `${heroKey}|${(st.community || []).map(c => `${c.rank}${c.suit}`).join('')}|${oppCnt}`;
-        if (eqKey !== cachedEquityKey) {
-          cachedEquityKey = eqKey;
-          cachedEquityVal = Math.round(window.HoldemOuts.estimateEquity(hero.cards, st.community || [], oppCnt, 140) * 100);
+        if (isRunout && runoutView.equities[hero.id]) {
+          const eqInfo = runoutView.equities[hero.id];
+          el.heroEquityPill.classList.remove('hidden');
+          el.heroEquityPill.textContent = `${eqInfo.bestCatName} · 跑马胜率 ${eqInfo.pct}%`;
+        } else {
+          const ev = window.HoldemOuts.evaluateHand(hero.cards, effectiveComm || []);
+          const oppCnt = Math.max(1, st.players.filter(p => p.id !== hero.id && !p.folded && !p.eliminated).length);
+          const eqKey = `${heroKey}|${(effectiveComm || []).map(c => `${c.rank}${c.suit}`).join('')}|${oppCnt}`;
+          if (eqKey !== cachedEquityKey) {
+            cachedEquityKey = eqKey;
+            cachedEquityVal = Math.round(window.HoldemOuts.estimateEquity(hero.cards, effectiveComm || [], oppCnt, 140) * 100);
+          }
+          el.heroEquityPill.classList.remove('hidden');
+          el.heroEquityPill.textContent = `${ev.catName} · 胜率 ${cachedEquityVal}%`;
         }
-        el.heroEquityPill.classList.remove('hidden');
-        el.heroEquityPill.textContent = `${ev.catName} · 胜率 ${cachedEquityVal}%`;
       } else {
         el.heroEquityPill.classList.add('hidden');
       }
@@ -1392,8 +2239,9 @@
   }
 
   function updateActionBar(st, hero, isHeroTurn) {
-    const needCashRevive = st.format === 'cash' && hero.chips <= 0;
-    const showNextBtn = st.handOver && !st.tournamentOver && !needCashRevive;
+    const isRunout = runoutView.active;
+    const needCashRevive = !isRunout && st.format === 'cash' && hero.chips <= 0;
+    const showNextBtn = !isRunout && st.handOver && !st.tournamentOver && !needCashRevive;
     el.btnLaunchRevive.classList.toggle('hidden', !needCashRevive);
     el.btnNextHand.classList.toggle('hidden', !showNextBtn);
     el.recoveryBanner.classList.toggle('hidden', !needCashRevive && !showNextBtn);
@@ -1404,7 +2252,9 @@
       el.btnCall.disabled = true;
       el.btnRaise.disabled = true;
       el.btnAllin.disabled = true;
-      el.btnCall.textContent = '等待行动';
+      el.btnCall.textContent = (activeTransport === 'solo' && soloPaused)
+        ? '牌局已暂停'
+        : (isRunout ? 'ALL-IN 跑马中…' : (solo.ceremonyActive ? '荷官发牌中…' : '等待行动'));
       return;
     }
 
@@ -1769,9 +2619,18 @@
   }
 
   function returnToLobby() {
+    if (activeTransport === 'solo' && solo.active && !solo.tournamentOver) {
+      saveSoloSnapshot();
+    }
     clearSoloTimers();
+    clearOnlineFxTimers();
     clearReconnectTimer();
     hideReconnectPill();
+    resetRunoutView();
+    soloPaused = false;
+    soloPauseReason = null;
+    if (soloScheduler.isPaused()) soloScheduler.resume();
+    if (renderer) renderer.clearBurnPile();
     solo.active = false;
     if (window.HoldemRevive) window.HoldemRevive.closeHard();
     if (activeTransport === 'online') {
@@ -1789,9 +2648,24 @@
     el.lobbyView.classList.remove('hidden');
     el.lobbyMainCard.classList.remove('hidden');
     el.waitingRoomCard.classList.add('hidden');
+    syncSoloPauseUI();
+    refreshLobbyResumeBar();
   }
 
   // ===================== EVENT WIRING =====================
+  if (el.btnResumeSavedSolo) {
+    el.btnResumeSavedSolo.addEventListener('click', () => {
+      if (window.HoldemAudio) window.HoldemAudio.unlock();
+      restoreSoloFromSnapshot();
+    });
+  }
+  if (el.btnDiscardSavedSolo) {
+    el.btnDiscardSavedSolo.addEventListener('click', () => {
+      clearSoloSnapshot();
+      refreshLobbyResumeBar();
+    });
+  }
+
   document.querySelectorAll('.mode-card').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.mode-card').forEach(b => b.classList.remove('active'));
@@ -1891,6 +2765,8 @@
     const is4c = document.body.classList.contains('four-color-deck');
     el.btnToggleFourcolor.textContent = is4c ? '已开启' : '已关闭';
     el.btnToggleFourcolor.classList.toggle('on', is4c);
+
+    syncSoloPauseUI();
   }
 
   el.btnToggleMute.addEventListener('click', () => {
@@ -1902,6 +2778,26 @@
     try { localStorage.setItem('holdem_v3_fourcolor', on ? '1' : '0'); } catch (_) {}
     syncMenuToggles();
   });
+  if (el.btnTogglePause) {
+    el.btnTogglePause.addEventListener('click', () => {
+      if (activeTransport !== 'solo' || !solo.active) return;
+      if (soloPaused) {
+        resumeSoloGame(true);
+        el.menuBackdrop.classList.add('hidden');
+      } else {
+        pauseSoloGame('manual');
+        showToast('⏸️ 单机牌局已暂停', 'amber', 1500);
+      }
+      syncMenuToggles();
+    });
+  }
+  if (el.soloPausedPill) {
+    el.soloPausedPill.addEventListener('click', () => {
+      if (activeTransport === 'solo' && solo.active && soloPaused) {
+        resumeSoloGame(true);
+      }
+    });
+  }
   $('btn-menu-copy-room').addEventListener('click', () => {
     if (onlineRoomCode && navigator.clipboard) {
       navigator.clipboard.writeText(onlineRoomCode).catch(() => {});
@@ -2037,4 +2933,7 @@
     else returnToLobby();
   });
   $('btn-mtt-lobby').addEventListener('click', returnToLobby);
+
+  // Check for valid (< 30 min) saved solo session on initial page load (iOS Safari tab kill recovery!)
+  refreshLobbyResumeBar();
 })();
