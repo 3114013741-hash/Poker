@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css" />
+  <link rel="stylesheet" href="/public/styles.css?v=3.5" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -262,11 +262,14 @@
         </aside>
       </div>
 
-      <div id="review-drawer-backdrop" class="drawer-backdrop hidden">
+      <div id="review-drawer-backdrop" class="drawer-backdrop review-backdrop hidden">
         <aside class="side-drawer review-drawer" role="dialog" aria-label="AI 复盘与 GTO 教练">
-          <div class="drawer-header">
+          <div class="drawer-header review-header">
             <h3>🔍 AI 辅助教练</h3>
-            <button type="button" id="btn-close-review" class="drawer-close">✕</button>
+            <div class="review-header-actions">
+              <button type="button" id="btn-refresh-review" class="review-refresh-btn" title="重新计算当前局势">↻ 刷新</button>
+              <button type="button" id="btn-close-review" class="drawer-close">✕</button>
+            </div>
           </div>
           <div class="review-tabs" role="tablist" aria-label="AI 辅助视图切换">
             <button type="button" id="btn-tab-quick" class="review-tab active" role="tab" aria-selected="true">⚡ 极速总结</button>
@@ -274,12 +277,12 @@
           </div>
           <div class="drawer-body review-drawer-body">
             <div class="review-spot-bar">
-              <select id="review-spot-select" class="pill-select" style="flex:1;height:34px;font-size:12.5px;"></select>
-              <button type="button" id="btn-refresh-review" class="primary-cta blue compact-btn">刷新</button>
+              <select id="review-spot-select" class="pill-select review-spot-select"></select>
+              <span id="review-source-tag" class="review-source-tag hidden">在线求解</span>
             </div>
             <!-- Page 1: Default 3-Second 5-Step Quick Summary -->
             <div id="review-page-quick" class="review-page">
-              <div class="gto-box"><div class="gto-box-text">轮到你行动后点击刷新，即可 3 秒看懂局势与建议。</div></div>
+              <div class="gto-box"><div class="gto-box-text">发牌后打开即可自动给出当前局势 3 秒极速总结。</div></div>
             </div>
             <!-- Page 2: Full 5-Dim GTO Solver Deep Breakdown -->
             <div id="review-page-detail" class="review-page hidden">
@@ -307,10 +310,10 @@
     </div>
   </section>
 
-  <script src="/public/audio.js"></script>
-  <script src="/public/outs.js"></script>
-  <script src="/public/revive.js"></script>
-  <script src="/public/tableRenderer.js"></script>
-  <script src="/public/app.js"></script>
+  <script src="/public/audio.js?v=3.5"></script>
+  <script src="/public/outs.js?v=3.5"></script>
+  <script src="/public/revive.js?v=3.5"></script>
+  <script src="/public/tableRenderer.js?v=3.5"></script>
+  <script src="/public/app.js?v=3.5"></script>
 </body>
 </html>

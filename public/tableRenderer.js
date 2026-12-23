@@ -89,10 +89,10 @@
   function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
   function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
-  // Upgraded V35.3 True 3D Extruded Glossy Casino Chip Renderer
-  function drawTall3DChip(ctx, cx, baseY, zPx, rx, pal, drawShadow) {
+  // Upgraded V35.3 True 3D Extruded Glossy Casino Chip Renderer (with optional tiltRad for Pro Zipper Riffle!)
+  function drawTall3DChip(ctx, cx, baseY, zPx, rx, pal, drawShadow, tiltRad = 0) {
     const ry = rx * 0.52;
-    const thick = Math.max(3.2, rx * 0.34);
+    const thick = Math.max(3.4, rx * 0.34);
     const botY = baseY - zPx;
     const topY = botY - thick;
 
@@ -108,6 +108,11 @@
     }
 
     ctx.save();
+    if (tiltRad && Math.abs(tiltRad) > 0.002) {
+      ctx.translate(cx, botY);
+      ctx.rotate(tiltRad);
+      ctx.translate(-cx, -botY);
+    }
     // 3D Cylindrical Side Wall with glossy horizontal specular gradient
     const sideGrad = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0);
     sideGrad.addColorStop(0, pal.sideDark);
@@ -518,14 +523,16 @@
       };
       this.burnPileCount = 0; // 0..3 resting face-down burn cards in dealer muck pile
       this.allinSpotlight = false;
-      // Restored V35.3 10-Chip (5+5) Pro Chip Riffle state (supports click, hold-repeat & interactive drag-split!)
+      // Pro 10-Chip (5 Red + 5 Black/Gold) 4-Phase Zipper Riffle state (tap, rapid-tap, hold-repeat & live drag-split!)
       this.riffle = {
         active: false,
         dragging: false,
         dragSplitFrac: 0, // 0..1 controlled live by finger/mouse drag
         startTime: 0,
-        duration: 1120,
-        startPhaseT: 0 // 0 for full click riffle, 0.24 when released from manual drag-split!
+        duration: 1280,
+        startPhaseT: 0, // 0 for full tap riffle, 0.38 when released from manual drag-split!
+        interleaved: false, // after zipper finishes, rests as crisp alternating Red/Black striped stack!
+        count: 0
       };
       this.rafId = null;
       this.running = false;
@@ -599,24 +606,25 @@
       this.animations = [];
     }
 
-    // Trigger full 4-phase 10-chip (5+5) Pro Chip Riffle on Hero's 3D stack
+    // Trigger full 4-phase 10-chip (5 Red + 5 Black/Gold) Pro Zipper Riffle on Hero's 3D stack
     triggerHeroRiffle() {
       const now = performance.now();
       this.riffle.dragging = false;
       this.riffle.dragSplitFrac = 0;
       this.riffle.active = true;
       this.riffle.startTime = now;
-      this.riffle.duration = 1120;
+      this.riffle.duration = 1280;
       this.riffle.startPhaseT = 0;
+      this.riffle.count = (this.riffle.count || 0) + 1;
       if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleFull === 'function') {
         global.HoldemAudio.chipRiffleFull();
       }
     }
 
-    // Interactive drag-split: user slides finger/mouse to pull the two 5-chip towers apart live!
+    // Interactive drag-split: user slides finger/mouse to pull Left-5 Red & Right-5 Black/Gold apart live!
     setHeroRiffleDrag(frac) {
       const clamped = Math.max(0, Math.min(1, Number(frac) || 0));
-      if (!this.riffle.dragging && clamped > 0.12) {
+      if (!this.riffle.dragging && clamped > 0.10) {
         if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleSplit === 'function') {
           global.HoldemAudio.chipRiffleSplit();
         }
@@ -626,13 +634,13 @@
       this.riffle.dragSplitFrac = clamped;
     }
 
-    // Release from drag -> smoothly interleave & slam back into unified 10-chip tower with ceramic cascade!
+    // Release from drag -> smoothly execute Phase 3 (Zipper Interleave) -> Phase 4 (Square & Slam) with ceramic cascade!
     releaseHeroRiffleDrag() {
       if (!this.riffle.dragging) return;
       const frac = this.riffle.dragSplitFrac;
       this.riffle.dragging = false;
       this.riffle.dragSplitFrac = 0;
-      if (frac < 0.15) {
+      if (frac < 0.14) {
         // Short tap -> trigger full 4-phase riffle
         this.triggerHeroRiffle();
         return;
@@ -641,22 +649,23 @@
       this.riffle.active = true;
       this.riffle.startTime = now;
       this.riffle.duration = 820;
-      this.riffle.startPhaseT = 0.24; // jump straight into Lift -> Pro Interleave -> Settle!
+      this.riffle.startPhaseT = 0.38; // jump seamlessly into Zipper Interleave -> Settle Slam!
+      this.riffle.count = (this.riffle.count || 0) + 1;
       if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleInterleave === 'function') {
         global.HoldemAudio.chipRiffleInterleave();
       }
     }
 
-    // Return exact logical 1280x680 hitbox rect for Hero's interactive 3D chip stack
+    // Generous thumb-friendly logical 1280x680 hitbox covering Hero's ENTIRE 3D chip cluster (zero overlap with cards or action bar!)
     getHeroChipHitboxRect() {
       const sl = VISUAL_SLOTS[0];
       const cx = this.width * sl.chipX;
       const cy = this.height * sl.chipY;
       return {
-        left: Math.round(cx - 56),
-        top: Math.round(cy - 68),
-        width: 124,
-        height: 86
+        left: Math.round(cx - 72),
+        top: Math.round(cy - 86),
+        width: 176,
+        height: 112
       };
     }
 
@@ -838,125 +847,169 @@
       });
     }
 
-    // Hero's personal 3D chip stacks + Restored 10-Chip (5+5) Pro Riffle Tower!
+    // Hero's personal 3D chip stacks + Upgraded High-Contrast 10-Chip (5 Red + 5 Black/Gold) Pro Zipper Riffle!
     drawHeroInteractiveChips(ctx, cx, cy, amount, chipRx, nowMs) {
       const cols = decomposeChipColumns(amount, 4, 7);
       if (!cols.length) return;
-      const step = Math.max(3.1, chipRx * 0.31);
-      const spacingX = chipRx * 2.25;
+      const baseSpacingX = chipRx * 2.35;
 
-      // Reserve back/side stacks (Black/Gold/Green) slightly behind & to the right
-      const reserveCols = cols.slice(1);
+      // Reserve back/side stacks (Gold / Green) cleanly behind & to the right so they never obscure the riffle stage
+      const reserveCols = cols.slice(2);
+      const resStep = Math.max(3.1, chipRx * 0.30);
       reserveCols.forEach((col, i) => {
-        const rxCol = cx + spacingX * (i + 0.65);
-        const ryCol = cy - 5 + (i % 2 === 1 ? 4 : 0);
+        const rxCol = cx + baseSpacingX * (i + 1.18);
+        const ryCol = cy - 6 + (i % 2 === 1 ? 5 : 0);
         for (let c = 0; c < col.count; c++) {
-          drawTall3DChip(ctx, rxCol, ryCol, c * step, chipRx * 0.98, col.pal, c === 0);
+          drawTall3DChip(ctx, rxCol, ryCol, c * resStep, chipRx * 0.96, col.pal, c === 0);
         }
       });
 
-      // Primary front interactive Pro Riffle Tower (10 chips = 5+5 when chips >= 2,000)
-      const mainPal = cols[0].pal || CHIP_DENOMS[3]; // Glossy Red 1K primary tower
-      const riffleCount = amount >= 2000 ? 10 : Math.max(2, Math.min(8, Math.floor(amount / 200) * 2 || 4));
-      const baseX = cx - spacingX * 0.65;
-      const baseY = cy + 6;
-      const rf = this.riffle;
-      const splitPx = chipRx * 1.24;
-      const half = Math.max(1, Math.floor(riffleCount / 2));
+      // High-contrast Dual-Color Pro Riffle Palettes: Left 5 = Crimson Red (White stripes) | Right 5 = Obsidian Black (Gold stripes)
+      const leftPal = CHIP_DENOMS[3]; // Crimson Red
+      const rightPal = {
+        val: 10000,
+        label: '10K',
+        top: '#1e2430',
+        topLit: '#4b5563',
+        side: '#11151d',
+        sideDark: '#05070b',
+        sideLit: '#374151',
+        stripe: '#fbbf24' // Bright casino gold edge stripes so Black vs Red interleaving pops unmistakably!
+      };
 
-      if (!rf.active && !rf.dragging) {
-        // Subtle warm golden ring beneath Hero's interactive tower hinting tactile riffle play!
+      const rf = this.riffle;
+      const riffleCount = 10; // Always 5 Red + 5 Black/Gold for unmistakable casino pro riffle clarity!
+      const half = 5;
+      const baseX = cx - baseSpacingX * 0.28;
+      const baseY = cy + 6;
+      const isAnimating = !!(rf.active || rf.dragging);
+      const rx = chipRx * (isAnimating ? 1.32 : 1.20);
+      const step = Math.max(4.0, rx * 0.29);
+      const splitPx = rx * 1.44;
+
+      if (!isAnimating) {
+        // Subtle warm golden ring beneath Hero's interactive 10-chip riffle tower hinting tactile play
         ctx.save();
-        const pulse = 0.42 + 0.18 * Math.sin(nowMs * 0.003);
+        const pulse = 0.44 + 0.20 * Math.sin(nowMs * 0.0032);
         ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
-        ctx.lineWidth = 1.9;
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.ellipse(baseX, baseY + 1.5, chipRx * 1.28, chipRx * 0.52 * 1.28, 0, 0, Math.PI * 2);
+        ctx.ellipse(baseX, baseY + 2, rx * 1.30, rx * 0.52 * 1.30, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
+
+        // Draw crisp resting 10-chip dual-color tower (alternating Red/Black after a riffle, or 5 Red under 5 Black initially!)
         for (let c = 0; c < riffleCount; c++) {
-          drawTall3DChip(ctx, baseX, baseY, c * step, chipRx * 1.04, mainPal, c === 0);
+          const pal = rf.interleaved
+            ? (c % 2 === 0 ? leftPal : rightPal)
+            : (c < half ? leftPal : rightPal);
+          drawTall3DChip(ctx, baseX, baseY, c * step, rx, pal, c === 0, 0);
         }
         return;
       }
 
-      // Live Drag-Split Preview (finger/mouse pulling 5+5 apart!)
+      // Warm subtle felt highlight halo beneath the live riffle stage so every zipper tooth stands out clearly
+      ctx.save();
+      const stageG = ctx.createRadialGradient(baseX, baseY - 12, 8, baseX, baseY - 12, rx * 3.4);
+      stageG.addColorStop(0, 'rgba(254, 243, 199, 0.26)');
+      stageG.addColorStop(1, 'rgba(254, 243, 199, 0)');
+      ctx.fillStyle = stageG;
+      ctx.beginPath();
+      ctx.ellipse(baseX, baseY - 4, rx * 3.3, rx * 1.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Interactive Live Drag-Split Preview: 0..0.65 splits Left-5 Red & Right-5 Black apart; 0.65..1.0 tilts inner edges poised to zipper!
       if (rf.dragging) {
-        const u = easeOutCubic(rf.dragSplitFrac);
+        const d = Math.max(0, Math.min(1, rf.dragSplitFrac));
+        const splitU = easeOutCubic(Math.min(1, d / 0.65));
+        const poiseU = d > 0.65 ? easeInOutQuad((d - 0.65) / 0.35) : 0;
         const chipsToDraw = [];
         for (let i = 0; i < riffleCount; i++) {
           const isRight = i >= half;
           const k = isRight ? (i - half) : i;
-          const sx = baseX + (isRight ? splitPx : -splitPx) * u;
-          const sy = baseY + (isRight ? 2.2 : -1.2) * u;
-          const targetZ = k * step + u * 6;
-          const sz = i * step * (1 - u) + targetZ * u;
-          chipsToDraw.push({ sx, sy, sz, isBottom: k === 0 });
+          const pal = isRight ? rightPal : leftPal;
+          const curDx = splitPx * splitU * (1 - 0.14 * poiseU);
+          const sx = baseX + (isRight ? curDx : -curDx);
+          const sy = baseY + (isRight ? 2.4 : -1.2) * splitU * (1 - 0.25 * poiseU);
+          const targetZ = k * step + poiseU * 10;
+          const sz = i * step * (1 - splitU) + targetZ * splitU + (isRight ? Math.sin(splitU * Math.PI) * 12 * (1 - poiseU) : 0);
+          const tilt = (isRight ? -0.21 : 0.21) * poiseU;
+          chipsToDraw.push({ sx, sy, sz, pal, tilt, isBottom: k === 0 });
         }
         chipsToDraw.sort((a, b) => (a.sz - b.sz) || (a.sy - b.sy));
         for (const ch of chipsToDraw) {
-          drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, chipRx * 1.04, mainPal, ch.isBottom && ch.sz < 16);
+          drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, rx, ch.pal, ch.isBottom && ch.sz < 18, ch.tilt);
         }
         return;
       }
 
-      // Full 4-Phase Pro Riffle Animation (Restored verbatim from V35.3!)
+      // Full 4-Phase Pro Zipper Riffle Animation (10 Dual-Color Ceramic Chips: 5 Red + 5 Black/Gold)
       const elapsed = Math.max(0, nowMs - rf.startTime);
-      const rawFrac = Math.min(1, elapsed / (rf.duration || 1120));
+      const rawFrac = Math.min(1, elapsed / (rf.duration || 1280));
       const t = rf.startPhaseT + rawFrac * (1 - rf.startPhaseT);
       const chipsToDraw = [];
 
       for (let i = 0; i < riffleCount; i++) {
         const isRight = i >= half;
         const k = isRight ? (i - half) : i;
+        const pal = isRight ? rightPal : leftPal;
         let sx = baseX;
         let sy = baseY;
         let sz = i * step;
+        let tilt = 0;
 
         if (t < 0.24) {
-          // Phase 1: Split 10-chip tower cleanly into Left 5 + Right 5
+          // Phase 1 — 一分二: Top 5 Black/Gold cleanly slide beside Bottom 5 Red into two 5-chip towers
           const u = easeOutCubic(t / 0.24);
           sx = baseX + (isRight ? splitPx : -splitPx) * u;
-          sy = baseY + (isRight ? 2.0 : -1.0) * u;
+          sy = baseY + (isRight ? 2.4 : -1.2) * u;
           const targetZ = k * step;
-          sz = i * step * (1 - u) + targetZ * u + (isRight ? Math.sin(u * Math.PI) * 14 : 0);
-        } else if (t < 0.38) {
-          // Phase 2: Lift both 5-chip halves slightly off felt & poise inward
-          const u = easeInOutQuad((t - 0.24) / 0.14);
-          const curDx = splitPx * (1 - 0.12 * u);
+          sz = i * step * (1 - u) + targetZ * u + (isRight ? Math.sin(u * Math.PI) * 16 : 0);
+          tilt = isRight ? -0.08 * Math.sin(u * Math.PI) : 0.05 * Math.sin(u * Math.PI);
+        } else if (t < 0.40) {
+          // Phase 2 — 起角聚拢: Both 5-chip towers lift off felt & visibly tilt inner edges inward poised to cut
+          const u = easeInOutQuad((t - 0.24) / 0.16);
+          const curDx = splitPx * (1 - 0.16 * u);
           sx = baseX + (isRight ? curDx : -curDx);
-          sy = baseY + (isRight ? 2.0 : -1.0) * (1 - 0.3 * u);
-          sz = k * step + 10 * u;
-        } else if (t < 0.82) {
-          // Phase 3: Alternating Pro Riffle Interleave (L0, R0, L1, R1, L2, R2, L3, R3, L4, R4)
-          const startDx = splitPx * 0.88;
-          const slotIdx = isRight ? (2 * k + 1) : (2 * k);
-          const tStart = 0.38 + (k / Math.max(1, half)) * 0.24 + (isRight ? 0.036 : 0);
-          const p = Math.min(1, Math.max(0, (t - tStart) / 0.16));
+          sy = baseY + (isRight ? 2.4 : -1.2) * (1 - 0.35 * u);
+          sz = k * step + 10.5 * u;
+          tilt = (isRight ? -0.22 : 0.22) * u;
+        } else if (t < 0.84) {
+          // Phase 3 — 逐枚交替穿插 (Zipper Riffle): Strict L1 -> R1 -> L2 -> R2 -> L3 -> R3 -> L4 -> R4 -> L5 -> R5!
+          const startDx = splitPx * 0.84;
+          const seqIdx = isRight ? (2 * k + 1) : (2 * k); // 0..9 alternating Red / Black!
+          const tStart = 0.40 + seqIdx * 0.032;
+          const p = Math.min(1, Math.max(0, (t - tStart) / 0.145));
           const ep = easeInOutQuad(p);
           sx = baseX + (isRight ? startDx : -startDx) * (1 - ep);
-          sy = baseY + (isRight ? 1.4 : -0.7) * (1 - ep);
-          const zFrom = k * step + 10;
-          const zTo = slotIdx * step + 8;
-          const arc = Math.sin(p * Math.PI) * 8.5;
+          sy = baseY + (isRight ? 1.56 : -0.78) * (1 - ep);
+          const zFrom = k * step + 10.5;
+          const zTo = seqIdx * step + 11.5;
+          const arc = Math.sin(p * Math.PI) * 9.5;
           sz = zFrom * (1 - ep) + zTo * ep + arc;
+          tilt = (isRight ? -0.22 : 0.22) * (1 - ep);
         } else {
-          // Phase 4: Unified 10-chip tower drops cleanly back onto felt with subtle bounce
-          const u = easeOutCubic((t - 0.82) / 0.18);
-          const slotIdx = isRight ? (2 * k + 1) : (2 * k);
-          const bounce = Math.sin(u * Math.PI) * 2.5 * (1 - u);
+          // Phase 4 — 压实归位: Interleaved 10-chip Red-Black tower presses firmly down ("啪") onto felt!
+          const u = easeOutCubic((t - 0.84) / 0.16);
+          const seqIdx = isRight ? (2 * k + 1) : (2 * k);
+          const slamBounce = Math.sin(u * Math.PI) * 2.2 * (1 - u);
           sx = baseX;
           sy = baseY;
-          sz = slotIdx * step + 8 * (1 - u) + bounce;
+          sz = seqIdx * step + 11.5 * (1 - u) + slamBounce;
+          tilt = 0;
         }
-        chipsToDraw.push({ sx, sy, sz, isBottom: k === 0 });
+        chipsToDraw.push({ sx, sy, sz, pal, tilt, isBottom: k === 0 });
       }
 
       chipsToDraw.sort((a, b) => (a.sz - b.sz) || (a.sy - b.sy));
       for (const ch of chipsToDraw) {
-        drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, chipRx * 1.04, mainPal, ch.isBottom && ch.sz < 16);
+        drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, rx, ch.pal, ch.isBottom && ch.sz < 18, ch.tilt);
       }
-      if (rawFrac >= 1) rf.active = false;
+      if (rawFrac >= 1) {
+        rf.active = false;
+        rf.interleaved = true;
+      }
     }
 
     renderFrame(nowMs) {

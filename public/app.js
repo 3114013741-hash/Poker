@@ -123,6 +123,8 @@
     btnMenuRestart: $('btn-menu-restart'),
     reviewBackdrop: $('review-drawer-backdrop'),
     reviewSpotSelect: $('review-spot-select'),
+    btnRefreshReview: $('btn-refresh-review'),
+    reviewSourceTag: $('review-source-tag'),
     btnTabQuick: $('btn-tab-quick'),
     btnTabDetail: $('btn-tab-detail'),
     reviewPageQuick: $('review-page-quick'),
@@ -2316,6 +2318,13 @@
       }
 
       updateActionBar(st, hero, isHeroTurn);
+
+      // Auto-sync AI Coach whenever Hero's turn begins or drawer is open and board/bet state changes!
+      if (!isRunout && !st.handOver && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden) {
+        if (isHeroTurn || isReviewDrawerOpen()) {
+          captureHeroReviewSnapshot(st, { autoRun: isReviewDrawerOpen() });
+        }
+      }
     }
   }
 
@@ -2463,16 +2472,41 @@
     if (el.reviewPageDetail) el.reviewPageDetail.classList.toggle('hidden', !isDetail);
   }
 
-  function captureHeroReviewSnapshot(st) {
-    const hero = st.players.find(p => p.id === (st.mySeatId >= 0 ? st.mySeatId : 0));
-    if (!hero || !hero.cards || hero.cards.length < 2 || hero.cards[0].hidden) return;
+  let reviewRequestSeq = 0;
+
+  function isReviewDrawerOpen() {
+    return !!(el.reviewBackdrop && !el.reviewBackdrop.classList.contains('hidden'));
+  }
+
+  function setReviewSourceBadge(mode) {
+    if (!el.reviewSourceTag) return;
+    if (!mode) {
+      el.reviewSourceTag.classList.add('hidden');
+      return;
+    }
+    el.reviewSourceTag.classList.remove('hidden');
+    if (mode === 'offline') {
+      el.reviewSourceTag.textContent = '离线计算';
+      el.reviewSourceTag.classList.add('offline');
+    } else {
+      el.reviewSourceTag.textContent = 'Solver 实时';
+      el.reviewSourceTag.classList.remove('offline');
+    }
+  }
+
+  function captureHeroReviewSnapshot(st, opts = {}) {
+    if (!st || !Array.isArray(st.players) || !st.players.length) return null;
+    const mySeatId = (typeof st.mySeatId === 'number' && st.mySeatId >= 0) ? st.mySeatId : 0;
+    const hero = st.players.find(p => p.id === mySeatId) || st.players[0];
+    if (!hero || !hero.cards || hero.cards.length < 2 || hero.cards[0].hidden) return null;
+
     const activeOpps = st.players.filter(o => o.id !== hero.id && !o.folded && !o.eliminated);
     const seatedAlive = st.players.filter(o => !o.eliminated).length;
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : (hero.chips + hero.bet);
-    const effStackBB = Math.min(hero.chips + hero.bet, maxOpp) / Math.max(1, st.bb);
+    const effStackBB = Math.min(hero.chips + hero.bet, maxOpp) / Math.max(1, st.bb || 200);
 
     const heroPos = computeSeatPosLabel(st.players, st.dealerIdx, hero.id);
-    const toCall = Math.max(0, st.currentBet - hero.bet);
+    const toCall = Math.max(0, (st.currentBet || 0) - (hero.bet || 0));
     let primaryOpp = null;
     if (toCall > 0) {
       primaryOpp = activeOpps.find(o => o.bet === st.currentBet && o.bet > 0)
@@ -2489,27 +2523,38 @@
       oppActionLine = (solo.players[primaryOpp.id].handLine || []).slice();
     }
 
+    const comm = Array.isArray(st.community) ? st.community : [];
+    const commKey = comm.map(c => `${c.rank}${c.suit}`).join('');
+    const heroCardsKey = hero.cards.map(c => `${c.rank}${c.suit}`).join('');
+    const spotKey = `${st.handNumber || 0}|${st.phase || 'preflop'}|${commKey}|${heroCardsKey}|${st.pot || 0}|${toCall}|${st.currentBet || 0}|${hero.chips || 0}|${activeOpps.length}`;
+
+    if (!opts.forceNew && reviewSnapshots.length > 0 && reviewSnapshots[0].spotKey === spotKey) {
+      return { snap: reviewSnapshots[0], changed: false };
+    }
+
+    const phaseLabel = String(st.phase || 'preflop').toUpperCase();
     const snap = {
-      id: `${st.handNumber}_${st.phase}_${Date.now()}`,
-      label: `第${st.handNumber}手 · ${st.phase.toUpperCase()} (${hero.cards.map(c => (RANK_TEXT[c.rank] || c.rank) + c.suit).join(' ')})`,
+      id: `${st.handNumber || 0}_${st.phase || 'preflop'}_${Date.now()}`,
+      spotKey,
+      label: `第${st.handNumber || 1}手 · ${phaseLabel} (${hero.cards.map(c => (RANK_TEXT[c.rank] || c.rank) + c.suit).join(' ')})`,
       payload: {
-        phase: st.phase,
-        community: (st.community || []).slice(),
+        phase: st.phase || (comm.length === 0 ? 'preflop' : (comm.length === 3 ? 'flop' : (comm.length === 4 ? 'turn' : 'river'))),
+        community: comm.slice(),
         holeCards: hero.cards.slice(),
         toCall,
-        pot: st.pot,
-        bb: st.bb,
-        chips: hero.chips,
-        bet: hero.bet,
-        minRaise: st.minRaise,
-        tableSize: seatedAlive,
+        pot: Math.max(st.bb || 200, st.pot || 0),
+        bb: st.bb || 200,
+        chips: hero.chips || 0,
+        bet: hero.bet || 0,
+        minRaise: st.minRaise || st.bb || 200,
+        tableSize: Math.max(2, seatedAlive),
         activeOpps: Math.max(1, activeOpps.length),
         pos: heroPos,
         villainPos,
         isIP: hero.id === st.dealerIdx || heroPos === 'BTN' || heroPos === 'CO',
         isPFA: st.preflopAggressorIdx === hero.id,
-        is3BetPot: st.preflopRaiseCount >= 2,
-        preflopRaiseCount: st.preflopRaiseCount,
+        is3BetPot: (st.preflopRaiseCount || 0) >= 2,
+        preflopRaiseCount: st.preflopRaiseCount || 0,
         effStackBB,
         isTournament: st.format === 'tournament',
         primaryOppStats,
@@ -2520,9 +2565,17 @@
     reviewSnapshots.unshift(snap);
     if (reviewSnapshots.length > 20) reviewSnapshots.pop();
     refreshReviewSelect();
+    if (el.reviewSpotSelect) el.reviewSpotSelect.value = '0';
+
+    // If AI Coach panel is ALREADY open when a new Hero turn / street / raise arrives, auto-recalculate immediately!
+    if (opts.autoRun !== false && isReviewDrawerOpen()) {
+      runGtoReview(0);
+    }
+    return { snap, changed: true };
   }
 
   function refreshReviewSelect() {
+    if (!el.reviewSpotSelect) return;
     if (!reviewSnapshots.length) {
       el.reviewSpotSelect.innerHTML = '<option value="">暂无节点</option>';
       return;
@@ -2532,7 +2585,7 @@
     ).join('');
   }
 
-  // Local plain-Chinese fallback if /api/gto-eval is unreachable (guarantees 2-tab UX always works!)
+  // Local plain-Chinese fallback if /api/gto-eval times out or is unreachable (guarantees instant <50ms 5-step summary!)
   function buildLocalFallbackReview(snap) {
     const p = snap.payload || {};
     const comm = p.community || [];
@@ -2603,7 +2656,8 @@
 
     return {
       ok: true,
-      summary: `本地兜底估算：胜率约 ${eqPct}%（底池赔率需求 ${potOdds}%）。`,
+      isLocalFallback: true,
+      summary: `本地离线计算：胜率约 ${eqPct}%（底池赔率需求 ${potOdds}%）。`,
       mix: actionType === 'raise' ? { fold: 0, call: 25, raise: 75, allin: 0 }
         : (actionType === 'call' || actionType === 'check' ? { fold: 15, call: 75, raise: 10, allin: 0 } : { fold: 85, call: 15, raise: 0, allin: 0 }),
       quickSummary: {
@@ -2616,7 +2670,7 @@
         action: actionText
       },
       fiveDimReview: {
-        verdict: `${headline}（本地轻量估算）`,
+        verdict: `${headline}（本地离线计算）`,
         boardAndChart: boardText,
         multiwayBalance: `当前活跃对手 ${p.activeOpps || 1} 人，${(p.activeOpps || 1) >= 2 ? '多人池需收紧价值门槛' : '单挑池可按常规平衡频率处理'}。`,
         bluffValueAndBlockers: heroHandText,
@@ -2626,7 +2680,8 @@
   }
 
   function renderReviewPages(data) {
-    const qs = data.quickSummary || {};
+    setReviewSourceBadge(data && data.isLocalFallback ? 'offline' : 'online');
+    const qs = (data && data.quickSummary) || {};
     const actCls = `act-${qs.actionType || 'check'}`;
     if (el.reviewPageQuick) {
       el.reviewPageQuick.innerHTML = `
@@ -2644,9 +2699,9 @@
       if (goBtn) goBtn.addEventListener('click', () => switchReviewTab('detail'));
     }
 
-    const r = data.fiveDimReview || {};
-    const mix = data.mix || { fold: 0, call: 0, raise: 0, allin: 0 };
-    const chartDist = data.flopChart && data.flopChart.rangeDist ? data.flopChart.rangeDist : null;
+    const r = (data && data.fiveDimReview) || {};
+    const mix = (data && data.mix) || { fold: 0, call: 0, raise: 0, allin: 0 };
+    const chartDist = data && data.flopChart && data.flopChart.rangeDist ? data.flopChart.rangeDist : null;
 
     let freqBarHtml = '';
     if (chartDist) {
@@ -2682,29 +2737,57 @@
     }
   }
 
-  async function runGtoReview(idx = 0) {
+  async function runGtoReview(idx = 0, forceLiveCapture = false) {
+    if (forceLiveCapture || !reviewSnapshots[idx]) {
+      const curSt = getCurrentViewState();
+      if (curSt) {
+        captureHeroReviewSnapshot(curSt, { autoRun: false, forceNew: forceLiveCapture });
+        idx = 0;
+      }
+    }
     const snap = reviewSnapshots[idx];
     if (!snap) {
-      const emptyHtml = '<div class="gto-box"><div class="gto-box-title">暂无手牌节点</div><div class="gto-box-text">轮到你行动后点击刷新，即可查看 3 秒极速总结与五维 GTO 解析。</div></div>';
+      setReviewSourceBadge(null);
+      const emptyHtml = '<div class="gto-box"><div class="gto-box-title">等待发牌中</div><div class="gto-box-text">本手发到你的底牌后将自动即时计算，也可随时点击右上角刷新。</div></div>';
       if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = emptyHtml;
       if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = emptyHtml;
       return;
     }
-    const loadingHtml = '<div class="gto-box"><div class="gto-box-title">正在求解...</div><div class="gto-box-text">调用 V2.5+ Solver 策略表评估中...</div></div>';
-    if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = loadingHtml;
-    if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = loadingHtml;
+
+    const reqId = ++reviewRequestSeq;
+    if (el.btnRefreshReview) el.btnRefreshReview.classList.add('spinning');
+
+    // Show crisp compact loading state only if no summary is currently displayed
+    if (el.reviewPageQuick && !el.reviewPageQuick.querySelector('.qs-headline-banner')) {
+      el.reviewPageQuick.innerHTML = '<div class="gto-box"><div class="gto-box-title">⚡ 实时求解中…</div><div class="gto-box-text">正在结合牌面、手牌与对手尺度生成 3 秒建议…</div></div>';
+    }
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = setTimeout(() => {
+      if (controller) controller.abort();
+    }, 850);
+
     try {
       const resp = await fetch('/api/gto-eval', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...snap.payload, userAction: snap.userAction })
+        body: JSON.stringify({ ...snap.payload, userAction: snap.userAction }),
+        signal: controller ? controller.signal : undefined
       });
+      clearTimeout(timeoutId);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
-      if (!data || !data.ok) throw new Error(data.error || '评估失败');
+      if (!data || !data.ok || !data.quickSummary) throw new Error(data && data.error ? data.error : '评估数据异常');
+      if (reqId !== reviewRequestSeq) return;
       renderReviewPages(data);
     } catch (_) {
+      clearTimeout(timeoutId);
+      if (reqId !== reviewRequestSeq) return;
       renderReviewPages(buildLocalFallbackReview(snap));
+    } finally {
+      if (reqId === reviewRequestSeq && el.btnRefreshReview) {
+        el.btnRefreshReview.classList.remove('spinning');
+      }
     }
   }
 
@@ -2924,24 +3007,24 @@
 
   $('btn-open-review').addEventListener('click', () => {
     const curSt = getCurrentViewState();
-    if (!reviewSnapshots.length && curSt) captureHeroReviewSnapshot(curSt);
+    if (curSt) captureHeroReviewSnapshot(curSt, { autoRun: false });
     switchReviewTab('quick');
     el.reviewBackdrop.classList.remove('hidden');
     refreshReviewSelect();
-    runGtoReview(Number(el.reviewSpotSelect.value) || 0);
+    if (el.reviewSpotSelect && reviewSnapshots.length > 0) el.reviewSpotSelect.value = '0';
+    runGtoReview(0);
   });
   if (el.btnTabQuick) el.btnTabQuick.addEventListener('click', () => switchReviewTab('quick'));
   if (el.btnTabDetail) el.btnTabDetail.addEventListener('click', () => switchReviewTab('detail'));
   $('btn-close-review').addEventListener('click', () => el.reviewBackdrop.classList.add('hidden'));
   el.reviewBackdrop.addEventListener('click', (e) => { if (e.target === el.reviewBackdrop) el.reviewBackdrop.classList.add('hidden'); });
-  $('btn-refresh-review').addEventListener('click', () => {
-    const curSt = getCurrentViewState();
-    if (curSt) captureHeroReviewSnapshot(curSt);
-    runGtoReview(0);
+  $('btn-refresh-review').addEventListener('click', (e) => {
+    e.stopPropagation();
+    runGtoReview(0, true);
   });
   el.reviewSpotSelect.addEventListener('change', () => runGtoReview(Number(el.reviewSpotSelect.value) || 0));
 
-  // ===================== PRO 10-CHIP (5+5) RIFFLE TACTILE INTERACTION (Landscape + Auto-Rotated 90deg) =====================
+  // ===================== PRO 10-CHIP (5 RED + 5 BLACK/GOLD) ZIPPER RIFFLE INTERACTION (Landscape + Auto-Rotated 90deg) =====================
   if (el.heroChipHitbox) {
     let rifflePointerId = null;
     let riffleStartX = 0;
@@ -2950,24 +3033,31 @@
     let riffleHoldActive = false;
     let riffleHoldDelayTimer = null;
     let riffleHoldLoopTimer = null;
+    let lastPointerRiffleAt = 0;
 
     const clearRiffleTimers = () => {
       if (riffleHoldDelayTimer) { clearTimeout(riffleHoldDelayTimer); riffleHoldDelayTimer = null; }
       if (riffleHoldLoopTimer) { clearInterval(riffleHoldLoopTimer); riffleHoldLoopTimer = null; }
     };
 
+    const detachWindowPointerListeners = () => {
+      window.removeEventListener('pointermove', onWindowRiffleMove);
+      window.removeEventListener('pointerup', onWindowRiffleUp);
+      window.removeEventListener('pointercancel', onWindowRiffleCancel);
+    };
+
     const stopRifflePointer = (shouldFinish) => {
       clearRiffleTimers();
-      if (rifflePointerId !== null) {
-        try { el.heroChipHitbox.releasePointerCapture(rifflePointerId); } catch (_) {}
-      }
+      detachWindowPointerListeners();
       if (shouldFinish && renderer) {
+        lastPointerRiffleAt = Date.now();
         if (riffleDragged) {
           renderer.releaseHeroRiffleDrag();
         } else if (!riffleHoldActive) {
           renderer.triggerHeroRiffle();
         }
       } else if (riffleDragged && renderer) {
+        lastPointerRiffleAt = Date.now();
         renderer.releaseHeroRiffleDrag();
       }
       rifflePointerId = null;
@@ -2975,59 +3065,75 @@
       riffleHoldActive = false;
     };
 
+    function onWindowRiffleMove(e) {
+      if (rifflePointerId !== e.pointerId || !renderer) return;
+      const scale = Math.max(0.25, currentTableScale || 1);
+      // Map physical screen delta into logical 1280x680 table coordinates (handles 90deg auto-rotation seamlessly!)
+      const dxScreen = e.clientX - riffleStartX;
+      const dyScreen = e.clientY - riffleStartY;
+      const ldx = isTableRotated90 ? (dyScreen / scale) : (dxScreen / scale);
+      const ldy = isTableRotated90 ? (-dxScreen / scale) : (dyScreen / scale);
+      const dist = Math.hypot(ldx, ldy);
+      if (dist >= 12) {
+        clearRiffleTimers();
+        riffleDragged = true;
+        const frac = Math.min(1, (dist - 8) / 48);
+        renderer.setHeroRiffleDrag(frac);
+      }
+    }
+
+    function onWindowRiffleUp(e) {
+      if (rifflePointerId !== e.pointerId) return;
+      stopRifflePointer(true);
+    }
+
+    function onWindowRiffleCancel(e) {
+      if (rifflePointerId !== e.pointerId) return;
+      stopRifflePointer(false);
+    }
+
     el.heroChipHitbox.addEventListener('pointerdown', (e) => {
       if (!renderer) return;
       e.preventDefault();
       e.stopPropagation();
       if (window.HoldemAudio) window.HoldemAudio.unlock();
       clearRiffleTimers();
+      detachWindowPointerListeners();
       rifflePointerId = e.pointerId;
       riffleStartX = e.clientX;
       riffleStartY = e.clientY;
       riffleDragged = false;
       riffleHoldActive = false;
-      try { el.heroChipHitbox.setPointerCapture(e.pointerId); } catch (_) {}
 
-      // Long-press loop: holding finger/mouse on the 3D chip stack continuously riffles the 5+5 tower!
+      window.addEventListener('pointermove', onWindowRiffleMove, { passive: true });
+      window.addEventListener('pointerup', onWindowRiffleUp);
+      window.addEventListener('pointercancel', onWindowRiffleCancel);
+
+      // Long-press loop: holding finger/mouse on Hero's 3D chip stack continuously riffles the 5+5 Red/Black tower!
       riffleHoldDelayTimer = setTimeout(() => {
         if (rifflePointerId === null || riffleDragged || !renderer) return;
         riffleHoldActive = true;
+        lastPointerRiffleAt = Date.now();
         renderer.triggerHeroRiffle();
         riffleHoldLoopTimer = setInterval(() => {
           if (rifflePointerId === null || riffleDragged || !renderer) {
             clearRiffleTimers();
             return;
           }
+          lastPointerRiffleAt = Date.now();
           renderer.triggerHeroRiffle();
-        }, 1180);
-      }, 420);
+        }, 1340);
+      }, 450);
     });
 
-    el.heroChipHitbox.addEventListener('pointermove', (e) => {
-      if (rifflePointerId !== e.pointerId || !renderer) return;
-      // Map physical screen delta into logical 1280x680 table coordinates (handles 90deg auto-rotation seamlessly!)
-      const dxScreen = e.clientX - riffleStartX;
-      const dyScreen = e.clientY - riffleStartY;
-      const ldx = isTableRotated90 ? (dyScreen / currentTableScale) : (dxScreen / currentTableScale);
-      const ldy = isTableRotated90 ? (-dxScreen / currentTableScale) : (dyScreen / currentTableScale);
-      const dist = Math.hypot(ldx, ldy);
-      if (dist >= 10) {
-        clearRiffleTimers();
-        riffleDragged = true;
-        const frac = Math.min(1, (dist - 6) / 42);
-        renderer.setHeroRiffleDrag(frac);
-      }
-    });
-
-    el.heroChipHitbox.addEventListener('pointerup', (e) => {
-      if (rifflePointerId !== e.pointerId) return;
-      e.preventDefault();
-      stopRifflePointer(true);
-    });
-
-    el.heroChipHitbox.addEventListener('pointercancel', (e) => {
-      if (rifflePointerId !== e.pointerId) return;
-      stopRifflePointer(false);
+    // Clean fallback for synthetic clicks / iOS Safari quick taps if pointerup was skipped
+    el.heroChipHitbox.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!renderer) return;
+      if (Date.now() - lastPointerRiffleAt < 260) return;
+      if (window.HoldemAudio) window.HoldemAudio.unlock();
+      lastPointerRiffleAt = Date.now();
+      renderer.triggerHeroRiffle();
     });
 
     el.heroChipHitbox.addEventListener('keydown', (e) => {

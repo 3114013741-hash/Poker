@@ -177,31 +177,34 @@
       const ac = ensureCtx();
       if (!ac) return;
       const now = ac.currentTime;
-      // 9-step rapid alternating ceramic interleave cascade (L0, R0, L1, R1...)
-      const cascade = [0.05, 0.09, 0.13, 0.17, 0.21, 0.25, 0.29, 0.33, 0.37];
-      cascade.forEach((dt, idx) => {
-        const pitch = 0.92 + (idx % 3) * 0.08 + idx * 0.014;
-        playSingleCeramicClick(ac, now + dt, 0.78, pitch);
-      });
-      // Final unified 10-chip stack settle clink
-      playSingleCeramicClick(ac, now + 0.48, 0.95, 0.86);
+      // 10-beat crisp alternating ceramic zipper cascade (L1, R1, L2, R2, L3, R3, L4, R4, L5, R5)
+      for (let idx = 0; idx < 10; idx++) {
+        const dt = 0.04 + idx * 0.042;
+        const pitch = 0.90 + (idx % 2 === 0 ? 0.0 : 0.09) + idx * 0.016;
+        playSingleCeramicClick(ac, now + dt, 0.84, pitch);
+      }
+      // Phase 4: crisp downward square-up "啪" ceramic slam settle
+      playSingleCeramicClick(ac, now + 0.58, 1.05, 0.82);
+      playSingleCeramicClick(ac, now + 0.605, 0.72, 0.96);
     },
 
     chipRiffleFull() {
       const ac = ensureCtx();
       if (!ac) return;
       const now = ac.currentTime;
-      // Phase 1 split taps
-      playSingleCeramicClick(ac, now + 0.06, 0.70, 0.95);
-      playSingleCeramicClick(ac, now + 0.16, 0.64, 1.05);
-      // Phase 3 alternating pro riffle interleave cascade
-      const cascade = [0.42, 0.46, 0.50, 0.54, 0.58, 0.62, 0.66, 0.70, 0.74];
-      cascade.forEach((dt, idx) => {
-        const pitch = 0.92 + (idx % 3) * 0.08 + idx * 0.015;
-        playSingleCeramicClick(ac, now + dt, 0.78, pitch);
-      });
-      // Phase 4 unified stack settle clink
-      playSingleCeramicClick(ac, now + 0.88, 0.96, 0.85);
+      // Phase 1: crisp single split tap as top 5 slide cleanly beside bottom 5
+      playFeltSlide(ac, now + 0.02, 0.14, 1600, 720, 0.07);
+      playSingleCeramicClick(ac, now + 0.11, 0.78, 0.96);
+      playSingleCeramicClick(ac, now + 0.24, 0.68, 1.06);
+      // Phase 3: 10-beat rapid alternating Pro Zipper Riffle cascade ("哒-哒-哒-哒-哒")
+      for (let idx = 0; idx < 10; idx++) {
+        const dt = 0.50 + idx * 0.042;
+        const pitch = 0.90 + (idx % 2 === 0 ? 0.0 : 0.09) + idx * 0.016;
+        playSingleCeramicClick(ac, now + dt, 0.85, pitch);
+      }
+      // Phase 4: crisp unified 10-chip tower square-up "啪" settle clink
+      playSingleCeramicClick(ac, now + 1.07, 1.06, 0.82);
+      playSingleCeramicClick(ac, now + 1.095, 0.74, 0.96);
     },
 
     // Smart chip sound based on bet amount relative to pot/bb
