@@ -89,24 +89,48 @@ function evaluateLeadBluff({
   rangeAdv = 0,
   nutAdv = 0,
   spr = 10,
-  styleMod = null
+  styleMod = null,
+  story = null
 }) {
   const isRiver = phase === 'river';
   const ex = exploitProfile || { stationScore: 0, nitScore: 0, maniacScore: 0, foldToBetEst: 0.43, foldToCbetEst: 0.45 };
   const mw = multiwayInfo || { isMultiway: false, banAirMultiBarrel: false, isSandwiched: false };
   const sm = styleMod || { bluffMod: 0 };
+  const st = story || null;
 
-  // Never bluff with made value hands (handled by value branch)
-  if (!boardInfo || boardInfo.effectiveMadeCat >= 1) {
+  const hasStrongDraw = !isRiver && !!(boardInfo && (boardInfo.hasFlushDraw || boardInfo.hasOESD));
+  // Allow Turn Pair + Flush/OESD Combo Draws to semi-bluff instead of freezing in the dead zone!
+  const isPairPlusStrongDraw = hasStrongDraw && boardInfo && boardInfo.effectiveMadeCat === 1 && !boardInfo.isOverpair;
+
+  // Never bluff with made value hands (except Turn Pair + Strong Draw combo semi-bluff!)
+  if (!boardInfo || (boardInfo.effectiveMadeCat >= 1 && !isPairPlusStrongDraw)) {
     return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '' };
   }
 
   const blocker = scoreBluffCandidate(boardInfo);
   const hasEliteRiverBlocker = isRiver && (boardInfo.nutFlushBlocker || blocker.score >= 0.22) && !boardInfo.blocksMissedFlushDraw;
 
-  // Multiway pure-air multi-barrel ban on Turn/River (preserve small elite-blocker river bluff quota!)
-  const hasStrongDraw = !isRiver && (boardInfo.hasFlushDraw || boardInfo.hasOESD);
-  if (mw.banAirMultiBarrel && !hasStrongDraw && !hasEliteRiverBlocker) {
+  // Credible Story Guard: Capped hero on high dry board + brick turn/river CANNOT fire incoherent air overbet bluffs!
+  if (st && st.blockIncoherentOverbetBluff && !hasStrongDraw && !hasEliteRiverBlocker) {
+    return {
+      shouldBluff: false,
+      bluffFreq: 0.01,
+      targetBluffShare: 0,
+      sizingMult: 0,
+      blockerScore: blocker.score,
+      storyGuarded: true,
+      reason: '连贯性护栏：高牌干燥面前街已示弱封顶，禁止砖头面用纯空气硬唬超池'
+    };
+  }
+
+  const isProbeSpot = !!(st && st.isProbeSpot);
+  const isTurnDefDonk = !!(st && st.isTurnDefenderDonkSpot);
+  const effectiveDelayed = isDelayedCbetSpot || !!(st && st.isDelayedCbetSpot);
+  const isLimpedLead = !!(st && st.isLimpedPotLeadSpot);
+
+  // Multiway pure-air multi-barrel ban on Turn/River (preserve strong draws, elite river blockers, and Turn Probe after Flop XX!)
+  const allowProbeOrLimpStab = !isRiver && (isProbeSpot || effectiveDelayed || isLimpedLead) && (blocker.score >= 0.05 || boardInfo.hasGutshot || hasStrongDraw);
+  if (mw.banAirMultiBarrel && !hasStrongDraw && !hasEliteRiverBlocker && !allowProbeOrLimpStab) {
     return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: blocker.score, reason: '多人底池禁止无胜率空气连开' };
   }
 
@@ -128,8 +152,8 @@ function evaluateLeadBluff({
     return { shouldBluff: false, bluffFreq: 0.01, targetBluffShare: 0, sizingMult: 0, blockerScore: blocker.score, reason: '面对跟注站砍掉河牌纯空气诈唬' };
   }
 
-  // Pick optimal polarized sizing based on blocker strength, scare runout, and street
-  let sizingMult = isRiver ? 0.75 : 0.66;
+  // Pick optimal polarized sizing based on blocker strength, scare runout, story context, and street
+  let sizingMult = isRiver ? 0.75 : 0.62;
   const isScareBarrel = !!(
     (boardInfo.isOvercardScare && isPFA) ||
     (boardInfo.isFlushCompleting && (boardInfo.nutFlushBlocker || boardInfo.secondNutFlushBlocker)) ||
@@ -141,15 +165,24 @@ function evaluateLeadBluff({
     sizingMult = spr >= 2.2 ? 1.25 : 1.00;
   } else if (isScareBarrel) {
     sizingMult = isRiver ? 1.00 : 0.78;
-  } else if (isDelayedCbetSpot) {
-    sizingMult = 0.55;
+  } else if (isTurnDefDonk) {
+    sizingMult = 0.50;
+  } else if (isProbeSpot) {
+    sizingMult = isRiver ? 0.66 : 0.58;
+  } else if (effectiveDelayed || isLimpedLead) {
+    sizingMult = 0.50;
   } else if (hasStrongDraw) {
-    sizingMult = (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)) ? 0.75 : 0.55;
+    sizingMult = (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)) ? 0.75 : 0.58;
+  }
+
+  // Credible Story Guard sizing cap: if Hero is capped on a high dry board (even with elite blocker), NEVER overbet!
+  if (st && st.blockIncoherentOverbetBluff) {
+    sizingMult = Math.min(sizingMult, 0.50);
   }
 
   // Heavy-cannon persona sizing preference (e.g. Rooney): step polarized bluffs & strong semi-bluffs toward 75%/100%/125%
   const hcBias = Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0));
-  if (hcBias > 0 && !mw.isMultiway && (isRiver || hasStrongDraw || isScareBarrel)) {
+  if (hcBias > 0 && !mw.isMultiway && !(st && st.blockIncoherentOverbetBluff) && (isRiver || hasStrongDraw || isScareBarrel)) {
     if (isRiver) {
       sizingMult = sizingMult < 0.95 ? 1.00 : Math.min(1.25, sizingMult * (1 + hcBias * 0.30));
     } else {
@@ -165,14 +198,18 @@ function evaluateLeadBluff({
   // Blocker selection shifts probability sharply toward high-blocker combos and away from bad blockers
   freq += blocker.score * 0.90;
 
-  // Scare-card barrel & Delayed C-bet boosts
+  // Scare-card barrel, Turn Probe (punishing capped villain check), Delayed C-bet & Coherent Barrel boosts
   if (isScareBarrel) freq += 0.10;
-  if (isDelayedCbetSpot && !mw.isMultiway) freq += 0.08;
+  if (isProbeSpot) freq += mw.isMultiway ? 0.12 : 0.20;
+  if (isTurnDefDonk) freq += mw.isMultiway ? 0.08 : 0.16;
+  if (effectiveDelayed) freq += mw.isMultiway ? 0.09 : 0.16;
+  if (isLimpedLead && !isRiver) freq += 0.10;
+  if (st && st.coherentBarrelBoost > 0) freq += st.coherentBarrelBoost;
   if (rangeAdv >= 0.05) freq += 0.06;
   if (nutAdv >= 0.06) freq += 0.05;
 
   // Turn strong draw semi-bluff boost (equity + fold equity)
-  if (hasStrongDraw) freq = Math.max(freq, targetBluffShare + 0.20);
+  if (hasStrongDraw) freq = Math.max(freq, targetBluffShare + 0.34);
 
   // Opponent Exploit Adjustments
   // NitRock / High Fold-to-Bet -> +10%..+20% bluff quota
@@ -184,26 +221,33 @@ function evaluateLeadBluff({
   freq -= ex.maniacScore * 0.22;
   freq += (sm.bluffMod || 0) * 0.6;
 
-  // Multiway / Sandwich contraction (keep small elite-blocker floor so multiway river bluffs aren't 0.0%)
+  // Multiway / Sandwich contraction (keep strong draws, probe stabs, and elite-blocker river bluffs alive)
   if (mw.isMultiway) {
-    freq *= (hasStrongDraw ? 0.60 : (hasEliteRiverBlocker ? 0.34 : 0.22));
+    freq *= (hasStrongDraw ? 0.78 : (hasEliteRiverBlocker ? 0.36 : ((isProbeSpot || effectiveDelayed) ? 0.48 : 0.24)));
     if (hasEliteRiverBlocker && !mw.isSandwiched && ex.stationScore < 0.72) {
       freq = Math.max(freq, 0.075);
     }
   }
-  if (mw.isSandwiched) freq *= 0.65;
+  if (mw.isSandwiched) freq *= hasStrongDraw ? 0.84 : 0.68;
+
+  // Credible Story Guard frequency clamp for capped Hero even with elite blocker
+  if (st && st.blockIncoherentOverbetBluff) {
+    freq = Math.min(freq, 0.08);
+  }
 
   // Hard cap: never bluff river with blocksMissedFlushDraw unless high-score nut blocker overrides
   if (isRiver && boardInfo.blocksMissedFlushDraw && blocker.score < 0.05) {
     freq *= 0.25;
   }
 
-  freq = Math.max(0, Math.min(0.68, Number(freq.toFixed(3))));
+  freq = Math.max(0, Math.min(0.72, Number(freq.toFixed(3))));
   const shouldBluff = freq > 0.02 && Math.random() < freq;
 
   const tagParts = [];
-  if (isScareBarrel) tagParts.push('惊悚牌连枪');
-  else if (isDelayedCbetSpot) tagParts.push('延迟持续下注(Delayed C-Bet)');
+  if (isTurnDefDonk) tagParts.push('转牌低面防守方主动反抢(Donk)');
+  else if (isProbeSpot) tagParts.push('对手翻牌示弱封顶·主动试探下注(Probe)');
+  else if (isScareBarrel) tagParts.push('惊悚牌连枪');
+  else if (effectiveDelayed) tagParts.push('延迟持续下注(Delayed C-Bet)');
   else if (hasStrongDraw) tagParts.push('强听牌半诈唬');
   else tagParts.push('尺码锚定平衡诈唬');
   if (blocker.reasons.length) tagParts.push(blocker.reasons[0]);
@@ -215,13 +259,15 @@ function evaluateLeadBluff({
     sizingMult,
     blockerScore: blocker.score,
     isScareBarrel,
-    isDelayedCbetSpot,
+    isDelayedCbetSpot: effectiveDelayed,
+    isProbeSpot,
+    isTurnDefDonk,
     reason: `${tagParts.join(' · ')}（理论诈唬占比 ${Math.round(targetBluffShare * 100)}%，阻断评分 ${blocker.score >= 0 ? '+' : ''}${blocker.score.toFixed(2)}）`
   };
 }
 
 /**
- * Evaluate OOP / IP Check-Raise Semi-Bluff (or River Blocker Check-Raise Bluff) when facing a bet.
+ * Evaluate OOP / IP Check-Raise Semi-Bluff (or Low-Board Defender Counter XR / River Blocker XR) when facing a bet.
  * Keeps Check-Raise range ~10%–25% semi-bluffs with randomized mixed frequencies.
  */
 function evaluateCheckRaiseBluff({
@@ -230,11 +276,13 @@ function evaluateCheckRaiseBluff({
   betRatio = 0.5,
   exploitProfile = null,
   multiwayInfo = null,
-  facingRaise = false
+  facingRaise = false,
+  story = null
 }) {
   const isRiver = phase === 'river';
   const ex = exploitProfile || { stationScore: 0, nitScore: 0, maniacScore: 0 };
   const mw = multiwayInfo || { isMultiway: false, semiBluffRaiseScale: 1.0, isSandwiched: false };
+  const isLowBoardXr = !!(story && story.isLowBoardXrSpot && !facingRaise);
 
   if (facingRaise || !boardInfo || boardInfo.effectiveMadeCat >= 1) {
     return { shouldRaiseBluff: false, freq: 0, reason: '' };
@@ -249,14 +297,19 @@ function evaluateCheckRaiseBluff({
 
   if (!isRiver) {
     if (boardInfo.hasFlushDraw && boardInfo.hasOESD) {
-      baseFreq = 0.42;
-      tag = '组合听牌半诈唬过牌加注';
+      baseFreq = isLowBoardXr ? 0.52 : 0.42;
+      tag = isLowBoardXr ? '低牌面组合听牌反打过牌加注' : '组合听牌半诈唬过牌加注';
     } else if (boardInfo.hasNutFlushDraw) {
-      baseFreq = 0.25;
-      tag = '坚果同花听牌过牌加注';
+      baseFreq = isLowBoardXr ? 0.34 : 0.25;
+      tag = isLowBoardXr ? '低牌面坚果听花反打过牌加注' : '坚果同花听牌过牌加注';
     } else if (boardInfo.hasFlushDraw || boardInfo.hasOESD) {
-      baseFreq = 0.16;
-      tag = '强听牌混合过牌加注';
+      baseFreq = isLowBoardXr ? 0.26 : 0.16;
+      tag = isLowBoardXr ? '低牌面强听牌过牌加注压榨高牌' : '强听牌混合过牌加注';
+    } else if (isLowBoardXr && (boardInfo.hasGutshot || boardInfo.hasBackdoorFlush || blocker.score >= 0.08)) {
+      // Punish big preflop opener / 3-bettor's whiffed AK/AQ on <=8-high low boards (8%–16% bluff XR!)
+      baseFreq = (boardInfo.hasGutshot && boardInfo.hasBackdoorFlush) ? 0.22
+        : (boardInfo.hasGutshot ? 0.16 : 0.13);
+      tag = '低小牌面后门/卡顺过牌加注反制(压榨对手落空AK/AQ)';
     } else if (phase === 'flop' && boardInfo.hasBackdoorFlush && (boardInfo.hasGutshot || blocker.score >= 0.10)) {
       baseFreq = 0.12;
       tag = '后门强听+阻断过牌加注';
@@ -270,14 +323,16 @@ function evaluateCheckRaiseBluff({
   if (baseFreq <= 0) return { shouldRaiseBluff: false, freq: 0, reason: '' };
 
   let freq = baseFreq * (mw.semiBluffRaiseScale || 1.0);
+  if (isLowBoardXr && story.villainBigPreflop) freq += 0.03;
   freq += ex.nitScore * 0.08;
   freq -= ex.stationScore * 0.20;
-  freq = Math.max(0, Math.min(0.45, Number(freq.toFixed(3))));
+  freq = Math.max(0, Math.min(0.50, Number(freq.toFixed(3))));
 
   return {
     shouldRaiseBluff: freq > 0.02 && Math.random() < freq,
     freq,
     blockerScore: blocker.score,
+    isLowBoardXr,
     reason: `${tag}（混合频率 ${Math.round(freq * 100)}%）`
   };
 }

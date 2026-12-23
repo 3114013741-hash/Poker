@@ -13,6 +13,7 @@ const postflopSolver = require('./postflopSolver');
 const personaEngine = require('./personaEngine');
 const runItTwiceEngine = require('./runItTwiceEngine');
 const thinkTime = require('./thinkTime');
+const storyEngine = require('./storyEngine');
 
 /**
  * Compute exact table position label (`UTG`, `MP`, `HJ`, `CO`, `BTN`, `SB`, `BB`),
@@ -81,5 +82,6 @@ module.exports = {
   ...personaEngine,
   ...runItTwiceEngine,
   ...thinkTime,
+  ...storyEngine,
   computeExactPosition
 };

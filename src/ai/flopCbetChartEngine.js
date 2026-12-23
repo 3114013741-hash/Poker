@@ -534,9 +534,42 @@ function applySrpOopContraction(dist, features, pos) {
  *   - effStackBB > 45  -> flopCbetCharts.json (184 SRP / 3BP)
  *   - Multiway >= 3 players -> applies exact contraction (3p: 0.62, 4p: 0.42, 5+p: 0.28)
  */
-function getFlopRangeStrategy({ community, pos = 'BTN', isIP = true, isPFA = true, is3BetPot = false, activeOpps = 1, effStackBB = 100 }) {
+function getFlopRangeStrategy({
+  community,
+  pos = 'BTN',
+  isIP = true,
+  isPFA = true,
+  is3BetPot = false,
+  preflopRaiseCount = undefined,
+  activeOpps = 1,
+  effStackBB = 100,
+  story = null
+}) {
   const numOpps = Math.max(1, activeOpps || 1);
   const shortThresh = SHORT_STACK_RULES.effectiveBbThreshold || 45;
+  const isLimpedPot = preflopRaiseCount === 0;
+
+  // Route 0: Limped Pot (no preflop raiser) -> active lead/stab range instead of 2% OOP_NON_PFA freeze!
+  if (isLimpedPot && !isPFA) {
+    const rawLimp = lookupRawFlopChart(community);
+    if (rawLimp) {
+      const baseBet = isIP
+        ? (numOpps >= 2 ? 38 : 52)
+        : (numOpps >= 2 ? 32 : 44);
+      const smallShare = rawLimp.features.connected || rawLimp.features.suitClass === 'twoTone' ? 0.55 : 0.72;
+      const b33 = Number((baseBet * smallShare).toFixed(1));
+      const b75 = Number((baseBet * (1 - smallShare)).toFixed(1));
+      return {
+        ...rawLimp,
+        spotType: `LIMPED_${pos}_${isIP ? 'IP' : 'OOP'}${numOpps >= 2 ? `_MW${numOpps + 1}` : ''}`,
+        isDonkNode: false,
+        isLimpedNode: true,
+        donkTriggered: false,
+        shortStackShifted: false,
+        rangeDist: sumTo100({ b75, b33, chk: Math.max(0, 100 - b33 - b75) })
+      };
+    }
+  }
 
   // Route 1: Short-Stack (<= 45 BB) -> shortStackCharts.json
   if (effStackBB <= shortThresh) {
@@ -554,11 +587,30 @@ function getFlopRangeStrategy({ community, pos = 'BTN', isIP = true, isPFA = tru
   if (!raw) return null;
   const textureTag = raw.features.textureTag;
 
-  // BB / OOP non-PFA Donk node
+  // OOP non-PFA Donk node (upgraded: recognizes Low-Board Defender Counter vs Big Open / 3-Bet!)
   if (!isPFA && !isIP) {
     const donkCfg = SHORT_STACK_RULES.bbLowBoardDonk || { sizing: 'b25', defaultFreq: 0.02, triggerTextures: {} };
     const trig = donkCfg.triggerTextures || {};
     const isBB = pos === 'BB';
+    const isLowCounter = !!(story && story.isLowBoardDonkSpot);
+
+    if (isLowCounter) {
+      // Defender owns sets/two-pairs/straights vs PFA's AK/AQ-heavy range on <=8-high low boards!
+      let donkTotal = story.villainBigPreflop ? 30 : 24;
+      if (numOpps >= 2) donkTotal *= Math.max(0.60, getMultiwayCbetScale(numOpps));
+      const b33 = Number((donkTotal * 0.72).toFixed(1));
+      const b75 = Number((donkTotal * 0.28).toFixed(1));
+      return {
+        ...raw,
+        spotType: `DEFENDER_LOW_BOARD_DONK_${pos}${numOpps >= 2 ? `_MW${numOpps + 1}` : ''}`,
+        isDonkNode: true,
+        donkTriggered: true,
+        isLowBoardCounterDonk: true,
+        shortStackShifted: false,
+        rangeDist: sumTo100({ b75, b33, chk: Math.max(0, 100 - b33 - b75) })
+      };
+    }
+
     let donkPct = (isBB && trig[textureTag] !== undefined)
       ? Number(trig[textureTag])
       : Math.round((donkCfg.defaultFreq || 0.02) * 100);
@@ -648,12 +700,12 @@ const FLOP_TIER_PRIORS = [
 
 function getBaseRegimeFactor(regime, tier, isChk, isSmall, isMed, isBig, isDeep, hasNutFlushDraw) {
   if (regime === 'BB_DONK_ACTIVE') {
-    if (tier === 'NUTS_STRONG') return isChk ? 0.45 : 2.3;
-    if (tier === 'STRONG_DRAW') return isChk ? 0.65 : 1.9;
-    if (tier === 'TOP_PAIR_GOOD') return isChk ? 0.75 : 1.5;
-    if (tier === 'BLOCKER_BLUFF') return isChk ? 0.95 : 0.85;
-    if (tier === 'MEDIUM_SDV') return isChk ? 1.45 : 0.30;
-    return isChk ? 1.85 : 0.12;
+    if (tier === 'NUTS_STRONG') return isChk ? 0.35 : 2.6;
+    if (tier === 'STRONG_DRAW') return isChk ? 0.50 : 2.2;
+    if (tier === 'TOP_PAIR_GOOD') return isChk ? 0.55 : 1.9;
+    if (tier === 'BLOCKER_BLUFF') return isChk ? 0.85 : 1.25;
+    if (tier === 'MEDIUM_SDV') return isChk ? 1.25 : 0.55;
+    return isChk ? 1.80 : 0.16;
   }
   if (regime === 'OOP_CHECK_RANGE') {
     return isChk ? 2.5 : (tier === 'NUTS_STRONG' || tier === 'STRONG_DRAW' ? 0.8 : 0.15);
@@ -811,16 +863,26 @@ function allocateHandToFlopStrategy(chartRes, {
     // --- Multiway Balancing & Sandwich Position Tightening ---
     if (isMultiway) {
       if (handTier === 'AIR') {
-        factor *= isChk ? 3.2 : 0.05; // Strip pure air bluffs in multiway pots!
+        factor *= isChk ? 3.2 : 0.06; // Strip pure air bluffs in multiway pots!
       } else if (handTier === 'BLOCKER_BLUFF') {
-        factor *= isChk ? 2.1 : 0.25;
+        factor *= isChk ? 2.0 : 0.28;
       } else if (handTier === 'MEDIUM_SDV') {
-        factor *= isChk ? 2.0 : 0.32; // Weak top/mid pairs check-control multiway
-      } else if (handTier === 'NUTS_STRONG' || (handTier === 'STRONG_DRAW' && boardInfo && (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)))) {
-        factor *= isChk ? 0.70 : 1.25;
+        if (chartRes.isLimpedNode && equity >= 0.46) {
+          // Limped pot: nobody raised preflop, so Top Pair weak kicker / strong mid pair leads for value & protection!
+          factor *= isChk ? 0.55 : 1.65;
+        } else {
+          factor *= isChk ? 1.75 : 0.45; // Weak top/mid pairs check-control multiway, occasional small bet
+        }
+      } else if (handTier === 'TOP_PAIR_GOOD') {
+        factor *= isChk ? 0.45 : (isSmall || isMed ? 1.60 : 1.25); // Value-bet strong top pair multiway instead of checking!
+      } else if (handTier === 'NUTS_STRONG') {
+        factor *= isChk ? 0.38 : 1.65;
+      } else if (handTier === 'STRONG_DRAW') {
+        const isMonsterDraw = !!(boardInfo && (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)));
+        factor *= isMonsterDraw ? (isChk ? 0.52 : 1.48) : (isChk ? 0.65 : 1.32);
       }
-      if (isSandwiched && !isChk && handTier !== 'NUTS_STRONG') {
-        factor *= 0.62; // Sandwich position: players left to act behind us -> tighten further
+      if (isSandwiched && !isChk && handTier !== 'NUTS_STRONG' && !chartRes.isLimpedNode) {
+        factor *= (handTier === 'TOP_PAIR_GOOD' || handTier === 'STRONG_DRAW') ? 0.80 : 0.62;
       }
     }
 

@@ -3711,15 +3711,24 @@
     const villainPos = primaryOpp ? computeSeatPosLabel(st.players, st.dealerIdx, primaryOpp.id) : '';
     let primaryOppStats = null;
     let oppActionLine = [];
-    if (activeTransport === 'solo' && primaryOpp && solo.players[primaryOpp.id]) {
-      primaryOppStats = solo.players[primaryOpp.id].stats || null;
-      oppActionLine = (solo.players[primaryOpp.id].handLine || []).slice();
+    let handActionLog = [];
+    let flopCheckedThrough = false;
+    if (activeTransport === 'solo') {
+      if (primaryOpp && solo.players[primaryOpp.id]) {
+        primaryOppStats = solo.players[primaryOpp.id].stats || null;
+        oppActionLine = (solo.players[primaryOpp.id].handLine || []).slice();
+      }
+      handActionLog = Array.isArray(solo.handActionLog) ? solo.handActionLog.slice() : [];
+      flopCheckedThrough = !solo.flopBetOccurred;
+    } else {
+      handActionLog = Array.isArray(st.handActionLog) ? st.handActionLog.slice() : [];
+      flopCheckedThrough = !!st.flopCheckedThrough;
     }
 
     const comm = Array.isArray(st.community) ? st.community : [];
     const commKey = comm.map(c => `${c.rank}${c.suit}`).join('');
     const heroCardsKey = hero.cards.map(c => `${c.rank}${c.suit}`).join('');
-    const spotKey = `${st.handNumber || 0}|${st.phase || 'preflop'}|${commKey}|${heroCardsKey}|${st.pot || 0}|${toCall}|${st.currentBet || 0}|${hero.chips || 0}|${activeOpps.length}`;
+    const spotKey = `${st.handNumber || 0}|${st.phase || 'preflop'}|${commKey}|${heroCardsKey}|${st.pot || 0}|${toCall}|${st.currentBet || 0}|${hero.chips || 0}|${activeOpps.length}|${handActionLog.length}`;
 
     if (!opts.forceNew && reviewSnapshots.length > 0 && reviewSnapshots[0].spotKey === spotKey) {
       return { snap: reviewSnapshots[0], changed: false };
@@ -3751,8 +3760,13 @@
         preflopRaiseCount: st.preflopRaiseCount || 0,
         effStackBB,
         isTournament: st.format === 'tournament',
+        heroId: hero.id,
+        primaryOppId: primaryOpp ? primaryOpp.id : null,
+        activeOppIds: activeOpps.map(o => o.id),
         primaryOppStats,
-        oppActionLine
+        oppActionLine,
+        handActionLog,
+        flopCheckedThrough
       },
       userAction: null
     };
@@ -3868,7 +3882,8 @@
         boardAndChart: boardText,
         multiwayBalance: `当前活跃对手 ${p.activeOpps || 1} 人，${(p.activeOpps || 1) >= 2 ? '多人池需收紧价值门槛' : '单挑池可按常规平衡频率处理'}。`,
         bluffValueAndBlockers: heroHandText,
-        mdfBluffCatchAndDepth: `有效深度约 ${Math.round(p.effStackBB || 100)}BB，面对 ${fmtNum(toCall)} 需防单对过深打光。`
+        mdfBluffCatchAndDepth: `有效深度约 ${Math.round(p.effStackBB || 100)}BB，面对 ${fmtNum(toCall)} 需防单对过深打光。`,
+        storyAndCoherence: `本地离线估算：根据前街走势与当前牌面${toCall === 0 ? '主动掌控底池节奏' : '评估对手下注范围与跟注赔率'}。`
       }
     };
   }
@@ -3924,6 +3939,7 @@
         <div class="gto-box"><div class="gto-box-title">2. 多人底池平衡</div><div class="gto-box-text">${r.multiwayBalance || ''}</div></div>
         <div class="gto-box"><div class="gto-box-title">3. 诈唬与阻断牌</div><div class="gto-box-text">${r.bluffValueAndBlockers || ''}</div></div>
         <div class="gto-box"><div class="gto-box-title">4. MDF 抓鸡与筹码深度</div><div class="gto-box-text">${r.mdfBluffCatchAndDepth || ''}</div></div>
+        <div class="gto-box"><div class="gto-box-title">5. 多街故事与范围归属</div><div class="gto-box-text">${r.storyAndCoherence || ''}</div></div>
         <button type="button" id="btn-qs-back-quick" class="qs-back-quick-btn">‹ 返回极速总结</button>
       `;
       const backBtn = $('btn-qs-back-quick');
