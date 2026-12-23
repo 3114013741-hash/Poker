@@ -73,6 +73,13 @@
     btnResumeSavedSolo: $('btn-resume-saved-solo'),
     btnDiscardSavedSolo: $('btn-discard-saved-solo'),
     playerNameInput: $('player-name-input'),
+    btnOpenAvatarPicker: $('btn-open-avatar-picker'),
+    lobbyAvatarPreview: $('lobby-avatar-preview'),
+    lobbyAvatarCaption: $('lobby-avatar-caption'),
+    avatarPickerBackdrop: $('avatar-picker-backdrop'),
+    btnCloseAvatarPicker: $('btn-close-avatar-picker'),
+    avatarPickerTabs: $('avatar-picker-tabs'),
+    avatarPickerGrid: $('avatar-picker-grid'),
     soloConfigBar: $('solo-config-bar'),
     onlineConfigBar: $('online-config-bar'),
     soloSeatsSelect: $('solo-seats-select'),
@@ -99,6 +106,7 @@
     heroClock: $('hero-clock'),
     heroClockSec: $('hero-clock-sec'),
     heroNameChips: $('hero-name-chips'),
+    heroAvatarBox: $('hero-avatar-box'),
     heroChipHitbox: $('hero-chip-riffle-hitbox'),
     recoveryBanner: $('table-recovery-banner'),
     btnLaunchRevive: $('btn-launch-revive'),
@@ -252,6 +260,78 @@
   let selectedLobbyMode = 'solo_cash'; // solo_cash | online_cash | solo_mtt | online_mtt
   let activeTransport = 'solo'; // 'solo' | 'online'
   let activeFormat = 'cash'; // 'cash' | 'tournament'
+
+  // ===================== 17-LEGEND SELF-SELECT AVATAR (Persisted in localStorage.selectedAvatarId) =====================
+  const AVATAR_STORE_KEY = 'selectedAvatarId';
+  let selectedAvatarId = (() => {
+    const saved = readStore(AVATAR_STORE_KEY, '');
+    if (window.HoldemRoster && window.HoldemRoster.isValidAvatarId(saved)) return saved;
+    return window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron';
+  })();
+  let activeAvatarPickerGroup = 'all';
+
+  function refreshLobbyAvatarPreview() {
+    const ch = window.HoldemRoster ? window.HoldemRoster.getCharacterById(selectedAvatarId) : null;
+    if (el.lobbyAvatarPreview && window.HoldemAvatars) {
+      el.lobbyAvatarPreview.innerHTML = window.HoldemAvatars.renderAvatarHtml(selectedAvatarId, { showBadge: false });
+    }
+    if (el.lobbyAvatarCaption && ch) {
+      el.lobbyAvatarCaption.textContent = `${ch.displayName} · 点击换形象`;
+    }
+  }
+
+  function setSelectedAvatar(avatarId, silent = false) {
+    if (!window.HoldemRoster || !window.HoldemRoster.isValidAvatarId(avatarId)) return;
+    selectedAvatarId = avatarId;
+    writeStore(AVATAR_STORE_KEY, selectedAvatarId);
+    refreshLobbyAvatarPreview();
+    if (!silent) {
+      const ch = window.HoldemRoster.getCharacterById(selectedAvatarId);
+      showToast(`已切换形象：${ch.displayName}`, 'emerald', 1500);
+    }
+  }
+
+  function renderAvatarPickerGrid(groupId = activeAvatarPickerGroup) {
+    if (!el.avatarPickerGrid || !window.HoldemRoster || !window.HoldemAvatars) return;
+    activeAvatarPickerGroup = groupId || 'all';
+    const list = window.HoldemRoster.getByGroup(activeAvatarPickerGroup);
+    el.avatarPickerGrid.innerHTML = list.map((ch) => {
+      const sel = ch.id === selectedAvatarId ? ' selected' : '';
+      return `
+        <button type="button" class="av-card${sel}" data-avatar-pick="${ch.id}" aria-pressed="${ch.id === selectedAvatarId}">
+          <span class="av-card-pic">${window.HoldemAvatars.renderAvatarHtml(ch.id, { showBadge: true })}</span>
+          <span class="av-card-name">${ch.displayName}</span>
+          <span class="av-card-tag">${ch.personaLabel}</span>
+        </button>
+      `;
+    }).join('');
+    el.avatarPickerGrid.querySelectorAll('.av-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pickId = btn.dataset.avatarPick;
+        setSelectedAvatar(pickId, false);
+        if (el.avatarPickerBackdrop) el.avatarPickerBackdrop.classList.add('hidden');
+      });
+    });
+  }
+
+  function openAvatarPicker() {
+    if (!el.avatarPickerBackdrop) return;
+    renderAvatarPickerGrid(activeAvatarPickerGroup);
+    el.avatarPickerBackdrop.classList.remove('hidden');
+  }
+
+  refreshLobbyAvatarPreview();
+  if (window.HoldemAvatars && typeof window.HoldemAvatars.initPngHotSwap === 'function') {
+    window.HoldemAvatars.initPngHotSwap(() => {
+      refreshLobbyAvatarPreview();
+      if (el.avatarPickerBackdrop && !el.avatarPickerBackdrop.classList.contains('hidden')) {
+        renderAvatarPickerGrid(activeAvatarPickerGroup);
+      }
+      if (el.heroAvatarBox) el.heroAvatarBox.dataset.avatarId = '';
+      const curSt = getCurrentViewState();
+      if (curSt && !el.tableView.classList.contains('hidden')) renderTable(curSt);
+    });
+  }
   let renderer = null;
   let clockInterval = null;
   let lastRenderedEventTs = 0;
@@ -609,9 +689,12 @@
     return d;
   }
 
-  function makeSoloPlayer(id, name, isAI, startChips, diff) {
+  function makeSoloPlayer(id, name, isAI, startChips, diff, avatarId = null, personaId = null) {
+    const fallbackAv = window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron';
+    const av = avatarId || fallbackAv;
     return {
       id, name, isAI, aiDifficulty: diff, chips: startChips,
+      avatar: av, personaId: isAI ? (personaId || av) : null,
       cards: [], bet: 0, totalBet: 0, folded: false, allIn: false, acted: false,
       eliminated: false, needsRevive: false, finishRank: null, lastAction: '', handCat: '', handLine: [],
       stats: {
@@ -891,9 +974,15 @@
 
     const startChips = format === 'tournament' ? MTT_START_CHIPS : CASH_START_CHIPS;
     const heroName = (el.playerNameInput.value || 'Cary').trim().slice(0, 14) || 'Cary';
-    solo.players = [makeSoloPlayer(0, heroName, false, startChips, null)];
+    const aiPicks = window.HoldemRoster
+      ? window.HoldemRoster.pickRandomUniqueAI([selectedAvatarId], solo.seatCount - 1)
+      : [];
+    solo.players = [makeSoloPlayer(0, heroName, false, startChips, null, selectedAvatarId, null)];
     for (let i = 1; i < solo.seatCount; i++) {
-      solo.players.push(makeSoloPlayer(i, AI_NAMES[(i - 1) % AI_NAMES.length], true, startChips, diff));
+      const pick = aiPicks[i - 1];
+      const aiName = pick ? pick.displayName : AI_NAMES[(i - 1) % AI_NAMES.length];
+      const aiAv = pick ? pick.id : null;
+      solo.players.push(makeSoloPlayer(i, aiName, true, startChips, diff, aiAv, aiAv));
     }
 
     enterTableView();
@@ -1178,6 +1267,7 @@
           isTournament: solo.format === 'tournament',
           primaryOppStats: p.aiDifficulty === 'rookie' ? null : (primaryOpp ? primaryOpp.stats : null),
           styleMod,
+          personaId: p.personaId || (p.isAI ? p.avatar : null),
           oppActionLine: primaryOpp ? primaryOpp.handLine : [],
           flopCheckedThrough: !solo.flopBetOccurred
         })
@@ -2059,10 +2149,13 @@
       const p = st.players[i];
       if (p) {
         const sub = p.disconnected ? '重连保座中' : (p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5' : 'AI') : '真人');
+        const avHtml = window.HoldemAvatars
+          ? `<span class="waiting-seat-av">${window.HoldemAvatars.renderAvatarHtml(p.avatar, { showBadge: false })}</span>`
+          : (p.isAI ? '🤖' : '🧑');
         seatsHtml.push(`
           <div class="waiting-seat ${p.disconnected ? 'dc' : ''}">
-            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.isAI ? '🤖' : '🧑'} ${p.name}</span>
-            <span style="font-size:10.5px;color:${p.disconnected ? '#b45309' : '#64748b'};">${sub}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;">${avHtml}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</span></span>
+            <span style="font-size:10.5px;color:${p.disconnected ? '#b45309' : '#64748b'};flex-shrink:0;">${sub}</span>
           </div>
         `);
       } else {
@@ -2231,18 +2324,21 @@
       else if (/加注|下注/.test(actLabel)) actCls = 'raise';
 
       const actBadge = actLabel ? `<span class="seat-action-tag ${actCls}">${actLabel}</span>` : '';
-      const avBg = AVATAR_COLORS[p.id % AVATAR_COLORS.length];
+      const avId = p.avatar || (window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron');
+      const oppAvatarHtml = window.HoldemAvatars
+        ? window.HoldemAvatars.renderAvatarHtml(avId, { showBadge: false })
+        : `<div class="seat-avatar" style="background:${AVATAR_COLORS[p.id % AVATAR_COLORS.length]};">${p.name.slice(0, 1).toUpperCase()}</div>`;
 
       oppHtml.push(`
         <div class="seat-node ${p.folded ? 'folded' : ''} ${p.eliminated ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isWinner ? 'winner' : ''}"
              style="left:${(sl.seatX * 100).toFixed(2)}%;top:${(sl.seatY * 100).toFixed(2)}%;">
           <div class="seat-plate">
             ${roleHtml}
-            <div class="seat-avatar" style="background:${avBg};">${p.name.slice(0, 1).toUpperCase()}</div>
             <div class="seat-info">
               <span class="seat-name">${p.name}</span>
               <span class="seat-chips">${fmtNum(p.chips)}</span>
             </div>
+            <div class="seat-avatar-wrap">${oppAvatarHtml}</div>
           </div>
           ${eqBarHtml}
           ${actBadge}
@@ -2265,6 +2361,15 @@
 
       const heroRole = hero.id === st.dealerIdx ? ' (D)' : (hero.id === st.sbIdx ? ' (SB)' : (hero.id === st.bbIdx ? ' (BB)' : ''));
       el.heroNameChips.textContent = `${hero.name}${heroRole} · ${fmtNum(hero.chips)}`;
+      if (el.heroAvatarBox && window.HoldemAvatars) {
+        const heroAvId = (hero.avatar && window.HoldemRoster && window.HoldemRoster.isValidAvatarId(hero.avatar))
+          ? hero.avatar
+          : selectedAvatarId;
+        if (el.heroAvatarBox.dataset.avatarId !== heroAvId) {
+          el.heroAvatarBox.dataset.avatarId = heroAvId;
+          el.heroAvatarBox.innerHTML = window.HoldemAvatars.renderAvatarHtml(heroAvId, { showBadge: true });
+        }
+      }
       const isHeroTurn = !isRunout && !solo.ceremonyActive && !(activeTransport === 'solo' && soloPaused) && !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn;
       el.heroNameplate.classList.toggle('active-turn', isHeroTurn);
 
@@ -2569,6 +2674,7 @@
         activeOpps: Math.max(1, activeOpps.length),
         pos: heroPos,
         villainPos,
+        villainPersonaId: primaryOpp ? (primaryOpp.personaId || (primaryOpp.isAI ? primaryOpp.avatar : null)) : null,
         isIP: hero.id === st.dealerIdx || heroPos === 'BTN' || heroPos === 'CO',
         isPFA: st.preflopAggressorIdx === hero.id,
         is3BetPot: (st.preflopRaiseCount || 0) >= 2,
@@ -2860,6 +2966,29 @@
   }
 
   // ===================== EVENT WIRING =====================
+  if (el.btnOpenAvatarPicker) {
+    el.btnOpenAvatarPicker.addEventListener('click', openAvatarPicker);
+  }
+  if (el.btnCloseAvatarPicker) {
+    el.btnCloseAvatarPicker.addEventListener('click', () => {
+      if (el.avatarPickerBackdrop) el.avatarPickerBackdrop.classList.add('hidden');
+    });
+  }
+  if (el.avatarPickerBackdrop) {
+    el.avatarPickerBackdrop.addEventListener('click', (e) => {
+      if (e.target === el.avatarPickerBackdrop) el.avatarPickerBackdrop.classList.add('hidden');
+    });
+  }
+  if (el.avatarPickerTabs) {
+    el.avatarPickerTabs.querySelectorAll('.av-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        el.avatarPickerTabs.querySelectorAll('.av-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        renderAvatarPickerGrid(tab.dataset.group || 'all');
+      });
+    });
+  }
+
   if (el.btnResumeSavedSolo) {
     el.btnResumeSavedSolo.addEventListener('click', () => {
       if (window.HoldemAudio) window.HoldemAudio.unlock();
@@ -2898,7 +3027,7 @@
     const name = (el.playerNameInput.value || 'Cary').trim().slice(0, 14) || 'Cary';
     const maxSeats = Number(el.onlineSeatsSelect.value) || 9;
     openWsSocket(() => {
-      wsSend({ type: 'createRoom', format: fmt, maxSeats, aiDifficulty: 'master', name, playerToken });
+      wsSend({ type: 'createRoom', format: fmt, maxSeats, aiDifficulty: 'master', name, playerToken, avatarId: selectedAvatarId });
     });
   });
 
@@ -2910,7 +3039,7 @@
     if (!code) { showToast('请输入房间号', 'amber'); return; }
     const name = (el.playerNameInput.value || 'Cary').trim().slice(0, 14) || 'Cary';
     openWsSocket(() => {
-      wsSend({ type: 'joinRoom', roomCode: code, name, playerToken });
+      wsSend({ type: 'joinRoom', roomCode: code, name, playerToken, avatarId: selectedAvatarId });
     });
   });
 

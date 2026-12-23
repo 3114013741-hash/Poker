@@ -19,7 +19,7 @@
   // 9 balanced symmetric visual slots inside the 1280x680 logical landscape table
   // Slot 0 = Hero bottom-center; Slots 1..8 arc symmetrically around left, top-left, top-right, right (avoiding Eggplant Dealer at x=0.50, y=0.17)
   const VISUAL_SLOTS = [
-    { id: 0, seatX: 0.500, seatY: 0.790, chipX: 0.620, chipY: 0.680, cardX: 0.500, cardY: 0.735, align: 'bottom' }, // Hero
+    { id: 0, seatX: 0.500, seatY: 0.840, chipX: 0.640, chipY: 0.692, cardX: 0.500, cardY: 0.705, align: 'bottom' }, // Hero
     { id: 1, seatX: 0.148, seatY: 0.690, chipX: 0.270, chipY: 0.630, cardX: 0.228, cardY: 0.605, align: 'left' },   // Bottom-Left
     { id: 2, seatX: 0.088, seatY: 0.495, chipX: 0.214, chipY: 0.505, cardX: 0.180, cardY: 0.495, align: 'left' },   // Mid-Left
     { id: 3, seatX: 0.140, seatY: 0.295, chipX: 0.258, chipY: 0.365, cardX: 0.222, cardY: 0.355, align: 'left' },   // Upper-Left

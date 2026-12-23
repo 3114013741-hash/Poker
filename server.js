@@ -6,9 +6,11 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocket, WebSocketServer } = require('ws');
 const holdemAI = require('./src/ai');
+const roster = require('./public/roster');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const AVATARS_DIR = path.join(PUBLIC_DIR, 'avatars');
 const INDEX_PATH = path.join(__dirname, 'index.html');
 
 // ===================== PURE HOLD'EM CONSTANTS =====================
@@ -260,11 +262,12 @@ class HoldemRoom {
     return nextConnId;
   }
 
-  // Zero-entry-fee join: humans join completely free with default chips + persistent playerToken!
-  addHuman(ws, clientId, rawName, rawToken = '') {
+  // Zero-entry-fee join: humans join completely free with default chips + persistent playerToken + selectedAvatarId!
+  addHuman(ws, clientId, rawName, rawToken = '', rawAvatarId = '') {
     this.touch();
     const name = String(rawName || '玩家').trim().slice(0, 14) || '玩家';
     const token = String(rawToken || '').trim() || crypto.randomBytes(12).toString('hex');
+    const avatarId = roster.isValidAvatarId(rawAvatarId) ? rawAvatarId : roster.DEFAULT_AVATAR_ID;
     const existing = this.players.find(p => !p.isAI && (p.clientId === clientId || (rawToken && p.playerToken === rawToken)));
     if (existing) {
       this.cancelDisconnectTimer(existing.clientId);
@@ -281,13 +284,14 @@ class HoldemRoom {
       existing._wasOnlineThisHand = true;
       existing.consecutiveOfflineHands = 0;
       existing.name = name;
+      if (roster.isValidAvatarId(rawAvatarId)) existing.avatar = rawAvatarId;
       const connId = this.bindPlayerSocket(existing, ws);
       if (!this.hostClientId) this.hostClientId = existing.clientId;
       this.sendStateToAll(existing.clientId);
       if (this.format === 'cash' && existing.needsRevive && existing.chips <= 0) {
         this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
       }
-      return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken, connId };
+      return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken, avatarId: existing.avatar, connId };
     }
 
     if (this.started) {
@@ -297,6 +301,18 @@ class HoldemRoom {
       return { ok: false, error: '房间座位已满' };
     }
 
+    // If an AI seat previously held this human's chosen avatar, cleanly swap that AI to a fresh unused legend!
+    const collideAI = this.players.find(p => p.isAI && p.avatar === avatarId);
+    if (collideAI) {
+      const usedAll = this.players.map(p => p.avatar).concat([avatarId]);
+      const [swapPick] = roster.pickRandomUniqueAI(usedAll, 1);
+      if (swapPick) {
+        collideAI.name = swapPick.displayName;
+        collideAI.avatar = swapPick.id;
+        collideAI.personaId = swapPick.id;
+      }
+    }
+
     const seatId = this.players.length;
     const player = {
       id: seatId,
@@ -304,7 +320,8 @@ class HoldemRoom {
       playerToken: token,
       connId: 0,
       name,
-      avatar: AI_AVATARS[seatId % AI_AVATARS.length],
+      avatar: avatarId,
+      personaId: null,
       isAI: false,
       aiDifficulty: null,
       disconnected: false,
@@ -331,7 +348,7 @@ class HoldemRoom {
     const connId = this.bindPlayerSocket(player, ws);
     if (!this.hostClientId) this.hostClientId = clientId;
     this.sendStateToAll();
-    return { ok: true, reconnected: false, playerId: seatId, playerToken: token, connId };
+    return { ok: true, reconnected: false, playerId: seatId, playerToken: token, avatarId, connId };
   }
 
   // Seamless reconnect via persistent playerToken (within 90s grace window! Single snapshot, zero replay!)
@@ -415,16 +432,17 @@ class HoldemRoom {
     if (this.started) return { ok: false, error: '牌局已开始，无法新增人机' };
     if (this.players.length >= this.maxSeats) return { ok: false, error: '房间座位已满' };
     const diff = ['rookie', 'pro', 'master'].includes(difficulty) ? difficulty : this.aiDifficulty;
-    const usedNames = new Set(this.players.map(p => p.name));
-    const pickName = AI_NAMES.find(n => !usedNames.has(n)) || `AI-${this.players.length + 1}`;
+    const usedAvatars = this.players.map(p => p.avatar).filter(Boolean);
+    const [pick] = roster.pickRandomUniqueAI(usedAvatars, 1);
     const seatId = this.players.length;
     this.players.push({
       id: seatId,
       clientId: `ai_${seatId}_${crypto.randomBytes(3).toString('hex')}`,
       playerToken: '',
       connId: 0,
-      name: pickName,
-      avatar: AI_AVATARS[(seatId + 1) % AI_AVATARS.length],
+      name: pick ? pick.displayName : `AI-${seatId + 1}`,
+      avatar: pick ? pick.id : roster.DEFAULT_AVATAR_ID,
+      personaId: pick ? pick.id : roster.DEFAULT_AVATAR_ID,
       isAI: true,
       aiDifficulty: diff,
       disconnected: false,
@@ -442,7 +460,7 @@ class HoldemRoom {
       eliminated: false,
       needsRevive: false,
       finishRank: null,
-      lastAction: diff === 'master' ? 'AI V2.5' : (diff === 'pro' ? '进阶AI' : '新手AI'),
+      lastAction: pick ? pick.personaLabel : (diff === 'master' ? 'AI V2.5' : '进阶AI'),
       handCat: '',
       stats: makeFreshStats(),
       handLine: []
@@ -868,6 +886,7 @@ class HoldemRoom {
         isTournament: this.format === 'tournament',
         exProf: p.aiDifficulty === 'rookie' ? null : exProf,
         styleMod,
+        personaId: p.personaId || (p.isAI ? p.avatar : null),
         limpersInPot,
         primaryOppId: primaryOpp ? primaryOpp.id : null,
         heroId: p.id,
@@ -1342,6 +1361,7 @@ class HoldemRoom {
           id: p.id,
           name: p.name,
           avatar: p.avatar,
+          personaId: p.personaId || (p.isAI ? p.avatar : null),
           isAI: p.isAI,
           aiDifficulty: p.aiDifficulty,
           disconnected: p.disconnected,
@@ -1457,6 +1477,20 @@ function createAppServer() {
         return sendJson(res, 200, { ok: true, rooms: list });
       }
 
+      // Local PNG hot-swap discovery for public/avatars/<id>.png (zero 404 console spam when not yet added!)
+      if (pathname === '/api/avatar-pngs' && req.method === 'GET') {
+        let ids = [];
+        try {
+          if (fs.existsSync(AVATARS_DIR)) {
+            ids = fs.readdirSync(AVATARS_DIR)
+              .filter(f => /\.png$/i.test(f))
+              .map(f => f.replace(/\.png$/i, ''))
+              .filter(id => roster.isValidAvatarId(id));
+          }
+        } catch (_) {}
+        return sendJson(res, 200, { ok: true, ids });
+      }
+
       // Solo mode real V2.5+ AI Decision API
       if (pathname === '/api/ai-decision' && req.method === 'POST') {
         const d = await readJsonBody(req);
@@ -1487,6 +1521,7 @@ function createAppServer() {
           isTournament: !!d.isTournament,
           exProf,
           styleMod: d.styleMod || null,
+          personaId: d.personaId || null,
           limpersInPot: Number(d.limpersInPot) || 0,
           oppActionLine: Array.isArray(d.oppActionLine) ? d.oppActionLine : [],
           flopCheckedThrough: !!d.flopCheckedThrough,
@@ -1524,6 +1559,7 @@ function createAppServer() {
           effStackBB: Number(d.effStackBB) || 100,
           isTournament: !!d.isTournament,
           villainPos: d.villainPos || '',
+          villainPersonaId: d.villainPersonaId || null,
           exProf,
           userAction: d.userAction || null,
           roundChips: (v) => roundToStep(v, bb)
@@ -1620,7 +1656,7 @@ function createAppServer() {
         });
         rooms.set(code, room);
         ws.roomCode = code;
-        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
+        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken, msg.avatarId || msg.selectedAvatarId);
         safeSend({ type: 'roomJoined', roomCode: code, ...res });
         return;
       }
@@ -1633,7 +1669,7 @@ function createAppServer() {
           return;
         }
         ws.roomCode = code;
-        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
+        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken, msg.avatarId || msg.selectedAvatarId);
         if (!res.ok) {
           safeSend({ type: 'error', message: res.error });
           return;

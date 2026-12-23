@@ -210,17 +210,19 @@ async function run() {
     const htmlRes = await httpGet(`http://127.0.0.1:${port}/`);
     assert.strictEqual(htmlRes.status, 200);
     assert(String(htmlRes.headers['cache-control']).includes('no-cache'), 'index.html must return no-cache');
-    assert(htmlRes.body.includes('/public/styles.css?v=20261223-fix1'), 'index.html must version styles.css');
-    assert(htmlRes.body.includes('/public/tableRenderer.js?v=20261223-fix1'), 'index.html must version tableRenderer.js');
-    assert(htmlRes.body.includes('/public/app.js?v=20261223-fix1'), 'index.html must version app.js');
+    assert(/\/public\/styles\.css\?v=[a-zA-Z0-9._-]+/.test(htmlRes.body), 'index.html must version styles.css');
+    assert(/\/public\/roster\.js\?v=[a-zA-Z0-9._-]+/.test(htmlRes.body), 'index.html must version roster.js');
+    assert(/\/public\/avatars\.js\?v=[a-zA-Z0-9._-]+/.test(htmlRes.body), 'index.html must version avatars.js');
+    assert(/\/public\/tableRenderer\.js\?v=[a-zA-Z0-9._-]+/.test(htmlRes.body), 'index.html must version tableRenderer.js');
+    assert(/\/public\/app\.js\?v=[a-zA-Z0-9._-]+/.test(htmlRes.body), 'index.html must version app.js');
 
-    for (const asset of ['/public/styles.css', '/public/tableRenderer.js', '/public/app.js', '/public/audio.js']) {
-      const r = await httpGet(`http://127.0.0.1:${port}${asset}?v=20261223-fix1`);
+    for (const asset of ['/public/styles.css', '/public/roster.js', '/public/avatars.js', '/public/tableRenderer.js', '/public/app.js', '/public/audio.js']) {
+      const r = await httpGet(`http://127.0.0.1:${port}${asset}?v=check`);
       assert.strictEqual(r.status, 200, `${asset} must return 200`);
       const cc = String(r.headers['cache-control'] || '');
       assert(cc.includes('no-cache') && cc.includes('must-revalidate'), `${asset} Cache-Control must be no-cache, must-revalidate (got: ${cc})`);
     }
-    console.log('  PASS index.html + public/*.js + public/*.css all serve Cache-Control: no-cache, must-revalidate & ?v=20261223-fix1');
+    console.log('  PASS index.html + public/*.js + public/*.css all serve Cache-Control: no-cache, must-revalidate & ?v=... version tags');
   } finally {
     for (const r of rooms.values()) r.clearTimers(true);
     rooms.clear();

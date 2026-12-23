@@ -8,6 +8,7 @@ const { evaluateLeadBluff, evaluateCheckRaiseBluff, scoreBluffCandidate, theoret
 const { evaluateBluffCatch, shouldTrapCheckStrongHand, computeMDF, scoreBluffCatcher } = require('./bluffCatchEngine');
 const { decidePreflopV2 } = require('./preflopEngine');
 const { getBayesianExploitProfile } = require('./exploitEngine');
+const { mergePersonaStyleMod, buildPersonaVillainGuessHint } = require('./personaEngine');
 
 /**
  * Hold'em AI V2.5 Unified Postflop Solver & /api/gto-eval Review Engine
@@ -61,6 +62,7 @@ function decideHoldemV2(ctx) {
     effStackBB = 100,
     exProf = null,
     styleMod = null,
+    personaId = null,
     roundChips,
     rangeTracker = null,
     multiwayBook = null,
@@ -71,9 +73,11 @@ function decideHoldemV2(ctx) {
     flopCheckedThrough = false
   } = ctx;
 
+  const mergedStyleMod = personaId ? mergePersonaStyleMod(personaId, styleMod) : styleMod;
+
   // ===================== A. PREFLOP =====================
   if (phase === 'preflop' || !Array.isArray(community) || community.length < 3) {
-    return decidePreflopV2(ctx);
+    return decidePreflopV2(mergedStyleMod !== styleMod ? { ...ctx, styleMod: mergedStyleMod } : ctx);
   }
 
   // ===================== B. POSTFLOP SETUP =====================
@@ -91,13 +95,16 @@ function decideHoldemV2(ctx) {
   const isRiver = phase === 'river';
   const isFlop = phase === 'flop';
 
-  const ex = exProf || {
+  const baseEx = exProf || {
     archetype: 'balanced', tag: '均衡型',
     maniacScore: 0, stationScore: 0, nitScore: 0,
     bluffShift: 0, valShift: 0, callShift: 0, trapFreq: 0.08,
     foldToBetEst: 0.43, foldToCbetEst: 0.45, riverAggEst: 0.30, postOverbetEst: 0.08
   };
-  const sm = styleMod || { bluffMod: 0, callMod: 0, valMod: 0 };
+  const sm = mergedStyleMod || { bluffMod: 0, callMod: 0, valMod: 0, trapBonus: 0, sizeBias: 1.0 };
+  const ex = sm.trapBonus > 0
+    ? { ...baseEx, trapFreq: Math.min(0.32, (baseEx.trapFreq || 0.08) + sm.trapBonus) }
+    : baseEx;
 
   const info = analyzeBoardAndHand(holeCards, community);
   const mw = analyzeMultiwaySpot({
@@ -660,6 +667,9 @@ function evaluateSpotForReviewV2(ctx) {
   }
 
   // 4. 猜测手牌
+  const personaHint = ctx.villainPersonaId
+    ? buildPersonaVillainGuessHint(ctx.villainPersonaId, toCall, villainBetRatio, isPreflop)
+    : null;
   let qsVillainGuess = '';
   if (toCall > 0) {
     if (ex.archetype === 'nit_rock' || ex.nitScore >= 0.35) {
@@ -668,6 +678,8 @@ function evaluateSpotForReviewV2(ctx) {
       qsVillainGuess = '激进型对手爱施压，范围很宽、诈唬偏多';
     } else if (ex.archetype === 'calling_station' || ex.stationScore >= 0.40) {
       qsVillainGuess = '跟注站很少主动重注，一旦加注多为实牌';
+    } else if (personaHint) {
+      qsVillainGuess = personaHint;
     } else if (isPreflop) {
       qsVillainGuess = (ctx.preflopRaiseCount || 0) >= 2
         ? '高对与大高牌为主，混入少量同花连张反加'
@@ -678,9 +690,9 @@ function evaluateSpotForReviewV2(ctx) {
       qsVillainGuess = '范围较宽：中等对子、强听牌和试探高牌都有';
     }
   } else {
-    qsVillainGuess = isPreflop
+    qsVillainGuess = personaHint || (isPreflop
       ? '对手尚未表态，整体仍为随机起手范围'
-      : '对手过牌示弱，多为弱对子、听牌或准备弃牌';
+      : '对手过牌示弱，多为弱对子、听牌或准备弃牌');
   }
 
   // 5. 建议行动 + 顶部醒目大徽章 headline

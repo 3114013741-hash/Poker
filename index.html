@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261223-fix1" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261223-v36" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -17,27 +17,17 @@
   <!-- ===================== 1. STRICT ONE-SCREEN 100dvh PURE HOLD'EM LOBBY ===================== -->
   <main id="lobby-view">
     <section id="lobby-main-card" class="lobby-shell">
-      <!-- Compact Single-Row Top Bar -->
+      <!-- Compact Single-Row Top Bar: Top-Left Self-Select Avatar + Title | Right Independent Nickname -->
       <header class="lobby-header">
         <div class="lobby-brand">
-          <div class="brand-eggplant-badge" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
-              <defs>
-                <radialGradient id="egHead" cx="35%" cy="30%" r="70%">
-                  <stop offset="0%" stop-color="#c084fc"/>
-                  <stop offset="55%" stop-color="#7e22ce"/>
-                  <stop offset="100%" stop-color="#3b0764"/>
-                </radialGradient>
-              </defs>
-              <path d="M32 10 C45 10 51 24 48 40 C46 51 39 56 32 56 C25 56 18 51 16 40 C13 24 19 10 32 10 Z" fill="url(#egHead)"/>
-              <path d="M30 12 Q31 4 39 3 Q41 6 35 10 Q34 12 34 13 Z" fill="#65a30d"/>
-              <path d="M20 18 Q25 10 32 13 Q39 10 44 18 Q37 15 32 17 Q27 15 20 18 Z" fill="#84cc16"/>
-              <ellipse cx="26" cy="31" rx="3.4" ry="4.2" fill="#fff"/><circle cx="26.6" cy="31.3" r="1.9" fill="#1e1b4b"/>
-              <ellipse cx="38" cy="31" rx="3.4" ry="4.2" fill="#fff"/><circle cx="38.6" cy="31.3" r="1.9" fill="#1e1b4b"/>
-              <path d="M26 41 Q32 46 38 41" fill="none" stroke="#f5d0fe" stroke-width="2.4" stroke-linecap="round"/>
-            </svg>
+          <button type="button" id="btn-open-avatar-picker" class="lobby-avatar-btn" aria-label="切换角色形象" title="点击切换 17 位名将形象">
+            <span id="lobby-avatar-preview" class="lobby-avatar-preview"></span>
+            <span class="lobby-avatar-edit-dot" aria-hidden="true">⇄</span>
+          </button>
+          <div class="lobby-brand-text">
+            <h1>德州扑克</h1>
+            <span id="lobby-avatar-caption" class="lobby-avatar-caption">詹姆斯 · 点击换形象</span>
           </div>
-          <h1>德州扑克</h1>
         </div>
         <input id="player-name-input" class="lobby-name-input" type="text" maxlength="14" placeholder="玩家昵称" value="Cary" aria-label="玩家昵称" />
       </header>
@@ -129,6 +119,27 @@
         <button type="button" id="btn-wait-start" class="primary-cta">开始发牌</button>
       </div>
     </section>
+
+    <!-- Compact 17-Legend Avatar Picker Modal (Basketball 5 / Football 5 / CS2 4 / LoL 3) -->
+    <div id="avatar-picker-backdrop" class="avatar-picker-backdrop hidden" role="dialog" aria-modal="true" aria-label="选择角色形象">
+      <div class="avatar-picker-card">
+        <div class="avatar-picker-head">
+          <div>
+            <h3>选择你的名将形象</h3>
+            <span class="avatar-picker-sub">仅更换牌桌形象，不影响你的自定义昵称</span>
+          </div>
+          <button type="button" id="btn-close-avatar-picker" class="drawer-close">✕</button>
+        </div>
+        <div id="avatar-picker-tabs" class="avatar-picker-tabs" role="tablist">
+          <button type="button" class="av-tab active" data-group="all">全部 17</button>
+          <button type="button" class="av-tab" data-group="basketball">🏀 篮球 5</button>
+          <button type="button" class="av-tab" data-group="football">⚽ 足球 5</button>
+          <button type="button" class="av-tab" data-group="cs2">🎯 CS2 4</button>
+          <button type="button" class="av-tab" data-group="lol">🏆 LoL 3</button>
+        </div>
+        <div id="avatar-picker-grid" class="avatar-picker-grid"></div>
+      </div>
+    </div>
   </main>
 
   <!-- ===================== 2. AUTO-LANDSCAPE SCALED 1280x680 POKER TABLE ===================== -->
@@ -183,15 +194,20 @@
         <!-- Dynamic Opponent Seat Plates (Supports 2..9 Players Cleanly) -->
         <div id="seats-layer"></div>
 
-        <!-- Hero Bottom Center: 100% Unclipped Large White Hole Cards + Strength/Equity + Nameplate -->
-        <div id="hero-area" class="hero-area">
-          <div id="hero-cards-fan" class="hero-cards-fan"></div>
+        <!-- Raised Hero Hole Cards inside Lower Blue-Grey Table Felt (Zero Overlap with Name or Avatar!) -->
+        <div id="hero-cards-stage" class="hero-cards-stage">
           <div id="hero-allin-eq" class="seat-eq-bar hero-eq-bar hidden"></div>
           <div id="hero-equity-pill" class="hero-equity-pill hidden">高牌 · 胜率 50%</div>
+          <div id="hero-cards-fan" class="hero-cards-fan"></div>
+        </div>
+
+        <!-- Hero Identity Block Directly Above Action Bar: Strictly Name OVER Avatar (名字在上、形象在下) -->
+        <div id="hero-area" class="hero-area">
           <div id="hero-nameplate" class="hero-nameplate">
             <span id="hero-clock" class="hero-clock hidden">⏰ <span id="hero-clock-sec">30s</span></span>
             <span id="hero-name-chips">Cary · 100,000</span>
           </div>
+          <div id="hero-avatar-box" class="hero-avatar-box" aria-label="我的角色形象"></div>
         </div>
 
         <!-- Invisible Tactile Hitbox Directly Over Hero's 3D Chip Stack (Click / Drag-Split / Long-Press Riffle) -->
@@ -310,10 +326,12 @@
     </div>
   </section>
 
-  <script src="/public/audio.js?v=20261223-fix1"></script>
-  <script src="/public/outs.js?v=20261223-fix1"></script>
-  <script src="/public/revive.js?v=20261223-fix1"></script>
-  <script src="/public/tableRenderer.js?v=20261223-fix1"></script>
-  <script src="/public/app.js?v=20261223-fix1"></script>
+  <script src="/public/roster.js?v=20261223-v36"></script>
+  <script src="/public/avatars.js?v=20261223-v36"></script>
+  <script src="/public/audio.js?v=20261223-v36"></script>
+  <script src="/public/outs.js?v=20261223-v36"></script>
+  <script src="/public/revive.js?v=20261223-v36"></script>
+  <script src="/public/tableRenderer.js?v=20261223-v36"></script>
+  <script src="/public/app.js?v=20261223-v36"></script>
 </body>
 </html>
