@@ -495,6 +495,40 @@ function applyMultiwayContraction(dist, activeOpps) {
 }
 
 /**
+ * Deep SRP OOP PFA contraction: raw.srp.utg / raw.srp.btn are IP-vs-BB solver charts.
+ * When PFA acts OOP (e.g. UTG vs BTN caller, SB vs BB), reduce total C-bet frequency by 20%-35%
+ * depending on board texture dryness/wetness and position, shifting freed mass into chk.
+ */
+function applySrpOopContraction(dist, features, pos) {
+  const f = features || {};
+  let oopScale = 0.76; // -24% baseline on dry high/unpaired boards
+  if (f.suitClass === 'monotone') {
+    oopScale = 0.65; // -35% on monotone boards
+  } else if (f.connected) {
+    oopScale = f.suitClass === 'twoTone' ? 0.65 : 0.68; // -32%..-35% on wet connected boards
+  } else if (f.suitClass === 'twoTone') {
+    oopScale = 0.71; // -29% on two-tone boards
+  } else if (f.pairType === 'highPair' || f.pairType === 'lowPair' || f.pairType === 'trips') {
+    oopScale = 0.78; // -22% on dry paired boards
+  }
+  if (pos === 'UTG' || pos === 'UTG+1' || pos === 'MP') {
+    oopScale = Math.max(0.65, oopScale - 0.04); // Early-position OOP vs IP caller checks even more
+  }
+  oopScale = Math.max(0.65, Math.min(0.80, oopScale));
+
+  const out = {};
+  let betSum = 0;
+  for (const [k, v] of Object.entries(dist)) {
+    if (k === 'chk') continue;
+    const scaled = v * oopScale;
+    out[k] = scaled;
+    betSum += scaled;
+  }
+  out.chk = Math.max(0, 100 - betSum);
+  return sumTo100(out);
+}
+
+/**
  * Unified contextual Flop Range Strategy router:
  *   - effStackBB <= 45 -> shortStackCharts.json (20bb / 30bb / 40bb)
  *   - effStackBB > 45  -> flopCbetCharts.json (184 SRP / 3BP)
@@ -543,6 +577,7 @@ function getFlopRangeStrategy({ community, pos = 'BTN', isIP = true, isPFA = tru
   // PFA C-Bet node (SRP or 3BP)
   let baseDist;
   let spotType;
+  let isOopSrpPfa = false;
   if (is3BetPot) {
     if (!isIP) {
       if (pos === 'SB') {
@@ -579,6 +614,10 @@ function getFlopRangeStrategy({ community, pos = 'BTN', isIP = true, isPFA = tru
       { dist: raw.srp.btn, weight: alpha }
     ]);
     spotType = `SRP_${pos}_${isIP ? 'IP' : 'OOP'}`;
+    if (isPFA && !isIP) {
+      isOopSrpPfa = true;
+      baseDist = applySrpOopContraction(baseDist, raw.features, pos);
+    }
   }
 
   if (numOpps >= 2) {
@@ -592,6 +631,7 @@ function getFlopRangeStrategy({ community, pos = 'BTN', isIP = true, isPFA = tru
     isDonkNode: false,
     donkTriggered: false,
     shortStackShifted: false,
+    isOopSrpPfa,
     rangeDist: sumTo100(baseDist)
   };
 }
@@ -715,12 +755,17 @@ function allocateHandToFlopStrategy(chartRes, {
   rangeAdv = 0,
   activeOpps = 1,
   isSandwiched = false,
-  blockerBluffScore = 0
+  blockerBluffScore = 0,
+  styleMod = null
 }) {
   if (!chartRes || !chartRes.rangeDist) return null;
 
   const dist = chartRes.rangeDist;
   const ex = exploitProfile || { archetype: 'balanced', stationScore: 0, nitScore: 0, maniacScore: 0, trapFreq: 0.08 };
+  const sm = styleMod || null;
+  const bMod = sm ? Math.max(-0.10, Math.min(0.08, Number(sm.bluffMod) || 0)) : 0;
+  const vMod = sm ? Math.max(-0.06, Math.min(0.07, Number(sm.valMod) || 0)) : 0;
+  const tBonus = sm ? Math.max(0, Math.min(0.16, Number(sm.trapBonus) || 0)) : 0;
   const isDeep = effStackBB > 200 || spr > 18;
   const isMultiway = (activeOpps || 1) >= 2;
 
@@ -750,6 +795,19 @@ function allocateHandToFlopStrategy(chartRes, {
     let factor = getBaseRegimeFactor(regime, handTier, isChk, isSmall, isMed, isBig, isDeep, hasNutFD);
     if (isChk) factor *= chkCalib;
 
+    // --- Deep SRP OOP PFA Check-Range Protection (shift more AIR / MEDIUM_SDV into chk OOP) ---
+    if (chartRes.isOopSrpPfa && !isMultiway) {
+      if (handTier === 'AIR') {
+        factor *= isChk ? 1.55 : 0.68;
+      } else if (handTier === 'MEDIUM_SDV') {
+        factor *= isChk ? 1.40 : 0.72;
+      } else if (handTier === 'BLOCKER_BLUFF') {
+        factor *= isChk ? 1.15 : 0.90;
+      } else if (handTier === 'NUTS_STRONG' || handTier === 'TOP_PAIR_GOOD') {
+        factor *= isChk ? 1.08 : 0.96; // Keep a small check-trap mix so OOP check range stays uncapped
+      }
+    }
+
     // --- Multiway Balancing & Sandwich Position Tightening ---
     if (isMultiway) {
       if (handTier === 'AIR') {
@@ -770,6 +828,35 @@ function allocateHandToFlopStrategy(chartRes, {
     if ((handTier === 'BLOCKER_BLUFF' || handTier === 'STRONG_DRAW') && blockerBluffScore !== 0 && !isMultiway) {
       if (!isChk) factor *= Math.max(0.45, 1 + blockerBluffScore * 1.1);
       else factor *= Math.max(0.55, 1 - blockerBluffScore * 0.6);
+    }
+
+    // --- Difficulty & 17-Legend Persona Modulation (clamped, preserves 500BB deep-stack moat) ---
+    if (!chartRes.isDonkNode) {
+      if (bMod !== 0) {
+        if (handTier === 'AIR' || handTier === 'BLOCKER_BLUFF') {
+          if (!isMultiway) {
+            factor *= isChk
+              ? Math.max(0.55, Math.min(1.75, 1 - bMod * 4.5))
+              : Math.max(0.45, Math.min(1.65, 1 + bMod * 4.5));
+          } else if (bMod < 0 || handTier !== 'AIR') {
+            factor *= isChk
+              ? Math.max(0.80, Math.min(1.30, 1 - bMod * 2.0))
+              : Math.max(0.70, Math.min(1.25, 1 + bMod * 2.0));
+          }
+        } else if (handTier === 'STRONG_DRAW' && !isMultiway) {
+          factor *= isChk
+            ? Math.max(0.75, Math.min(1.30, 1 - bMod * 2.2))
+            : Math.max(0.75, Math.min(1.30, 1 + bMod * 2.2));
+        }
+      }
+      if (tBonus > 0 && handTier === 'NUTS_STRONG' && !isMultiway) {
+        factor *= isChk ? (1 + tBonus * 1.4) : Math.max(0.78, 1 - tBonus * 0.7);
+      }
+      if (vMod !== 0 && (handTier === 'TOP_PAIR_GOOD' || handTier === 'NUTS_STRONG') && !(isDeep && isBig)) {
+        factor *= isChk
+          ? Math.max(0.88, Math.min(1.12, 1 - vMod * 1.2))
+          : Math.max(0.85, Math.min(1.15, 1 + vMod * 1.8));
+      }
     }
 
     // --- Dynamic Player Exploit ---

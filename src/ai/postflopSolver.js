@@ -166,7 +166,8 @@ function decideHoldemV2(ctx) {
         rangeAdv,
         activeOpps: activeOpps || 1,
         isSandwiched: mw.isSandwiched,
-        blockerBluffScore: blockerEval.score
+        blockerBluffScore: blockerEval.score,
+        styleMod: sm
       });
       flopChartReport = {
         canonicalKey: chartRes.key,
@@ -180,6 +181,7 @@ function decideHoldemV2(ctx) {
         stackBand: chartRes.stackBand || 'deep',
         isDonkNode: chartRes.isDonkNode,
         donkTriggered: chartRes.donkTriggered,
+        isOopSrpPfa: !!chartRes.isOopSrpPfa,
         regime: alloc.regime,
         handTier: alloc.handTier,
         rangeDist: alloc.rangeDist,
@@ -193,6 +195,11 @@ function decideHoldemV2(ctx) {
       const allinPct = alloc.handDist.allin || 0;
       const raisePct = Math.max(0, 100 - chkPct - allinPct);
       const uiMix = normalizeMix4(0, chkPct, raisePct, allinPct, false);
+      const rangeMeta = {
+        rangeAdv: Number(rangeAdv.toFixed(4)),
+        nutAdv: Number(nutAdv.toFixed(4)),
+        usedRangeTracker
+      };
 
       if (alloc.pickedKey === 'chk' || pickedMult <= 0) {
         return {
@@ -202,6 +209,7 @@ function decideHoldemV2(ctx) {
           evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
           foldEq: 0,
           spr,
+          ...rangeMeta,
           mix: uiMix,
           flopChart: flopChartReport,
           boardInfo: info,
@@ -218,6 +226,7 @@ function decideHoldemV2(ctx) {
           evDiffBB: Number(((realizedEq - 0.45) * 4).toFixed(1)),
           foldEq: 0.48,
           spr,
+          ...rangeMeta,
           mix: uiMix,
           flopChart: flopChartReport,
           boardInfo: info,
@@ -236,6 +245,7 @@ function decideHoldemV2(ctx) {
         evDiffBB: Number(Math.max(0.2, (realizedEq - 0.35) * (_pot / _bb) * 0.45).toFixed(1)),
         foldEq: Math.min(0.65, 0.25 + pickedMult * 0.28),
         spr,
+        ...rangeMeta,
         mix: uiMix,
         flopChart: flopChartReport,
         boardInfo: info,

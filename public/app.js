@@ -668,6 +668,7 @@
     preflopAggressorIdx: -1,
     lastRaiserIdx: -1,
     flopBetOccurred: false,
+    handActionLog: [],
     handOver: true,
     tournamentOver: false,
     winnerIds: [],
@@ -740,6 +741,7 @@
         preflopAggressorIdx: solo.preflopAggressorIdx,
         lastRaiserIdx: solo.lastRaiserIdx,
         flopBetOccurred: solo.flopBetOccurred,
+        handActionLog: solo.handActionLog,
         handOver: solo.handOver,
         winnerIds: solo.winnerIds,
         lastPotWon: solo.lastPotWon,
@@ -895,6 +897,7 @@
     solo.preflopAggressorIdx = snap.preflopAggressorIdx ?? -1;
     solo.lastRaiserIdx = snap.lastRaiserIdx ?? -1;
     solo.flopBetOccurred = !!snap.flopBetOccurred;
+    solo.handActionLog = Array.isArray(snap.handActionLog) ? snap.handActionLog : [];
     solo.handOver = !!snap.handOver;
     solo.tournamentOver = false;
     solo.winnerIds = snap.winnerIds || [];
@@ -1087,6 +1090,7 @@
     solo.preflopAggressorIdx = -1;
     solo.lastRaiserIdx = -1;
     solo.flopBetOccurred = false;
+    solo.handActionLog = [];
     solo.winnerIds = [];
     solo.lastPotWon = 0;
     cachedEquityKey = '';
@@ -1239,6 +1243,10 @@
       ? { openMod: -0.06, bluffMod: -0.08, callMod: 0.06, valMod: -0.04 }
       : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
 
+    const limpersInPot = solo.phase === 'preflop' && solo.preflopRaiseCount === 0
+      ? solo.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.bet >= solo.bb).length
+      : 0;
+
     let dec = null;
     let fetchFailed = false;
     try {
@@ -1268,6 +1276,11 @@
           primaryOppStats: p.aiDifficulty === 'rookie' ? null : (primaryOpp ? primaryOpp.stats : null),
           styleMod,
           personaId: p.personaId || (p.isAI ? p.avatar : null),
+          limpersInPot,
+          heroId: seatId,
+          primaryOppId: primaryOpp ? primaryOpp.id : null,
+          activeOppIds: activeOpps.map(o => o.id),
+          handActionLog: solo.handActionLog,
           oppActionLine: primaryOpp ? primaryOpp.handLine : [],
           flopCheckedThrough: !solo.flopBetOccurred
         })
@@ -1377,6 +1390,21 @@
       if (!latest.userAction) latest.userAction = act;
     }
     if (solo.phase === 'flop' && (act === 'raise' || act === 'allin')) solo.flopBetOccurred = true;
+    if (act !== 'fold') {
+      const actPos = soloComputePos(seatId).pos;
+      solo.handActionLog.push({
+        seatId,
+        phase: solo.phase,
+        pos: actPos,
+        action: act,
+        raiseCount: solo.preflopRaiseCount,
+        betBB: Number((p.bet / Math.max(1, solo.bb)).toFixed(2)),
+        betRatio: Number((putAmt / potBefore).toFixed(3)),
+        isRaise: toCall > 0 && (act === 'raise' || act === 'allin'),
+        commLen: solo.community.length
+      });
+      if (solo.handActionLog.length > 48) solo.handActionLog.shift();
+    }
 
     soloAdvanceTurnOrStreet();
   }

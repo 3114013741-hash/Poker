@@ -1443,6 +1443,8 @@ function serveStaticFile(res, filePath) {
 }
 
 function createAppServer() {
+  const soloReplayRangeTracker = new holdemAI.HandRangeTracker();
+  const soloReplayMultiwayBook = new holdemAI.MultiwayRangeBook();
   const server = http.createServer(async (req, res) => {
     try {
       const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -1491,17 +1493,70 @@ function createAppServer() {
         return sendJson(res, 200, { ok: true, ids });
       }
 
-      // Solo mode real V2.5+ AI Decision API
+      // Solo mode real V2.5+ AI Decision API (with lightweight handActionLog range replay for Online parity)
       if (pathname === '/api/ai-decision' && req.method === 'POST') {
         const d = await readJsonBody(req);
         const bb = Math.max(1, Number(d.bb) || 200);
         const tableSize = Math.max(2, Number(d.tableSize) || 6);
+        const phase = d.phase || 'preflop';
+        const community = Array.isArray(d.community) ? d.community : [];
+        const effStackBB = Number(d.effStackBB) || 100;
         const exProf = d.primaryOppStats
           ? holdemAI.getBayesianExploitProfile({ stats: d.primaryOppStats }, tableSize)
           : (d.exProf || null);
+
+        const heroId = (d.heroId !== undefined && d.heroId !== null) ? d.heroId : null;
+        const primaryOppId = (d.primaryOppId !== undefined && d.primaryOppId !== null) ? d.primaryOppId : null;
+        const activeOppIds = Array.isArray(d.activeOppIds) ? d.activeOppIds : [];
+        const actionLog = Array.isArray(d.handActionLog) ? d.handActionLog : null;
+
+        let rt = null;
+        let mwBook = null;
+        if (phase !== 'preflop' && actionLog && actionLog.length > 0 && heroId !== null && primaryOppId !== null) {
+          soloReplayRangeTracker.reset();
+          soloReplayMultiwayBook.reset();
+          soloReplayRangeTracker.ensurePlayer(heroId, d.pos || 'BTN');
+          soloReplayMultiwayBook.ensureSeat(heroId);
+          soloReplayRangeTracker.ensurePlayer(primaryOppId, 'BB');
+          soloReplayMultiwayBook.ensureSeat(primaryOppId);
+          for (let i = 0; i < activeOppIds.length; i++) {
+            soloReplayRangeTracker.ensurePlayer(activeOppIds[i], 'BB');
+            soloReplayMultiwayBook.ensureSeat(activeOppIds[i]);
+          }
+          const maxEv = Math.min(actionLog.length, 48);
+          for (let i = 0; i < maxEv; i++) {
+            const ev = actionLog[i];
+            if (!ev || ev.seatId === undefined || ev.seatId === null || !ev.action || ev.action === 'fold') continue;
+            soloReplayRangeTracker.ensurePlayer(ev.seatId, ev.pos || 'BTN');
+            soloReplayMultiwayBook.ensureSeat(ev.seatId);
+            const evProf = ev.seatId === primaryOppId ? exProf : null;
+            if (ev.phase === 'preflop') {
+              const rc = Number(ev.raiseCount) || 0;
+              const bBB = Number(ev.betBB) || 2.5;
+              soloReplayRangeTracker.updatePreflopAction(ev.seatId, {
+                pos: ev.pos || 'BTN', action: ev.action, raiseCount: rc, betBB: bBB, effStackBB, profile: evProf
+              });
+              soloReplayMultiwayBook.updatePreflop(ev.seatId, {
+                pos: ev.pos || 'BTN', action: ev.action, raiseCount: rc, effStackBB
+              });
+            } else if (community.length >= 3) {
+              const commLen = Math.min(community.length, Math.max(3, Number(ev.commLen) || 3));
+              const subComm = commLen === community.length ? community : community.slice(0, commLen);
+              const br = Number(ev.betRatio) || 0.5;
+              const isR = !!ev.isRaise;
+              soloReplayRangeTracker.updatePostflopAction(ev.seatId, {
+                community: subComm, action: ev.action, betRatio: br, isRaise: isR, profile: evProf
+              });
+              soloReplayMultiwayBook.updatePostflop(ev.seatId, { action: ev.action, betRatio: br, isRaise: isR });
+            }
+          }
+          rt = soloReplayRangeTracker;
+          mwBook = soloReplayMultiwayBook;
+        }
+
         const dec = holdemAI.decideHoldemV2({
-          phase: d.phase || 'preflop',
-          community: Array.isArray(d.community) ? d.community : [],
+          phase,
+          community,
           holeCards: Array.isArray(d.holeCards) ? d.holeCards : [],
           toCall: Math.max(0, Number(d.toCall) || 0),
           pot: Math.max(bb, Number(d.pot) || bb),
@@ -1517,12 +1572,17 @@ function createAppServer() {
           isPFA: !!d.isPFA,
           is3BetPot: !!d.is3BetPot,
           preflopRaiseCount: Number(d.preflopRaiseCount) || 0,
-          effStackBB: Number(d.effStackBB) || 100,
+          effStackBB,
           isTournament: !!d.isTournament,
           exProf,
           styleMod: d.styleMod || null,
           personaId: d.personaId || null,
           limpersInPot: Number(d.limpersInPot) || 0,
+          heroId,
+          primaryOppId,
+          rangeTracker: rt,
+          multiwayBook: mwBook,
+          activeOppIds,
           oppActionLine: Array.isArray(d.oppActionLine) ? d.oppActionLine : [],
           flopCheckedThrough: !!d.flopCheckedThrough,
           roundChips: (v) => roundToStep(v, bb)
