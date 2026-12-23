@@ -677,6 +677,22 @@
       if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
     }
 
+    // Freeze RAF while iOS Safari is in background (prevents dropped-frame spikes on foreground return)
+    pauseLoop() {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.running = false;
+    }
+
+    resumeLoop() {
+      this.clearMidAirAnimations();
+      if (!this.running) {
+        this.start();
+      }
+    }
+
     resize() {
       if (!this.canvas) return;
       // Fixed 1280x680 logical design resolution scaled smoothly by CSS transform on #table-landscape-shell

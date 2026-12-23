@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { WebSocketServer } = require('ws');
+const { WebSocket, WebSocketServer } = require('ws');
 const holdemAI = require('./src/ai');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -41,6 +41,9 @@ const MTT_LEVELS = [
 const MTT_START_CHIPS = 10000; // 50 BB at L1 -> quickly enters 40/30/20 BB shortStackCharts range
 const MTT_HANDS_PER_LEVEL = 5;
 const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
+const DISCONNECT_TURN_GRACE_MS = Math.max(250, Number(process.env.HOLDEM_DISCONNECT_TURN_GRACE_MS) || 12000); // 12s quick auto-check/fold on turn
+const MAX_WS_BUFFERED_BYTES = 512 * 1024; // 512KB per-socket backpressure guard
+let globalConnSeq = 1;
 
 const AI_NAMES = ['Alex', 'Meshal', 'Elena', 'Marcus', 'Chloe', 'Victor', 'Sofia', 'Leo', 'Nora', 'Liam'];
 const AI_AVATARS = ['avatar_1', 'avatar_2', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8', 'avatar_9'];
@@ -147,11 +150,16 @@ class HoldemRoom {
     this.clients = new Map(); // clientId -> ws
     this.disconnectTimers = new Map(); // clientId -> Timeout (90s grace)
     this.hostClientId = null;
+    this.stateVersion = 0;
+    this.handId = '';
+    this.disconnectTurnGraceMs = Math.max(250, Number(options.disconnectTurnGraceMs) || DISCONNECT_TURN_GRACE_MS);
 
     // Active hand state
     this.phase = 'waiting'; // waiting | preflop | flop | turn | river | showdown
     this.deck = [];
     this.community = [];
+    this.burnCount = 0;
+    this.allinRunout = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -204,18 +212,26 @@ class HoldemRoom {
     return this.players.some(p => !p.isAI && p.disconnected && p.disconnectedAt && (now - p.disconnectedAt) < DISCONNECT_GRACE_MS);
   }
 
+  // Zero-blocking isolated single-client send (checks OPEN + backpressure + isolated try/catch)
   sendTo(ws, payload) {
-    if (ws && ws.readyState === 1) {
-      try { ws.send(JSON.stringify(payload)); } catch (_) {}
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) return false;
+    try {
+      const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
+      ws.send(raw);
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
   broadcast(payload) {
-    const raw = JSON.stringify(payload);
-    for (const ws of this.clients.values()) {
-      if (ws && ws.readyState === 1) {
-        try { ws.send(raw); } catch (_) {}
-      }
+    let raw;
+    try { raw = JSON.stringify(payload); } catch (_) { return; }
+    for (const [cid, ws] of this.clients.entries()) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) continue;
+      if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) continue;
+      try { ws.send(raw); } catch (_) {}
     }
   }
 
@@ -231,6 +247,19 @@ class HoldemRoom {
     }
   }
 
+  // Attach new generation connId & cleanly mark any previous socket as superseded (prevents stale close race!)
+  bindPlayerSocket(player, ws) {
+    const oldWs = this.clients.get(player.clientId);
+    if (oldWs && oldWs !== ws) {
+      oldWs._superseded = true;
+    }
+    const nextConnId = (ws && ws.connId) ? ws.connId : (++globalConnSeq);
+    if (ws) ws.connId = nextConnId;
+    player.connId = nextConnId;
+    this.clients.set(player.clientId, ws);
+    return nextConnId;
+  }
+
   // Zero-entry-fee join: humans join completely free with default chips + persistent playerToken!
   addHuman(ws, clientId, rawName, rawToken = '') {
     this.touch();
@@ -239,21 +268,26 @@ class HoldemRoom {
     const existing = this.players.find(p => !p.isAI && (p.clientId === clientId || (rawToken && p.playerToken === rawToken)));
     if (existing) {
       this.cancelDisconnectTimer(existing.clientId);
-      if (existing.clientId !== clientId) {
-        this.clients.delete(existing.clientId);
-        if (this.hostClientId === existing.clientId) this.hostClientId = clientId;
+      const prevCid = existing.clientId;
+      if (prevCid !== clientId) {
+        const prevWs = this.clients.get(prevCid);
+        if (prevWs && prevWs !== ws) prevWs._superseded = true;
+        this.clients.delete(prevCid);
+        if (this.hostClientId === prevCid) this.hostClientId = clientId;
         existing.clientId = clientId;
       }
       existing.disconnected = false;
       existing.disconnectedAt = 0;
+      existing._wasOnlineThisHand = true;
+      existing.consecutiveOfflineHands = 0;
       existing.name = name;
-      this.clients.set(existing.clientId, ws);
+      const connId = this.bindPlayerSocket(existing, ws);
       if (!this.hostClientId) this.hostClientId = existing.clientId;
-      this.sendStateToAll();
+      this.sendStateToAll(existing.clientId);
       if (this.format === 'cash' && existing.needsRevive && existing.chips <= 0) {
         this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
       }
-      return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken };
+      return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken, connId };
     }
 
     if (this.started) {
@@ -268,12 +302,16 @@ class HoldemRoom {
       id: seatId,
       clientId,
       playerToken: token,
+      connId: 0,
       name,
       avatar: AI_AVATARS[seatId % AI_AVATARS.length],
       isAI: false,
       aiDifficulty: null,
       disconnected: false,
       disconnectedAt: 0,
+      sittingOut: false,
+      consecutiveOfflineHands: 0,
+      _wasOnlineThisHand: true,
       chips: this.startChips,
       cards: [],
       bet: 0,
@@ -290,13 +328,13 @@ class HoldemRoom {
       handLine: []
     };
     this.players.push(player);
-    this.clients.set(clientId, ws);
+    const connId = this.bindPlayerSocket(player, ws);
     if (!this.hostClientId) this.hostClientId = clientId;
     this.sendStateToAll();
-    return { ok: true, reconnected: false, playerId: seatId, playerToken: token };
+    return { ok: true, reconnected: false, playerId: seatId, playerToken: token, connId };
   }
 
-  // Seamless reconnect via persistent playerToken (within 90s grace window!)
+  // Seamless reconnect via persistent playerToken (within 90s grace window! Single snapshot, zero replay!)
   rejoinHuman(ws, playerToken, clientId) {
     this.touch();
     const p = this.players.find(pl => !pl.isAI && ((playerToken && pl.playerToken === playerToken) || (clientId && pl.clientId === clientId)));
@@ -304,29 +342,72 @@ class HoldemRoom {
       return { ok: false, reason: 'seat_not_found' };
     }
     this.cancelDisconnectTimer(p.clientId);
-    if (clientId && p.clientId !== clientId) {
-      this.clients.delete(p.clientId);
-      if (this.hostClientId === p.clientId) this.hostClientId = clientId;
+    const prevCid = p.clientId;
+    if (clientId && prevCid !== clientId) {
+      const prevWs = this.clients.get(prevCid);
+      if (prevWs && prevWs !== ws) prevWs._superseded = true;
+      this.clients.delete(prevCid);
+      if (this.hostClientId === prevCid) this.hostClientId = clientId;
       p.clientId = clientId;
     }
     p.disconnected = false;
     p.disconnectedAt = 0;
-    this.clients.set(p.clientId, ws);
+    p._wasOnlineThisHand = true;
+    p.consecutiveOfflineHands = 0;
+    const connId = this.bindPlayerSocket(p, ws);
     if (!this.hostClientId) this.hostClientId = p.clientId;
 
-    // If it is currently this player's turn and a short disconnect auto-act timer was pending, restore full turn!
-    if (!this.handOver && this.turnIdx === p.id && this.aiTimer) {
-      clearTimeout(this.aiTimer);
-      this.aiTimer = null;
-      this.scheduleCurrentTurn();
-    } else {
-      this.sendStateToAll();
+    // If it is currently this player's turn and the 12s offline auto-act timer was pending, restore full turn!
+    if (!this.handOver && this.turnIdx === p.id && !p.sittingOut) {
+      if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
+      this.turnDeadline = Date.now() + 30000;
+      this.turnTimer = setTimeout(() => {
+        if (!this.handOver && this.turnIdx === p.id) {
+          const toCall = Math.max(0, this.currentBet - p.bet);
+          this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+        }
+      }, 30500);
     }
+
+    const resPayload = {
+      ok: true,
+      playerId: p.id,
+      clientId: p.clientId,
+      playerToken: p.playerToken,
+      connId,
+      stateVersion: this.stateVersion + 1,
+      sittingOut: !!p.sittingOut
+    };
+    this.sendTo(ws, { type: 'rejoinSuccess', roomCode: this.code, ...resPayload });
+
+    // Emit EXACTLY ONE full snapshot (isRejoinSnapshot=true) to the rejoining client (NO backlog replay!)
+    this.sendStateToAll(p.clientId);
 
     if (this.format === 'cash' && p.needsRevive && p.chips <= 0) {
       this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
     }
-    return { ok: true, playerId: p.id, clientId: p.clientId, playerToken: p.playerToken };
+    return resPayload;
+  }
+
+  // Return from auto Sit-Out ("回到座位") -> participates seamlessly on the next hand!
+  handleSitIn(clientId) {
+    this.touch();
+    const p = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
+    if (!p) return { ok: false, error: '未找到座位' };
+    p.sittingOut = false;
+    p.consecutiveOfflineHands = 0;
+    p._wasOnlineThisHand = true;
+    p.lastAction = '下局入座';
+    this.broadcastToast(`🪑 ${p.name} 已回到座位，下局参与发牌`, 'emerald');
+    this.sendStateToAll();
+    if (this.started && this.handOver && !this.tournamentOver && this.phase === 'waiting') {
+      if (this.nextHandTimer) clearTimeout(this.nextHandTimer);
+      this.nextHandTimer = setTimeout(() => {
+        if (this.handOver && !this.tournamentOver) this.startNewHand();
+      }, 450);
+    }
+    return { ok: true };
   }
 
   addAI(difficulty) {
@@ -341,12 +422,16 @@ class HoldemRoom {
       id: seatId,
       clientId: `ai_${seatId}_${crypto.randomBytes(3).toString('hex')}`,
       playerToken: '',
+      connId: 0,
       name: pickName,
       avatar: AI_AVATARS[(seatId + 1) % AI_AVATARS.length],
       isAI: true,
       aiDifficulty: diff,
       disconnected: false,
       disconnectedAt: 0,
+      sittingOut: false,
+      consecutiveOfflineHands: 0,
+      _wasOnlineThisHand: true,
       chips: this.startChips,
       cards: [],
       bet: 0,
@@ -380,18 +465,31 @@ class HoldemRoom {
     return { ok: false, error: '当前没有可移除的人机' };
   }
 
-  handleDisconnect(clientId, isExplicitLeave = false) {
-    this.clients.delete(clientId);
-    const p = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
-    if (!p) return;
+  handleDisconnect(clientId, isExplicitLeave = false, closingConnId = null) {
+    const p = this.players.find(pl => !pl.isAI && (pl.clientId === clientId || (closingConnId !== null && pl.connId === closingConnId)));
+    if (!p) {
+      if (isExplicitLeave) this.clients.delete(clientId);
+      return;
+    }
+
+    // GENERATION ISOLATION: ignore delayed close/error from an already-superseded old socket!
+    if (!isExplicitLeave && closingConnId !== null && p.connId !== closingConnId) {
+      return;
+    }
+
+    // Only delete socket mapping if it matches this connection (never wipe a newer socket!)
+    const curWs = this.clients.get(p.clientId);
+    if (!curWs || isExplicitLeave || closingConnId === null || curWs.connId === closingConnId) {
+      this.clients.delete(p.clientId);
+    }
 
     // Explicit "Leave Room" button click -> clean immediate removal
     if (isExplicitLeave) {
-      this.cancelDisconnectTimer(clientId);
+      this.cancelDisconnectTimer(p.clientId);
       if (!this.started) {
-        this.players = this.players.filter(pl => pl.clientId !== clientId);
+        this.players = this.players.filter(pl => pl.clientId !== p.clientId);
         this.players.forEach((pl, idx) => { pl.id = idx; });
-        if (this.hostClientId === clientId) {
+        if (this.hostClientId === p.clientId) {
           const nextHuman = this.players.find(pl => !pl.isAI);
           this.hostClientId = nextHuman ? nextHuman.clientId : null;
         }
@@ -400,6 +498,7 @@ class HoldemRoom {
       }
       p.disconnected = true;
       p.disconnectedAt = 0;
+      p.sittingOut = true;
       this.sendStateToAll();
       if (!this.handOver && this.turnIdx === p.id) {
         const toCall = Math.max(0, this.currentBet - p.bet);
@@ -412,18 +511,36 @@ class HoldemRoom {
     p.disconnected = true;
     p.disconnectedAt = Date.now();
     this.touch();
+
+    // If it's currently their turn, give a 12s quick-return buffer before auto Check/Fold so friends NEVER stall!
+    const myTurnNow = this.started && !this.handOver && this.turnIdx === p.id;
+    if (myTurnNow) {
+      if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
+      if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      const turnGrace = this.disconnectTurnGraceMs;
+      this.turnDeadline = Date.now() + turnGrace;
+      this.aiTimer = setTimeout(() => {
+        if (!this.handOver && this.turnIdx === p.id && p.disconnected) {
+          const toCall = Math.max(0, this.currentBet - p.bet);
+          this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+        }
+      }, turnGrace);
+    }
+
     this.sendStateToAll();
 
     // Schedule 90s grace expiration (only removes waiting-room seat if still gone after 90s)
-    this.cancelDisconnectTimer(clientId);
+    const trackedCid = p.clientId;
+    const trackedConnId = p.connId;
+    this.cancelDisconnectTimer(trackedCid);
     const graceTimer = setTimeout(() => {
-      this.disconnectTimers.delete(clientId);
-      const stillGone = this.players.find(pl => !pl.isAI && pl.clientId === clientId && pl.disconnected);
+      this.disconnectTimers.delete(trackedCid);
+      const stillGone = this.players.find(pl => !pl.isAI && pl.connId === trackedConnId && pl.disconnected);
       if (!stillGone) return;
       if (!this.started) {
-        this.players = this.players.filter(pl => pl.clientId !== clientId);
+        this.players = this.players.filter(pl => pl.connId !== trackedConnId);
         this.players.forEach((pl, idx) => { pl.id = idx; });
-        if (this.hostClientId === clientId) {
+        if (this.hostClientId === trackedCid) {
           const nextHuman = this.players.find(pl => !pl.isAI);
           this.hostClientId = nextHuman ? nextHuman.clientId : null;
         }
@@ -431,19 +548,7 @@ class HoldemRoom {
       }
     }, DISCONNECT_GRACE_MS);
     if (graceTimer.unref) graceTimer.unref();
-    this.disconnectTimers.set(clientId, graceTimer);
-
-    // If it's currently their turn, give them an 8s brief app-switch grace before auto-check/fold
-    if (this.started && !this.handOver && this.turnIdx === p.id) {
-      if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
-      if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
-      this.aiTimer = setTimeout(() => {
-        if (!this.handOver && this.turnIdx === p.id && p.disconnected) {
-          const toCall = Math.max(0, this.currentBet - p.bet);
-          this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
-        }
-      }, 8000);
-    }
+    this.disconnectTimers.set(trackedCid, graceTimer);
   }
 
   startGame(requesterClientId) {
@@ -559,13 +664,20 @@ class HoldemRoom {
       }
     }
 
-    const activeSeats = this.players.filter(p => !p.eliminated && p.chips > 0);
+    const activeSeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
     if (activeSeats.length < 2) {
-      if (this.format === 'tournament') this.finishTournament(activeSeats[0] || null);
+      if (this.format === 'tournament' && this.players.filter(p => !p.eliminated && p.chips > 0).length <= 1) {
+        this.finishTournament(this.players.find(p => !p.eliminated && p.chips > 0) || null);
+      } else {
+        this.handOver = true;
+        this.phase = 'waiting';
+        this.sendStateToAll();
+      }
       return;
     }
 
     this.handNumber++;
+    this.handId = `${this.code}_H${this.handNumber}_${Date.now().toString(36)}`;
     this.handOver = false;
     this.phase = 'preflop';
     this.deck = createShuffledDeck();
@@ -588,17 +700,21 @@ class HoldemRoom {
       p.cards = [];
       p.bet = 0;
       p.totalBet = 0;
-      p.folded = p.eliminated || p.chips <= 0;
+      p.folded = p.eliminated || p.sittingOut || p.chips <= 0;
       p.allIn = false;
       p.acted = false;
       p.handCat = '';
       p.handLine = [];
       p._vpipDone = false;
       p._pfrDone = false;
+      p._dealtThisHand = !p.folded;
+      p._wasOnlineThisHand = p.isAI ? true : !p.disconnected;
       if (!p.folded) {
         p.lastAction = '';
         p.stats.hands = (p.stats.hands || 0) + 1;
         holdemAI.onNewHandDecay(p);
+      } else if (p.sittingOut) {
+        p.lastAction = '暂离观战';
       }
     }
 
@@ -646,7 +762,7 @@ class HoldemRoom {
     for (let step = 1; step <= n; step++) {
       const idx = (fromIdx + step + n) % n;
       const p = this.players[idx];
-      if (p && !p.eliminated && p.chips > 0) return idx;
+      if (p && !p.eliminated && !p.sittingOut && p.chips > 0) return idx;
     }
     return 0;
   }
@@ -656,7 +772,7 @@ class HoldemRoom {
     for (let step = 1; step <= n; step++) {
       const idx = (fromIdx + step + n) % n;
       const p = this.players[idx];
-      if (p && !p.eliminated && !p.folded && !p.allIn) return idx;
+      if (p && !p.eliminated && !p.sittingOut && !p.folded && !p.allIn) return idx;
     }
     return -1;
   }
@@ -675,13 +791,19 @@ class HoldemRoom {
     this.clearTimers();
     if (this.handOver || this.turnIdx < 0) return;
     const p = this.players[this.turnIdx];
-    if (!p || p.folded || p.allIn || p.eliminated) {
+    if (!p || p.folded || p.allIn || p.eliminated || p.sittingOut) {
       this.advanceTurnOrStreet();
       return;
     }
 
-    if (p.isAI || p.disconnected) {
-      const delay = p.disconnected ? 8000 : (450 + crypto.randomInt(0, 350));
+    if (p.isAI) {
+      const delay = 450 + crypto.randomInt(0, 350);
+      this.aiTimer = setTimeout(() => this.runAITurn(p.id), delay);
+    } else if (p.disconnected) {
+      // Offline human: 12s quick-return buffer, then auto Check/Fold so friends NEVER stall!
+      const delay = this.disconnectTurnGraceMs;
+      this.turnDeadline = Date.now() + delay;
+      this.sendStateToAll();
       this.aiTimer = setTimeout(() => this.runAITurn(p.id), delay);
     } else {
       this.turnDeadline = Date.now() + 30000;
@@ -701,7 +823,7 @@ class HoldemRoom {
     if (!p || p.folded || p.allIn || p.eliminated) return;
 
     const toCall = Math.max(0, this.currentBet - p.bet);
-    if (p.disconnected) {
+    if (!p.isAI && p.disconnected) {
       this.applyAction(seatId, toCall === 0 ? 'check' : 'fold', 0);
       return;
     }
@@ -1065,6 +1187,22 @@ class HoldemRoom {
     this.pot = 0;
     for (const p of this.players) p.bet = 0;
 
+    // Auto Sit-Out tracking: if a human stayed disconnected for 2 consecutive dealt hands, switch them to Sit-Out
+    for (const p of this.players) {
+      if (!p.isAI && p._dealtThisHand) {
+        if (p.disconnected && !p._wasOnlineThisHand) {
+          p.consecutiveOfflineHands = (p.consecutiveOfflineHands || 0) + 1;
+          if (p.consecutiveOfflineHands >= 2 && !p.sittingOut) {
+            p.sittingOut = true;
+            p.lastAction = '暂离观战';
+            this.broadcastToast(`☕ ${p.name} 连续离线 2 手，已转为暂离观战`, 'info');
+          }
+        } else if (!p.disconnected) {
+          p.consecutiveOfflineHands = 0;
+        }
+      }
+    }
+
     // Post-hand bust handling — strictly separated for Cash vs Tournament MTT!
     const bustedHumansForRevive = [];
     if (this.format === 'cash') {
@@ -1113,10 +1251,11 @@ class HoldemRoom {
       });
     }
 
-    // Schedule next hand automatically only if playable humans exist (or in MTT)
+    // Schedule next hand automatically only if playable seats exist
     // Dynamically extend wait time when All-in Runout is playing so clients never get cut off mid-river!
-    const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && p.chips > 0);
-    if (this.format === 'tournament' || playableHumans.length > 0) {
+    const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
+    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
+    if ((this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2) {
       const nextDelay = (this.allinRunout && this.allinRunout.active)
         ? (this.allinRunout.durationMs + 1200)
         : 3600;
@@ -1151,7 +1290,7 @@ class HoldemRoom {
     });
   }
 
-  buildStateFor(clientId) {
+  buildStateFor(clientId, isRejoinSnapshot = false) {
     const me = this.players.find(p => !p.isAI && p.clientId === clientId) || null;
     const isShowdown = this.phase === 'showdown' && this.players.filter(p => !p.eliminated && !p.folded).length > 1;
     const lv = this.format === 'tournament' ? MTT_LEVELS[this.blindLevelIdx] : null;
@@ -1160,6 +1299,9 @@ class HoldemRoom {
     return {
       type: 'state',
       roomCode: this.code,
+      stateVersion: this.stateVersion,
+      handId: this.handId,
+      isRejoinSnapshot: !!isRejoinSnapshot,
       format: this.format,
       started: this.started,
       tournamentOver: this.tournamentOver,
@@ -1193,6 +1335,7 @@ class HoldemRoom {
       isHost: !!(me && this.hostClientId === clientId),
       mySeatId: me ? me.id : -1,
       myNeedsRevive: !!(me && this.format === 'cash' && me.needsRevive && me.chips <= 0),
+      mySittingOut: !!(me && me.sittingOut),
       players: this.players.map(p => {
         const reveal = (me && p.id === me.id) || (isShowdown && !p.folded && !p.eliminated);
         return {
@@ -1202,6 +1345,7 @@ class HoldemRoom {
           isAI: p.isAI,
           aiDifficulty: p.aiDifficulty,
           disconnected: p.disconnected,
+          sittingOut: !!p.sittingOut,
           chips: p.chips,
           bet: p.bet,
           totalBet: p.totalBet,
@@ -1218,9 +1362,15 @@ class HoldemRoom {
     };
   }
 
-  sendStateToAll() {
+  sendStateToAll(rejoinTargetClientId = null) {
+    this.stateVersion++;
     for (const [cid, ws] of this.clients.entries()) {
-      this.sendTo(ws, this.buildStateFor(cid));
+      if (!ws || ws.readyState !== WebSocket.OPEN) continue;
+      if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) continue;
+      try {
+        const snap = this.buildStateFor(cid, rejoinTargetClientId !== null && cid === rejoinTargetClientId);
+        ws.send(JSON.stringify(snap));
+      } catch (_) {}
     }
   }
 }
@@ -1422,11 +1572,29 @@ function createAppServer() {
 
   wss.on('connection', (ws) => {
     ws.isAlive = true;
+    ws.connId = ++globalConnSeq;
+    ws._superseded = false;
     ws.clientId = null;
     ws.roomCode = null;
 
+    const safeSend = (obj) => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (typeof ws.bufferedAmount === 'number' && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) return;
+      try { ws.send(JSON.stringify(obj)); } catch (_) {}
+    };
+
+    const handleSocketDrop = () => {
+      if (ws._superseded) return;
+      if (ws.roomCode && ws.clientId) {
+        const room = rooms.get(ws.roomCode);
+        if (room) room.handleDisconnect(ws.clientId, false, ws.connId);
+      }
+    };
+
     ws.on('pong', () => { ws.isAlive = true; });
-    ws.on('error', () => {});
+    ws.on('error', () => {
+      handleSocketDrop();
+    });
 
     ws.on('message', (raw) => {
       let msg;
@@ -1434,7 +1602,7 @@ function createAppServer() {
       if (!msg || typeof msg.type !== 'string') return;
 
       if (msg.type === 'ping') {
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        safeSend({ type: 'pong', ts: Date.now() });
         return;
       }
 
@@ -1446,12 +1614,13 @@ function createAppServer() {
         const room = new HoldemRoom(code, {
           format: msg.format === 'tournament' ? 'tournament' : 'cash',
           maxSeats: Number(msg.maxSeats) || 9,
-          aiDifficulty: msg.aiDifficulty || 'master'
+          aiDifficulty: msg.aiDifficulty || 'master',
+          disconnectTurnGraceMs: Number(msg.disconnectTurnGraceMs) || undefined
         });
         rooms.set(code, room);
         ws.roomCode = code;
         const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'roomJoined', roomCode: code, ...res }));
+        safeSend({ type: 'roomJoined', roomCode: code, ...res });
         return;
       }
 
@@ -1459,16 +1628,16 @@ function createAppServer() {
         const code = String(msg.roomCode || '').trim().toUpperCase();
         const room = rooms.get(code);
         if (!room) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: `未找到房间 ${code}` }));
+          safeSend({ type: 'error', message: `未找到房间 ${code}` });
           return;
         }
         ws.roomCode = code;
         const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
         if (!res.ok) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: res.error }));
+          safeSend({ type: 'error', message: res.error });
           return;
         }
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'roomJoined', roomCode: code, ...res }));
+        safeSend({ type: 'roomJoined', roomCode: code, ...res });
         return;
       }
 
@@ -1476,17 +1645,16 @@ function createAppServer() {
         const code = String(msg.roomCode || '').trim().toUpperCase();
         const room = rooms.get(code);
         if (!room) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinFailed', reason: 'room_expired', roomCode: code }));
+          safeSend({ type: 'rejoinFailed', reason: 'room_expired', roomCode: code });
           return;
         }
         const res = room.rejoinHuman(ws, msg.playerToken, clientId);
         if (!res.ok) {
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinFailed', reason: res.reason, roomCode: code }));
+          safeSend({ type: 'rejoinFailed', reason: res.reason, roomCode: code });
           return;
         }
         ws.roomCode = code;
         ws.clientId = res.clientId;
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinSuccess', roomCode: code, ...res }));
         return;
       }
 
@@ -1495,30 +1663,30 @@ function createAppServer() {
 
       if (msg.type === 'addAI') {
         const r = room.addAI(msg.difficulty);
-        if (!r.ok && ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: r.error }));
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'removeAI') {
         room.removeLastAI();
       } else if (msg.type === 'startGame') {
         const r = room.startGame(clientId);
-        if (!r.ok && ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: r.error }));
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'action') {
         room.handleHumanAction(clientId, msg.action, msg.raiseTo);
+      } else if (msg.type === 'sitIn') {
+        const r = room.handleSitIn(clientId);
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'nextHand') {
         if (room.handOver && !room.tournamentOver) room.startNewHand();
       } else if (msg.type === 'cashReviveGrant') {
         const r = room.handleCashReviveGrant(clientId, msg.amount);
-        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'cashReviveResult', ...r }));
+        safeSend({ type: 'cashReviveResult', ...r });
       } else if (msg.type === 'leaveRoom') {
-        room.handleDisconnect(clientId, true);
+        room.handleDisconnect(clientId, true, ws.connId);
         ws.roomCode = null;
       }
     });
 
     ws.on('close', () => {
-      if (ws.roomCode && ws.clientId) {
-        const room = rooms.get(ws.roomCode);
-        if (room) room.handleDisconnect(ws.clientId, false);
-      }
+      handleSocketDrop();
     });
   });
 

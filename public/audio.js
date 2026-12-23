@@ -10,13 +10,15 @@
   let ctx = null;
   let noiseBuf = null;
   let muted = false;
+  let suspendedByBg = false;
 
   try {
     muted = localStorage.getItem(STORAGE_KEY) === '1';
   } catch (_) {}
 
   function ensureCtx() {
-    if (muted) return null;
+    if (muted || suspendedByBg) return null;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return null;
     const AC = global.AudioContext || global.webkitAudioContext;
     if (!AC) return null;
     if (!ctx) ctx = new AC();
@@ -110,14 +112,17 @@
       return this.setMuted(!muted);
     },
     unlock() {
+      suspendedByBg = false;
       ensureCtx();
     },
     suspend() {
+      suspendedByBg = true;
       if (ctx && ctx.state === 'running') {
         ctx.suspend().catch(() => {});
       }
     },
     resume() {
+      suspendedByBg = false;
       if (!muted && ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }

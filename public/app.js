@@ -102,6 +102,7 @@
     heroChipHitbox: $('hero-chip-riffle-hitbox'),
     recoveryBanner: $('table-recovery-banner'),
     btnLaunchRevive: $('btn-launch-revive'),
+    btnSitIn: $('btn-sit-in'),
     btnNextHand: $('btn-next-hand'),
     raisePopover: $('raise-popover'),
     raiseContextTag: $('raise-context-tag'),
@@ -1626,7 +1627,11 @@
     });
   }
 
-  // ===================== ONLINE WEBSOCKET + SEAMLESS iOS SAFARI AUTO-RECONNECT =====================
+  // ===================== ONLINE WEBSOCKET + SINGLE-FLIGHT iOS SAFARI RECONNECT =====================
+  let reconnectInFlight = false;
+  let lastPingSentAt = 0;
+  let lastOnlineStateVersion = 0;
+
   function stopWsHeartbeat() {
     if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
   }
@@ -1635,7 +1640,8 @@
     stopWsHeartbeat();
     pingTimer = setInterval(() => {
       if (ws && ws.readyState === WebSocket.OPEN) {
-        try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
+        lastPingSentAt = Date.now();
+        try { ws.send(JSON.stringify({ type: 'ping', ts: lastPingSentAt })); } catch (_) {}
       }
     }, PING_INTERVAL_MS);
   }
@@ -1644,14 +1650,33 @@
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   }
 
-  function openWsSocket(onOpenCallback) {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+  // Cleanly detach handlers from any stale/zombie socket BEFORE closing (prevents reconnect storms!)
+  function detachAndCloseSocket(sock) {
+    if (!sock) return;
+    sock.onopen = null;
+    sock.onmessage = null;
+    sock.onclose = null;
+    sock.onerror = null;
+    try {
+      if (sock.readyState === WebSocket.OPEN || sock.readyState === WebSocket.CONNECTING) {
+        sock.close();
+      }
+    } catch (_) {}
+  }
+
+  function openWsSocket(onOpenCallback, forceFresh = false) {
+    if (!forceFresh && ws && ws.readyState === WebSocket.OPEN) {
       if (onOpenCallback) onOpenCallback();
       return;
     }
-    if (ws && ws.readyState === WebSocket.CONNECTING) {
+    if (!forceFresh && ws && ws.readyState === WebSocket.CONNECTING) {
       if (onOpenCallback) ws.addEventListener('open', onOpenCallback, { once: true });
       return;
+    }
+
+    if (ws) {
+      detachAndCloseSocket(ws);
+      ws = null;
     }
 
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -1659,32 +1684,42 @@
     ws = sock;
 
     sock.onopen = () => {
+      if (ws !== sock) { detachAndCloseSocket(sock); return; }
       startWsHeartbeat();
       if (onOpenCallback) onOpenCallback();
     };
 
     sock.onmessage = (ev) => {
+      if (ws !== sock) return;
       let msg;
       try { msg = JSON.parse(ev.data); } catch (_) { return; }
       handleOnlineMsg(msg);
     };
 
     sock.onclose = () => {
+      if (ws !== sock) return;
       stopWsHeartbeat();
-      if (ws === sock) ws = null;
-      // Seamless auto-reconnect if we are inside an active online room/table (NEVER flash red kick-out error!)
+      ws = null;
+      reconnectInFlight = false;
+      // Seamless single-flight auto-reconnect if inside an active online room/table (NEVER flash full-screen kick!)
       if (!intentionalDisconnect && activeTransport === 'online' && onlineRoomCode) {
-        scheduleAutoReconnect();
+        scheduleAutoReconnect(false);
       }
     };
 
     sock.onerror = () => {
-      // onclose handles backoff cleanly
+      // onclose handles single-flight backoff cleanly
     };
   }
 
+  // Single-Flight Reconnect Scheduler: shared by visibilitychange, pageshow, online, and ws.onclose!
   function scheduleAutoReconnect(immediate = false) {
     if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
+    if (ws && ws.readyState === WebSocket.OPEN) return;
+    // Never create duplicate concurrent sockets or reset an already-running immediate attempt
+    if (reconnectInFlight || (ws && ws.readyState === WebSocket.CONNECTING)) return;
+    if (reconnectTimer && !immediate) return;
+
     clearReconnectTimer();
 
     if (reconnectAttempt >= RECONNECT_DELAYS.length) {
@@ -1693,36 +1728,57 @@
       return;
     }
 
-    const delay = immediate ? 150 : RECONNECT_DELAYS[Math.min(reconnectAttempt, RECONNECT_DELAYS.length - 1)];
+    const delay = immediate ? 120 : RECONNECT_DELAYS[Math.min(reconnectAttempt, RECONNECT_DELAYS.length - 1)];
     reconnectAttempt++;
-    showReconnectPill('正在恢复连接…', false);
+    showReconnectPill('恢复连接中…', false);
 
     reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
       if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+      if (reconnectInFlight) return;
+      reconnectInFlight = true;
       openWsSocket(() => {
         wsSend({ type: 'REJOIN_ROOM', roomCode: onlineRoomCode, playerToken });
-      });
+      }, true);
     }, delay);
   }
 
   function triggerForegroundReconnectIfNeeded() {
     if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
     if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      if (ws) { detachAndCloseSocket(ws); ws = null; }
       reconnectAttempt = 0;
       scheduleAutoReconnect(true);
     } else if (ws.readyState === WebSocket.OPEN) {
-      // Gently ping & refresh state snapshot on returning to foreground
-      try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
+      // Throttle ping on rapid visibility/pageshow pairs; confirm live socket without spamming
+      const now = Date.now();
+      if (now - lastPingSentAt > 900) {
+        lastPingSentAt = now;
+        try { ws.send(JSON.stringify({ type: 'ping', ts: now })); } catch (_) {
+          detachAndCloseSocket(ws);
+          ws = null;
+          reconnectAttempt = 0;
+          scheduleAutoReconnect(true);
+        }
+      }
     }
   }
 
   function handleAppBackground() {
+    // Pause canvas RAF & suspend audio in background for BOTH Solo & Online (prevents iOS Safari lag & frame burst!)
+    if (renderer) renderer.pauseLoop();
+    if (window.HoldemAudio) window.HoldemAudio.suspend();
     if (activeTransport === 'solo' && solo.active) {
       pauseSoloGame('background');
     }
   }
 
   function handleAppForeground() {
+    if (window.HoldemAudio) window.HoldemAudio.resume();
+    if (renderer && !el.tableView.classList.contains('hidden')) {
+      renderer.resumeLoop();
+    }
     if (activeTransport === 'solo' && solo.active) {
       if (soloPaused && soloPauseReason === 'background') {
         resumeSoloGame(true);
@@ -1742,7 +1798,9 @@
 
   function wsSend(payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ ...payload, clientId, playerToken, roomCode: onlineRoomCode || payload.roomCode }));
+      try {
+        ws.send(JSON.stringify({ ...payload, clientId, playerToken, roomCode: onlineRoomCode || payload.roomCode }));
+      } catch (_) {}
     }
   }
 
@@ -1763,6 +1821,8 @@
         writeStore('holdem_v3_ptoken', playerToken);
       }
       reconnectAttempt = 0;
+      reconnectInFlight = false;
+      lastOnlineStateVersion = 0;
       hideReconnectPill();
       showToast(`已进入房间 ${msg.roomCode}`, 'emerald');
       return;
@@ -1774,13 +1834,15 @@
         writeStore('holdem_v3_ptoken', playerToken);
       }
       reconnectAttempt = 0;
+      reconnectInFlight = false;
       clearReconnectTimer();
-      showReconnectPill('已重连 ✓', true);
+      showReconnectPill('已回到牌桌 ✓', true);
       if (reconnectOkHideTimer) clearTimeout(reconnectOkHideTimer);
       reconnectOkHideTimer = setTimeout(hideReconnectPill, 1800);
       return;
     }
     if (msg.type === 'rejoinFailed') {
+      reconnectInFlight = false;
       clearReconnectTimer();
       hideReconnectPill();
       onlineRoomCode = '';
@@ -1805,6 +1867,14 @@
       return;
     }
     if (msg.type === 'state') {
+      // Ignore stale out-of-order state packets (older stateVersion on same room)
+      const nextVer = Number(msg.stateVersion) || 0;
+      if (nextVer > 0 && lastOnlineStateVersion > 0 && nextVer < lastOnlineStateVersion && !msg.isRejoinSnapshot) {
+        return;
+      }
+      const jumpedVersion = !!(msg.isRejoinSnapshot || (nextVer > 0 && lastOnlineStateVersion > 0 && (nextVer - lastOnlineStateVersion) > 1));
+      if (nextVer > 0) lastOnlineStateVersion = nextVer;
+
       onlineState = msg;
       activeTransport = 'online';
       activeFormat = msg.format === 'tournament' ? 'tournament' : 'cash';
@@ -1819,6 +1889,35 @@
 
       if (el.tableView.classList.contains('hidden')) {
         enterTableView();
+      }
+
+      // SNAPSHOT DIRECT-REDRAW: on REJOIN_ROOM snapshot or stateVersion jump > 1, wipe queued animations & draw live state instantly (< 0.5s smooth return!)
+      if (jumpedVersion) {
+        clearOnlineFxTimers();
+        resetRunoutView();
+        deferredOnlineRevive = false;
+        onlineStreetMaskLen = null;
+        if (renderer) {
+          renderer.clearMidAirAnimations();
+          renderer.setBurnCount(msg.burnCount || 0);
+          renderer.setAllInSpotlight(false);
+        }
+        lastRenderedHandNum = msg.handNumber || 0;
+        lastRenderedCommLen = Array.isArray(msg.community) ? msg.community.length : 0;
+        if (msg.lastActionEvent && msg.lastActionEvent.ts) {
+          lastRenderedEventTs = msg.lastActionEvent.ts;
+        }
+        if (msg.allinRunout && msg.allinRunout.active) {
+          lastRunoutHandNum = msg.allinRunout.handNumber;
+        }
+        renderTable(msg);
+        if (msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver) {
+          captureHeroReviewSnapshot(msg);
+        }
+        if (msg.myNeedsRevive && activeFormat === 'cash') {
+          openCashReviveFlow();
+        }
+        return;
       }
 
       // Check if server concluded via All-in Runout -> play full 1-by-1 1000ms drama ceremony!
@@ -2104,7 +2203,8 @@
         actCls = 'allin';
         const eqInfo = runoutView.equities[p.id];
         actLabel = eqInfo && eqInfo.bestCatName ? `ALL-IN · ${eqInfo.bestCatName}` : 'ALL-IN';
-      } else if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
+      } else if (p.sittingOut) { actCls = 'dc'; actLabel = '暂离观战'; }
+      else if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
       else if (p.folded) { actCls = 'fold'; actLabel = actLabel || '弃牌'; }
       else if (isWinner) actCls = 'win';
       else if (p.allIn) actCls = 'allin';
@@ -2241,10 +2341,12 @@
   function updateActionBar(st, hero, isHeroTurn) {
     const isRunout = runoutView.active;
     const needCashRevive = !isRunout && st.format === 'cash' && hero.chips <= 0;
-    const showNextBtn = !isRunout && st.handOver && !st.tournamentOver && !needCashRevive;
+    const showSitIn = !isRunout && activeTransport === 'online' && !!(st.mySittingOut || hero.sittingOut) && !needCashRevive && !st.tournamentOver;
+    const showNextBtn = !isRunout && st.handOver && !st.tournamentOver && !needCashRevive && !showSitIn;
     el.btnLaunchRevive.classList.toggle('hidden', !needCashRevive);
+    if (el.btnSitIn) el.btnSitIn.classList.toggle('hidden', !showSitIn);
     el.btnNextHand.classList.toggle('hidden', !showNextBtn);
-    el.recoveryBanner.classList.toggle('hidden', !needCashRevive && !showNextBtn);
+    el.recoveryBanner.classList.toggle('hidden', !needCashRevive && !showSitIn && !showNextBtn);
 
     if (!isHeroTurn) {
       el.raisePopover.classList.add('hidden');
@@ -2254,7 +2356,7 @@
       el.btnAllin.disabled = true;
       el.btnCall.textContent = (activeTransport === 'solo' && soloPaused)
         ? '牌局已暂停'
-        : (isRunout ? 'ALL-IN 跑马中…' : (solo.ceremonyActive ? '荷官发牌中…' : '等待行动'));
+        : (showSitIn ? '暂离观战中' : (isRunout ? 'ALL-IN 跑马中…' : (solo.ceremonyActive ? '荷官发牌中…' : '等待行动')));
       return;
     }
 
@@ -2635,9 +2737,13 @@
     if (window.HoldemRevive) window.HoldemRevive.closeHard();
     if (activeTransport === 'online') {
       intentionalDisconnect = true;
+      reconnectInFlight = false;
+      lastOnlineStateVersion = 0;
       if (ws && ws.readyState === WebSocket.OPEN) {
         wsSend({ type: 'leaveRoom' });
       }
+      detachAndCloseSocket(ws);
+      ws = null;
       onlineRoomCode = '';
       onlineState = null;
     }
@@ -2745,6 +2851,12 @@
   });
 
   el.btnLaunchRevive.addEventListener('click', () => openCashReviveFlow());
+  if (el.btnSitIn) {
+    el.btnSitIn.addEventListener('click', () => {
+      if (window.HoldemAudio) window.HoldemAudio.unlock();
+      wsSend({ type: 'sitIn' });
+    });
+  }
   el.btnNextHand.addEventListener('click', () => {
     if (activeTransport === 'online') wsSend({ type: 'nextHand' });
     else soloStartNewHand();
