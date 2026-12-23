@@ -18,13 +18,16 @@
   ];
 
   /**
-   * 17-Legend Shared Roster (Frontend + Backend Single Source of Truth)
+   * 18-Legend Shared Roster (Frontend + Backend Single Source of Truth)
    * Personas:
-   *  - balanced:      lebron, messi, zywoo, faker
-   *  - tight_value:   jordan, kd, niko
-   *  - trap_slowplay: harden
-   *  - loose_tricky:  curry, neymar, uzi, s1mple
-   *  - aggro_tempo:   donk, theshy, cr7, r9, beckham
+   *  - balanced:          lebron, messi, zywoo, faker
+   *  - tight_value:       jordan, kd
+   *  - finals_choke:      niko
+   *  - iron_defense:      maguire
+   *  - heavy_cannon_tilt: rooney
+   *  - trap_slowplay:     harden
+   *  - loose_tricky:      curry, neymar, uzi, s1mple
+   *  - aggro_tempo:       donk, theshy, cr7, r9
    */
   const ROSTER = [
     // ==================== 篮球 (5) ====================
@@ -109,7 +112,7 @@
       visual: { skin: '#744528', hair: 'buzz', beard: 'chin_trim', accessory: 'none', badge: '🐍' }
     },
 
-    // ==================== 足球 (5) ====================
+    // ==================== 足球 (6) ====================
     {
       id: 'messi',
       group: 'football',
@@ -159,22 +162,6 @@
       visual: { skin: '#c89268', hair: 'blonde_fauxhawk', beard: 'chin_trim', accessory: 'earring', badge: '✨' }
     },
     {
-      id: 'beckham',
-      group: 'football',
-      groupLabel: '足球',
-      displayName: '贝克汉姆',
-      jerseyNumber: '7',
-      primaryColor: '#f8fafc',
-      secondaryColor: '#1e3a8a',
-      accentColor: '#dc2626',
-      bgTop: '#1e3a8a',
-      bgBot: '#0f172a',
-      persona: 'aggro_tempo',
-      personaLabel: '精准弧线',
-      aiBias: { openMod: 0.02, bluffMod: 0.03, callMod: 0.0, valMod: 0.03, trapBonus: 0.01, sizeBias: 1.05 },
-      visual: { skin: '#f1c7a8', hair: 'swept_blonde', beard: 'stubble', accessory: 'collar', badge: '⚽' }
-    },
-    {
       id: 'r9',
       group: 'football',
       groupLabel: '足球',
@@ -189,6 +176,38 @@
       personaLabel: '重炮突击',
       aiBias: { openMod: 0.03, bluffMod: 0.04, callMod: 0.0, valMod: 0.04, trapBonus: 0.0, sizeBias: 1.09 },
       visual: { skin: '#b97f54', hair: 'r9_triangle', beard: 'none', accessory: 'collar', badge: '🔥' }
+    },
+    {
+      id: 'maguire',
+      group: 'football',
+      groupLabel: '足球',
+      displayName: '马奎尔',
+      jerseyNumber: '5',
+      primaryColor: '#da291c',
+      secondaryColor: '#ffffff',
+      accentColor: '#fde047',
+      bgTop: '#991b1b',
+      bgBot: '#1e293b',
+      persona: 'iron_defense',
+      personaLabel: '铁血防守',
+      aiBias: { openMod: -0.01, bluffMod: -0.02, callMod: 0.0, valMod: 0.02, trapBonus: 0.02, sizeBias: 0.98, bluffCatchBonus: 0.08 },
+      visual: { skin: '#f0c5a6', hair: 'short_brown_square', beard: 'stubble', accessory: 'captain_armband', faceShape: 'square', expression: 'stoic', badge: '🛡️' }
+    },
+    {
+      id: 'rooney',
+      group: 'football',
+      groupLabel: '足球',
+      displayName: '鲁尼',
+      jerseyNumber: '10',
+      primaryColor: '#da291c',
+      secondaryColor: '#ffffff',
+      accentColor: '#f97316',
+      bgTop: '#991b1b',
+      bgBot: '#0f172a',
+      persona: 'heavy_cannon_tilt',
+      personaLabel: '重炮·易上头',
+      aiBias: { openMod: 0.02, bluffMod: 0.02, callMod: 0.0, valMod: 0.02, trapBonus: 0.0, sizeBias: 1.12, heavyCannonBias: 0.35, tiltProne: true },
+      visual: { skin: '#f3c6a8', hair: 'buzz_brown', beard: 'none', accessory: 'collar', faceShape: 'round', expression: 'intense', badge: '🔥' }
     },
 
     // ==================== CS2 (4) ====================
@@ -235,10 +254,10 @@
       accentColor: '#f8fafc',
       bgTop: '#7f1d1d',
       bgBot: '#090d16',
-      persona: 'tight_value',
-      personaLabel: '硬核重价值',
-      aiBias: { openMod: -0.02, bluffMod: -0.02, callMod: -0.02, valMod: 0.05, trapBonus: 0.01, sizeBias: 1.05 },
-      visual: { skin: '#ecc2a4', hair: 'spiky_dark', beard: 'short_full', accessory: 'headset', badge: '💥' }
+      persona: 'finals_choke',
+      personaLabel: '决赛软脚',
+      aiBias: { openMod: 0.0, bluffMod: -0.01, callMod: 0.0, valMod: 0.03, trapBonus: 0.01, sizeBias: 1.02, riverPressureFoldBias: 0.10 },
+      visual: { skin: '#ecc2a4', hair: 'spiky_dark', beard: 'short_full', accessory: 'headset', expression: 'tense_sweat', badge: '💧' }
     },
     {
       id: 'donk',
@@ -314,6 +333,10 @@
     return typeof id === 'string' && BY_ID.has(id);
   }
 
+  function sanitizeAvatarId(id) {
+    return (typeof id === 'string' && BY_ID.has(id)) ? id : DEFAULT_AVATAR_ID;
+  }
+
   function getCharacterById(id) {
     if (typeof id === 'string' && BY_ID.has(id)) return BY_ID.get(id);
     return BY_ID.get(DEFAULT_AVATAR_ID) || ROSTER[0];
@@ -329,7 +352,7 @@
     const excludeSet = new Set(Array.isArray(excludeIds) ? excludeIds.filter(Boolean) : [excludeIds].filter(Boolean));
     let pool = ROSTER.filter(c => !excludeSet.has(c.id));
     if (pool.length < count) {
-      // Fallback only if more seats requested than remaining pool (never happens for 9-Max with 17 legends!)
+      // Fallback only if more seats requested than remaining pool (never happens for 9-Max with 18 legends!)
       pool = pool.concat(ROSTER.filter(c => excludeSet.has(c.id)));
     }
     const arr = pool.slice();
@@ -347,6 +370,7 @@
     GROUPS,
     ROSTER,
     isValidAvatarId,
+    sanitizeAvatarId,
     getCharacterById,
     getByGroup,
     pickRandomUniqueAI

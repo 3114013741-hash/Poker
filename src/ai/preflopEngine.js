@@ -175,6 +175,7 @@ function decidePreflopV2(ctx) {
   openCut -= ex.nitScore * nitStealWeight; // aggressively steal blinds vs high-fold nits
   openCut -= ex.stationScore * 4.0;        // iso value wider vs stations
   openCut += (sm.openMod || 0) * 60;
+  if (sm.tiltActive) openCut -= 3.2;       // Mild clamped tilt (+3%..+7% wider RFI, cools down automatically)
 
   let mix = { fold: 100, call: 0, raise: 0, allin: 0 };
   let targetRaiseTo = 0;
@@ -228,7 +229,7 @@ function decidePreflopV2(ctx) {
 
   // ===================== SPOT 2: vsOpen (Facing 1 Raise) =====================
   else if (spot === 'vsOpen') {
-    const val3BCut = (tableSize <= 2 ? 75 : (isIP ? 82 : 84)) - ex.maniacScore * 5 - ex.nitScore * 3 + (sm.valMod || 0) * 50;
+    const val3BCut = (tableSize <= 2 ? 75 : (isIP ? 82 : 84)) - ex.maniacScore * 5 - ex.nitScore * 3 + (sm.valMod || 0) * 50 - (sm.tiltActive ? 2.5 : 0);
     const callCut = (pos === 'BB' && raiseSizeBB <= 3.5)
       ? (tableSize <= 2 ? 36 : 47)
       : (isIP ? 58 : 65);
@@ -244,7 +245,7 @@ function decidePreflopV2(ctx) {
       note = `面对 ${raiseSizeBB.toFixed(1)}BB 开池，强牌价值 3-Bet(${pf.key})`;
     } else if ((pf.isWheelBluff || (isDeep && pf.isSuitedConn)) && (isIP || pos === 'BB' || pos === 'SB') && raiseSizeBB <= 4.0 && ex.stationScore < 0.35 && chips > _toCall * 3) {
       // Polarized GTO 3-Bet bluff mix (blocked AA/AK or deep playable SC)
-      const b3 = pf.isWheelBluff ? 60 : 32;
+      const b3 = Math.min(72, (pf.isWheelBluff ? 60 : 32) + (sm.tiltActive ? 7 : 0));
       mix = { fold: 10, call: 90 - b3, raise: b3, allin: 0 };
       note = `${Math.round(_effBB)}BB 极化 3-Bet 轻诈唬/跟注混合(${pf.key})`;
     } else if (pf.isSetMine && _effBB >= 40 && _toCall <= chips * 0.06 && raiseSizeBB <= 5.0) {

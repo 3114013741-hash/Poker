@@ -203,6 +203,28 @@ function evaluateBluffCatch({
     deepOnePairFold = false;
   }
 
+  // --- Clamped Persona Micro-Traits (NiKo: Finals Choke on river >=75% marginal catch; Maguire: Iron Defense bluff-catch) ---
+  const riverChokeBias = Math.max(0, Math.min(0.12, Number(sm.riverPressureFoldBias) || 0));
+  const ironCatchBonus = Math.max(0, Math.min(0.10, Number(sm.bluffCatchBonus) || 0));
+  let personaCatchNote = '';
+
+  // NiKo: ONLY on river facing heavy bet >= 75% pot with marginal 1-pair bluff-catcher (NEVER folds 2P/sets/nuts or small/med bets!)
+  const isNikoRiverPressureSpot = riverChokeBias > 0 && isRiver && betRatio >= 0.75 && isOnePairBluffCatcher &&
+    !boardInfo.isTwoPair && !boardInfo.isSet && !boardInfo.isOverpair;
+  if (isNikoRiverPressureSpot) {
+    eqAdj -= riverChokeBias * 0.38; // Mild ~3.8% equity squeeze on marginal river pressure
+    personaCatchNote = '河牌重压抗压微降';
+  }
+
+  // Maguire: Turn/River facing pressure with legitimate made bluff-catcher (NEVER calls hopeless pure air or breaks 500BB moat!)
+  const isMaguireCatchSpot = ironCatchBonus > 0 && (phase === 'turn' || phase === 'river') && betRatio >= 0.35 &&
+    !deepOnePairFold && boardInfo && boardInfo.effectiveMadeCat >= 1 && !boardInfo.playsBoard;
+  if (isMaguireCatchSpot) {
+    const blockerBoost = unblocker.adj >= 0 ? 1.15 : 0.75;
+    eqAdj += ironCatchBonus * 0.40 * blockerBoost; // Mild ~3.2%-3.7% defense bump with valid bluff-catcher
+    personaCatchNote = '铁血防守抓鸡加成';
+  }
+
   const effCallEq = Math.max(0.02, Math.min(0.98, realizedEq + eqAdj));
   const potOdds = toCall / Math.max(1, pot + toCall);
 
@@ -214,7 +236,19 @@ function evaluateBluffCatch({
   const evCall = effCallEq * (pot + toCall) - toCall + impliedBonus;
 
   const isHopelessAir = (phase === 'turn' || phase === 'river') && boardInfo && boardInfo.effectiveMadeCat === 0 && !boardInfo.hasFlushDraw && !boardInfo.hasOESD && effCallEq < potOdds + 0.04;
-  const shouldCall = evCall > 0 && !isHopelessAir;
+  let shouldCall = evCall > 0 && !isHopelessAir;
+
+  // Bounded mixed-frequency tie-breakers strictly inside the marginal bluff-catcher zone
+  const eqEdge = effCallEq - potOdds;
+  if (isNikoRiverPressureSpot && shouldCall && eqEdge < 0.16) {
+    // 8%–12% mild extra fold probability under >=75% river pressure with marginal 1-pair
+    const chokeFoldProb = Math.max(0.08, Math.min(0.12, riverChokeBias));
+    if (Math.random() < chokeFoldProb) shouldCall = false;
+  } else if (isMaguireCatchSpot && !shouldCall && !isHopelessAir && eqEdge >= -0.055) {
+    // 6%–10% iron-defense hero-call mix on close marginal bluff-catchers
+    const ironCallProb = Math.max(0.06, Math.min(0.10, ironCatchBonus));
+    if (Math.random() < ironCallProb) shouldCall = true;
+  }
 
   return {
     shouldCall,
@@ -227,7 +261,8 @@ function evaluateBluffCatch({
     unblockerNote: unblocker.note,
     lineVerdict: lineInfo.verdict,
     lineTag: lineInfo.tag,
-    deepOnePairFold
+    deepOnePairFold,
+    personaCatchNote
   };
 }
 

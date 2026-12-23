@@ -261,12 +261,14 @@
   let activeTransport = 'solo'; // 'solo' | 'online'
   let activeFormat = 'cash'; // 'cash' | 'tournament'
 
-  // ===================== 17-LEGEND SELF-SELECT AVATAR (Persisted in localStorage.selectedAvatarId) =====================
+  // ===================== 18-LEGEND SELF-SELECT AVATAR (Persisted in localStorage.selectedAvatarId) =====================
   const AVATAR_STORE_KEY = 'selectedAvatarId';
   let selectedAvatarId = (() => {
     const saved = readStore(AVATAR_STORE_KEY, '');
     if (window.HoldemRoster && window.HoldemRoster.isValidAvatarId(saved)) return saved;
-    return window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron';
+    const fallback = window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron';
+    if (saved) writeStore(AVATAR_STORE_KEY, fallback);
+    return fallback;
   })();
   let activeAvatarPickerGroup = 'all';
 
@@ -692,10 +694,10 @@
 
   function makeSoloPlayer(id, name, isAI, startChips, diff, avatarId = null, personaId = null) {
     const fallbackAv = window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron';
-    const av = avatarId || fallbackAv;
+    const av = (window.HoldemRoster && window.HoldemRoster.isValidAvatarId(avatarId)) ? avatarId : fallbackAv;
     return {
       id, name, isAI, aiDifficulty: diff, chips: startChips,
-      avatar: av, personaId: isAI ? (personaId || av) : null,
+      avatar: av, personaId: isAI ? (personaId || av) : null, tiltHandsLeft: 0,
       cards: [], bet: 0, totalBet: 0, folded: false, allIn: false, acted: false,
       eliminated: false, needsRevive: false, finishRank: null, lastAction: '', handCat: '', handLine: [],
       stats: {
@@ -1276,6 +1278,7 @@
           primaryOppStats: p.aiDifficulty === 'rookie' ? null : (primaryOpp ? primaryOpp.stats : null),
           styleMod,
           personaId: p.personaId || (p.isAI ? p.avatar : null),
+          tiltLevel: p.tiltHandsLeft || 0,
           limpersInPot,
           heroId: seatId,
           primaryOppId: primaryOpp ? primaryOpp.id : null,
@@ -1559,10 +1562,12 @@
     solo.winnerIds = [];
     solo.lastPotWon = solo.pot;
 
+    const wonMap = new Map();
     if (survivors.length === 1) {
       survivors[0].chips += solo.pot;
       survivors[0].lastAction = `赢 +${fmtNum(solo.pot)}`;
       solo.winnerIds = [survivors[0].id];
+      wonMap.set(survivors[0].id, solo.pot);
     } else {
       solo.phase = 'showdown';
       const scores = new Map();
@@ -1573,7 +1578,6 @@
       }
       const layers = [...new Set(solo.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
       let prev = 0;
-      const wonMap = new Map();
       for (const cap of layers) {
         let lp = 0;
         for (const p of solo.players) lp += Math.max(0, Math.min(p.totalBet, cap) - prev);
@@ -1604,6 +1608,24 @@
             ? `⚡ 河杀逆转！${wp.name} ${wp.handCat}赢池！`
             : `🏆 ${wp.name} · ${wp.handCat} 赢池 +${fmtNum(solo.lastPotWon)}`;
           showDramaBanner(msg, fromSuckout ? 'suckout' : 'winner');
+        }
+      }
+    }
+
+    // Isolated per-AI-seat mild tilt lifecycle (e.g. Rooney): auto-cooldown each hand, trigger 1-2 hands after big loss / failed catch / forced fold
+    for (const p of solo.players) {
+      if (!p.isAI) continue;
+      if (p.tiltHandsLeft > 0) p.tiltHandsLeft = Math.max(0, p.tiltHandsLeft - 1);
+      const ch = window.HoldemRoster ? window.HoldemRoster.getCharacterById(p.personaId || p.avatar) : null;
+      if (ch && ch.aiBias && ch.aiBias.tiltProne) {
+        const wonAmt = wonMap.get(p.id) || 0;
+        const invested = p.totalBet || 0;
+        const netLoss = invested - wonAmt;
+        const bigPotLoss = netLoss >= solo.bb * 15;
+        const pushedOffPot = p.folded && invested >= solo.bb * 12 && solo.community.length >= 3;
+        const failedCatch = !p.folded && wonAmt === 0 && invested >= solo.bb * 10 && solo.phase === 'showdown';
+        if (bigPotLoss || pushedOffPot || failedCatch) {
+          p.tiltHandsLeft = bigPotLoss ? 2 : 1;
         }
       }
     }

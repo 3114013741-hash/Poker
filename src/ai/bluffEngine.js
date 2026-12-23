@@ -147,6 +147,17 @@ function evaluateLeadBluff({
     sizingMult = (boardInfo.hasNutFlushDraw || (boardInfo.hasFlushDraw && boardInfo.hasOESD)) ? 0.75 : 0.55;
   }
 
+  // Heavy-cannon persona sizing preference (e.g. Rooney): step polarized bluffs & strong semi-bluffs toward 75%/100%/125%
+  const hcBias = Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0));
+  if (hcBias > 0 && !mw.isMultiway && (isRiver || hasStrongDraw || isScareBarrel)) {
+    if (isRiver) {
+      sizingMult = sizingMult < 0.95 ? 1.00 : Math.min(1.25, sizingMult * (1 + hcBias * 0.30));
+    } else {
+      sizingMult = Math.min(1.00, Math.max(0.75, sizingMult * (1 + hcBias * 0.35)));
+    }
+    sizingMult = Number(Math.min(1.25, sizingMult).toFixed(2));
+  }
+
   // Anchor frequency directly to theoretical bluff share b / (1 + 2b)
   const targetBluffShare = theoreticalBluffShare(sizingMult, phase);
   let freq = targetBluffShare;

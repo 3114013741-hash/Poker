@@ -830,7 +830,7 @@ function allocateHandToFlopStrategy(chartRes, {
       else factor *= Math.max(0.55, 1 - blockerBluffScore * 0.6);
     }
 
-    // --- Difficulty & 17-Legend Persona Modulation (clamped, preserves 500BB deep-stack moat) ---
+    // --- Difficulty & 18-Legend Persona Modulation (clamped, preserves 500BB deep-stack moat) ---
     if (!chartRes.isDonkNode) {
       if (bMod !== 0) {
         if (handTier === 'AIR' || handTier === 'BLOCKER_BLUFF') {
@@ -856,6 +856,17 @@ function allocateHandToFlopStrategy(chartRes, {
         factor *= isChk
           ? Math.max(0.88, Math.min(1.12, 1 - vMod * 1.2))
           : Math.max(0.85, Math.min(1.15, 1 + vMod * 1.8));
+      }
+      const hcBias = sm ? Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0)) : 0;
+      if (hcBias > 0 && !isChk && k !== 'allin') {
+        const eligibleHeavy = handTier === 'NUTS_STRONG' ||
+          handTier === 'STRONG_DRAW' ||
+          handTier === 'BLOCKER_BLUFF' ||
+          (handTier === 'TOP_PAIR_GOOD' && !isDeep);
+        if (eligibleHeavy) {
+          if (isBig || isMed) factor *= (1 + hcBias * 0.85);
+          else if (isSmall) factor *= Math.max(0.58, 1 - hcBias * 0.65);
+        }
       }
     }
 

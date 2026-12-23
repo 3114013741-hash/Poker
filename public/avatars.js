@@ -2,10 +2,10 @@
   'use strict';
 
   /**
-   * 17-Legend Circular Avatar Renderer (Zero External URLs + Automatic Local PNG Hot-Swap)
+   * 18-Legend Circular Avatar Renderer (Zero External URLs + Automatic Local PNG Hot-Swap)
    * Checks /api/avatar-pngs once on load; if public/avatars/<id>.png exists, hot-swaps smoothly,
    * otherwise renders crisp high-contrast inline SVG portraits with jersey colors, numbers,
-   * hairstyles, beards, glasses, headbands, and esports headsets.
+   * face shapes, hairstyles, beards, glasses, armbands, headbands, and esports headsets.
    */
 
   const availablePngIds = new Set();
@@ -37,6 +37,10 @@
         return '<ellipse cx="27" cy="21" rx="4.5" ry="2.2" fill="rgba(255,255,255,0.22)" transform="rotate(-18 27 21)"/>';
       case 'buzz':
         return '<path d="M21 26 C21 15 43 15 43 26 C40 21 24 21 21 26 Z" fill="#18181b"/>';
+      case 'buzz_brown':
+        return '<path d="M20 26.5 C20 15.5 44 15.5 44 26.5 C40.5 21.5 23.5 21.5 20 26.5 Z" fill="#5c3a21"/>';
+      case 'short_brown_square':
+        return '<path d="M19.5 27 C19.5 14.5 44.5 14.5 44.5 27 C41.5 21 37 19.5 32 20 C27 19.5 22.5 21 19.5 27 Z" fill="#4f331d"/><path d="M23 18.5 Q32 16 41 18.5" fill="none" stroke="#6d472a" stroke-width="1.4" stroke-linecap="round"/>';
       case 'short_curl':
         return '<path d="M20 27 C19 15 45 15 44 27 C41 21 23 21 20 27 Z" fill="#271c15"/><circle cx="24" cy="18" r="3" fill="#271c15"/><circle cx="32" cy="16.5" r="3.2" fill="#271c15"/><circle cx="40" cy="18" r="3" fill="#271c15"/>';
       case 'mohawk':
@@ -47,8 +51,6 @@
         return '<path d="M20 27 L21 19 L25 14 L29 18 L33 12 L37 17 L41 14 L44 21 L44 27 C40 22 24 22 20 27 Z" fill="#1c1917"/>';
       case 'blonde_fauxhawk':
         return '<path d="M21 27 C21 19 25 16 27 16 L37 16 C39 16 43 19 43 27 C40 22 24 22 21 27 Z" fill="#271c15"/><path d="M25 20 L28 12 L32 16 L36 11 L39 19 C35 17 29 17 25 20 Z" fill="#facc15"/>';
-      case 'swept_blonde':
-        return '<path d="M19 28 C19 15 45 13 45 27 C41 21 34 19 26 22 C22 23 20 25 19 28 Z" fill="#d4a348"/><path d="M24 18 Q33 13 42 18" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>';
       case 'r9_triangle':
         return '<path d="M25 22 L39 22 C37 16 27 16 25 22 Z" fill="#141414"/><ellipse cx="32" cy="15.5" rx="5.5" ry="2.2" fill="rgba(255,255,255,0.16)"/>';
       case 'short_brown':
@@ -77,10 +79,63 @@
       case 'chin_trim':
         return '<path d="M29 40 Q32 43.5 35 40" fill="none" stroke="#1c1917" stroke-width="2.4" stroke-linecap="round"/>';
       case 'stubble':
-        return '<path d="M24 36 C25 41 28 43 32 43 C36 43 39 41 40 36" fill="none" stroke="rgba(45,35,28,0.42)" stroke-width="2.6" stroke-linecap="round"/>';
+        return '<path d="M23.5 36 C24.5 41.2 28 43.2 32 43.2 C36 43.2 39.5 41.2 40.5 36" fill="none" stroke="rgba(45,35,28,0.44)" stroke-width="2.6" stroke-linecap="round"/>';
       default:
         return '';
     }
+  }
+
+  function buildFaceShapeSvg(faceShape, skin) {
+    if (faceShape === 'square') {
+      // Maguire: sturdy squared jawline
+      return `<rect x="20.2" y="17.2" width="23.6" height="25.8" rx="7.6" fill="${skin}"/>`;
+    }
+    if (faceShape === 'round') {
+      // Rooney: stocky fuller round face
+      return `<ellipse cx="32" cy="30.2" rx="12.6" ry="12.8" fill="${skin}"/>`;
+    }
+    return `<ellipse cx="32" cy="30" rx="11.5" ry="13.2" fill="${skin}"/>`;
+  }
+
+  function buildExpressionSvg(expression) {
+    if (expression === 'tense_sweat') {
+      // NiKo finals pressure: slightly furrowed brows, tense mouth, tiny sweat drop on temple
+      return `
+        <circle cx="27.4" cy="30.4" r="1.45" fill="#0f172a"/>
+        <circle cx="36.6" cy="30.4" r="1.45" fill="#0f172a"/>
+        <path d="M24.6 28.0 L29.8 26.8" fill="none" stroke="#18181b" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M39.4 28.0 L34.2 26.8" fill="none" stroke="#18181b" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M28.6 36.8 Q32 35.6 35.4 36.8" fill="none" stroke="#6b3a22" stroke-width="1.45" stroke-linecap="round"/>
+        <path d="M40.6 23.8 C40.6 23.8 42.6 26.2 42.6 27.4 A2 2 0 0 1 38.6 27.4 C38.6 26.2 40.6 23.8 40.6 23.8 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.6"/>
+      `;
+    }
+    if (expression === 'stoic') {
+      // Maguire: firm stoic defensive expression
+      return `
+        <circle cx="27.2" cy="30.2" r="1.5" fill="#0f172a"/>
+        <circle cx="36.8" cy="30.2" r="1.5" fill="#0f172a"/>
+        <path d="M24.2 27.2 L30.0 27.4" fill="none" stroke="#18181b" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M34.0 27.4 L39.8 27.2" fill="none" stroke="#18181b" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M28.2 36.8 L35.8 36.8" fill="none" stroke="#6b3a22" stroke-width="1.55" stroke-linecap="round"/>
+      `;
+    }
+    if (expression === 'intense') {
+      // Rooney: fierce focused brows & intense grit
+      return `
+        <circle cx="27.2" cy="30.4" r="1.5" fill="#0f172a"/>
+        <circle cx="36.8" cy="30.4" r="1.5" fill="#0f172a"/>
+        <path d="M24.2 26.6 L30.0 28.2" fill="none" stroke="#18181b" stroke-width="1.55" stroke-linecap="round"/>
+        <path d="M39.8 26.6 L34.0 28.2" fill="none" stroke="#18181b" stroke-width="1.55" stroke-linecap="round"/>
+        <path d="M28.2 37.2 Q32 36.0 35.8 37.2" fill="none" stroke="#6b3a22" stroke-width="1.6" stroke-linecap="round"/>
+      `;
+    }
+    return `
+      <circle cx="27.4" cy="30.4" r="1.45" fill="#0f172a"/>
+      <circle cx="36.6" cy="30.4" r="1.45" fill="#0f172a"/>
+      <path d="M24.8 27.6 Q27.4 26.6 29.8 27.6" fill="none" stroke="#18181b" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M34.2 27.6 Q36.6 26.6 39.2 27.6" fill="none" stroke="#18181b" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M28.6 36.2 Q32 38.4 35.4 36.2" fill="none" stroke="#6b3a22" stroke-width="1.5" stroke-linecap="round"/>
+    `;
   }
 
   function buildAccessorySvg(acc, ch) {
@@ -90,6 +145,9 @@
     }
     if (acc === 'earring') {
       out += '<circle cx="20.2" cy="34.5" r="1.8" fill="none" stroke="#fde047" stroke-width="1.3"/>';
+    }
+    if (acc === 'captain_armband') {
+      out += '<rect x="13.2" y="51.5" width="7.8" height="3.6" rx="1.2" fill="#facc15" stroke="#854d0e" stroke-width="0.7" transform="rotate(-12 17 53)"/>';
     }
     if (acc === 'headset' || acc === 'glasses_headset') {
       out += `<path d="M18 30 C18 14 46 14 46 30" fill="none" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`;
@@ -140,17 +198,12 @@
         <!-- Neck -->
         <rect x="28" y="39" width="8" height="7" rx="3" fill="${skin}"/>
         <!-- Ears -->
-        <circle cx="20.8" cy="31" r="2.7" fill="${skin}"/>
-        <circle cx="43.2" cy="31" r="2.7" fill="${skin}"/>
+        <circle cx="20.4" cy="31" r="2.7" fill="${skin}"/>
+        <circle cx="43.6" cy="31" r="2.7" fill="${skin}"/>
         <!-- Head -->
-        <ellipse cx="32" cy="30" rx="11.5" ry="13.2" fill="${skin}"/>
-        <!-- Eyes & Brows -->
-        <circle cx="27.4" cy="30.4" r="1.45" fill="#0f172a"/>
-        <circle cx="36.6" cy="30.4" r="1.45" fill="#0f172a"/>
-        <path d="M24.8 27.6 Q27.4 26.6 29.8 27.6" fill="none" stroke="#18181b" stroke-width="1.3" stroke-linecap="round"/>
-        <path d="M34.2 27.6 Q36.6 26.6 39.2 27.6" fill="none" stroke="#18181b" stroke-width="1.3" stroke-linecap="round"/>
-        <!-- Smile -->
-        <path d="M28.6 36.2 Q32 38.4 35.4 36.2" fill="none" stroke="#6b3a22" stroke-width="1.5" stroke-linecap="round"/>
+        ${buildFaceShapeSvg(v.faceShape, skin)}
+        <!-- Eyes, Brows & Expression -->
+        ${buildExpressionSvg(v.expression)}
         ${buildBeardSvg(v.beard)}
         ${buildHairSvg(v.hair)}
         ${buildAccessorySvg(v.accessory, ch)}

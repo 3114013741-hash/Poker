@@ -63,6 +63,7 @@ function decideHoldemV2(ctx) {
     exProf = null,
     styleMod = null,
     personaId = null,
+    tiltLevel = 0,
     roundChips,
     rangeTracker = null,
     multiwayBook = null,
@@ -73,7 +74,7 @@ function decideHoldemV2(ctx) {
     flopCheckedThrough = false
   } = ctx;
 
-  const mergedStyleMod = personaId ? mergePersonaStyleMod(personaId, styleMod) : styleMod;
+  const mergedStyleMod = personaId ? mergePersonaStyleMod(personaId, styleMod, tiltLevel) : styleMod;
 
   // ===================== A. PREFLOP =====================
   if (phase === 'preflop' || !Array.isArray(community) || community.length < 3) {
@@ -301,6 +302,16 @@ function decideHoldemV2(ctx) {
           : (mw.isMultiway ? 0.45 : (isRiver ? 0.60 : 0.58));
       }
 
+      // Heavy-cannon persona sizing preference (e.g. Rooney): step up strong value sizing toward 75%/100%/125% (never violates 500BB single-pair moat)
+      const hcBias = Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0));
+      if (hcBias > 0 && spr > 1.15 && !mw.isMultiway) {
+        if (info.handTier === 'NUTS_STRONG') {
+          chosenMult = Math.min(1.35, Math.max(0.85, chosenMult * (1 + hcBias * 0.45)));
+        } else if (info.handTier === 'TOP_PAIR_GOOD' && !isDeep) {
+          chosenMult = Math.min(0.82, chosenMult * (1 + hcBias * 0.35));
+        }
+      }
+
       const checkBackProb = (info.handTier === 'TOP_PAIR_GOOD' && (info.fourFlush || info.fourStraight || mw.isSandwiched || (isDeep && !isIP && isRiver && realizedEq < 0.66))) ? 0.45 : 0.10;
       if (Math.random() < checkBackProb) {
         return {
@@ -487,7 +498,8 @@ function decideHoldemV2(ctx) {
  * Bluff/Value ratio b/(1+2b), Blockers, and MDF Bluff-Catching!
  */
 function evaluateSpotForReviewV2(ctx) {
-  const dec = decideHoldemV2(ctx);
+  // AI Coach MUST stay 100% objective V2.5+ GTO for Hero — never tinted by Hero's chosen avatar persona!
+  const dec = decideHoldemV2({ ...ctx, personaId: null, tiltLevel: 0, styleMod: null });
   const bInfo = dec.boardInfo || analyzeBoardAndHand(ctx.holeCards, ctx.community);
   const mw = dec.multiwayInfo || analyzeMultiwaySpot({
     activeOpps: ctx.activeOpps || 1,

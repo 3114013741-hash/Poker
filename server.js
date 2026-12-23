@@ -285,6 +285,7 @@ class HoldemRoom {
       existing.consecutiveOfflineHands = 0;
       existing.name = name;
       if (roster.isValidAvatarId(rawAvatarId)) existing.avatar = rawAvatarId;
+      else if (!roster.isValidAvatarId(existing.avatar)) existing.avatar = roster.DEFAULT_AVATAR_ID;
       const connId = this.bindPlayerSocket(existing, ws);
       if (!this.hostClientId) this.hostClientId = existing.clientId;
       this.sendStateToAll(existing.clientId);
@@ -443,6 +444,7 @@ class HoldemRoom {
       name: pick ? pick.displayName : `AI-${seatId + 1}`,
       avatar: pick ? pick.id : roster.DEFAULT_AVATAR_ID,
       personaId: pick ? pick.id : roster.DEFAULT_AVATAR_ID,
+      tiltHandsLeft: 0,
       isAI: true,
       aiDifficulty: diff,
       disconnected: false,
@@ -887,6 +889,7 @@ class HoldemRoom {
         exProf: p.aiDifficulty === 'rookie' ? null : exProf,
         styleMod,
         personaId: p.personaId || (p.isAI ? p.avatar : null),
+        tiltLevel: p.tiltHandsLeft || 0,
         limpersInPot,
         primaryOppId: primaryOpp ? primaryOpp.id : null,
         heroId: p.id,
@@ -1155,10 +1158,12 @@ class HoldemRoom {
     this.winnerIds = [];
     this.lastPotWon = this.pot;
 
+    const wonBySeat = new Map();
     if (survivors.length === 1) {
       survivors[0].chips += this.pot;
       survivors[0].lastAction = `赢池 +${this.pot.toLocaleString()}`;
       this.winnerIds = [survivors[0].id];
+      wonBySeat.set(survivors[0].id, this.pot);
     } else {
       this.phase = 'showdown';
       const scores = new Map();
@@ -1171,7 +1176,6 @@ class HoldemRoom {
       // Exact multi-way side-pot distribution
       const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
       let prev = 0;
-      const wonBySeat = new Map();
       for (const cap of layers) {
         let layerPot = 0;
         for (const p of this.players) layerPot += Math.max(0, Math.min(p.totalBet, cap) - prev);
@@ -1198,6 +1202,24 @@ class HoldemRoom {
           this.winnerIds.push(id);
           const pl = this.players[id];
           if (pl) pl.lastAction = `${pl.handCat} 赢 +${amt.toLocaleString()}`;
+        }
+      }
+    }
+
+    // Isolated per-AI-seat mild tilt lifecycle (e.g. Rooney): auto-cooldown each hand, trigger 1-2 hands after big loss / failed catch / forced fold
+    for (const p of this.players) {
+      if (!p.isAI) continue;
+      if (p.tiltHandsLeft > 0) p.tiltHandsLeft = Math.max(0, p.tiltHandsLeft - 1);
+      const pCfg = holdemAI.getPersonaConfig(p.personaId || p.avatar);
+      if (pCfg && pCfg.tiltProne) {
+        const wonAmt = wonBySeat.get(p.id) || 0;
+        const invested = p.totalBet || 0;
+        const netLoss = invested - wonAmt;
+        const bigPotLoss = netLoss >= this.bb * 15;
+        const pushedOffPot = p.folded && invested >= this.bb * 12 && this.community.length >= 3;
+        const failedCatch = !p.folded && wonAmt === 0 && invested >= this.bb * 10 && this.phase === 'showdown';
+        if (bigPotLoss || pushedOffPot || failedCatch) {
+          p.tiltHandsLeft = bigPotLoss ? 2 : 1;
         }
       }
     }
@@ -1577,6 +1599,7 @@ function createAppServer() {
           exProf,
           styleMod: d.styleMod || null,
           personaId: d.personaId || null,
+          tiltLevel: Number(d.tiltLevel) || 0,
           limpersInPot: Number(d.limpersInPot) || 0,
           heroId,
           primaryOppId,
