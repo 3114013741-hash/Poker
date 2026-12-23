@@ -1576,16 +1576,9 @@
     if (!p || p.folded || p.allIn) return;
     const toCall = Math.max(0, solo.currentBet - p.bet);
     const activeOpps = solo.players.filter(o => o.id !== seatId && !o.eliminated && !o.folded);
-    let finalDec = dec;
-    if (!finalDec) {
-      const eq = window.HoldemOuts ? window.HoldemOuts.estimateEquity(p.cards, solo.community, activeOpps.length, 90) : 0.5;
-      if (toCall === 0) {
-        finalDec = eq > 0.62 ? { action: 'raise', raiseTo: p.bet + roundToStep(solo.pot * 0.5, solo.bb) } : { action: 'check', raiseTo: 0 };
-      } else {
-        const potOdds = toCall / Math.max(1, solo.pot + toCall);
-        finalDec = eq >= potOdds ? { action: 'call', raiseTo: 0 } : { action: 'fold', raiseTo: 0 };
-      }
-    }
+    // Bots NEVER act on a local/offline guess: without a Solver decision they simply wait and retry.
+    if (!dec) { console.error('[Bot] missing Solver decision; waiting for retry'); return; }
+    const finalDec = dec;
     let act = finalDec.action || (toCall === 0 ? 'check' : 'fold');
     if ((act === 'raise' || act === 'allin') && solo.streetRaiseCount >= 4 && toCall > 0) {
       act = toCall >= p.chips ? 'allin' : 'call';
@@ -1668,11 +1661,22 @@
           if (Number(data.suggestedThinkMs) > 0) suggestedThinkMs = Number(data.suggestedThinkMs);
         }
       }
-    } catch (_) {
+    } catch (err) {
       fetchFailed = true;
+      console.error('[Bot] Solver fetch error:', err);
     }
 
     if (!solo.active || solo.handOver || solo.turnIdx !== seatId || turnVer !== solo.turnVersion) return;
+
+    // Solver request failed: log loudly and re-ask the Solver (no offline/weak fallback strategy!)
+    if (!dec) {
+      console.error('[Bot] /api/ai-decision failed; retrying Solver in 1.5s');
+      if (soloPaused) { pendingAiRetry = { seatId, turnVer }; return; }
+      soloScheduler.schedule(() => {
+        if (solo.active && !solo.handOver && solo.turnIdx === seatId && turnVer === solo.turnVersion) soloRunAI(seatId, turnVer);
+      }, 1500, 'ai');
+      return;
+    }
 
     // If user switched to background while fetch was in-flight: buffer result (or mark retry) — NEVER act in background!
     if (soloPaused) {
@@ -3682,13 +3686,8 @@
       return;
     }
     el.reviewSourceTag.classList.remove('hidden');
-    if (mode === 'offline') {
-      el.reviewSourceTag.textContent = '离线计算';
-      el.reviewSourceTag.classList.add('offline');
-    } else {
-      el.reviewSourceTag.textContent = 'Solver 实时';
-      el.reviewSourceTag.classList.remove('offline');
-    }
+    el.reviewSourceTag.textContent = 'Solver 实时';
+    el.reviewSourceTag.classList.remove('offline');
   }
 
   function captureHeroReviewSnapshot(st, opts = {}) {
@@ -3797,103 +3796,8 @@
     ).join('');
   }
 
-  // Local plain-Chinese fallback if /api/gto-eval times out or is unreachable (guarantees instant <50ms 5-step summary!)
-  function buildLocalFallbackReview(snap) {
-    const p = snap.payload || {};
-    const comm = p.community || [];
-    const hole = p.holeCards || [];
-    const toCall = Number(p.toCall) || 0;
-    const pot = Math.max(1, Number(p.pot) || 1);
-    const bb = Math.max(1, Number(p.bb) || 200);
-    const ev = (window.HoldemOuts && hole.length === 2) ? window.HoldemOuts.evaluateHand(hole, comm) : { catName: '高牌', cat: 0 };
-    const eqPct = (window.HoldemOuts && hole.length === 2)
-      ? Math.round(window.HoldemOuts.estimateEquity(hole, comm, p.activeOpps || 1, 140) * 100)
-      : 50;
-    const outs = (window.HoldemOuts && hole.length === 2 && (comm.length === 3 || comm.length === 4))
-      ? window.HoldemOuts.calculateOuts(hole, comm)
-      : null;
-
-    let boardText = '翻前未发公共牌，比拼起手牌力和位置';
-    if (comm.length >= 3) {
-      const suitCnt = {};
-      comm.forEach(c => { suitCnt[c.suit] = (suitCnt[c.suit] || 0) + 1; });
-      const maxSuit = Math.max(...Object.values(suitCnt));
-      const ranks = comm.map(c => c.rank).sort((a, b) => b - a);
-      const hiName = RANK_TEXT[ranks[0]] || ranks[0];
-      const paired = new Set(ranks).size < ranks.length;
-      if (maxSuit >= 3) boardText = `潮湿 ${hiName} 高同花面，防对手顺花重击`;
-      else if (paired) boardText = `公对 ${hiName} 高牌面，范围优势明显`;
-      else if (maxSuit === 2) boardText = `带听花 ${hiName} 高牌面，存在听牌威胁`;
-      else boardText = `干燥 ${hiName} 高彩虹面，适合清晰控池`;
-    }
-
-    const heroHandText = outs && outs.active && ev.cat <= 1
-      ? `${outs.subBadge}（胜率 ${eqPct}%），具备听牌反超潜力`
-      : `${ev.catName}（胜率 ${eqPct}%），${eqPct >= 62 ? '领先成牌' : (eqPct >= 42 ? '中等摊牌牌力' : '边缘牌力需谨慎')}`;
-
-    const vLabel = p.villainPos ? `${p.villainPos}位` : '对手';
-    const betPct = Math.round((toCall / Math.max(1, pot - toCall)) * 100);
-    const villainActionText = toCall === 0
-      ? '前面无人下注，轮到你掌握主动权'
-      : `${vLabel}下注约 ${Math.min(200, Math.max(15, betPct))}% 底池（需跟注 ${fmtNum(toCall)}）`;
-    const villainGuessText = toCall === 0
-      ? '过牌范围偏中等成手与放弃牌，弱牌居多'
-      : (betPct >= 75 ? '重注偏两极：强成手居多，混少量听牌诈唬' : '中小注范围较宽，含中对、听牌与顶对');
-
-    let actionType = 'check';
-    let headline = '推荐：过牌控池';
-    let actionText = '过牌免费看牌 — 控制底池避免被反加';
-    const potOdds = toCall > 0 ? Math.round((toCall / (pot + toCall)) * 100) : 0;
-    if (toCall === 0) {
-      if (eqPct >= 62) {
-        const sz = roundToStep(pot * 0.5, bb);
-        actionType = 'raise';
-        headline = `推荐：下注 ${fmtNum(sz)}`;
-        actionText = `下注约半池 — 牌力领先直接打价值保护`;
-      }
-    } else if (eqPct >= potOdds + 18 && eqPct >= 68) {
-      const rTo = roundToStep((p.bet || 0) + toCall + pot * 0.6, bb);
-      actionType = 'raise';
-      headline = `推荐：加注至 ${fmtNum(rTo)}`;
-      actionText = '强牌反加施压 — 趁领先主动做大底池';
-    } else if (eqPct >= potOdds) {
-      actionType = 'call';
-      headline = `推荐：跟注 ${fmtNum(toCall)}`;
-      actionText = `跟注 ${fmtNum(toCall)} — 胜率高于赔率，适合稳健抓鸡`;
-    } else {
-      actionType = 'fold';
-      headline = '推荐：弃牌止损';
-      actionText = '果断弃牌 — 胜率不足以支撑跟注赔率';
-    }
-
-    return {
-      ok: true,
-      isLocalFallback: true,
-      summary: `本地离线计算：胜率约 ${eqPct}%（底池赔率需求 ${potOdds}%）。`,
-      mix: actionType === 'raise' ? { fold: 0, call: 25, raise: 75, allin: 0 }
-        : (actionType === 'call' || actionType === 'check' ? { fold: 15, call: 75, raise: 10, allin: 0 } : { fold: 85, call: 15, raise: 0, allin: 0 }),
-      quickSummary: {
-        actionType,
-        headline,
-        board: boardText,
-        heroHand: heroHandText,
-        villainAction: villainActionText,
-        villainGuess: villainGuessText,
-        action: actionText
-      },
-      fiveDimReview: {
-        verdict: `${headline}（本地离线计算）`,
-        boardAndChart: boardText,
-        multiwayBalance: `当前活跃对手 ${p.activeOpps || 1} 人，${(p.activeOpps || 1) >= 2 ? '多人池需收紧价值门槛' : '单挑池可按常规平衡频率处理'}。`,
-        bluffValueAndBlockers: heroHandText,
-        mdfBluffCatchAndDepth: `有效深度约 ${Math.round(p.effStackBB || 100)}BB，面对 ${fmtNum(toCall)} 需防单对过深打光。`,
-        storyAndCoherence: `本地离线估算：根据前街走势与当前牌面${toCall === 0 ? '主动掌控底池节奏' : '评估对手下注范围与跟注赔率'}。`
-      }
-    };
-  }
-
   function renderReviewPages(data) {
-    setReviewSourceBadge(data && data.isLocalFallback ? 'offline' : 'online');
+    setReviewSourceBadge('online');
     const qs = (data && data.quickSummary) || {};
     const actCls = `act-${qs.actionType || 'check'}`;
     if (el.reviewPageQuick) {
@@ -3971,15 +3875,16 @@
     const reqId = ++reviewRequestSeq;
     if (el.btnRefreshReview) el.btnRefreshReview.classList.add('spinning');
 
-    // Show crisp compact loading state only if no summary is currently displayed
-    if (el.reviewPageQuick && !el.reviewPageQuick.querySelector('.qs-headline-banner')) {
-      el.reviewPageQuick.innerHTML = '<div class="gto-box"><div class="gto-box-title">⚡ 实时求解中…</div><div class="gto-box-text">正在结合牌面、手牌与对手尺度生成 3 秒建议…</div></div>';
-    }
+    // Never show stale/offline content: only a light waiting state until the Solver result arrives
+    setReviewSourceBadge(null);
+    const waitHtml = '<div class="gto-box"><div class="gto-box-title">⏳ Solver 实时计算中…</div><div class="gto-box-text">正在等待服务端 Solver 返回当前牌局的结果。</div></div>';
+    if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = waitHtml;
+    if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = waitHtml;
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = setTimeout(() => {
       if (controller) controller.abort();
-    }, 850);
+    }, 20000);
 
     try {
       const resp = await fetch('/api/gto-eval', {
@@ -3992,12 +3897,17 @@
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       if (!data || !data.ok || !data.quickSummary) throw new Error(data && data.error ? data.error : '评估数据异常');
-      if (reqId !== reviewRequestSeq) return;
+      // Stale-result guard: request seq + hand/street/action-index spot key must still match the live snapshot
+      if (reqId !== reviewRequestSeq || !reviewSnapshots[0] || reviewSnapshots[0].spotKey !== snap.spotKey) return;
       renderReviewPages(data);
-    } catch (_) {
+    } catch (err) {
       clearTimeout(timeoutId);
       if (reqId !== reviewRequestSeq) return;
-      renderReviewPages(buildLocalFallbackReview(snap));
+      console.warn('[AI Coach] Solver request failed:', err);
+      const errHtml = '<div class="gto-box"><div class="gto-box-title">⚠️ 计算超时/失败</div><div class="gto-box-text">点击右上角刷新按钮重试。</div></div>';
+      setReviewSourceBadge(null);
+      if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = errHtml;
+      if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = errHtml;
     } finally {
       if (reqId === reviewRequestSeq && el.btnRefreshReview) {
         el.btnRefreshReview.classList.remove('spinning');

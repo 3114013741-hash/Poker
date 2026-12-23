@@ -844,11 +844,11 @@ function evaluateSpotForReviewV2(ctx) {
     qsBoard = effBBVal <= 45
       ? `翻牌前短码局，当前有效后手约 ${effBBVal} 大盲`
       : `翻牌前阶段，当前筹码深度约 ${effBBVal} 大盲`;
-  } else if (story.isLowBoardCounterSpot) {
+  } else if (story.isLowBoardCounterSpot && boardMaxSuit < 3 && !bInfo.fourFlush) {
     qsBoard = `低小杂色面(${story.flopLabel})，极度利好防守方暗三/两对`;
-  } else if (story.isLowBoard && ctx.isPFA) {
+  } else if (story.isLowBoard && ctx.isPFA && boardMaxSuit < 3 && !bInfo.fourFlush) {
     qsBoard = `低小牌面(${story.flopLabel})，防守方暗三两对覆盖更厚`;
-  } else if (story.turnFavorsDefender) {
+  } else if (story.turnFavorsDefender && boardMaxSuit < 3 && !bInfo.fourFlush) {
     qsBoard = `转牌低张连接/成对，坚果优势向防守方倾斜`;
   } else if (runoutShift && runoutShift.runoutClass === 'scare_ak') {
     qsBoard = `${runoutShift.runoutClassCn}，翻前加注方范围优势大涨`;

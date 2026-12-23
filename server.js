@@ -941,8 +941,11 @@ class HoldemRoom {
         roundChips: (v) => roundToStep(v, this.bb)
       });
     } catch (err) {
-      console.error('[HoldemAI Error]', err.message);
-      dec = { action: toCall === 0 ? 'check' : 'fold', raiseTo: 0 };
+      // No offline/weak fallback for bots: log loudly and re-run the same Solver shortly.
+      console.error('[HoldemAI Error] Solver failed for bot seat', seatId, err && err.stack ? err.stack : err);
+      const retryHand = this.handId, retryVer = this.turnVersion;
+      this.aiTimer = setTimeout(() => this.runAITurn(seatId, retryHand, retryVer), 1500);
+      return;
     }
 
     let act = dec.action || (toCall === 0 ? 'check' : 'fold');

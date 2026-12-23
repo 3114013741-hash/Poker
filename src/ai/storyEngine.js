@@ -161,7 +161,20 @@ function analyzeMultiStreetStory({
     ? `${RANK_LABELS[flopRanks[0]]}-${RANK_LABELS[flopRanks[1]]}-${RANK_LABELS[flopRanks[2]]}`
     : '';
 
-  const isLowBoard = isPostflop && flopMaxRank <= 8 && flopBroadways === 0;
+  // Full-board dynamics: a turn/river card can turn a dry low flop into a flush-/straight-heavy board.
+  // The "low rainbow" story classification must use the FULL board, never the flop alone.
+  const _suitCnt = {};
+  for (const c of comm) { if (c && c.suit) _suitCnt[c.suit] = (_suitCnt[c.suit] || 0) + 1; }
+  const fullBoardMaxSuit = Math.max(0, ...Object.values(_suitCnt));
+  const _rankSet = new Set(allRanks); if (_rankSet.has(14)) _rankSet.add(1);
+  let fullBoardStraightHeavy = false;
+  for (let lo = 1; lo <= 10; lo++) {
+    let n = 0; for (let r = lo; r < lo + 5; r++) if (_rankSet.has(r)) n++;
+    if (n >= 4) fullBoardStraightHeavy = true;
+  }
+  const fullBoardMaxRank = allRanks.length ? allRanks[0] : flopMaxRank;
+  const boardTurnedDynamic = comm.length >= 4 && (fullBoardMaxSuit >= 3 || fullBoardStraightHeavy || fullBoardMaxRank > 9);
+  const isLowBoard = isPostflop && flopMaxRank <= 8 && flopBroadways === 0 && !boardTurnedDynamic;
   const isMidLowBoard = isPostflop && flopMaxRank <= 9 && flopBroadways === 0;
   const isHighDryBoard = isPostflop && flopMaxRank >= 12 && !(boardInfo && (boardInfo.isMonotone || boardInfo.wetness >= 0.55));
   const lastCardRank = comm.length >= 4 ? (Number(comm[comm.length - 1] && comm[comm.length - 1].rank) || 2) : 0;
