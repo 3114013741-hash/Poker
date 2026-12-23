@@ -1321,6 +1321,7 @@ function createAppServer() {
           preflopRaiseCount: Number(d.preflopRaiseCount) || 0,
           effStackBB: Number(d.effStackBB) || 100,
           isTournament: !!d.isTournament,
+          villainPos: d.villainPos || '',
           exProf,
           userAction: d.userAction || null,
           roundChips: (v) => roundToStep(v, bb)

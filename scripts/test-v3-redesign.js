@@ -285,6 +285,118 @@ async function main() {
       ws2.on('error', reject);
     });
     console.log('  PASS REJOIN_ROOM with playerToken seamlessly restored seat 0, exact hole cards & pot on new WS!');
+
+    console.log('\n=== 8. V3.2 /api/gto-eval 5-Step quickSummary (4 Streets × Facing Bet & Checked-To) ===');
+    const quickSpots = [
+      {
+        name: 'Preflop Facing CO Raise',
+        body: {
+          phase: 'preflop', community: [],
+          holeCards: [{ rank: 14, suit: '♠' }, { rank: 12, suit: '♠' }],
+          toCall: 600, pot: 900, bb: 200, chips: 99400, bet: 200, minRaise: 600,
+          tableSize: 6, activeOpps: 1, pos: 'BB', villainPos: 'CO', isIP: false, isPFA: false, effStackBB: 500
+        }
+      },
+      {
+        name: 'Preflop Unopened BTN',
+        body: {
+          phase: 'preflop', community: [],
+          holeCards: [{ rank: 13, suit: '♥' }, { rank: 11, suit: '♥' }],
+          toCall: 0, pot: 300, bb: 200, chips: 100000, bet: 0, minRaise: 200,
+          tableSize: 6, activeOpps: 2, pos: 'BTN', villainPos: '', isIP: true, isPFA: false, effStackBB: 500
+        }
+      },
+      {
+        name: 'Flop Checked-To (Dry K-High IP C-Bet)',
+        body: {
+          phase: 'flop',
+          community: [{ rank: 13, suit: '♦' }, { rank: 7, suit: '♣' }, { rank: 2, suit: '♠' }],
+          holeCards: [{ rank: 13, suit: '♠' }, { rank: 12, suit: '♠' }],
+          toCall: 0, pot: 1200, bb: 200, chips: 98800, bet: 0, minRaise: 200,
+          tableSize: 6, activeOpps: 1, pos: 'BTN', villainPos: 'BB', isIP: true, isPFA: true, effStackBB: 500
+        }
+      },
+      {
+        name: 'Flop Facing 75% C-Bet (Wet Flush+Straight Draw)',
+        body: {
+          phase: 'flop',
+          community: [{ rank: 10, suit: '♥' }, { rank: 9, suit: '♥' }, { rank: 4, suit: '♣' }],
+          holeCards: [{ rank: 12, suit: '♥' }, { rank: 11, suit: '♥' }],
+          toCall: 900, pot: 2100, bb: 200, chips: 98800, bet: 0, minRaise: 900,
+          tableSize: 6, activeOpps: 1, pos: 'BB', villainPos: 'CO', isIP: false, isPFA: false, effStackBB: 500
+        }
+      },
+      {
+        name: 'Turn Checked-To (Top Pair Good Kicker)',
+        body: {
+          phase: 'turn',
+          community: [{ rank: 14, suit: '♣' }, { rank: 8, suit: '♦' }, { rank: 4, suit: '♠' }, { rank: 2, suit: '♥' }],
+          holeCards: [{ rank: 14, suit: '♥' }, { rank: 12, suit: '♦' }],
+          toCall: 0, pot: 2400, bb: 200, chips: 97600, bet: 0, minRaise: 200,
+          tableSize: 6, activeOpps: 1, pos: 'CO', villainPos: 'BB', isIP: true, isPFA: true, effStackBB: 490
+        }
+      },
+      {
+        name: 'Turn Facing Heavy Bet (NitRock Villain)',
+        body: {
+          phase: 'turn',
+          community: [{ rank: 13, suit: '♠' }, { rank: 9, suit: '♣' }, { rank: 6, suit: '♦' }, { rank: 3, suit: '♠' }],
+          holeCards: [{ rank: 13, suit: '♥' }, { rank: 10, suit: '♥' }],
+          toCall: 2400, pot: 5400, bb: 200, chips: 96000, bet: 0, minRaise: 2400,
+          tableSize: 6, activeOpps: 1, pos: 'BTN', villainPos: 'UTG', isIP: true, isPFA: false, effStackBB: 480,
+          primaryOppStats: { hands: 36, vpip: 4, pfr: 3, postFacedBet: 20, postFoldedToBet: 15 }
+        }
+      },
+      {
+        name: 'River Checked-To (Value Bet Spot)',
+        body: {
+          phase: 'river',
+          community: [{ rank: 13, suit: '♦' }, { rank: 10, suit: '♠' }, { rank: 7, suit: '♣' }, { rank: 2, suit: '♥' }, { rank: 4, suit: '♦' }],
+          holeCards: [{ rank: 13, suit: '♣' }, { rank: 10, suit: '♣' }],
+          toCall: 0, pot: 4000, bb: 200, chips: 95000, bet: 0, minRaise: 200,
+          tableSize: 6, activeOpps: 1, pos: 'BTN', villainPos: 'BB', isIP: true, isPFA: true, effStackBB: 475
+        }
+      },
+      {
+        name: 'River Facing Pot Bet (Bluff-Catching Spot)',
+        body: {
+          phase: 'river',
+          community: [{ rank: 11, suit: '♠' }, { rank: 9, suit: '♠' }, { rank: 5, suit: '♦' }, { rank: 2, suit: '♣' }, { rank: 4, suit: '♥' }],
+          holeCards: [{ rank: 14, suit: '♦' }, { rank: 11, suit: '♦' }],
+          toCall: 3600, pot: 7200, bb: 200, chips: 94000, bet: 0, minRaise: 3600,
+          tableSize: 6, activeOpps: 1, pos: 'BB', villainPos: 'BTN', isIP: false, isPFA: false, effStackBB: 470
+        }
+      }
+    ];
+
+    let totalEvalMs = 0;
+    for (const sp of quickSpots) {
+      const ts0 = performance.now();
+      const resp = await httpRequest(port, 'POST', '/api/gto-eval', sp.body);
+      const dt = performance.now() - ts0;
+      totalEvalMs += dt;
+      assert.strictEqual(resp.status, 200, `${sp.name} HTTP 200`);
+      const json = JSON.parse(resp.text);
+      assert.strictEqual(json.ok, true, `${sp.name} ok=true`);
+      const qs = json.quickSummary;
+      assert(qs && typeof qs === 'object', `${sp.name} must include quickSummary`);
+      for (const k of ['actionType', 'headline', 'board', 'heroHand', 'villainAction', 'villainGuess', 'action']) {
+        assert(typeof qs[k] === 'string' && qs[k].trim().length >= 3, `${sp.name} quickSummary.${k} non-empty`);
+      }
+      assert(json.fiveDimReview && json.fiveDimReview.verdict && json.fiveDimReview.boardAndChart, `${sp.name} preserves fiveDimReview`);
+      if (sp.body.phase === 'flop') {
+        assert(json.flopChart && json.flopChart.canonicalKey, `${sp.name} preserves flopChart`);
+      }
+      console.log(`  PASS [${sp.name}] (${dt.toFixed(1)}ms) -> ${qs.headline}`);
+      console.log(`       1) 公共牌: ${qs.board}`);
+      console.log(`       2) 我手牌: ${qs.heroHand}`);
+      console.log(`       3) 对手行动: ${qs.villainAction}`);
+      console.log(`       4) 猜他拿啥: ${qs.villainGuess}`);
+      console.log(`       5) 建议行动: ${qs.action}`);
+    }
+    const avgEvalMs = totalEvalMs / quickSpots.length;
+    assert(avgEvalMs < 10, `Average /api/gto-eval latency (${avgEvalMs.toFixed(2)}ms) must stay < 10ms`);
+    console.log(`  PASS All 8 quickSummary spots passed! Avg latency: ${avgEvalMs.toFixed(2)}ms (< 10ms budget)`);
   } finally {
     for (const r of rooms.values()) r.clearTimers(true);
     rooms.clear();
@@ -293,7 +405,7 @@ async function main() {
     await new Promise(r => server.close(r));
   }
 
-  console.log('\n✅ ALL V3.1 PURE-HOLDEM 9-MAX, OUTS, REVIVE & 90s REJOIN TESTS PASSED!');
+  console.log('\n✅ ALL V3.2 PURE-HOLDEM 9-MAX, RIFFLE, QUICK-SUMMARY, OUTS, REVIVE & 90s REJOIN TESTS PASSED!');
 }
 
 main().catch(err => {

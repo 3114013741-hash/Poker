@@ -502,8 +502,78 @@
         gazeNormX: 0.5,
         gazeNormY: 0.72
       };
+      // Restored V35.3 10-Chip (5+5) Pro Chip Riffle state (supports click, hold-repeat & interactive drag-split!)
+      this.riffle = {
+        active: false,
+        dragging: false,
+        dragSplitFrac: 0, // 0..1 controlled live by finger/mouse drag
+        startTime: 0,
+        duration: 1120,
+        startPhaseT: 0 // 0 for full click riffle, 0.24 when released from manual drag-split!
+      };
       this.rafId = null;
       this.running = false;
+    }
+
+    // Trigger full 4-phase 10-chip (5+5) Pro Chip Riffle on Hero's 3D stack
+    triggerHeroRiffle() {
+      const now = performance.now();
+      this.riffle.dragging = false;
+      this.riffle.dragSplitFrac = 0;
+      this.riffle.active = true;
+      this.riffle.startTime = now;
+      this.riffle.duration = 1120;
+      this.riffle.startPhaseT = 0;
+      if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleFull === 'function') {
+        global.HoldemAudio.chipRiffleFull();
+      }
+    }
+
+    // Interactive drag-split: user slides finger/mouse to pull the two 5-chip towers apart live!
+    setHeroRiffleDrag(frac) {
+      const clamped = Math.max(0, Math.min(1, Number(frac) || 0));
+      if (!this.riffle.dragging && clamped > 0.12) {
+        if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleSplit === 'function') {
+          global.HoldemAudio.chipRiffleSplit();
+        }
+      }
+      this.riffle.dragging = true;
+      this.riffle.active = false;
+      this.riffle.dragSplitFrac = clamped;
+    }
+
+    // Release from drag -> smoothly interleave & slam back into unified 10-chip tower with ceramic cascade!
+    releaseHeroRiffleDrag() {
+      if (!this.riffle.dragging) return;
+      const frac = this.riffle.dragSplitFrac;
+      this.riffle.dragging = false;
+      this.riffle.dragSplitFrac = 0;
+      if (frac < 0.15) {
+        // Short tap -> trigger full 4-phase riffle
+        this.triggerHeroRiffle();
+        return;
+      }
+      const now = performance.now();
+      this.riffle.active = true;
+      this.riffle.startTime = now;
+      this.riffle.duration = 820;
+      this.riffle.startPhaseT = 0.24; // jump straight into Lift -> Pro Interleave -> Settle!
+      if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleInterleave === 'function') {
+        global.HoldemAudio.chipRiffleInterleave();
+      }
+    }
+
+    // Return exact logical 1280x680 hitbox rect for Hero's interactive 3D chip stack
+    getHeroChipHitboxRect() {
+      const sl = VISUAL_SLOTS[0];
+      const cx = this.width * sl.chipX;
+      const cy = this.height * sl.chipY;
+      return {
+        left: Math.round(cx - 56),
+        top: Math.round(cy - 68),
+        width: 124,
+        height: 86
+      };
     }
 
     start() {
@@ -668,6 +738,127 @@
       });
     }
 
+    // Hero's personal 3D chip stacks + Restored 10-Chip (5+5) Pro Riffle Tower!
+    drawHeroInteractiveChips(ctx, cx, cy, amount, chipRx, nowMs) {
+      const cols = decomposeChipColumns(amount, 4, 7);
+      if (!cols.length) return;
+      const step = Math.max(3.1, chipRx * 0.31);
+      const spacingX = chipRx * 2.25;
+
+      // Reserve back/side stacks (Black/Gold/Green) slightly behind & to the right
+      const reserveCols = cols.slice(1);
+      reserveCols.forEach((col, i) => {
+        const rxCol = cx + spacingX * (i + 0.65);
+        const ryCol = cy - 5 + (i % 2 === 1 ? 4 : 0);
+        for (let c = 0; c < col.count; c++) {
+          drawTall3DChip(ctx, rxCol, ryCol, c * step, chipRx * 0.98, col.pal, c === 0);
+        }
+      });
+
+      // Primary front interactive Pro Riffle Tower (10 chips = 5+5 when chips >= 2,000)
+      const mainPal = cols[0].pal || CHIP_DENOMS[3]; // Glossy Red 1K primary tower
+      const riffleCount = amount >= 2000 ? 10 : Math.max(2, Math.min(8, Math.floor(amount / 200) * 2 || 4));
+      const baseX = cx - spacingX * 0.65;
+      const baseY = cy + 6;
+      const rf = this.riffle;
+      const splitPx = chipRx * 1.24;
+      const half = Math.max(1, Math.floor(riffleCount / 2));
+
+      if (!rf.active && !rf.dragging) {
+        // Subtle warm golden ring beneath Hero's interactive tower hinting tactile riffle play!
+        ctx.save();
+        const pulse = 0.42 + 0.18 * Math.sin(nowMs * 0.003);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.ellipse(baseX, baseY + 1.5, chipRx * 1.28, chipRx * 0.52 * 1.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        for (let c = 0; c < riffleCount; c++) {
+          drawTall3DChip(ctx, baseX, baseY, c * step, chipRx * 1.04, mainPal, c === 0);
+        }
+        return;
+      }
+
+      // Live Drag-Split Preview (finger/mouse pulling 5+5 apart!)
+      if (rf.dragging) {
+        const u = easeOutCubic(rf.dragSplitFrac);
+        const chipsToDraw = [];
+        for (let i = 0; i < riffleCount; i++) {
+          const isRight = i >= half;
+          const k = isRight ? (i - half) : i;
+          const sx = baseX + (isRight ? splitPx : -splitPx) * u;
+          const sy = baseY + (isRight ? 2.2 : -1.2) * u;
+          const targetZ = k * step + u * 6;
+          const sz = i * step * (1 - u) + targetZ * u;
+          chipsToDraw.push({ sx, sy, sz, isBottom: k === 0 });
+        }
+        chipsToDraw.sort((a, b) => (a.sz - b.sz) || (a.sy - b.sy));
+        for (const ch of chipsToDraw) {
+          drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, chipRx * 1.04, mainPal, ch.isBottom && ch.sz < 16);
+        }
+        return;
+      }
+
+      // Full 4-Phase Pro Riffle Animation (Restored verbatim from V35.3!)
+      const elapsed = Math.max(0, nowMs - rf.startTime);
+      const rawFrac = Math.min(1, elapsed / (rf.duration || 1120));
+      const t = rf.startPhaseT + rawFrac * (1 - rf.startPhaseT);
+      const chipsToDraw = [];
+
+      for (let i = 0; i < riffleCount; i++) {
+        const isRight = i >= half;
+        const k = isRight ? (i - half) : i;
+        let sx = baseX;
+        let sy = baseY;
+        let sz = i * step;
+
+        if (t < 0.24) {
+          // Phase 1: Split 10-chip tower cleanly into Left 5 + Right 5
+          const u = easeOutCubic(t / 0.24);
+          sx = baseX + (isRight ? splitPx : -splitPx) * u;
+          sy = baseY + (isRight ? 2.0 : -1.0) * u;
+          const targetZ = k * step;
+          sz = i * step * (1 - u) + targetZ * u + (isRight ? Math.sin(u * Math.PI) * 14 : 0);
+        } else if (t < 0.38) {
+          // Phase 2: Lift both 5-chip halves slightly off felt & poise inward
+          const u = easeInOutQuad((t - 0.24) / 0.14);
+          const curDx = splitPx * (1 - 0.12 * u);
+          sx = baseX + (isRight ? curDx : -curDx);
+          sy = baseY + (isRight ? 2.0 : -1.0) * (1 - 0.3 * u);
+          sz = k * step + 10 * u;
+        } else if (t < 0.82) {
+          // Phase 3: Alternating Pro Riffle Interleave (L0, R0, L1, R1, L2, R2, L3, R3, L4, R4)
+          const startDx = splitPx * 0.88;
+          const slotIdx = isRight ? (2 * k + 1) : (2 * k);
+          const tStart = 0.38 + (k / Math.max(1, half)) * 0.24 + (isRight ? 0.036 : 0);
+          const p = Math.min(1, Math.max(0, (t - tStart) / 0.16));
+          const ep = easeInOutQuad(p);
+          sx = baseX + (isRight ? startDx : -startDx) * (1 - ep);
+          sy = baseY + (isRight ? 1.4 : -0.7) * (1 - ep);
+          const zFrom = k * step + 10;
+          const zTo = slotIdx * step + 8;
+          const arc = Math.sin(p * Math.PI) * 8.5;
+          sz = zFrom * (1 - ep) + zTo * ep + arc;
+        } else {
+          // Phase 4: Unified 10-chip tower drops cleanly back onto felt with subtle bounce
+          const u = easeOutCubic((t - 0.82) / 0.18);
+          const slotIdx = isRight ? (2 * k + 1) : (2 * k);
+          const bounce = Math.sin(u * Math.PI) * 2.5 * (1 - u);
+          sx = baseX;
+          sy = baseY;
+          sz = slotIdx * step + 8 * (1 - u) + bounce;
+        }
+        chipsToDraw.push({ sx, sy, sz, isBottom: k === 0 });
+      }
+
+      chipsToDraw.sort((a, b) => (a.sz - b.sz) || (a.sy - b.sy));
+      for (const ch of chipsToDraw) {
+        drawTall3DChip(ctx, ch.sx, ch.sy, ch.sz, chipRx * 1.04, mainPal, ch.isBottom && ch.sz < 16);
+      }
+      if (rawFrac >= 1) rf.active = false;
+    }
+
     renderFrame(nowMs) {
       const ctx = this.ctx;
       const w = this.width;
@@ -692,17 +883,20 @@
           drawChipCluster(ctx, w * 0.50, h * 0.316, this.state.pot, chipRx * 0.92, 4, 6);
         }
 
-        // Personal 3D chip stacks in front of EVERY seated player (including Hero!)
+        // Personal 3D chip stacks in front of EVERY seated player (Hero gets interactive 10-chip Pro Riffle!)
         for (const p of this.state.players) {
           if (p.eliminated && p.chips <= 0) continue;
           const sl = this.seatToSlot.get(p.id);
           if (!sl) continue;
           const isHero = sl.id === 0;
           if (p.chips > 0) {
-            const rxUse = isHero ? chipRx * 1.02 : (isCompact9 ? chipRx * 0.72 : chipRx * 0.85);
-            const colsUse = isHero ? 4 : (isCompact9 ? 3 : 3);
-            const perColUse = isHero ? 7 : (isCompact9 ? 5 : 6);
-            drawChipCluster(ctx, w * sl.chipX, h * sl.chipY, p.chips, rxUse, colsUse, perColUse);
+            if (isHero) {
+              this.drawHeroInteractiveChips(ctx, w * sl.chipX, h * sl.chipY, p.chips, chipRx, nowMs);
+            } else {
+              const rxUse = isCompact9 ? chipRx * 0.72 : chipRx * 0.85;
+              const perColUse = isCompact9 ? 5 : 6;
+              drawChipCluster(ctx, w * sl.chipX, h * sl.chipY, p.chips, rxUse, 3, perColUse);
+            }
           }
         }
       }

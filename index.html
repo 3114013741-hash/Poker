@@ -178,6 +178,9 @@
             <span id="hero-name-chips">Cary · 100,000</span>
           </div>
         </div>
+
+        <!-- Invisible Tactile Hitbox Directly Over Hero's 3D Chip Stack (Click / Drag-Split / Long-Press Riffle) -->
+        <div id="hero-chip-riffle-hitbox" class="hero-chip-hitbox" role="button" tabindex="0" aria-label="点击或拖拽叠筹码" title="点击 / 长按 / 拖拽叠筹码"></div>
       </div>
 
       <!-- Bottom High-Contrast 4-Button Landscape Action Bar (Always 100% Visible Inside 680px Logical Height!) -->
@@ -240,21 +243,27 @@
       </div>
 
       <div id="review-drawer-backdrop" class="drawer-backdrop hidden">
-        <aside class="side-drawer" role="dialog" aria-label="AI 复盘与 GTO 教练">
+        <aside class="side-drawer review-drawer" role="dialog" aria-label="AI 复盘与 GTO 教练">
           <div class="drawer-header">
-            <h3>🔍 AI 复盘 / GTO 教练</h3>
+            <h3>🔍 AI 辅助教练</h3>
             <button type="button" id="btn-close-review" class="drawer-close">✕</button>
           </div>
-          <div class="drawer-body">
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select id="review-spot-select" class="pill-select" style="flex:1;"></select>
-              <button type="button" id="btn-refresh-review" class="primary-cta blue compact-btn">实时评估</button>
+          <div class="review-tabs" role="tablist" aria-label="AI 辅助视图切换">
+            <button type="button" id="btn-tab-quick" class="review-tab active" role="tab" aria-selected="true">⚡ 极速总结</button>
+            <button type="button" id="btn-tab-detail" class="review-tab" role="tab" aria-selected="false">📊 详细分析</button>
+          </div>
+          <div class="drawer-body review-drawer-body">
+            <div class="review-spot-bar">
+              <select id="review-spot-select" class="pill-select" style="flex:1;height:34px;font-size:12.5px;"></select>
+              <button type="button" id="btn-refresh-review" class="primary-cta blue compact-btn">刷新</button>
             </div>
-            <div id="review-content">
-              <div class="gto-box">
-                <div class="gto-box-title">等待评估</div>
-                <div class="gto-box-text">点击「实时评估」调用 V2.5+ 5 张 GTO 策略表五维解析。</div>
-              </div>
+            <!-- Page 1: Default 3-Second 5-Step Quick Summary -->
+            <div id="review-page-quick" class="review-page">
+              <div class="gto-box"><div class="gto-box-text">轮到你行动后点击刷新，即可 3 秒看懂局势与建议。</div></div>
+            </div>
+            <!-- Page 2: Full 5-Dim GTO Solver Deep Breakdown -->
+            <div id="review-page-detail" class="review-page hidden">
+              <div class="gto-box"><div class="gto-box-text">等待加载五维 GTO 深度数据...</div></div>
             </div>
           </div>
         </aside>

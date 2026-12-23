@@ -92,6 +92,7 @@
     heroClock: $('hero-clock'),
     heroClockSec: $('hero-clock-sec'),
     heroNameChips: $('hero-name-chips'),
+    heroChipHitbox: $('hero-chip-riffle-hitbox'),
     recoveryBanner: $('table-recovery-banner'),
     btnLaunchRevive: $('btn-launch-revive'),
     btnNextHand: $('btn-next-hand'),
@@ -112,7 +113,10 @@
     btnMenuRestart: $('btn-menu-restart'),
     reviewBackdrop: $('review-drawer-backdrop'),
     reviewSpotSelect: $('review-spot-select'),
-    reviewContent: $('review-content'),
+    btnTabQuick: $('btn-tab-quick'),
+    btnTabDetail: $('btn-tab-detail'),
+    reviewPageQuick: $('review-page-quick'),
+    reviewPageDetail: $('review-page-detail'),
     mttFinishModal: $('mtt-finish-modal'),
     mttFinishTitle: $('mtt-finish-title'),
     mttFinishSub: $('mtt-finish-sub'),
@@ -180,6 +184,9 @@
   }
 
   // ===================== AUTO-LANDSCAPE ZERO-CLIPPING VIEWPORT SCALER (iOS Safari Safe!) =====================
+  let isTableRotated90 = false;
+  let currentTableScale = 1;
+
   function updateTableViewportLayout() {
     if (el.tableView.classList.contains('hidden')) return;
     const vv = window.visualViewport;
@@ -199,6 +206,8 @@
     const availW = isPortrait ? vh : vw;
     const availH = isPortrait ? vw : vh;
     const scale = Math.min(availW / LOGICAL_W, availH / LOGICAL_H);
+    isTableRotated90 = isPortrait;
+    currentTableScale = Math.max(0.15, scale);
 
     el.landscapeShell.style.transform = isPortrait
       ? `translate(-50%, -50%) rotate(90deg) scale(${scale.toFixed(5)})`
@@ -1346,6 +1355,19 @@
         el.heroEquityPill.classList.add('hidden');
       }
 
+      if (el.heroChipHitbox) {
+        if (hero.chips > 0 && renderer && typeof renderer.getHeroChipHitboxRect === 'function') {
+          const r = renderer.getHeroChipHitboxRect();
+          el.heroChipHitbox.style.left = `${r.left}px`;
+          el.heroChipHitbox.style.top = `${r.top}px`;
+          el.heroChipHitbox.style.width = `${r.width}px`;
+          el.heroChipHitbox.style.height = `${r.height}px`;
+          el.heroChipHitbox.classList.remove('hidden');
+        } else {
+          el.heroChipHitbox.classList.add('hidden');
+        }
+      }
+
       updateActionBar(st, hero, isHeroTurn);
     }
   }
@@ -1451,7 +1473,44 @@
     }
   }
 
-  // ===================== AI 复盘 / GTO 教练 =====================
+  // ===================== AI 复盘 / GTO 教练（两页切换：极速总结 | 详细分析） =====================
+  const POS_TABLES_BY_N = {
+    2: ['BTN', 'BB'],
+    3: ['BTN', 'SB', 'BB'],
+    4: ['BTN', 'SB', 'BB', 'UTG'],
+    5: ['BTN', 'SB', 'BB', 'UTG', 'CO'],
+    6: ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'],
+    7: ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ', 'CO'],
+    8: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO'],
+    9: ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO']
+  };
+
+  function computeSeatPosLabel(players, dealerIdx, seatId) {
+    const alive = (players || []).filter(p => !p.eliminated);
+    if (!alive.length) return 'BTN';
+    let dPos = alive.findIndex(p => p.id === dealerIdx);
+    if (dPos < 0) dPos = 0;
+    const tPos = alive.findIndex(p => p.id === seatId);
+    if (tPos < 0) return 'CO';
+    const offset = (tPos - dPos + alive.length) % alive.length;
+    const tbl = POS_TABLES_BY_N[Math.min(9, Math.max(2, alive.length))] || POS_TABLES_BY_N[9];
+    return tbl[offset] || 'MP';
+  }
+
+  function switchReviewTab(tabName) {
+    const isDetail = tabName === 'detail';
+    if (el.btnTabQuick) {
+      el.btnTabQuick.classList.toggle('active', !isDetail);
+      el.btnTabQuick.setAttribute('aria-selected', String(!isDetail));
+    }
+    if (el.btnTabDetail) {
+      el.btnTabDetail.classList.toggle('active', isDetail);
+      el.btnTabDetail.setAttribute('aria-selected', String(isDetail));
+    }
+    if (el.reviewPageQuick) el.reviewPageQuick.classList.toggle('hidden', isDetail);
+    if (el.reviewPageDetail) el.reviewPageDetail.classList.toggle('hidden', !isDetail);
+  }
+
   function captureHeroReviewSnapshot(st) {
     const hero = st.players.find(p => p.id === (st.mySeatId >= 0 ? st.mySeatId : 0));
     if (!hero || !hero.cards || hero.cards.length < 2 || hero.cards[0].hidden) return;
@@ -1460,6 +1519,24 @@
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : (hero.chips + hero.bet);
     const effStackBB = Math.min(hero.chips + hero.bet, maxOpp) / Math.max(1, st.bb);
 
+    const heroPos = computeSeatPosLabel(st.players, st.dealerIdx, hero.id);
+    const toCall = Math.max(0, st.currentBet - hero.bet);
+    let primaryOpp = null;
+    if (toCall > 0) {
+      primaryOpp = activeOpps.find(o => o.bet === st.currentBet && o.bet > 0)
+        || activeOpps.find(o => /加注|下注|全下/.test(o.lastAction || ''))
+        || activeOpps[0] || null;
+    } else {
+      primaryOpp = activeOpps[0] || null;
+    }
+    const villainPos = primaryOpp ? computeSeatPosLabel(st.players, st.dealerIdx, primaryOpp.id) : '';
+    let primaryOppStats = null;
+    let oppActionLine = [];
+    if (activeTransport === 'solo' && primaryOpp && solo.players[primaryOpp.id]) {
+      primaryOppStats = solo.players[primaryOpp.id].stats || null;
+      oppActionLine = (solo.players[primaryOpp.id].handLine || []).slice();
+    }
+
     const snap = {
       id: `${st.handNumber}_${st.phase}_${Date.now()}`,
       label: `第${st.handNumber}手 · ${st.phase.toUpperCase()} (${hero.cards.map(c => (RANK_TEXT[c.rank] || c.rank) + c.suit).join(' ')})`,
@@ -1467,7 +1544,7 @@
         phase: st.phase,
         community: (st.community || []).slice(),
         holeCards: hero.cards.slice(),
-        toCall: Math.max(0, st.currentBet - hero.bet),
+        toCall,
         pot: st.pot,
         bb: st.bb,
         chips: hero.chips,
@@ -1475,12 +1552,16 @@
         minRaise: st.minRaise,
         tableSize: seatedAlive,
         activeOpps: Math.max(1, activeOpps.length),
-        isIP: hero.id === st.dealerIdx,
+        pos: heroPos,
+        villainPos,
+        isIP: hero.id === st.dealerIdx || heroPos === 'BTN' || heroPos === 'CO',
         isPFA: st.preflopAggressorIdx === hero.id,
         is3BetPot: st.preflopRaiseCount >= 2,
         preflopRaiseCount: st.preflopRaiseCount,
         effStackBB,
-        isTournament: st.format === 'tournament'
+        isTournament: st.format === 'tournament',
+        primaryOppStats,
+        oppActionLine
       },
       userAction: null
     };
@@ -1499,41 +1580,139 @@
     ).join('');
   }
 
-  async function runGtoReview(idx = 0) {
-    const snap = reviewSnapshots[idx];
-    if (!snap) {
-      el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">暂无手牌节点</div><div class="gto-box-text">轮到你行动后点击「实时评估」即可查看 V2.5+ 5 张 Solver 策略表五维解析。</div></div>';
-      return;
+  // Local plain-Chinese fallback if /api/gto-eval is unreachable (guarantees 2-tab UX always works!)
+  function buildLocalFallbackReview(snap) {
+    const p = snap.payload || {};
+    const comm = p.community || [];
+    const hole = p.holeCards || [];
+    const toCall = Number(p.toCall) || 0;
+    const pot = Math.max(1, Number(p.pot) || 1);
+    const bb = Math.max(1, Number(p.bb) || 200);
+    const ev = (window.HoldemOuts && hole.length === 2) ? window.HoldemOuts.evaluateHand(hole, comm) : { catName: '高牌', cat: 0 };
+    const eqPct = (window.HoldemOuts && hole.length === 2)
+      ? Math.round(window.HoldemOuts.estimateEquity(hole, comm, p.activeOpps || 1, 140) * 100)
+      : 50;
+    const outs = (window.HoldemOuts && hole.length === 2 && (comm.length === 3 || comm.length === 4))
+      ? window.HoldemOuts.calculateOuts(hole, comm)
+      : null;
+
+    let boardText = '翻前未发公共牌，比拼起手牌力和位置';
+    if (comm.length >= 3) {
+      const suitCnt = {};
+      comm.forEach(c => { suitCnt[c.suit] = (suitCnt[c.suit] || 0) + 1; });
+      const maxSuit = Math.max(...Object.values(suitCnt));
+      const ranks = comm.map(c => c.rank).sort((a, b) => b - a);
+      const hiName = RANK_TEXT[ranks[0]] || ranks[0];
+      const paired = new Set(ranks).size < ranks.length;
+      if (maxSuit >= 3) boardText = `潮湿 ${hiName} 高同花面，防对手顺花重击`;
+      else if (paired) boardText = `公对 ${hiName} 高牌面，范围优势明显`;
+      else if (maxSuit === 2) boardText = `带听花 ${hiName} 高牌面，存在听牌威胁`;
+      else boardText = `干燥 ${hiName} 高彩虹面，适合清晰控池`;
     }
-    el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">正在求解...</div><div class="gto-box-text">调用 V2.5+ Solver 策略表评估中...</div></div>';
-    try {
-      const resp = await fetch('/api/gto-eval', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...snap.payload, userAction: snap.userAction })
-      });
-      const data = await resp.json();
-      if (!data || !data.ok) throw new Error(data.error || '评估失败');
-      const r = data.fiveDimReview || {};
-      const mix = data.mix || { fold: 0, call: 0, raise: 0, allin: 0 };
-      const chartDist = data.flopChart && data.flopChart.rangeDist ? data.flopChart.rangeDist : null;
 
-      let freqBarHtml = '';
-      if (chartDist) {
-        const colors = { allin: '#dc2626', b150: '#b91c1c', b125: '#ea580c', b100: '#ea580c', b90: '#d97706', b75: '#d97706', b60: '#f59e0b', b50: '#f59e0b', b33: '#2563eb', b30: '#2563eb', b25: '#2563eb', chk: '#475569' };
-        freqBarHtml = `<div class="gto-freq-bar">${Object.entries(chartDist).filter(([, v]) => v > 1).map(([k, v]) =>
-          `<div class="gto-seg" style="width:${v}%;background:${colors[k] || '#334155'};">${k} ${Math.round(v)}%</div>`
-        ).join('')}</div>`;
-      } else {
-        freqBarHtml = `<div class="gto-freq-bar">
-          ${mix.fold > 0 ? `<div class="gto-seg" style="width:${mix.fold}%;background:#64748b;">弃 ${mix.fold}%</div>` : ''}
-          ${mix.call > 0 ? `<div class="gto-seg" style="width:${mix.call}%;background:#16a34a;">跟/过 ${mix.call}%</div>` : ''}
-          ${mix.raise > 0 ? `<div class="gto-seg" style="width:${mix.raise}%;background:#d97706;">加注 ${mix.raise}%</div>` : ''}
-          ${mix.allin > 0 ? `<div class="gto-seg" style="width:${mix.allin}%;background:#dc2626;">全下 ${mix.allin}%</div>` : ''}
-        </div>`;
+    const heroHandText = outs && outs.active && ev.cat <= 1
+      ? `${outs.subBadge}（胜率 ${eqPct}%），具备听牌反超潜力`
+      : `${ev.catName}（胜率 ${eqPct}%），${eqPct >= 62 ? '领先成牌' : (eqPct >= 42 ? '中等摊牌牌力' : '边缘牌力需谨慎')}`;
+
+    const vLabel = p.villainPos ? `${p.villainPos}位` : '对手';
+    const betPct = Math.round((toCall / Math.max(1, pot - toCall)) * 100);
+    const villainActionText = toCall === 0
+      ? '前面无人下注，轮到你掌握主动权'
+      : `${vLabel}下注约 ${Math.min(200, Math.max(15, betPct))}% 底池（需跟注 ${fmtNum(toCall)}）`;
+    const villainGuessText = toCall === 0
+      ? '过牌范围偏中等成手与放弃牌，弱牌居多'
+      : (betPct >= 75 ? '重注偏两极：强成手居多，混少量听牌诈唬' : '中小注范围较宽，含中对、听牌与顶对');
+
+    let actionType = 'check';
+    let headline = '推荐：过牌控池';
+    let actionText = '过牌免费看牌 — 控制底池避免被反加';
+    const potOdds = toCall > 0 ? Math.round((toCall / (pot + toCall)) * 100) : 0;
+    if (toCall === 0) {
+      if (eqPct >= 62) {
+        const sz = roundToStep(pot * 0.5, bb);
+        actionType = 'raise';
+        headline = `推荐：下注 ${fmtNum(sz)}`;
+        actionText = `下注约半池 — 牌力领先直接打价值保护`;
       }
+    } else if (eqPct >= potOdds + 18 && eqPct >= 68) {
+      const rTo = roundToStep((p.bet || 0) + toCall + pot * 0.6, bb);
+      actionType = 'raise';
+      headline = `推荐：加注至 ${fmtNum(rTo)}`;
+      actionText = '强牌反加施压 — 趁领先主动做大底池';
+    } else if (eqPct >= potOdds) {
+      actionType = 'call';
+      headline = `推荐：跟注 ${fmtNum(toCall)}`;
+      actionText = `跟注 ${fmtNum(toCall)} — 胜率高于赔率，适合稳健抓鸡`;
+    } else {
+      actionType = 'fold';
+      headline = '推荐：弃牌止损';
+      actionText = '果断弃牌 — 胜率不足以支撑跟注赔率';
+    }
 
-      el.reviewContent.innerHTML = `
+    return {
+      ok: true,
+      summary: `本地兜底估算：胜率约 ${eqPct}%（底池赔率需求 ${potOdds}%）。`,
+      mix: actionType === 'raise' ? { fold: 0, call: 25, raise: 75, allin: 0 }
+        : (actionType === 'call' || actionType === 'check' ? { fold: 15, call: 75, raise: 10, allin: 0 } : { fold: 85, call: 15, raise: 0, allin: 0 }),
+      quickSummary: {
+        actionType,
+        headline,
+        board: boardText,
+        heroHand: heroHandText,
+        villainAction: villainActionText,
+        villainGuess: villainGuessText,
+        action: actionText
+      },
+      fiveDimReview: {
+        verdict: `${headline}（本地轻量估算）`,
+        boardAndChart: boardText,
+        multiwayBalance: `当前活跃对手 ${p.activeOpps || 1} 人，${(p.activeOpps || 1) >= 2 ? '多人池需收紧价值门槛' : '单挑池可按常规平衡频率处理'}。`,
+        bluffValueAndBlockers: heroHandText,
+        mdfBluffCatchAndDepth: `有效深度约 ${Math.round(p.effStackBB || 100)}BB，面对 ${fmtNum(toCall)} 需防单对过深打光。`
+      }
+    };
+  }
+
+  function renderReviewPages(data) {
+    const qs = data.quickSummary || {};
+    const actCls = `act-${qs.actionType || 'check'}`;
+    if (el.reviewPageQuick) {
+      el.reviewPageQuick.innerHTML = `
+        <div class="qs-headline-banner ${actCls}">${qs.headline || '推荐：稳健观察'}</div>
+        <div class="qs-list">
+          <div class="qs-row"><span class="qs-label">公共牌</span><span class="qs-text">${qs.board || '—'}</span></div>
+          <div class="qs-row"><span class="qs-label">我手牌</span><span class="qs-text">${qs.heroHand || '—'}</span></div>
+          <div class="qs-row"><span class="qs-label">对手行动</span><span class="qs-text">${qs.villainAction || '—'}</span></div>
+          <div class="qs-row"><span class="qs-label">猜他拿啥</span><span class="qs-text">${qs.villainGuess || '—'}</span></div>
+          <div class="qs-row highlight"><span class="qs-label">建议行动</span><span class="qs-text">${qs.action || '—'}</span></div>
+        </div>
+        <button type="button" id="btn-qs-goto-detail" class="qs-goto-detail-btn">看详细 GTO 数据 ›</button>
+      `;
+      const goBtn = $('btn-qs-goto-detail');
+      if (goBtn) goBtn.addEventListener('click', () => switchReviewTab('detail'));
+    }
+
+    const r = data.fiveDimReview || {};
+    const mix = data.mix || { fold: 0, call: 0, raise: 0, allin: 0 };
+    const chartDist = data.flopChart && data.flopChart.rangeDist ? data.flopChart.rangeDist : null;
+
+    let freqBarHtml = '';
+    if (chartDist) {
+      const colors = { allin: '#dc2626', b150: '#b91c1c', b125: '#ea580c', b100: '#ea580c', b90: '#d97706', b75: '#d97706', b60: '#f59e0b', b50: '#f59e0b', b33: '#2563eb', b30: '#2563eb', b25: '#2563eb', chk: '#475569' };
+      freqBarHtml = `<div class="gto-freq-bar">${Object.entries(chartDist).filter(([, v]) => v > 1).map(([k, v]) =>
+        `<div class="gto-seg" style="width:${v}%;background:${colors[k] || '#334155'};">${k} ${Math.round(v)}%</div>`
+      ).join('')}</div>`;
+    } else {
+      freqBarHtml = `<div class="gto-freq-bar">
+        ${mix.fold > 0 ? `<div class="gto-seg" style="width:${mix.fold}%;background:#64748b;">弃 ${mix.fold}%</div>` : ''}
+        ${mix.call > 0 ? `<div class="gto-seg" style="width:${mix.call}%;background:#16a34a;">跟/过 ${mix.call}%</div>` : ''}
+        ${mix.raise > 0 ? `<div class="gto-seg" style="width:${mix.raise}%;background:#d97706;">加注 ${mix.raise}%</div>` : ''}
+        ${mix.allin > 0 ? `<div class="gto-seg" style="width:${mix.allin}%;background:#dc2626;">全下 ${mix.allin}%</div>` : ''}
+      </div>`;
+    }
+
+    if (el.reviewPageDetail) {
+      el.reviewPageDetail.innerHTML = `
         <div class="gto-box">
           <div class="gto-box-title">综合结论与理论频率</div>
           <div class="gto-box-text" style="font-weight:800;color:#0f172a;">${r.verdict || ''}</div>
@@ -1544,9 +1723,36 @@
         <div class="gto-box"><div class="gto-box-title">2. 多人底池平衡</div><div class="gto-box-text">${r.multiwayBalance || ''}</div></div>
         <div class="gto-box"><div class="gto-box-title">3. 诈唬与阻断牌</div><div class="gto-box-text">${r.bluffValueAndBlockers || ''}</div></div>
         <div class="gto-box"><div class="gto-box-title">4. MDF 抓鸡与筹码深度</div><div class="gto-box-text">${r.mdfBluffCatchAndDepth || ''}</div></div>
+        <button type="button" id="btn-qs-back-quick" class="qs-back-quick-btn">‹ 返回极速总结</button>
       `;
-    } catch (err) {
-      el.reviewContent.innerHTML = `<div class="gto-box"><div class="gto-box-title">评估异常</div><div class="gto-box-text">${err.message}</div></div>`;
+      const backBtn = $('btn-qs-back-quick');
+      if (backBtn) backBtn.addEventListener('click', () => switchReviewTab('quick'));
+    }
+  }
+
+  async function runGtoReview(idx = 0) {
+    const snap = reviewSnapshots[idx];
+    if (!snap) {
+      const emptyHtml = '<div class="gto-box"><div class="gto-box-title">暂无手牌节点</div><div class="gto-box-text">轮到你行动后点击刷新，即可查看 3 秒极速总结与五维 GTO 解析。</div></div>';
+      if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = emptyHtml;
+      if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = emptyHtml;
+      return;
+    }
+    const loadingHtml = '<div class="gto-box"><div class="gto-box-title">正在求解...</div><div class="gto-box-text">调用 V2.5+ Solver 策略表评估中...</div></div>';
+    if (el.reviewPageQuick) el.reviewPageQuick.innerHTML = loadingHtml;
+    if (el.reviewPageDetail) el.reviewPageDetail.innerHTML = loadingHtml;
+    try {
+      const resp = await fetch('/api/gto-eval', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...snap.payload, userAction: snap.userAction })
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (!data || !data.ok) throw new Error(data.error || '评估失败');
+      renderReviewPages(data);
+    } catch (_) {
+      renderReviewPages(buildLocalFallbackReview(snap));
     }
   }
 
@@ -1709,14 +1915,121 @@
   $('btn-menu-leave').addEventListener('click', returnToLobby);
 
   $('btn-open-review').addEventListener('click', () => {
+    const curSt = getCurrentViewState();
+    if (!reviewSnapshots.length && curSt) captureHeroReviewSnapshot(curSt);
+    switchReviewTab('quick');
     el.reviewBackdrop.classList.remove('hidden');
     refreshReviewSelect();
     runGtoReview(Number(el.reviewSpotSelect.value) || 0);
   });
+  if (el.btnTabQuick) el.btnTabQuick.addEventListener('click', () => switchReviewTab('quick'));
+  if (el.btnTabDetail) el.btnTabDetail.addEventListener('click', () => switchReviewTab('detail'));
   $('btn-close-review').addEventListener('click', () => el.reviewBackdrop.classList.add('hidden'));
   el.reviewBackdrop.addEventListener('click', (e) => { if (e.target === el.reviewBackdrop) el.reviewBackdrop.classList.add('hidden'); });
-  $('btn-refresh-review').addEventListener('click', () => runGtoReview(Number(el.reviewSpotSelect.value) || 0));
+  $('btn-refresh-review').addEventListener('click', () => {
+    const curSt = getCurrentViewState();
+    if (curSt) captureHeroReviewSnapshot(curSt);
+    runGtoReview(0);
+  });
   el.reviewSpotSelect.addEventListener('change', () => runGtoReview(Number(el.reviewSpotSelect.value) || 0));
+
+  // ===================== PRO 10-CHIP (5+5) RIFFLE TACTILE INTERACTION (Landscape + Auto-Rotated 90deg) =====================
+  if (el.heroChipHitbox) {
+    let rifflePointerId = null;
+    let riffleStartX = 0;
+    let riffleStartY = 0;
+    let riffleDragged = false;
+    let riffleHoldActive = false;
+    let riffleHoldDelayTimer = null;
+    let riffleHoldLoopTimer = null;
+
+    const clearRiffleTimers = () => {
+      if (riffleHoldDelayTimer) { clearTimeout(riffleHoldDelayTimer); riffleHoldDelayTimer = null; }
+      if (riffleHoldLoopTimer) { clearInterval(riffleHoldLoopTimer); riffleHoldLoopTimer = null; }
+    };
+
+    const stopRifflePointer = (shouldFinish) => {
+      clearRiffleTimers();
+      if (rifflePointerId !== null) {
+        try { el.heroChipHitbox.releasePointerCapture(rifflePointerId); } catch (_) {}
+      }
+      if (shouldFinish && renderer) {
+        if (riffleDragged) {
+          renderer.releaseHeroRiffleDrag();
+        } else if (!riffleHoldActive) {
+          renderer.triggerHeroRiffle();
+        }
+      } else if (riffleDragged && renderer) {
+        renderer.releaseHeroRiffleDrag();
+      }
+      rifflePointerId = null;
+      riffleDragged = false;
+      riffleHoldActive = false;
+    };
+
+    el.heroChipHitbox.addEventListener('pointerdown', (e) => {
+      if (!renderer) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.HoldemAudio) window.HoldemAudio.unlock();
+      clearRiffleTimers();
+      rifflePointerId = e.pointerId;
+      riffleStartX = e.clientX;
+      riffleStartY = e.clientY;
+      riffleDragged = false;
+      riffleHoldActive = false;
+      try { el.heroChipHitbox.setPointerCapture(e.pointerId); } catch (_) {}
+
+      // Long-press loop: holding finger/mouse on the 3D chip stack continuously riffles the 5+5 tower!
+      riffleHoldDelayTimer = setTimeout(() => {
+        if (rifflePointerId === null || riffleDragged || !renderer) return;
+        riffleHoldActive = true;
+        renderer.triggerHeroRiffle();
+        riffleHoldLoopTimer = setInterval(() => {
+          if (rifflePointerId === null || riffleDragged || !renderer) {
+            clearRiffleTimers();
+            return;
+          }
+          renderer.triggerHeroRiffle();
+        }, 1180);
+      }, 420);
+    });
+
+    el.heroChipHitbox.addEventListener('pointermove', (e) => {
+      if (rifflePointerId !== e.pointerId || !renderer) return;
+      // Map physical screen delta into logical 1280x680 table coordinates (handles 90deg auto-rotation seamlessly!)
+      const dxScreen = e.clientX - riffleStartX;
+      const dyScreen = e.clientY - riffleStartY;
+      const ldx = isTableRotated90 ? (dyScreen / currentTableScale) : (dxScreen / currentTableScale);
+      const ldy = isTableRotated90 ? (-dxScreen / currentTableScale) : (dyScreen / currentTableScale);
+      const dist = Math.hypot(ldx, ldy);
+      if (dist >= 10) {
+        clearRiffleTimers();
+        riffleDragged = true;
+        const frac = Math.min(1, (dist - 6) / 42);
+        renderer.setHeroRiffleDrag(frac);
+      }
+    });
+
+    el.heroChipHitbox.addEventListener('pointerup', (e) => {
+      if (rifflePointerId !== e.pointerId) return;
+      e.preventDefault();
+      stopRifflePointer(true);
+    });
+
+    el.heroChipHitbox.addEventListener('pointercancel', (e) => {
+      if (rifflePointerId !== e.pointerId) return;
+      stopRifflePointer(false);
+    });
+
+    el.heroChipHitbox.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && renderer) {
+        e.preventDefault();
+        if (window.HoldemAudio) window.HoldemAudio.unlock();
+        renderer.triggerHeroRiffle();
+      }
+    });
+  }
 
   $('btn-mtt-replay').addEventListener('click', () => {
     el.mttFinishModal.classList.add('hidden');

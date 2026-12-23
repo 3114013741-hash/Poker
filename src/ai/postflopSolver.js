@@ -7,6 +7,7 @@ const { analyzeMultiwaySpot } = require('./multiwayEngine');
 const { evaluateLeadBluff, evaluateCheckRaiseBluff, scoreBluffCandidate, theoreticalBluffShare } = require('./bluffEngine');
 const { evaluateBluffCatch, shouldTrapCheckStrongHand, computeMDF, scoreBluffCatcher } = require('./bluffCatchEngine');
 const { decidePreflopV2 } = require('./preflopEngine');
+const { getBayesianExploitProfile } = require('./exploitEngine');
 
 /**
  * Hold'em AI V2.5 Unified Postflop Solver & /api/gto-eval Review Engine
@@ -562,12 +563,205 @@ function evaluateSpotForReviewV2(ctx) {
       : `Fold:${dec.mix.fold}% / Call:${dec.mix.call}% / Raise:${dec.mix.raise}% / AllIn:${dec.mix.allin}%`
   };
 
+  // ===================== PLAIN-CHINESE 5-STEP QUICK SUMMARY (3-Second Read!) =====================
+  const isPreflop = (ctx.phase === 'preflop') || !Array.isArray(ctx.community) || ctx.community.length < 3;
+  const bbVal = Math.max(1, Number(ctx.bb) || 200);
+  const eqPct = Math.round((dec.realizedEq || 0.5) * 100);
+  const ex = ctx.exProf || (ctx.primaryOppStats ? getBayesianExploitProfile({ stats: ctx.primaryOppStats }, ctx.tableSize || 6) : { archetype: 'balanced', nitScore: 0, maniacScore: 0, stationScore: 0 });
+  const rankCnMap = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J', 10: '10', 9: '9', 8: '8', 7: '7', 6: '6', 5: '5', 4: '4', 3: '3', 2: '2' };
+  const boardHighRank = !isPreflop
+    ? Math.max(...ctx.community.map(c => Number(c && c.rank) || 2))
+    : 14;
+  const hiCardTxt = rankCnMap[boardHighRank] || '高牌';
+  const fmtChip = (n) => Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
+
+  // Detect board suit concentration across flop/turn/river
+  let boardMaxSuit = 1;
+  if (!isPreflop) {
+    const sc = {};
+    for (const c of ctx.community) {
+      if (c && c.suit) sc[c.suit] = (sc[c.suit] || 0) + 1;
+    }
+    boardMaxSuit = Math.max(1, ...Object.values(sc));
+  }
+
+  // Exact opponent bet size relative to pot BEFORE their bet (pot already includes toCall)
+  const potBeforeBet = Math.max(bbVal, pot - toCall);
+  const villainBetRatio = toCall > 0 ? (toCall / potBeforeBet) : 0;
+
+  // 1. 公共牌
+  let qsBoard = '';
+  if (isPreflop) {
+    qsBoard = effBBVal <= 45
+      ? `翻牌前短码局，当前有效后手约 ${effBBVal} 大盲`
+      : `翻牌前阶段，当前筹码深度约 ${effBBVal} 大盲`;
+  } else if (bInfo.fourFlush) {
+    qsBoard = `极湿 ${hiCardTxt} 高四同花面，随时面临同花重击`;
+  } else if (bInfo.isMonotone || bInfo.flushPresent || boardMaxSuit >= 3) {
+    qsBoard = `湿润 ${hiCardTxt} 高成花面，同花威胁很大`;
+  } else if (bInfo.pairedBoard) {
+    qsBoard = `公对 ${hiCardTxt} 高牌面，双方都难击中强牌`;
+  } else if (bInfo.wetness >= 0.56 || (bInfo.straightBoard && boardMaxSuit >= 2)) {
+    qsBoard = `湿润 ${hiCardTxt} 高同花连张面，成顺成花风险高`;
+  } else if (bInfo.straightBoard) {
+    qsBoard = `连张 ${hiCardTxt} 高顺子面，注意防顺子反超`;
+  } else if (bInfo.isTwoTone || boardMaxSuit === 2) {
+    qsBoard = `带听花 ${hiCardTxt} 高两色面，存在听牌威胁`;
+  } else {
+    qsBoard = `干燥 ${hiCardTxt} 高彩虹面，对翻前加注方非常有利`;
+  }
+
+  // 2. 我手牌
+  let qsHeroHand = '';
+  if (isPreflop) {
+    if (eqPct >= 66) qsHeroHand = `超强起手牌（胜率 ${eqPct}%），可直接做大底池`;
+    else if (eqPct >= 55) qsHeroHand = `中上优质起手（胜率 ${eqPct}%），可主动进池`;
+    else if (eqPct >= 45) qsHeroHand = `边缘投机牌（胜率 ${eqPct}%），看位置与赔率`;
+    else qsHeroHand = `偏弱起手牌（胜率 ${eqPct}%），不宜硬拼底池`;
+  } else if (bInfo.handTier === 'NUTS_STRONG') {
+    qsHeroHand = `${bInfo.handLabel}（胜率 ${eqPct}%），超强价值成牌`;
+  } else if (bInfo.handTier === 'TOP_PAIR_GOOD') {
+    qsHeroHand = `${bInfo.handLabel}（胜率 ${eqPct}%），稳健成牌可拿价值`;
+  } else if (bInfo.handTier === 'STRONG_DRAW') {
+    const drawTxt = (bInfo.hasFlushDraw && bInfo.hasOESD)
+      ? '两头顺加同花听牌'
+      : (bInfo.hasFlushDraw ? '同花强听牌' : '两头顺强听牌');
+    qsHeroHand = `${drawTxt}（胜率 ${eqPct}%），强力听牌`;
+  } else if (bInfo.handTier === 'MEDIUM_SDV') {
+    qsHeroHand = `${bInfo.handLabel}（胜率 ${eqPct}%），中等成牌适合控池`;
+  } else if (bInfo.handTier === 'BLOCKER_BLUFF') {
+    qsHeroHand = `${bInfo.handLabel}带好阻断（胜率 ${eqPct}%），可伺机偷池`;
+  } else {
+    qsHeroHand = `${bInfo.handLabel}无强听牌（胜率 ${eqPct}%），缺乏摊牌价值`;
+  }
+
+  // 3. 对手行动
+  const rawVPos = String(ctx.villainPos || '').trim();
+  const posCn = { BTN: '庄位', SB: '小盲', BB: '大盲', UTG: '枪口位', 'UTG+1': '前位', MP: '中位', LJ: '中后位', HJ: '关前位', CO: '关煞位' }[rawVPos] || '对手';
+  let qsVillainAction = '';
+  if (toCall > 0) {
+    if (isPreflop) {
+      const raiseBB = ((toCall + (Number(ctx.bet) || 0)) / bbVal).toFixed(1).replace(/\.0$/, '');
+      qsVillainAction = (ctx.preflopRaiseCount || 0) >= 2
+        ? `${posCn}翻前反加至 ${raiseBB} 大盲，强势施压`
+        : `${posCn}翻前加注至 ${raiseBB} 大盲，主动开池`;
+    } else {
+      const pct = Math.max(10, Math.round(villainBetRatio * 100));
+      if (villainBetRatio >= 1.10) qsVillainAction = `${posCn}超池重炮 ${pct}% 底池，极度施压`;
+      else if (villainBetRatio >= 0.92) qsVillainAction = `${posCn}满池重注（${pct}%底池），强势施压`;
+      else if (villainBetRatio >= 0.62) qsVillainAction = `${posCn}重注 ${pct}% 底池，持续施压`;
+      else if (villainBetRatio >= 0.35) qsVillainAction = `${posCn}下注 ${pct}% 底池，标准试探`;
+      else qsVillainAction = `${posCn}小注 ${pct}% 底池，低成本试探`;
+    }
+  } else {
+    qsVillainAction = isPreflop
+      ? '前面无人加注，轮到你决定是否率先开池'
+      : '前面全员过牌，轮到你掌控底池节奏';
+  }
+
+  // 4. 猜测手牌
+  let qsVillainGuess = '';
+  if (toCall > 0) {
+    if (ex.archetype === 'nit_rock' || ex.nitScore >= 0.35) {
+      qsVillainGuess = '紧弱型对手重注，强成手居多、诈唬很少';
+    } else if (ex.archetype === 'maniac' || ex.maniacScore >= 0.35) {
+      qsVillainGuess = '激进型对手爱施压，范围很宽、诈唬偏多';
+    } else if (ex.archetype === 'calling_station' || ex.stationScore >= 0.40) {
+      qsVillainGuess = '跟注站很少主动重注，一旦加注多为实牌';
+    } else if (isPreflop) {
+      qsVillainGuess = (ctx.preflopRaiseCount || 0) >= 2
+        ? '高对与大高牌为主，混入少量同花连张反加'
+        : '常规开池范围：口袋对、同花高牌与连张为主';
+    } else if (villainBetRatio >= 0.65) {
+      qsVillainGuess = '偏两极：顶对强牌/暗三为主，混少量听牌诈唬';
+    } else {
+      qsVillainGuess = '范围较宽：中等对子、强听牌和试探高牌都有';
+    }
+  } else {
+    qsVillainGuess = isPreflop
+      ? '对手尚未表态，整体仍为随机起手范围'
+      : '对手过牌示弱，多为弱对子、听牌或准备弃牌';
+  }
+
+  // 5. 建议行动 + 顶部醒目大徽章 headline
+  const act = dec.action || (toCall === 0 ? 'check' : 'fold');
+  let headline = '';
+  let qsAction = '';
+  if (act === 'allin') {
+    const amt = fmtChip((Number(ctx.bet) || 0) + (Number(ctx.chips) || 0));
+    headline = `推荐：全下 ${amt}`;
+    qsAction = effBBVal <= 35
+      ? `全下 ${amt} — 短码已达推挤区间，直接打满施压`
+      : `全下 ${amt} — 牌力明显领先，直接收割最大价值`;
+  } else if (act === 'raise') {
+    const toAmt = fmtChip(dec.raiseTo);
+    const putAmt = Math.max(0, (dec.raiseTo || 0) - (Number(ctx.bet) || 0));
+    const putPct = Math.max(20, Math.min(180, Math.round((putAmt / Math.max(1, pot)) * 100)));
+    const isRiver = ctx.phase === 'river';
+    if (toCall === 0 && !isPreflop) {
+      headline = `推荐：下注 ${toAmt}（${putPct}%底池）`;
+      qsAction = bInfo.handTier === 'NUTS_STRONG' || bInfo.handTier === 'TOP_PAIR_GOOD'
+        ? (isRiver
+          ? `下注 ${putPct}% 底池 — 河牌强成手直接打价值，榨干跟注`
+          : `下注 ${putPct}% 底池 — 稳健拿价值，防对手免费看牌`)
+        : (bInfo.handTier === 'STRONG_DRAW'
+          ? `下注 ${putPct}% 底池 — 强听牌半诈唬，赢池与成牌双收益`
+          : `下注 ${putPct}% 底池 — 靠牌面与阻断优势小注偷池`);
+    } else if (toCall === 0 && isPreflop) {
+      headline = `推荐：加注至 ${toAmt}`;
+      qsAction = `开池加注至 ${toAmt} — 牌力达标，主动抢夺底池主导权`;
+    } else if (isPreflop) {
+      headline = `推荐：加注至 ${toAmt}`;
+      qsAction = eqPct >= 62
+        ? `反加至 ${toAmt} — 起手牌力领先，主动做大底池抢主权`
+        : `反加至 ${toAmt} — 借高牌阻断轻度反击，向开池者施压`;
+    } else {
+      headline = `推荐：加注至 ${toAmt}`;
+      qsAction = bInfo.handTier === 'NUTS_STRONG' || eqPct >= 68
+        ? (isRiver
+          ? `加注至 ${toAmt} — 河牌强成手直接反加，收割对手价值`
+          : `加注至 ${toAmt} — 强牌直接做大底池，打掉听牌赔率`)
+        : `加注至 ${toAmt} — 借阻断牌与听牌主动反击施压`;
+    }
+  } else if (act === 'call') {
+    const callAmt = fmtChip(toCall);
+    headline = `推荐：跟注 ${callAmt}`;
+    qsAction = bInfo.handTier === 'STRONG_DRAW'
+      ? `跟注 ${callAmt} — 听牌赔率划算，稳妥看下一张补牌`
+      : (effBBVal > 200
+        ? `跟注 ${callAmt} — 牌力足够抓鸡，但深码不宜加注打光`
+        : `跟注 ${callAmt} — 胜率满足跟注赔率，留池继续对抗`);
+  } else if (act === 'check') {
+    headline = '推荐：过牌';
+    qsAction = bInfo.handTier === 'NUTS_STRONG' || eqPct >= 62
+      ? '过牌慢打 — 强牌偶尔隐藏牌力，保护过牌范围'
+      : (bInfo.handTier === 'MEDIUM_SDV' || bInfo.handTier === 'TOP_PAIR_GOOD'
+        ? '过牌控池 — 中等摊牌价值，免费看下张更稳妥'
+        : '过牌放弃 — 牌力与胜率偏弱，不强行造大底池');
+  } else {
+    headline = '推荐：弃牌';
+    qsAction = effBBVal > 200 && bInfo.effectiveMadeCat === 1
+      ? '果断弃牌 — 对手重压范围极强，超深码单对及时止损'
+      : '果断弃牌 — 胜率低于跟注赔率，避免硬跟丢大筹码';
+  }
+
+  const quickSummary = {
+    actionType: act,
+    headline,
+    board: qsBoard,
+    heroHand: qsHeroHand,
+    villainAction: qsVillainAction,
+    villainGuess: qsVillainGuess,
+    action: qsAction
+  };
+
   return {
     ...dec,
     flopChart,
     boardInfo: bInfo,
     multiwayInfo: mw,
-    fiveDimReview
+    fiveDimReview,
+    quickSummary
   };
 }
 
