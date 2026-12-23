@@ -11,6 +11,7 @@ const bluffCatchEngine = require('./bluffCatchEngine');
 const preflopEngine = require('./preflopEngine');
 const postflopSolver = require('./postflopSolver');
 const personaEngine = require('./personaEngine');
+const runItTwiceEngine = require('./runItTwiceEngine');
 
 /**
  * Compute exact table position label (`UTG`, `MP`, `HJ`, `CO`, `BTN`, `SB`, `BB`),
@@ -77,5 +78,6 @@ module.exports = {
   ...preflopEngine,
   ...postflopSolver,
   ...personaEngine,
+  ...runItTwiceEngine,
   computeExactPosition
 };

@@ -648,7 +648,7 @@ html, body {
   white-space: nowrap;
 }
 
-/* Community Cards Row + Live Real-Time OUTS Box (Lifted slightly to give Hero's raised felt cards generous breathing room!) */
+/* Community Cards Row(s) + Live Real-Time OUTS Box (Supports Dual-Board Run It Twice Cleanly!) */
 .community-zone {
   position: absolute;
   left: 50%;
@@ -656,8 +656,67 @@ html, body {
   transform: translate(-50%, -50%);
   z-index: 25;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 6px;
+  transition: top 0.25s ease;
+}
+.community-zone.rit-dual {
+  top: 43.2%;
+  gap: 5px;
+}
+.community-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 10px;
+  position: relative;
+}
+.community-zone.rit-dual .community-row {
+  gap: 7px;
+}
+.community-zone.rit-dual .comm-slot {
+  width: 56px;
+  height: 78px;
+  border-radius: 8px;
+}
+.community-zone.rit-dual .comm-slot .pcard { padding: 3px 4px; border-radius: 7px; }
+.community-zone.rit-dual .comm-slot .pcard-rank { font-size: 19px; }
+.community-zone.rit-dual .comm-slot .pcard-suit-sm { font-size: 12px; }
+.community-zone.rit-dual .comm-slot .pcard-pip-big { font-size: 27px; right: 4px; bottom: 2px; }
+.community-zone.rit-dual .outs-box {
+  width: 72px;
+  height: 78px;
+  padding: 3px;
+}
+.community-zone.rit-dual .outs-mini-main { font-size: 15px; }
+.community-zone.rit-dual .outs-sub { font-size: 10px; }
+
+.community-row.board-2 {
+  animation: fadePop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.comm-slot.shared-prefix {
+  opacity: 0.78;
+}
+.rit-board-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.32);
+}
+.rit-board-tag.b2 {
+  border-color: rgba(56, 189, 248, 0.85);
+  color: #bae6fd;
+}
+.rit-board-tag.won {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #bbf7d0;
+  color: #ffffff;
 }
 
 .comm-slot {
@@ -842,21 +901,42 @@ html, body {
 
 .role-chip {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  font-size: 10px;
+  top: -11px;
+  right: -10px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 900;
-  display: flex;
+  letter-spacing: 0.02em;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 7px rgba(15, 23, 42, 0.35);
+  white-space: nowrap;
+  z-index: 6;
+  pointer-events: none;
 }
-.role-chip.dealer { background: #ffffff; color: #0f172a; border: 2px solid #cbd5e1; }
-.role-chip.sb { background: #facc15; color: #422006; border: 2px solid #fef08a; }
-.role-chip.bb { background: #38bdf8; color: #0c4a6e; border: 2px solid #bae6fd; }
+.role-chip.dealer {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 62%, #cbd5e1 100%);
+  color: #0f172a;
+  border: 2px solid #d97706;
+  box-shadow: 0 3px 9px rgba(15, 23, 42, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+}
+.role-chip.sb {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  color: #ffffff;
+  border: 1.5px solid #bae6fd;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.55), 0 0 8px rgba(56, 189, 248, 0.48);
+}
+.role-chip.bb {
+  background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
+  color: #ffffff;
+  border: 1.5px solid #fde68a;
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.56), 0 0 9px rgba(251, 146, 60, 0.52);
+}
 
 /* Auto-Compact 7-9 Player Mode (Zero Overlap across all 9 seats!) */
 #seats-layer.compact-9max .seat-node { gap: 2px; }
@@ -866,7 +946,8 @@ html, body {
 #seats-layer.compact-9max .seat-chips { font-size: 10.5px; }
 #seats-layer.compact-9max .seat-mini-card { width: 21px; height: 29px; }
 #seats-layer.compact-9max .seat-action-tag { font-size: 9.5px; padding: 1px 6px; }
-#seats-layer.compact-9max .role-chip { width: 18px; height: 18px; font-size: 9px; top: -7px; right: -6px; }
+#seats-layer.compact-9max .role-chip { height: 19px; padding: 0 6px; font-size: 10px; top: -10px; right: -8px; }
+#seats-layer.compact-9max .role-chip.dealer { width: 21px; height: 21px; padding: 0; }
 
 /* Raised Hero Hole Cards inside Lower Blue-Grey Table Felt (Zero Overlap with Nameplate or Avatar Below!) */
 .hero-cards-stage {
@@ -1589,4 +1670,376 @@ html, body {
   50% { transform: rotate(-14deg) scale(0.96); }
   75% { transform: rotate(10deg) scale(1.05); }
   100% { transform: rotate(0deg) scale(1); }
+}
+
+/* ===================== IVORY 3D DEALER PUCK & HERO ROLE BADGE ===================== */
+.dealer-puck {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 33;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f8fafc 58%, #e2e8f0 100%);
+  border: 2.5px solid #d97706;
+  box-shadow:
+    0 5px 12px rgba(15, 23, 42, 0.45),
+    0 0 0 2px rgba(255, 255, 255, 0.72),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 4px rgba(100, 116, 139, 0.35);
+  transition: left 0.42s cubic-bezier(0.22, 1, 0.36, 1), top 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dealer-puck.compact-9max {
+  width: 30px;
+  height: 30px;
+}
+.dealer-puck-d {
+  font-size: 14.5px;
+  font-weight: 950;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+.dealer-puck-sub {
+  font-size: 7.5px;
+  font-weight: 900;
+  color: #b45309;
+  margin-top: -1px;
+}
+
+.hero-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.35;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.hero-role-badge.dealer {
+  background: linear-gradient(145deg, #ffffff, #f1f5f9);
+  color: #0f172a;
+  border: 1.5px solid #d97706;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+.hero-role-badge.sb {
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  border: 1.5px solid #bae6fd;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.45);
+}
+.hero-role-badge.bb {
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  color: #ffffff;
+  border: 1.5px solid #fde68a;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.48);
+}
+
+/* ===================== RUN IT TWICE COMPACT VOTE BAR ===================== */
+.rit-vote-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 54;
+  min-width: 390px;
+  max-width: 560px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.90);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.48), 0 0 20px rgba(251, 191, 36, 0.22);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: fadePop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rit-vote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rit-vote-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fef08a;
+}
+.rit-vote-timer {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.92);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  min-width: 34px;
+  text-align: center;
+}
+.rit-vote-statuses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.rit-status-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(51, 65, 85, 0.86);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.rit-status-chip.twice { background: rgba(21, 128, 61, 0.90); color: #dcfce7; border-color: #86efac; }
+.rit-status-chip.once { background: rgba(180, 83, 9, 0.90); color: #fef3c7; border-color: #fcd34d; }
+.rit-vote-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.rit-btn {
+  flex: 1;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+.rit-btn:active { transform: scale(0.97); }
+.rit-btn:disabled { opacity: 0.52; cursor: default; }
+.rit-btn.once {
+  background: linear-gradient(135deg, #475569, #334155);
+  color: #f8fafc;
+  border: 1.5px solid rgba(203, 213, 225, 0.45);
+}
+.rit-btn.twice {
+  background: linear-gradient(135deg, #16a34a, #059669);
+  color: #ffffff;
+  border: 1.5px solid #86efac;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.42);
+}
+
+/* ===================== RESTORED CHAT BUTTON, COMPACT DRAWER & COMIC BUBBLES ===================== */
+.hud-chat-btn {
+  position: relative;
+  padding: 5px 11px !important;
+  font-size: 15px !important;
+  line-height: 1;
+}
+.chat-unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+}
+
+.chat-panel {
+  position: absolute;
+  left: 14px;
+  top: 52px;
+  width: 306px;
+  max-height: 416px;
+  z-index: 62;
+  border-radius: 16px;
+  background: rgba(248, 250, 252, 0.93);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(148, 163, 184, 0.48);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #0f172a;
+  animation: fadePop 0.18s ease-out;
+}
+.chat-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #1e3a5f, #2c5282);
+  color: #ffffff;
+}
+.chat-panel-title { font-size: 13px; font-weight: 800; }
+.chat-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat-messages {
+  flex: 1;
+  min-height: 145px;
+  max-height: 225px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(241, 245, 249, 0.72);
+}
+.chat-empty-hint {
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  padding: 28px 6px;
+}
+.chat-msg-item {
+  font-size: 12px;
+  line-height: 1.38;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  word-break: break-word;
+}
+.chat-msg-item.self {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.chat-msg-item.rit {
+  background: #fefce8;
+  border-color: #fde68a;
+}
+.chat-msg-sender {
+  font-weight: 900;
+  color: #1d4ed8;
+  margin-right: 4px;
+}
+.chat-msg-item.ai .chat-msg-sender { color: #0f766e; }
+.chat-msg-text { color: #1e293b; font-weight: 600; }
+
+.chat-quick-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+}
+.chat-phrase-btn {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chat-phrase-btn:hover { background: #e0f2fe; border-color: #7dd3fc; color: #0369a1; }
+
+.chat-input-form {
+  display: flex;
+  gap: 6px;
+  padding: 7px 8px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+}
+.chat-input-form input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  padding: 0 9px;
+  font-size: 12.5px;
+  color: #0f172a;
+  background: #f8fafc;
+}
+.chat-input-form input:focus { outline: none; border-color: #2563eb; background: #ffffff; }
+.chat-send-btn {
+  padding: 0 12px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.seat-bubbles-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 44;
+  overflow: hidden;
+}
+.seat-chat-bubble {
+  position: absolute;
+  max-width: 196px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border: 1.5px solid rgba(59, 130, 246, 0.45);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: break-word;
+  transform: translate(-50%, -100%);
+  animation: seatBubblePop 3.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.seat-chat-bubble.rit {
+  background: rgba(254, 252, 232, 0.98);
+  border-color: #f59e0b;
+  color: #78350f;
+}
+.seat-chat-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  margin-left: -4px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-right: 1.5px solid rgba(59, 130, 246, 0.42);
+  border-bottom: 1.5px solid rgba(59, 130, 246, 0.42);
+  transform: rotate(45deg);
+}
+.seat-chat-bubble.rit::after {
+  border-right-color: #f59e0b;
+  border-bottom-color: #f59e0b;
+}
+.seat-chat-bubble.tail-top {
+  transform: translate(-50%, 0);
+}
+.seat-chat-bubble.tail-top::after {
+  bottom: auto;
+  top: -5px;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1.5px solid rgba(59, 130, 246, 0.42);
+  border-top: 1.5px solid rgba(59, 130, 246, 0.42);
+}
+@keyframes seatBubblePop {
+  0% { opacity: 0; margin-top: 6px; }
+  12% { opacity: 1; margin-top: 0; }
+  84% { opacity: 1; margin-top: 0; }
+  100% { opacity: 0; margin-top: -5px; }
 }

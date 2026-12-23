@@ -38,7 +38,9 @@ for (const id of expectedIds) {
 assert.strictEqual(roster.getCharacterById('niko').personaLabel, '决赛软脚');
 assert.strictEqual(roster.getCharacterById('maguire').displayName, '马奎尔');
 assert.strictEqual(roster.getCharacterById('rooney').displayName, '鲁尼');
-console.log('  PASS All 18 legends verified (Basketball 5 / Football 6 / CS2 4 / LoL 3), beckham removed & fallback safe');
+assert.strictEqual(roster.getCharacterById('rooney').personaLabel, '全能重炮');
+assert.strictEqual(roster.getCharacterById('rooney').aiBias.tiltProne, false);
+console.log('  PASS All 18 legends verified (Basketball 5 / Football 6 / CS2 4 / LoL 3), beckham removed & Rooney=全能重炮');
 
 console.log('\n=== 2. 50x Repeated 9-Max Unique Non-Colliding AI Assignment ===');
 const firstSeatSample = new Set();
@@ -57,7 +59,7 @@ for (let trial = 0; trial < 50; trial++) {
 assert(firstSeatSample.size >= 6, 'Random shuffle should produce varied AI seats across new games');
 console.log(`  PASS 50x 9-Max trials: 0 Hero collisions, 0 duplicate AI seats, ${firstSeatSample.size} distinct first-seat draws`);
 
-console.log('\n=== 3. Online HoldemRoom 9-Max Legacy Fallback, Dedup & Isolated Tilt ===');
+console.log('\n=== 3. Online HoldemRoom 9-Max Legacy Fallback, Dedup & Rooney All-Round Composure ===');
 const fakeWs = { readyState: 1, send() {}, connId: 1 };
 const room = new HoldemRoom('TEST', { format: 'cash', maxSeats: 9, aiDifficulty: 'master' });
 const legacyJoin = room.addHuman(fakeWs, 'c_hero', 'Cary', 'tok_1', 'beckham');
@@ -73,7 +75,7 @@ assert.strictEqual(room.players.length, 9);
 const roomAvatars = new Set(room.players.map(p => p.avatar));
 assert.strictEqual(roomAvatars.size, 9, 'Online 9-Max room (1 human + 8 AI) must have 9 unique avatars');
 
-// Verify isolated per-seat Rooney tilt trigger & 2-hand auto-cooldown in HoldemRoom
+// Verify Rooney ("全能重炮") stays composed (no reckless tilt) after losing a 20 BB pot
 const rSeat = room.players[1];
 const otherSeat = room.players[2];
 rSeat.avatar = 'rooney';
@@ -93,17 +95,10 @@ room.players.forEach((p, idx) => {
 });
 room.pot = 8000;
 room.concludeHand();
-assert.strictEqual(rSeat.tiltHandsLeft, 2, 'Rooney must enter 2-hand mild tilt after losing 20 BB pot');
-assert.strictEqual(otherSeat.tiltHandsLeft, 0, 'Other seats must NEVER be affected by Rooney tilt');
-// Next 2 small hands -> auto-cooldown to 0
-for (let step = 1; step <= 2; step++) {
-  room.players.forEach((p, idx) => { p.folded = idx !== 0; p.totalBet = 200; });
-  room.pot = 400;
-  room.concludeHand();
-  assert.strictEqual(rSeat.tiltHandsLeft, 2 - step, `Rooney tilt must cool down cleanly at step ${step}`);
-}
+assert.strictEqual(rSeat.tiltHandsLeft, 0, 'Rooney (全能重炮) must stay composed with tiltHandsLeft === 0');
+assert.strictEqual(otherSeat.tiltHandsLeft, 0, 'Other seats must remain unaffected');
 room.clearTimers(true);
-console.log('  PASS Online 9-Max room: beckham fallback OK, 9 unique avatars, Rooney tilt=2->1->0 isolated per seat');
+console.log('  PASS Online 9-Max room: beckham fallback OK, 9 unique avatars, Rooney 全能重炮 stays composed');
 
 console.log('\n=== 4. Clamped 18-Legend Persona Biases, <10ms Speed & Coach Objectivity ===');
 const times = [];
@@ -233,7 +228,7 @@ assert(magCallPct >= balCallPct + 4 && magCallPct <= balCallPct + 16, `Maguire b
 assert.strictEqual(magAirCall, 0, 'Maguire must NEVER call hopeless pure air');
 console.log(`  PASS Maguire Iron Defense: Bluff-catcher river 75% call ${balCallPct.toFixed(1)}% -> ${magCallPct.toFixed(1)}% | Pure air call: 0%`);
 
-// 5C. Rooney Heavy Cannon sizing + Mild Tilt vs Cooled-down baseline + 500BB moat check
+// 5C. Rooney 全能重炮: Heavy Cannon sizing + Balanced V2.5+ parity + 500BB moat check
 const flopHeavyCtx = {
   phase: 'flop', community: cards(['K♠', '9♥', '4♦']), holeCards: cards(['K♦', 'Q♦']),
   toCall: 0, pot: 1200, bb: 200, chips: 20000, bet: 0, minRaise: 200,
@@ -250,17 +245,17 @@ const airFlopCtx = {
   toCall: 0, pot: 1100, bb: 200, chips: 20000, bet: 0, minRaise: 200,
   tableSize: 6, activeOpps: 1, pos: 'BTN', isIP: true, isPFA: true, effStackBB: 100
 };
-const decRooCalm = holdemAI.decideHoldemV2({ ...airFlopCtx, personaId: 'rooney', tiltLevel: 0 });
-const decRooTilt = holdemAI.decideHoldemV2({ ...airFlopCtx, personaId: 'rooney', tiltLevel: 2 });
-const calmBet = 100 - (decRooCalm.flopChart.handDist.chk || 0);
-const tiltBet = 100 - (decRooTilt.flopChart.handDist.chk || 0);
-assert(tiltBet > calmBet + 2 && tiltBet < calmBet + 12, `Rooney mild tilt bet (${tiltBet.toFixed(1)}%) must modestly exceed calm (${calmBet.toFixed(1)}%)`);
+const decBalAir = holdemAI.decideHoldemV2({ ...airFlopCtx, personaId: 'lebron' });
+const decRooAir = holdemAI.decideHoldemV2({ ...airFlopCtx, personaId: 'rooney' });
+const balAirBet = 100 - (decBalAir.flopChart.handDist.chk || 0);
+const rooAirBet = 100 - (decRooAir.flopChart.handDist.chk || 0);
+assert(Math.abs(rooAirBet - balAirBet) <= 5, `Rooney 全能重炮 air C-bet (${rooAirBet.toFixed(1)}%) must stay balanced near LeBron (${balAirBet.toFixed(1)}%)`);
 
-// 500 BB deep-stack moat safety for tilted Rooney
+// 500 BB deep-stack moat safety for Rooney
 const decRooDeep = holdemAI.decideHoldemV2({
-  ...flopHeavyCtx, chips: 100000, effStackBB: 500, personaId: 'rooney', tiltLevel: 2
+  ...flopHeavyCtx, chips: 100000, effStackBB: 500, personaId: 'rooney'
 });
-assert.strictEqual(decRooDeep.flopChart.handDist.allin || 0, 0, 'Tilted Rooney at 500BB with single pair must have 0% flop all-in');
-console.log(`  PASS Rooney Heavy Cannon: 75%/125% sizing share ${balBigPct.toFixed(1)}% -> ${rooBigPct.toFixed(1)}% | Mild Tilt air C-bet ${calmBet.toFixed(1)}% -> ${tiltBet.toFixed(1)}% | 500BB Moat intact`);
+assert.strictEqual(decRooDeep.flopChart.handDist.allin || 0, 0, 'Rooney at 500BB with single pair must have 0% flop all-in');
+console.log(`  PASS Rooney 全能重炮: 75%/125% sizing share ${balBigPct.toFixed(1)}% -> ${rooBigPct.toFixed(1)}% | Balanced air C-bet ${balAirBet.toFixed(1)}% vs ${rooAirBet.toFixed(1)}% | 500BB Moat intact`);
 
 console.log('\n✅ ALL 18-LEGEND ROSTER, DEDUP, TRAIT & OBJECTIVITY TESTS PASSED!\n');

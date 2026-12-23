@@ -172,7 +172,7 @@
    * Compute real-time OUTS on Flop (3 community cards) or Turn (4 community cards).
    * Returns structured primary draw info formatted cleanly for the table OUTS card box!
    */
-  function calculateOuts(holeCards, community) {
+  function calculateOuts(holeCards, community, extraDeadCards = []) {
     const h = (holeCards || []).map(normalizeCard).filter(Boolean);
     const b = (community || []).map(normalizeCard).filter(Boolean);
     if (h.length < 2 || b.length < 3 || b.length > 4) {
@@ -183,11 +183,21 @@
     const baseCodes = [];
     for (const c of h) { used[c.code] = 1; baseCodes.push(c.code); }
     for (const c of b) { used[c.code] = 1; baseCodes.push(c.code); }
+    let extraDeadCount = 0;
+    if (Array.isArray(extraDeadCards)) {
+      for (const dc of extraDeadCards) {
+        const nd = normalizeCard(dc);
+        if (nd && !used[nd.code]) {
+          used[nd.code] = 1;
+          extraDeadCount++;
+        }
+      }
+    }
 
     const current = evalCodes(baseCodes);
     const boardOnly = evalCodes(b.map(c => c.code));
     const boardMaxRank = Math.max(...b.map(c => c.rank));
-    const unseenCount = 52 - baseCodes.length;
+    const unseenCount = Math.max(1, 52 - baseCodes.length - extraDeadCount);
     const cardsToCome = b.length === 3 ? 2 : 1;
 
     // Buckets by improved target category (prioritizing strong draws: SF > Quads > FH > Flush > Straight > Trips/TwoPair > TopPair)
@@ -438,7 +448,7 @@
    * - Flop (3 board cards): exact C(N,2) for 2-way (~990 combos, <1.5ms) or 500-trial MC for 3+ way
    * - Preflop (0..2 board cards): fast 480-trial MC (<2ms)
    */
-  function computeShowdownEquities(contenders, community) {
+  function computeShowdownEquities(contenders, community, extraDeadCards = []) {
     const valid = [];
     const used = new Uint8Array(52);
     const bNorm = (community || []).map(normalizeCard).filter(Boolean);
@@ -450,6 +460,12 @@
         used[h[0].code] = 1;
         used[h[1].code] = 1;
         valid.push({ id: ct.id, codes: [h[0].code, h[1].code] });
+      }
+    }
+    if (Array.isArray(extraDeadCards)) {
+      for (const dc of extraDeadCards) {
+        const nd = normalizeCard(dc);
+        if (nd) used[nd.code] = 1;
       }
     }
     const result = {};
@@ -490,14 +506,14 @@
     if (bCodes.length >= 5) {
       scoreAndAccum(bCodes.slice(0, 5), -1);
     } else if (bCodes.length === 4) {
-      // Exact Turn -> River enumeration (~44 unseen cards)
+      // Exact Turn -> River enumeration over actual remaining unseen cards
       const board5 = [bCodes[0], bCodes[1], bCodes[2], bCodes[3], 0];
       for (let i = 0; i < pool.length; i++) {
         board5[4] = pool[i];
         scoreAndAccum(board5, pool[i]);
       }
     } else if (bCodes.length === 3 && nPlayers === 2) {
-      // Exact 2-way Flop enumeration: C(45, 2) = 990 pairs (< 1.5ms!)
+      // Exact 2-way Flop enumeration over actual remaining unseen cards (< 1.5ms!)
       const board5 = [bCodes[0], bCodes[1], bCodes[2], 0, 0];
       for (let i = 0; i < pool.length; i++) {
         board5[3] = pool[i];
@@ -543,7 +559,7 @@
           outsText = `${exactOuts}张反超补牌`;
         }
       } else if (bCodes.length === 3 && !isLeader) {
-        const drawInfo = calculateOuts(contenders.find(c => c.id === valid[p].id).cards, community);
+        const drawInfo = calculateOuts(contenders.find(c => c.id === valid[p].id).cards, community, extraDeadCards);
         if (drawInfo && drawInfo.active) {
           exactOuts = drawInfo.outsCount;
           outsText = `${drawInfo.outsCount}张补牌(${drawInfo.targetCatName})`;

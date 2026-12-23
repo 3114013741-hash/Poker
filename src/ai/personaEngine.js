@@ -14,7 +14,7 @@ const PERSONA_DEFAULTS = {
   tight_value: { openMod: -0.02, bluffMod: -0.03, callMod: -0.02, valMod: 0.05, trapBonus: 0.02, sizeBias: 1.05, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0, tiltProne: false },
   finals_choke: { openMod: 0.0, bluffMod: -0.01, callMod: 0.0, valMod: 0.03, trapBonus: 0.01, sizeBias: 1.02, riverPressureFoldBias: 0.10, bluffCatchBonus: 0, heavyCannonBias: 0, tiltProne: false },
   iron_defense: { openMod: -0.01, bluffMod: -0.02, callMod: 0.0, valMod: 0.02, trapBonus: 0.02, sizeBias: 0.98, riverPressureFoldBias: 0, bluffCatchBonus: 0.08, heavyCannonBias: 0, tiltProne: false },
-  heavy_cannon_tilt: { openMod: 0.02, bluffMod: 0.02, callMod: 0.0, valMod: 0.02, trapBonus: 0.0, sizeBias: 1.12, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0.35, tiltProne: true },
+  all_round_cannon: { openMod: 0.01, bluffMod: 0.01, callMod: 0.0, valMod: 0.02, trapBonus: 0.01, sizeBias: 1.12, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0.35, tiltProne: false },
   trap_slowplay: { openMod: 0.01, bluffMod: 0.02, callMod: 0.03, valMod: 0.02, trapBonus: 0.14, sizeBias: 0.96, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0, tiltProne: false },
   loose_tricky: { openMod: 0.04, bluffMod: 0.05, callMod: 0.01, valMod: 0.01, trapBonus: 0.02, sizeBias: 1.03, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0, tiltProne: false },
   aggro_tempo: { openMod: 0.04, bluffMod: 0.05, callMod: 0.0, valMod: 0.03, trapBonus: 0.0, sizeBias: 1.08, riverPressureFoldBias: 0, bluffCatchBonus: 0, heavyCannonBias: 0, tiltProne: false }
@@ -44,7 +44,7 @@ function getPersonaConfig(personaId) {
 }
 
 /**
- * Safely merge difficulty styleMod + character persona bias (+ optional mild tiltLevel) with hard safety clamps.
+ * Safely merge difficulty styleMod + character persona bias (+ optional clamped tiltLevel) with hard safety clamps.
  * Never violates 500 BB deep-stack moat or produces reckless shoves.
  */
 function mergePersonaStyleMod(personaId, baseStyleMod = null, tiltLevel = 0) {
@@ -52,9 +52,8 @@ function mergePersonaStyleMod(personaId, baseStyleMod = null, tiltLevel = 0) {
   const b = baseStyleMod || {};
   if (!p && !baseStyleMod) return null;
   const tiltActive = !!(p && p.tiltProne && Number(tiltLevel) > 0);
-  // Mild clamped tilt bump (+3%..+7%): slightly wider preflop/aggression/catch-down, auto-cools in 1-2 hands
-  const tiltBluffAdd = tiltActive ? 0.045 : 0;
-  const tiltCallShift = tiltActive ? -0.032 : 0; // Negative callMod = slightly looser bluff-catch in bluffCatchEngine
+  const tiltBluffAdd = tiltActive ? 0.025 : 0;
+  const tiltCallShift = tiltActive ? -0.015 : 0;
   return {
     openMod: clamp((Number(b.openMod) || 0) + (p ? p.openMod : 0), -0.10, 0.07),
     bluffMod: clamp((Number(b.bluffMod) || 0) + (p ? p.bluffMod : 0) + tiltBluffAdd, -0.10, 0.08),
@@ -88,8 +87,8 @@ function buildPersonaVillainGuessHint(personaId, toCall, villainBetRatio, isPref
     if (p.persona === 'iron_defense') {
       return `${name}铁血防守爱抓鸡且控池稳重，拿纯空气慎轻易偷池`;
     }
-    if (p.persona === 'heavy_cannon_tilt') {
-      return `${name}重炮硬朗且输大池后容易微上头，注意捕捉其过火进攻`;
+    if (p.persona === 'all_round_cannon') {
+      return `${name}全能重炮底盘扎实，过牌多为控池埋伏或放弃，注意其重注反击`;
     }
     if (p.persona === 'trap_slowplay') {
       return `${name}爱慢打设陷阱，过牌里仍藏有强牌埋伏`;
@@ -110,12 +109,12 @@ function buildPersonaVillainGuessHint(personaId, toCall, villainBetRatio, isPref
       ? `${name}风格厚重偏稳健，入池范围扎实、不乱偷鸡`
       : `${name}铁血稳守少盲目超池，主动下注多为扎实成手，抓鸡时也很硬朗`;
   }
-  if (p.persona === 'heavy_cannon_tilt') {
+  if (p.persona === 'all_round_cannon') {
     return isPreflop
-      ? `${name}重炮硬朗，若刚输大底池可能轻微上头放宽开池与 3-Bet`
+      ? `${name}全能重炮开池稳健均衡，范围全面且具压迫感`
       : (villainBetRatio >= 0.72
-        ? `${name}偏爱重炮大尺度，此注兼含强价值与极化诈唬，可看阻断抓鸡`
-        : `${name}进攻火力足且偶有微上头，结合牌面结构适度防守抓鸡`);
+        ? `${name}全能重炮偏好 75%–125% 大尺度，兼含强价值与极化诈唬，可看阻断抓鸡`
+        : `${name}全能均衡、火力充沛，结合牌面结构与阻断牌稳健应对`);
   }
   if (p.persona === 'tight_value') {
     return isPreflop

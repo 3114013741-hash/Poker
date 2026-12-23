@@ -24,7 +24,7 @@
    *  - tight_value:       jordan, kd
    *  - finals_choke:      niko
    *  - iron_defense:      maguire
-   *  - heavy_cannon_tilt: rooney
+   *  - all_round_cannon:  rooney
    *  - trap_slowplay:     harden
    *  - loose_tricky:      curry, neymar, uzi, s1mple
    *  - aggro_tempo:       donk, theshy, cr7, r9
@@ -204,9 +204,9 @@
       accentColor: '#f97316',
       bgTop: '#991b1b',
       bgBot: '#0f172a',
-      persona: 'heavy_cannon_tilt',
-      personaLabel: '重炮·易上头',
-      aiBias: { openMod: 0.02, bluffMod: 0.02, callMod: 0.0, valMod: 0.02, trapBonus: 0.0, sizeBias: 1.12, heavyCannonBias: 0.35, tiltProne: true },
+      persona: 'all_round_cannon',
+      personaLabel: '全能重炮',
+      aiBias: { openMod: 0.01, bluffMod: 0.01, callMod: 0.0, valMod: 0.02, trapBonus: 0.01, sizeBias: 1.12, heavyCannonBias: 0.35, tiltProne: false },
       visual: { skin: '#f3c6a8', hair: 'buzz_brown', beard: 'none', accessory: 'collar', faceShape: 'round', expression: 'intense', badge: '🔥' }
     },
 

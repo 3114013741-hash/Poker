@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261223-v36" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261223-v39" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -20,7 +20,7 @@
       <!-- Compact Single-Row Top Bar: Top-Left Self-Select Avatar + Title | Right Independent Nickname -->
       <header class="lobby-header">
         <div class="lobby-brand">
-          <button type="button" id="btn-open-avatar-picker" class="lobby-avatar-btn" aria-label="切换角色形象" title="点击切换 17 位名将形象">
+          <button type="button" id="btn-open-avatar-picker" class="lobby-avatar-btn" aria-label="切换角色形象" title="点击切换 18 位名将形象">
             <span id="lobby-avatar-preview" class="lobby-avatar-preview"></span>
             <span class="lobby-avatar-edit-dot" aria-hidden="true">⇄</span>
           </button>
@@ -155,10 +155,13 @@
       <!-- Solo Manual Pause Quick-Resume Pill -->
       <button type="button" id="solo-paused-pill" class="solo-paused-pill hidden" aria-live="polite">⏸️ 单机牌局已暂停 · 点击继续</button>
 
-      <!-- Minimalist Top HUD: Left = 1 Table Info Pill | Right = ONLY AI 复盘 + 菜单 -->
+      <!-- Minimalist Top HUD: Left = 1 Table Info Pill | Right = Chat + AI 复盘 + 菜单 -->
       <header class="top-hud">
         <div id="hud-table-info" class="hud-pill">德州扑克 · 100/200</div>
         <div class="top-hud-right">
+          <button type="button" id="btn-open-chat" class="hud-pill hud-btn hud-chat-btn" aria-label="牌桌聊天" title="牌桌聊天">
+            💬<span id="chat-unread-dot" class="chat-unread-dot hidden"></span>
+          </button>
           <button type="button" id="btn-open-review" class="hud-pill hud-btn">🔍 AI 复盘</button>
           <button type="button" id="btn-open-menu" class="hud-pill hud-btn">☰ 菜单</button>
         </div>
@@ -168,31 +171,64 @@
         <!-- High-DPI 2.5D Canvas (1280x680 logical): Table + Eggplant Dealer + 9-Max 3D Chip Stacks + Animations -->
         <canvas id="table-canvas"></canvas>
 
+        <!-- Smooth-Sliding Ivory 3D Dealer Button Puck -->
+        <div id="dealer-puck" class="dealer-puck hidden" aria-label="庄家钮">
+          <span class="dealer-puck-d">D</span>
+          <span class="dealer-puck-sub">庄</span>
+        </div>
+
         <!-- Center Pot Pill -->
         <div id="center-pot-pill" class="center-pot-pill">总底池 0</div>
 
         <!-- Dramatic All-in Runout / River Suckout Callout Pill -->
         <div id="allin-drama-banner" class="allin-drama-banner hidden" aria-live="polite">🔥 ALL-IN 跑马对决！</div>
 
-        <!-- Community Cards (5 slots) + Live Real-Time OUTS Panel -->
-        <div class="community-zone">
-          <div id="comm-slot-0" class="comm-slot"></div>
-          <div id="comm-slot-1" class="comm-slot"></div>
-          <div id="comm-slot-2" class="comm-slot"></div>
-          <div id="comm-slot-3" class="comm-slot"></div>
-          <div id="comm-slot-4" class="comm-slot"></div>
-          <div id="outs-panel" class="outs-box hidden" aria-live="polite">
-            <span class="outs-head">OUTS</span>
-            <div id="outs-mini-card" class="outs-mini-card">
-              <span id="outs-mini-top" class="outs-mini-top">Any</span>
-              <span id="outs-mini-main" class="outs-mini-main">J</span>
+        <!-- Community Cards (Row 1 + Optional Row 2 for Run It Twice) + Live Real-Time OUTS Panel -->
+        <div id="community-zone" class="community-zone">
+          <div class="community-row board-1">
+            <span id="board1-tag" class="rit-board-tag hidden">第一道 · 50%</span>
+            <div id="comm-slot-0" class="comm-slot"></div>
+            <div id="comm-slot-1" class="comm-slot"></div>
+            <div id="comm-slot-2" class="comm-slot"></div>
+            <div id="comm-slot-3" class="comm-slot"></div>
+            <div id="comm-slot-4" class="comm-slot"></div>
+            <div id="outs-panel" class="outs-box hidden" aria-live="polite">
+              <span class="outs-head">OUTS</span>
+              <div id="outs-mini-card" class="outs-mini-card">
+                <span id="outs-mini-top" class="outs-mini-top">Any</span>
+                <span id="outs-mini-main" class="outs-mini-main">J</span>
+              </div>
+              <span id="outs-sub" class="outs-sub">顺子 16.5%</span>
             </div>
-            <span id="outs-sub" class="outs-sub">顺子 16.5%</span>
+          </div>
+          <div id="community-row-2" class="community-row board-2 hidden">
+            <span id="board2-tag" class="rit-board-tag b2">第二道 · 50%</span>
+            <div id="comm2-slot-0" class="comm-slot"></div>
+            <div id="comm2-slot-1" class="comm-slot"></div>
+            <div id="comm2-slot-2" class="comm-slot"></div>
+            <div id="comm2-slot-3" class="comm-slot"></div>
+            <div id="comm2-slot-4" class="comm-slot"></div>
+          </div>
+        </div>
+
+        <!-- Run It Twice Compact Voting Bar (6-8s Countdown) -->
+        <div id="rit-vote-bar" class="rit-vote-bar hidden" role="dialog" aria-label="跑马次数选择">
+          <div class="rit-vote-head">
+            <span class="rit-vote-title">🔥 ALL-IN 跑马：跑一次还是跑两次？</span>
+            <span id="rit-vote-timer" class="rit-vote-timer">7s</span>
+          </div>
+          <div id="rit-vote-statuses" class="rit-vote-statuses"></div>
+          <div class="rit-vote-actions">
+            <button type="button" id="btn-rit-once" class="rit-btn once">跑一次</button>
+            <button type="button" id="btn-rit-twice" class="rit-btn twice">跑两次 (双牌道)</button>
           </div>
         </div>
 
         <!-- Dynamic Opponent Seat Plates (Supports 2..9 Players Cleanly) -->
         <div id="seats-layer"></div>
+
+        <!-- Comic-Style Auto-Fading Speech Bubbles Layer (Never Clips Edges or Covers Cards) -->
+        <div id="seat-bubbles-layer" class="seat-bubbles-layer" aria-live="polite"></div>
 
         <!-- Raised Hero Hole Cards inside Lower Blue-Grey Table Felt (Zero Overlap with Name or Avatar!) -->
         <div id="hero-cards-stage" class="hero-cards-stage">
@@ -204,6 +240,7 @@
         <!-- Hero Identity Block Directly Above Action Bar: Strictly Name OVER Avatar (名字在上、形象在下) -->
         <div id="hero-area" class="hero-area">
           <div id="hero-nameplate" class="hero-nameplate">
+            <span id="hero-role-badge" class="hero-role-badge hidden"></span>
             <span id="hero-clock" class="hero-clock hidden">⏰ <span id="hero-clock-sec">30s</span></span>
             <span id="hero-name-chips">Cary · 100,000</span>
           </div>
@@ -212,6 +249,27 @@
 
         <!-- Invisible Tactile Hitbox Directly Over Hero's 3D Chip Stack (Click / Drag-Split / Long-Press Riffle) -->
         <div id="hero-chip-riffle-hitbox" class="hero-chip-hitbox" role="button" tabindex="0" aria-label="点击或拖拽叠筹码" title="点击 / 长按 / 拖拽叠筹码"></div>
+
+        <!-- Compact Semi-Transparent Toggleable Chat Panel (Left Edge, Zero Card/Action-Bar Overlap) -->
+        <aside id="chat-panel" class="chat-panel hidden" role="dialog" aria-label="牌桌聊天">
+          <div class="chat-panel-head">
+            <span class="chat-panel-title">💬 牌桌聊天</span>
+            <button type="button" id="btn-close-chat" class="chat-close-btn" aria-label="关闭聊天">✕</button>
+          </div>
+          <div id="chat-messages" class="chat-messages"></div>
+          <div id="chat-quick-phrases" class="chat-quick-phrases">
+            <button type="button" class="chat-phrase-btn" data-phrase="好牌!">好牌!</button>
+            <button type="button" class="chat-phrase-btn" data-phrase="稳住">稳住</button>
+            <button type="button" class="chat-phrase-btn" data-phrase="跑两次吗">跑两次吗</button>
+            <button type="button" class="chat-phrase-btn" data-phrase="漂亮">漂亮</button>
+            <button type="button" class="chat-phrase-btn" data-phrase="谢谢">谢谢</button>
+            <button type="button" class="chat-phrase-btn" data-phrase="哈哈哈">哈哈哈</button>
+          </div>
+          <form id="chat-input-form" class="chat-input-form">
+            <input id="chat-input" type="text" maxlength="60" placeholder="发一句话 (最多60字)…" autocomplete="off" />
+            <button type="submit" id="btn-send-chat" class="chat-send-btn">发送</button>
+          </form>
+        </aside>
       </div>
 
       <!-- Bottom High-Contrast 4-Button Landscape Action Bar (Always 100% Visible Inside 680px Logical Height!) -->
@@ -326,12 +384,12 @@
     </div>
   </section>
 
-  <script src="/public/roster.js?v=20261223-v38"></script>
-  <script src="/public/avatars.js?v=20261223-v38"></script>
-  <script src="/public/audio.js?v=20261223-v36"></script>
-  <script src="/public/outs.js?v=20261223-v36"></script>
-  <script src="/public/revive.js?v=20261223-v36"></script>
-  <script src="/public/tableRenderer.js?v=20261223-v36"></script>
-  <script src="/public/app.js?v=20261223-v38"></script>
+  <script src="/public/roster.js?v=20261223-v39"></script>
+  <script src="/public/avatars.js?v=20261223-v39"></script>
+  <script src="/public/audio.js?v=20261223-v39"></script>
+  <script src="/public/outs.js?v=20261223-v39"></script>
+  <script src="/public/revive.js?v=20261223-v39"></script>
+  <script src="/public/tableRenderer.js?v=20261223-v39"></script>
+  <script src="/public/app.js?v=20261223-v39"></script>
 </body>
 </html>

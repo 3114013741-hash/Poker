@@ -449,6 +449,9 @@ async function main() {
     aiRunRoom.applyAction(firstTurn, 'allin', 0);
     const secondTurn = aiRunRoom.turnIdx;
     aiRunRoom.applyAction(secondTurn, 'call', 0);
+    // V39 Run It Twice: connected human preflop all-in enters rit_vote first; voting 'once' resolves standard Run Once immediately
+    assert(aiRunRoom.ritState && aiRunRoom.ritState.active, 'Human HU preflop All-in must enter Run It Twice vote');
+    aiRunRoom.handleRitVote('h_ai1', 'once');
     assert.strictEqual(aiRunRoom.handOver, true);
     assert.strictEqual(aiRunRoom.burnCount, 3, 'Preflop All-in runout must burn 3 cards (Flop/Turn/River)');
     assert(aiRunRoom.allinRunout && aiRunRoom.allinRunout.active, 'Preflop All-in must populate allinRunout metadata');
@@ -458,7 +461,7 @@ async function main() {
     assert(aiRunRoom.allinRunout.durationMs >= 10000, `Preflop 5-card runout durationMs (${aiRunRoom.allinRunout.durationMs}) must >= 10000ms`);
     assert(aiRunRoom.nextHandTimer !== null, 'Extended nextHandTimer must be armed');
     aiRunRoom.clearTimers(true);
-    console.log(`  PASS Preflop All-in Runout metadata -> startLen=0, cards=5, burns=3, duration=${aiRunRoom.allinRunout.durationMs}ms`);
+    console.log(`  PASS Preflop All-in RIT Vote -> Once metadata -> startLen=0, cards=5, burns=3, duration=${aiRunRoom.allinRunout.durationMs}ms`);
 
     // 9c. Multi-player live equity (AA vs KK preflop -> Turn exact 2 outs -> River suckout 100% + best-5)
     const contenders = [

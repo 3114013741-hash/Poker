@@ -157,11 +157,12 @@ class HoldemRoom {
     this.disconnectTurnGraceMs = Math.max(250, Number(options.disconnectTurnGraceMs) || DISCONNECT_TURN_GRACE_MS);
 
     // Active hand state
-    this.phase = 'waiting'; // waiting | preflop | flop | turn | river | showdown
+    this.phase = 'waiting'; // waiting | preflop | flop | turn | river | rit_vote | showdown
     this.deck = [];
     this.community = [];
     this.burnCount = 0;
     this.allinRunout = null;
+    this.ritState = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -180,6 +181,8 @@ class HoldemRoom {
     this.eliminationOrder = [];
     this.standings = [];
     this.actionLog = [];
+    this.chatHistory = []; // Capped at 60 plain-text messages per room
+    this.chatLastSentAt = new Map(); // clientId -> timestamp (800ms throttle)
 
     this.rangeTracker = new holdemAI.HandRangeTracker();
     this.multiwayBook = new holdemAI.MultiwayRangeBook();
@@ -188,6 +191,8 @@ class HoldemRoom {
     this.turnDeadline = 0;
     this.aiTimer = null;
     this.nextHandTimer = null;
+    this.ritTimer = null;
+    this.ritAiTimers = [];
   }
 
   touch() {
@@ -198,6 +203,11 @@ class HoldemRoom {
     if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
     if (this.nextHandTimer) { clearTimeout(this.nextHandTimer); this.nextHandTimer = null; }
+    if (this.ritTimer) { clearTimeout(this.ritTimer); this.ritTimer = null; }
+    if (this.ritAiTimers && this.ritAiTimers.length) {
+      for (const t of this.ritAiTimers) clearTimeout(t);
+      this.ritAiTimers = [];
+    }
     this.turnDeadline = 0;
     if (includeDisconnect) {
       for (const t of this.disconnectTimers.values()) clearTimeout(t);
@@ -704,6 +714,7 @@ class HoldemRoom {
     this.community = [];
     this.burnCount = 0;
     this.allinRunout = null;
+    this.ritState = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -1106,39 +1117,243 @@ class HoldemRoom {
     this.scheduleCurrentTurn();
   }
 
+  canOfferRunItTwice(survivors) {
+    if (!Array.isArray(survivors) || survivors.length < 2) return false;
+    if (this.community.length >= 5) return false;
+    // Always support HU (2 survivors); for 3+ way, require simple uniform contribution (no complex multi-side-pot split)
+    if (survivors.length === 2) return true;
+    const baseBet = survivors[0].totalBet;
+    return survivors.every(p => p.totalBet === baseBet);
+  }
+
+  pushRoomChat(seatId, senderName, text, opts = {}) {
+    const clean = String(text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+    if (!clean) return null;
+    const entry = {
+      id: `${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+      seatId: typeof seatId === 'number' ? seatId : -1,
+      name: String(senderName || '玩家').slice(0, 14),
+      text: clean,
+      isAI: !!opts.isAI,
+      kind: opts.kind || 'chat', // 'chat' | 'rit'
+      ts: Date.now()
+    };
+    this.chatHistory.push(entry);
+    if (this.chatHistory.length > 60) {
+      this.chatHistory.splice(0, this.chatHistory.length - 60);
+    }
+    this.broadcast({ type: 'chat', msg: entry });
+    return entry;
+  }
+
+  handleChatMessage(clientId, rawText) {
+    this.touch();
+    const p = this.players.find(x => !x.isAI && x.clientId === clientId);
+    if (!p) return { ok: false, error: '未在房间座位中' };
+    const now = Date.now();
+    const lastTs = this.chatLastSentAt.get(clientId) || 0;
+    if (now - lastTs < 800) {
+      return { ok: false, error: '发言太快啦，请稍等片刻' };
+    }
+    const clean = String(rawText || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 60);
+    if (!clean) return { ok: false, error: '消息不能为空' };
+    this.chatLastSentAt.set(clientId, now);
+    const entry = this.pushRoomChat(p.id, p.name, clean, { isAI: false, kind: 'chat' });
+    return { ok: true, msg: entry };
+  }
+
   runOutBoardAndConclude() {
+    const survivors = this.players.filter(p => !p.eliminated && !p.folded);
+    const hasConnectedHuman = survivors.some(p => !p.isAI && !p.disconnected);
+    if (hasConnectedHuman && this.canOfferRunItTwice(survivors)) {
+      this.initiateRunItTwiceVote(survivors);
+      return;
+    }
+    this.finalizeRunout('once');
+  }
+
+  initiateRunItTwiceVote(survivors, voteTimeoutMs = 7000) {
+    this.clearTimers();
+    this.phase = 'rit_vote';
+    this.turnIdx = -1;
+    const eligibleSeatIds = survivors.map(p => p.id);
+    const votes = {};
+    const reasons = {};
+    for (const sid of eligibleSeatIds) {
+      votes[sid] = null;
+      reasons[sid] = '';
+    }
+    const deadline = Date.now() + voteTimeoutMs;
+    this.ritState = {
+      active: true,
+      handNumber: this.handNumber,
+      eligibleSeatIds,
+      votes,
+      reasons,
+      deadline,
+      decidedMode: null
+    };
+    this.sendStateToAll();
+
+    // Schedule AI contenders to decide using decideRunItTwice (staggered 550-1150ms so players see natural reactions)
+    const aiContenders = survivors.filter(p => p.isAI);
+    const potBB = this.pot / Math.max(1, this.bb);
+    aiContenders.forEach((p, idx) => {
+      const delay = 550 + idx * 280 + crypto.randomInt(0, 260);
+      const t = setTimeout(() => {
+        if (!this.ritState || !this.ritState.active || this.ritState.votes[p.id] !== null) return;
+        const heroAgreed = eligibleSeatIds.some(sid => {
+          const sp = this.players[sid];
+          return sp && !sp.isAI && this.ritState.votes[sid] === 'twice';
+        });
+        const eq = holdemAI.fastMonteCarloEquity(p.cards, this.community, Math.max(1, survivors.length - 1), 260);
+        const startChipsEst = Math.max(1, p.chips + p.totalBet);
+        const effStackBB = Math.max(1, startChipsEst / Math.max(1, this.bb));
+        const res = holdemAI.decideRunItTwice({
+          potBB,
+          investedRatio: p.totalBet / startChipsEst,
+          effStackBB,
+          equity: eq,
+          isTournament: this.format === 'tournament',
+          personaId: p.personaId || p.avatar,
+          heroAlreadyAgreed: heroAgreed,
+          activeOpps: Math.max(1, survivors.length - 1)
+        });
+        this.applyRitVoteBySeat(p.id, res.runTwice ? 'twice' : 'once', res.reason, true);
+      }, delay);
+      this.ritAiTimers.push(t);
+    });
+
+    // Timeout defaults unvoted participants to 'once'
+    this.ritTimer = setTimeout(() => {
+      if (this.ritState && this.ritState.active) {
+        for (const sid of this.ritState.eligibleSeatIds) {
+          if (this.ritState.votes[sid] === null) this.ritState.votes[sid] = 'once';
+        }
+        this.finalizeRunout('once');
+      }
+    }, voteTimeoutMs);
+  }
+
+  handleRitVote(clientId, choice) {
+    this.touch();
+    if (!this.ritState || !this.ritState.active) return { ok: false, error: '当前无需选择跑马次数' };
+    const p = this.players.find(x => !x.isAI && x.clientId === clientId);
+    if (!p || !this.ritState.eligibleSeatIds.includes(p.id)) return { ok: false, error: '你未参与本手跑马' };
+    const normChoice = choice === 'twice' ? 'twice' : 'once';
+    this.applyRitVoteBySeat(p.id, normChoice, normChoice === 'twice' ? '我选跑两次！' : '跑一次定胜负', false);
+    return { ok: true };
+  }
+
+  applyRitVoteBySeat(seatId, choice, reason = '', isAI = false) {
+    if (!this.ritState || !this.ritState.active) return;
+    if (!this.ritState.eligibleSeatIds.includes(seatId)) return;
+    if (this.ritState.votes[seatId] !== null) return;
+    const p = this.players[seatId];
+    this.ritState.votes[seatId] = choice;
+    this.ritState.reasons[seatId] = reason || '';
+    if (p && reason) {
+      this.pushRoomChat(p.id, p.name, reason, { isAI, kind: 'rit' });
+    }
+
+    // Any 'once' immediately resolves to Run Once; unanimous 'twice' immediately resolves to Run It Twice!
+    const allVotes = this.ritState.eligibleSeatIds.map(sid => this.ritState.votes[sid]);
+    if (allVotes.includes('once')) {
+      this.finalizeRunout('once');
+      return;
+    }
+    if (allVotes.every(v => v === 'twice')) {
+      this.finalizeRunout('twice');
+      return;
+    }
+    this.sendStateToAll();
+  }
+
+  dealOneBoardFromDeck(prefix) {
+    const board = prefix.slice();
+    const burned = [];
+    let streets = 0;
+    if (board.length === 0) {
+      if (this.deck.length > 3) { burned.push(this.deck.pop()); this.burnCount = (this.burnCount || 0) + 1; }
+      board.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
+      streets++;
+    }
+    if (board.length === 3) {
+      if (this.deck.length > 1) { burned.push(this.deck.pop()); this.burnCount = (this.burnCount || 0) + 1; }
+      board.push(this.deck.pop());
+      streets++;
+    }
+    if (board.length === 4) {
+      if (this.deck.length > 1) { burned.push(this.deck.pop()); this.burnCount = (this.burnCount || 0) + 1; }
+      board.push(this.deck.pop());
+      streets++;
+    }
+    return { board, burned, streets };
+  }
+
+  finalizeRunout(mode = 'once') {
+    if (this.ritTimer) { clearTimeout(this.ritTimer); this.ritTimer = null; }
+    if (this.ritAiTimers && this.ritAiTimers.length) {
+      for (const t of this.ritAiTimers) clearTimeout(t);
+      this.ritAiTimers = [];
+    }
     const startLen = this.community.length;
     const startBurnCount = this.burnCount || 0;
-    let streetsToDeal = 0;
+    const ritMode = (mode === 'twice' && startLen < 5) ? 'twice' : 'once';
+    if (this.ritState) {
+      this.ritState.active = false;
+      this.ritState.decidedMode = ritMode;
+    }
 
-    // Deal remaining streets with official 1 burn card before each street!
-    if (this.community.length === 0) {
-      if (this.deck.length > 3) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
-      this.community.push(this.deck.pop(), this.deck.pop(), this.deck.pop());
-      streetsToDeal++;
-    }
-    if (this.community.length === 3) {
-      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
-      this.community.push(this.deck.pop());
-      streetsToDeal++;
-    }
-    if (this.community.length === 4) {
-      if (this.deck.length > 1) { this.deck.pop(); this.burnCount = (this.burnCount || 0) + 1; }
-      this.community.push(this.deck.pop());
-      streetsToDeal++;
+    const prefix = this.community.slice(0, startLen);
+    const run1 = this.dealOneBoardFromDeck(prefix);
+    this.community = run1.board.slice();
+
+    if (ritMode === 'twice') {
+      const run2 = this.dealOneBoardFromDeck(prefix);
+      const cardsPerBoard = Math.max(0, 5 - startLen);
+      const board1DeadCards = run1.board.slice(startLen).concat(run1.burned);
+      // Dynamic duration covering Board 1 + 1350ms Board 1 highlight + Board 2 + 3200ms final settlement sweep
+      const durationMs = 650 + (run1.streets * 560 + cardsPerBoard * 1240) + 1350 + (run2.streets * 560 + cardsPerBoard * 1240) + 3200;
+      this.allinRunout = {
+        active: true,
+        ritMode: 'twice',
+        handNumber: this.handNumber,
+        startLen,
+        startBurnCount,
+        cardsToDeal: cardsPerBoard * 2,
+        streetsToDeal: run1.streets + run2.streets,
+        board1: run1.board.slice(),
+        board2: run2.board.slice(),
+        board1DeadCards,
+        board1Winners: [],
+        board2Winners: [],
+        board1Pot: 0,
+        board2Pot: 0,
+        splitResult: '',
+        durationMs,
+        ts: Date.now()
+      };
+      this.phase = 'showdown';
+      this.concludeHand({ ritMode: 'twice', board1: run1.board, board2: run2.board });
+      return;
     }
 
     const cardsToDeal = Math.max(0, this.community.length - startLen);
     if (cardsToDeal > 0) {
       // Exact timing budget: 650ms opening + 560ms per street (tap+burn) + 1240ms per card (flip+1000ms pause) + 2800ms winner sweep
-      const durationMs = 650 + streetsToDeal * 560 + cardsToDeal * 1240 + 2800;
+      const durationMs = 650 + run1.streets * 560 + cardsToDeal * 1240 + 2800;
       this.allinRunout = {
         active: true,
+        ritMode: 'once',
         handNumber: this.handNumber,
         startLen,
         startBurnCount,
         cardsToDeal,
-        streetsToDeal,
+        streetsToDeal: run1.streets,
+        board1: run1.board.slice(),
+        board2: null,
+        board1DeadCards: [],
         durationMs,
         ts: Date.now()
       };
@@ -1150,7 +1365,40 @@ class HoldemRoom {
     this.concludeHand();
   }
 
-  concludeHand() {
+  distributeSidePotForBoard(survivors, board, layerPots, wonBySeat) {
+    const scores = new Map();
+    for (const p of survivors) {
+      const sc = evaluateBestHandScore(p.cards, board);
+      scores.set(p.id, sc);
+      p.handCat = handCatNameFromScore(sc);
+    }
+    const boardWinners = new Set();
+    let totalAwarded = 0;
+    for (const lp of layerPots) {
+      const elig = survivors.filter(p => p.totalBet >= lp.cap);
+      if (elig.length > 0 && lp.amount > 0) {
+        let best = -1;
+        for (const p of elig) { const s = scores.get(p.id); if (s > best) best = s; }
+        const winners = elig.filter(p => scores.get(p.id) === best);
+        const share = Math.floor(lp.amount / winners.length);
+        for (const w of winners) {
+          w.chips += share;
+          wonBySeat.set(w.id, (wonBySeat.get(w.id) || 0) + share);
+          boardWinners.add(w.id);
+        }
+        const rem = lp.amount - share * winners.length;
+        if (rem > 0) {
+          winners[0].chips += rem;
+          wonBySeat.set(winners[0].id, (wonBySeat.get(winners[0].id) || 0) + rem);
+          boardWinners.add(winners[0].id);
+        }
+        totalAwarded += lp.amount;
+      }
+    }
+    return { winners: [...boardWinners], totalAwarded };
+  }
+
+  concludeHand(ritOpts = null) {
     this.clearTimers();
     this.handOver = true;
     this.turnIdx = -1;
@@ -1164,39 +1412,67 @@ class HoldemRoom {
       survivors[0].lastAction = `赢池 +${this.pot.toLocaleString()}`;
       this.winnerIds = [survivors[0].id];
       wonBySeat.set(survivors[0].id, this.pot);
-    } else {
+    } else if (ritOpts && ritOpts.ritMode === 'twice' && Array.isArray(ritOpts.board1) && Array.isArray(ritOpts.board2)) {
       this.phase = 'showdown';
-      const scores = new Map();
-      for (const p of survivors) {
-        const sc = evaluateBestHandScore(p.cards, this.community);
-        scores.set(p.id, sc);
-        p.handCat = handCatNameFromScore(sc);
-      }
-
-      // Exact multi-way side-pot distribution
+      // Build side-pot layers and split each layer strictly: Board 1 gets ceil(amt/2) [odd chip], Board 2 gets floor(amt/2)
       const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
       let prev = 0;
+      const b1Layers = [];
+      const b2Layers = [];
+      let accounted = 0;
       for (const cap of layers) {
         let layerPot = 0;
         for (const p of this.players) layerPot += Math.max(0, Math.min(p.totalBet, cap) - prev);
-        const elig = survivors.filter(p => p.totalBet >= cap);
-        if (elig.length > 0 && layerPot > 0) {
-          let best = -1;
-          for (const p of elig) { const s = scores.get(p.id); if (s > best) best = s; }
-          const winners = elig.filter(p => scores.get(p.id) === best);
-          const share = Math.floor(layerPot / winners.length);
-          for (const w of winners) {
-            w.chips += share;
-            wonBySeat.set(w.id, (wonBySeat.get(w.id) || 0) + share);
-          }
-          const rem = layerPot - share * winners.length;
-          if (rem > 0) {
-            winners[0].chips += rem;
-            wonBySeat.set(winners[0].id, (wonBySeat.get(winners[0].id) || 0) + rem);
-          }
+        if (layerPot > 0) {
+          const p1 = Math.ceil(layerPot / 2); // Odd chip strictly to Board 1 winner!
+          const p2 = layerPot - p1;
+          b1Layers.push({ cap, amount: p1 });
+          b2Layers.push({ cap, amount: p2 });
+          accounted += layerPot;
         }
         prev = cap;
       }
+      // Guard if pot > accounted (e.g. dead blinds/antes in synthetic tests)
+      if (this.pot > accounted) {
+        const extra = this.pot - accounted;
+        const topCap = layers.length ? layers[0] : 0;
+        const p1 = Math.ceil(extra / 2);
+        const p2 = extra - p1;
+        b1Layers.push({ cap: topCap, amount: p1 });
+        b2Layers.push({ cap: topCap, amount: p2 });
+      }
+
+      const r1 = this.distributeSidePotForBoard(survivors, ritOpts.board1, b1Layers, wonBySeat);
+      const r2 = this.distributeSidePotForBoard(survivors, ritOpts.board2, b2Layers, wonBySeat);
+
+      const sameSingleWinner = r1.winners.length === 1 && r2.winners.length === 1 && r1.winners[0] === r2.winners[0];
+      const splitResult = sameSingleWinner ? '双杀全收' : '平分底池（各赢一道）';
+      if (this.allinRunout) {
+        this.allinRunout.board1Winners = r1.winners;
+        this.allinRunout.board2Winners = r2.winners;
+        this.allinRunout.board1Pot = r1.totalAwarded;
+        this.allinRunout.board2Pot = r2.totalAwarded;
+        this.allinRunout.splitResult = splitResult;
+      }
+      for (const [id, amt] of wonBySeat.entries()) {
+        if (amt > 0) {
+          this.winnerIds.push(id);
+          const pl = this.players[id];
+          if (pl) pl.lastAction = sameSingleWinner ? `双杀全收 +${amt.toLocaleString()}` : `跑两次赢 +${amt.toLocaleString()}`;
+        }
+      }
+    } else {
+      this.phase = 'showdown';
+      const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
+      let prev = 0;
+      const layerPots = [];
+      for (const cap of layers) {
+        let layerPot = 0;
+        for (const p of this.players) layerPot += Math.max(0, Math.min(p.totalBet, cap) - prev);
+        if (layerPot > 0) layerPots.push({ cap, amount: layerPot });
+        prev = cap;
+      }
+      this.distributeSidePotForBoard(survivors, this.community, layerPots, wonBySeat);
       for (const [id, amt] of wonBySeat.entries()) {
         if (amt > 0) {
           this.winnerIds.push(id);
@@ -1333,7 +1609,7 @@ class HoldemRoom {
 
   buildStateFor(clientId, isRejoinSnapshot = false) {
     const me = this.players.find(p => !p.isAI && p.clientId === clientId) || null;
-    const isShowdown = this.phase === 'showdown' && this.players.filter(p => !p.eliminated && !p.folded).length > 1;
+    const isShowdown = (this.phase === 'showdown' || this.phase === 'rit_vote') && this.players.filter(p => !p.eliminated && !p.folded).length > 1;
     const lv = this.format === 'tournament' ? MTT_LEVELS[this.blindLevelIdx] : null;
     const aliveCount = this.players.filter(p => !p.eliminated && (p.chips > 0 || p.totalBet > 0)).length;
 
@@ -1351,6 +1627,8 @@ class HoldemRoom {
       phase: this.phase,
       burnCount: this.burnCount || 0,
       allinRunout: this.allinRunout || null,
+      ritState: this.ritState || null,
+      chatHistory: isRejoinSnapshot ? this.chatHistory.slice(-40) : undefined,
       sb: this.sb,
       bb: this.bb,
       ante: this.ante,
@@ -1613,6 +1891,22 @@ function createAppServer() {
         return sendJson(res, 200, { ok: true, decision: dec });
       }
 
+      // Solo AI Run-It-Twice Smart Decision API (< 0.5 ms)
+      if (pathname === '/api/rit-decision' && req.method === 'POST') {
+        const d = await readJsonBody(req);
+        const resObj = holdemAI.decideRunItTwice({
+          potBB: Number(d.potBB) || 40,
+          investedRatio: Number(d.investedRatio) || 0.5,
+          effStackBB: Number(d.effStackBB) || 100,
+          equity: Number(d.equity) || 0.5,
+          isTournament: !!d.isTournament,
+          personaId: d.personaId || null,
+          heroAlreadyAgreed: !!d.heroAlreadyAgreed,
+          activeOpps: Number(d.activeOpps) || 1
+        });
+        return sendJson(res, 200, { ok: true, decision: resObj });
+      }
+
       // AI 复盘/教练 5-Dim GTO Evaluation API
       if (pathname === '/api/gto-eval' && req.method === 'POST') {
         const d = await readJsonBody(req);
@@ -1791,6 +2085,12 @@ function createAppServer() {
         if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'action') {
         room.handleHumanAction(clientId, msg.action, msg.raiseTo);
+      } else if (msg.type === 'ritVote') {
+        const r = room.handleRitVote(clientId, msg.choice);
+        if (!r.ok && r.error) safeSend({ type: 'error', message: r.error });
+      } else if (msg.type === 'chat') {
+        const r = room.handleChatMessage(clientId, msg.text);
+        if (!r.ok && r.error) safeSend({ type: 'toast', message: r.error, kind: 'info' });
       } else if (msg.type === 'sitIn') {
         const r = room.handleSitIn(clientId);
         if (!r.ok) safeSend({ type: 'error', message: r.error });
