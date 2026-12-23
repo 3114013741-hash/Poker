@@ -2588,6 +2588,8 @@
   }
 
   function handleAppForeground() {
+    // Drop stale deal/chip animation timers queued while backgrounded; the next full snapshot repaints silently
+    if (activeTransport === 'online') clearOnlineFxTimers();
     if (window.HoldemAudio && typeof window.HoldemAudio.resume === 'function') window.HoldemAudio.resume();
     if (renderer && !el.tableView.classList.contains('hidden')) {
       if (typeof renderer.resumeLoop === 'function') renderer.resumeLoop();
@@ -2656,6 +2658,8 @@
       reconnectAttempt = 0;
       reconnectInFlight = false;
       clearReconnectTimer();
+      clearOnlineFxTimers();
+      lastOnlineStateVersion = 0; // accept the fresh full-table snapshot that follows
       showReconnectPill('已回到牌桌 ✓', true);
       if (reconnectOkHideTimer) clearTimeout(reconnectOkHideTimer);
       reconnectOkHideTimer = setTimeout(hideReconnectPill, 1800);

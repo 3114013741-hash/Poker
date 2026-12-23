@@ -48,6 +48,14 @@ function normalizeMix4(fold, call, raise, allin, allowFold) {
   const nc = Math.round((c / s) * 100);
   const nr = Math.round((r / s) * 100);
   const na = Math.max(0, 100 - nf - nc - nr);
+  // Dominant-action snap: a >=90% action is played purely, so Master AI and AI Coach never
+  // disagree by independent sampling of a near-pure (value) spot.
+  const top = Math.max(nf, nc, nr, na);
+  if (top >= 90) {
+    return { fold: nf === top ? 100 : 0, call: nc === top && nf !== top ? 100 : 0,
+      raise: nr === top && nf !== top && nc !== top ? 100 : 0,
+      allin: na === top && nf !== top && nc !== top && nr !== top ? 100 : 0 };
+  }
   return { fold: nf, call: nc, raise: nr, allin: na };
 }
 
@@ -371,7 +379,8 @@ function decideHoldemV2(ctx) {
       const checkBackProb = (info.handTier === 'TOP_PAIR_GOOD' && (info.fourFlush || info.fourStraight))
         ? 0.38
         : ((info.handTier === 'TOP_PAIR_GOOD' && (mw.isSandwiched || (isDeep && !isIP && isRiver && realizedEq < 0.64))) ? 0.22 : 0.08);
-      if (Math.random() < checkBackProb) {
+      // Near-pure value spots (<=10% check-back) are played purely so Coach & Master never diverge by sampling noise
+      if (checkBackProb > 0.10 && Math.random() < checkBackProb) {
         return {
           action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
           foldEq: 0, spr, mix: normalizeMix4(0, Math.round(checkBackProb * 100), Math.round((1 - checkBackProb) * 100), 0, false),

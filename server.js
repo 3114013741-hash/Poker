@@ -273,6 +273,7 @@ class HoldemRoom {
     const nextConnId = (ws && ws.connId) ? ws.connId : (++globalConnSeq);
     if (ws) ws.connId = nextConnId;
     player.connId = nextConnId;
+    player.activeConnId = nextConnId;
     this.clients.set(player.clientId, ws);
     return nextConnId;
   }
@@ -508,7 +509,7 @@ class HoldemRoom {
     }
 
     // GENERATION ISOLATION: ignore delayed close/error from an already-superseded old socket!
-    if (!isExplicitLeave && closingConnId !== null && p.connId !== closingConnId) {
+    if (!isExplicitLeave && closingConnId !== null && p.activeConnId !== closingConnId) {
       return;
     }
 

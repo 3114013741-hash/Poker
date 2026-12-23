@@ -334,7 +334,7 @@ function decidePreflopV2(ctx) {
         v3Tag = 'value_3bet';
         note = `BB 面对 ${raiseSizeBB.toFixed(1)}BB 开池强牌价值 3-Bet(${pf.key})`;
       } else if ((pf.isWheelBluff || (isSqueezeBluffSuited && (isHU || !isSqueeze))) && raiseSizeBB <= 4.2 && ex.stationScore < 0.35 && chips > _toCall * 3) {
-        const b3 = Math.min(70, (pf.isWheelBluff ? 62 : (isHU ? 42 : 34)) + (sm.tiltActive ? 6 : 0));
+        const b3 = Math.min(70, (pf.isWheelBluff ? (isHU ? 34 : 56) : (isHU ? 20 : 34)) + (sm.tiltActive ? 6 : 0));
         mix = { fold: isHU ? 5 : 15, call: Math.max(0, (isHU ? 95 : 85) - b3), raise: b3, allin: 0 };
         v3Tag = 'bluff_3bet';
         note = `BB 极化 3-Bet 轻诈唬/防守混合(${pf.key})`;
@@ -362,7 +362,7 @@ function decidePreflopV2(ctx) {
     const std3BSize = isIP ? 9.5 : 11.0;
     const sizeAdj = Math.max(-4, Math.min(8, (raiseSizeBB - std3BSize) * 1.15));
     // Dynamic anti-Light-3-Bet Shark adjustment (when villain 3-Bets > 19-20%!)
-    const antiSharkCutDrop = light3B * 8.5 + ex.maniacScore * 5.0;
+    const antiSharkCutDrop = Math.min(3.0, light3B * 8.5 + ex.maniacScore * 5.0);
     const antiShark4BBoost = Math.round(light3B * 28 + ex.maniacScore * 14);
     const shortMode = isMttShort; // <= 42 BB
 
@@ -400,12 +400,10 @@ function decidePreflopV2(ctx) {
     else if (
       isIP && isBlindBattle && raiseSizeBB <= 19.5 &&
       (
-        isSuitedAce ||
-        isSuitedBroadway ||
-        pf.isSuitedConn ||
-        (pf.pair && pf.hi >= 4) ||
-        (pf.pair && _effBB >= 75) ||
-        score >= (isHU ? 57 : 63) + sizeAdj - antiSharkCutDrop
+        (isSuitedAce && pf.lo >= 5) ||
+        (isSuitedBroadway && pf.hi >= 12) ||
+        (pf.pair && pf.hi >= 7) ||
+        score >= (isHU ? 66 : 68) + sizeAdj - antiSharkCutDrop
       )
     ) {
       const isStrongDef = isSuitedAce || isSuitedBroadway || (pf.pair && pf.hi >= 6) || score >= 65 - antiSharkCutDrop;
@@ -419,10 +417,10 @@ function decidePreflopV2(ctx) {
     else if (
       !isIP && raiseSizeBB <= 18.5 &&
       (
-        (pf.pair && pf.hi >= 6) ||
-        (isSuitedAce && pf.lo >= 7) ||
+        (pf.pair && pf.hi >= 8) ||
+        (isSuitedAce && pf.lo >= 8) ||
         (isSuitedBroadway && pf.hi >= 12) ||
-        score >= (isHU ? 66 : 71) + sizeAdj - antiSharkCutDrop
+        score >= (isHU ? 71 : 74) + sizeAdj - antiSharkCutDrop
       )
     ) {
       const fourBMix = (light3B >= 0.25 && (pf.pair || isSuitedAce)) ? 24 : 10;
