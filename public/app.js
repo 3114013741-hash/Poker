@@ -134,7 +134,15 @@
     btnNextHand: $('btn-next-hand'),
     raisePopover: $('raise-popover'),
     raiseContextTag: $('raise-context-tag'),
+    raisePresetsGrid: $('raise-presets-grid'),
     raiseSlider: $('raise-slider'),
+    raiseCustomTrack: $('raise-custom-track'),
+    raiseTrackFill: $('raise-track-fill'),
+    raiseTrackThumb: $('raise-track-thumb'),
+    btnRaiseMinus: $('btn-raise-minus'),
+    btnRaisePlus: $('btn-raise-plus'),
+    btnCancelRaise: $('btn-cancel-raise'),
+    btnConfirmRaise: $('btn-confirm-raise'),
     raiseAmountDisplay: $('raise-amount-display'),
     btnFold: $('btn-fold'),
     btnCall: $('btn-call'),
@@ -215,11 +223,16 @@
     return n ? n.code : -1;
   }
 
-  function renderCardHtml(card, isBest5 = false) {
+  function cardStrKey(card) {
+    if (!card || card.hidden) return '';
+    return `${card.rank}${card.suit}`;
+  }
+
+  function renderCardHtml(card, isGlow = false) {
     if (!card || card.hidden) return '<div class="pcard-back"></div>';
     const rTxt = RANK_TEXT[card.rank] || String(card.rank);
     const sCls = SUIT_CLS[card.suit] || 'suit-s';
-    const glowCls = isBest5 ? ' best5-glow' : '';
+    const glowCls = isGlow ? ' made-glow' : '';
     return `
       <div class="pcard ${sCls}${glowCls}">
         <div class="pcard-corner">
@@ -630,13 +643,13 @@
       xPx = sl.seatX * LOGICAL_W;
       yPx = sl.seatY * LOGICAL_H;
       if (sl.seatY < 0.30) {
-        yPx = Math.min(248, yPx + 64);
+        yPx = Math.min(256, yPx + 76);
         tailTop = true;
       } else {
-        yPx = Math.max(78, yPx - 46);
+        yPx = Math.max(76, yPx - 64);
         tailTop = false;
       }
-      xPx = Math.max(112, Math.min(1168, xPx));
+      xPx = Math.max(118, Math.min(1162, xPx));
     }
 
     const bubble = document.createElement('div');
@@ -751,12 +764,14 @@
 
   function applyBest5HighlightForWinners(players, winnerIds, community) {
     winningBest5Set = new Set();
-    if (!window.HoldemOuts || !window.HoldemOuts.findBest5CardCodes || !community || community.length < 5) return;
+    if (!window.HoldemOuts || !window.HoldemOuts.findMadeHandHighlightCodes || !community || community.length < 3) return;
     const wid = Array.isArray(winnerIds) && winnerIds.length ? winnerIds[0] : -1;
     const wp = (players || []).find(p => p.id === wid);
     if (wp && wp.cards && wp.cards.length === 2 && !wp.cards[0].hidden) {
-      const best5 = window.HoldemOuts.findBest5CardCodes(wp.cards, community);
-      winningBest5Set = new Set(best5);
+      const made = window.HoldemOuts.findMadeHandHighlightCodes(wp.cards, community);
+      if (made && made.active) {
+        winningBest5Set = new Set(made.cardCodes);
+      }
     }
   }
 
@@ -1010,6 +1025,7 @@
   function clearSoloTimers() {
     soloScheduler.clearAll();
     soloRitState = null;
+    solo.aiThinkingSeatId = -1;
     pendingAiDecision = null;
     pendingAiRetry = null;
   }
@@ -1482,8 +1498,52 @@
     return { pos, isIP: activeAfter === 0, playersBehindToAct: behind };
   }
 
+  const SOLO_SNAPPY_PERSONAS = new Set(['donk', 'cr7', 'theshy', 'uzi', 'r9', 's1mple']);
+  const SOLO_THOUGHTFUL_PERSONAS = new Set(['harden', 'faker', 'niko', 'messi', 'maguire', 'zywoo']);
+
+  // Mirror of src/ai/thinkTime.js (ZERO timing tells: purely public board/pot/bet complexity + jitter!)
+  function computeSoloThinkDelayMs({ phase, toCall, pot, bb, chips, activeOpps, preflopRaiseCount, facingAllIn, personaId }) {
+    const safeBB = Math.max(1, Number(bb) || 200);
+    const safePot = Math.max(safeBB, Number(pot) || safeBB);
+    const callAmt = Math.max(0, Number(toCall) || 0);
+    const stack = Math.max(1, Number(chips) || safeBB * 50);
+    const potBB = safePot / safeBB;
+    const betRatio = callAmt / Math.max(1, safePot - callAmt);
+    const isAllInDecision = !!facingAllIn || (callAmt > 0 && callAmt >= stack * 0.65);
+
+    const u = Math.random();
+    const u2 = Math.random();
+    const jitter = (u + u2) * 0.5;
+
+    let minMs = 700, maxMs = 1200, tier = 'routine_preflop';
+    if (phase === 'preflop') {
+      if (isAllInDecision || preflopRaiseCount >= 2 || callAmt >= safeBB * 8) {
+        tier = 'critical'; minMs = 1750; maxMs = 2950;
+      } else if (preflopRaiseCount >= 1 || callAmt > safeBB * 1.5) {
+        tier = 'standard'; minMs = 1100; maxMs = 1880;
+      }
+    } else {
+      const isLate = phase === 'turn' || phase === 'river';
+      const isHeavy = callAmt > 0 && (betRatio >= 0.45 || callAmt >= safeBB * 10);
+      const isMulti = activeOpps >= 2 && callAmt > 0;
+      if (isAllInDecision || isHeavy || (isLate && potBB >= 24) || isMulti) {
+        tier = 'critical'; minMs = 1800; maxMs = 3180;
+      } else {
+        tier = 'standard'; minMs = 1120; maxMs = 1900;
+      }
+    }
+    let delay = minMs + (maxMs - minMs) * jitter;
+    if (tier === 'critical' && u > 0.90) delay += 320 + Math.round(u2 * 220);
+    if (personaId) {
+      if (SOLO_SNAPPY_PERSONAS.has(personaId)) delay *= 0.88;
+      else if (SOLO_THOUGHTFUL_PERSONAS.has(personaId)) delay *= (tier === 'critical' ? 1.12 : 1.07);
+    }
+    return Math.round(Math.max(680, Math.min(3580, delay)));
+  }
+
   function soloScheduleTurn() {
     soloScheduler.cancelTag('ai');
+    solo.aiThinkingSeatId = -1;
     pendingAiDecision = null;
     pendingAiRetry = null;
     if (!solo.active || solo.handOver || solo.turnIdx < 0 || solo.ceremonyActive || runoutView.active) return;
@@ -1495,10 +1555,13 @@
     solo.turnVersion++;
     const turnVer = solo.turnVersion;
     if (p.isAI) {
-      const delay = solo.players.length >= 7 ? (340 + Math.floor(Math.random() * 240)) : (460 + Math.floor(Math.random() * 320));
+      solo.aiThinkingSeatId = p.id;
+      renderTable(buildSoloViewState());
+      // Start fast <10ms decision fetch immediately while the humanized thinking halo displays,
+      // then apply decision via pause-aware soloScheduler once the humanized think pause elapses!
       soloScheduler.schedule(() => {
         if (turnVer === solo.turnVersion) soloRunAI(p.id, turnVer);
-      }, delay, 'ai');
+      }, 60, 'ai');
     } else {
       saveSoloSnapshot();
       captureHeroReviewSnapshot(buildSoloViewState());
@@ -1508,6 +1571,7 @@
 
   function soloFinalizeAiDecision(seatId, dec) {
     if (!solo.active || solo.handOver || solo.turnIdx !== seatId) return;
+    solo.aiThinkingSeatId = -1;
     const p = solo.players[seatId];
     if (!p || p.folded || p.allIn) return;
     const toCall = Math.max(0, solo.currentBet - p.bet);
@@ -1538,8 +1602,10 @@
     const p = solo.players[seatId];
     if (!p || p.folded || p.allIn) return;
 
+    const thinkStartedAt = Date.now();
     const toCall = Math.max(0, solo.currentBet - p.bet);
     const activeOpps = solo.players.filter(o => o.id !== seatId && !o.eliminated && !o.folded);
+    const facingAllIn = activeOpps.some(o => o.allIn && o.bet >= solo.currentBet && toCall > 0);
     const seatedAlive = solo.players.filter(o => !o.eliminated && (o.chips > 0 || o.totalBet > 0)).length;
     const posInfo = soloComputePos(seatId);
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : (p.chips + p.bet);
@@ -1555,6 +1621,7 @@
       : 0;
 
     let dec = null;
+    let suggestedThinkMs = 0;
     let fetchFailed = false;
     try {
       const resp = await fetch('/api/ai-decision', {
@@ -1572,6 +1639,7 @@
           minRaise: solo.minRaise,
           tableSize: seatedAlive,
           activeOpps: activeOpps.length,
+          facingAllIn,
           pos: posInfo.pos,
           isIP: posInfo.isIP,
           playersBehindToAct: posInfo.playersBehindToAct,
@@ -1595,7 +1663,10 @@
       });
       if (resp.ok) {
         const data = await resp.json();
-        if (data && data.ok && data.decision) dec = data.decision;
+        if (data && data.ok && data.decision) {
+          dec = data.decision;
+          if (Number(data.suggestedThinkMs) > 0) suggestedThinkMs = Number(data.suggestedThinkMs);
+        }
       }
     } catch (_) {
       fetchFailed = true;
@@ -1610,11 +1681,29 @@
       return;
     }
 
-    soloFinalizeAiDecision(seatId, dec);
+    const targetThinkMs = suggestedThinkMs || computeSoloThinkDelayMs({
+      phase: solo.phase,
+      toCall,
+      pot: solo.pot,
+      bb: solo.bb,
+      chips: p.chips,
+      activeOpps: activeOpps.length,
+      preflopRaiseCount: solo.preflopRaiseCount,
+      facingAllIn,
+      personaId: p.personaId || p.avatar
+    });
+    const elapsed = Date.now() - thinkStartedAt;
+    const remaining = Math.max(120, targetThinkMs - elapsed);
+
+    soloScheduler.schedule(() => {
+      if (!solo.active || solo.handOver || solo.turnIdx !== seatId || turnVer !== solo.turnVersion) return;
+      soloFinalizeAiDecision(seatId, dec);
+    }, remaining, 'ai');
   }
 
   function soloApplyAction(seatId, rawAct, rawRaiseTo = 0) {
     if (!solo.active || solo.handOver || solo.turnIdx !== seatId) return;
+    solo.aiThinkingSeatId = -1;
     const p = solo.players[seatId];
     if (!p || p.folded || p.allIn) return;
 
@@ -2292,6 +2381,7 @@
       bbIdx: solo.bbIdx,
       turnIdx: solo.turnIdx,
       turnDeadline: 0,
+      aiThinkingSeatId: solo.aiThinkingSeatId ?? -1,
       preflopRaiseCount: solo.preflopRaiseCount,
       preflopAggressorIdx: solo.preflopAggressorIdx,
       community: solo.community,
@@ -3018,16 +3108,55 @@
       }
     }
 
+    const mySeatId = st.mySeatId >= 0 ? st.mySeatId : 0;
+    const hero = st.players.find(p => p.id === mySeatId) || st.players[0];
+
+    // Live Made-Hand Golden Glow Sets (Pair+ involving Hero hole cards; Board 1 & Board 2 independent!)
+    let board1GlowSet = new Set();
+    let board2GlowSet = new Set();
+    let heroGlowSet = new Set();
+    let winnerHoleGlowSet = new Set();
+
+    const heroHasLiveCards = !!(hero && !hero.folded && !hero.eliminated && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden);
+    const isPostShowdownWinner = !isRunout && st.handOver && effectiveWinners.length > 0;
+
+    if (window.HoldemOuts && window.HoldemOuts.findMadeHandHighlightCodes) {
+      if (isPostShowdownWinner && !isDualBoard && winningBest5Set.size > 0) {
+        board1GlowSet = winningBest5Set;
+        winnerHoleGlowSet = winningBest5Set;
+        if (effectiveWinners.includes(hero ? hero.id : -1)) {
+          heroGlowSet = winningBest5Set;
+        }
+      } else if (heroHasLiveCards) {
+        if (effectiveComm && effectiveComm.length >= 3) {
+          const m1 = window.HoldemOuts.findMadeHandHighlightCodes(hero.cards, effectiveComm);
+          if (m1 && m1.active) {
+            board1GlowSet = new Set(m1.cardCodes);
+            m1.cardCodes.forEach(k => heroGlowSet.add(k));
+          }
+        }
+        if (isDualBoard && effectiveComm2 && effectiveComm2.length >= 3) {
+          const m2 = window.HoldemOuts.findMadeHandHighlightCodes(hero.cards, effectiveComm2);
+          if (m2 && m2.active) {
+            board2GlowSet = new Set(m2.cardCodes);
+            if (!isRunout || runoutView.activeBoardNum === 2) {
+              m2.cardCodes.forEach(k => heroGlowSet.add(k));
+            }
+          }
+        }
+      }
+    }
+
     for (let i = 0; i < 5; i++) {
       const slotEl = $(`comm-slot-${i}`);
       const card = effectiveComm[i];
-      const isBest5 = !isRunout && !isDualBoard && winningBest5Set.size > 0 && winningBest5Set.has(cardKeyCode(card));
-      const nextKey = card ? `${card.rank}${card.suit}${isBest5 ? '_B5' : ''}` : '';
+      const isGlow1 = !!(card && board1GlowSet.size > 0 && board1GlowSet.has(cardStrKey(card)));
+      const nextKey = card ? `${card.rank}${card.suit}${isGlow1 ? '_GL' : ''}` : '';
       const isFresh = slotEl.dataset.rawCard !== (card ? `${card.rank}${card.suit}` : '');
       if (slotEl.dataset.cardKey !== nextKey) {
         slotEl.dataset.cardKey = nextKey;
         slotEl.dataset.rawCard = card ? `${card.rank}${card.suit}` : '';
-        slotEl.innerHTML = card ? renderCardHtml(card, isBest5) : '';
+        slotEl.innerHTML = card ? renderCardHtml(card, isGlow1) : '';
         slotEl.classList.remove('just-revealed', 'river-reveal');
         if (card && isFresh) {
           void slotEl.offsetWidth;
@@ -3039,13 +3168,15 @@
       const slot2El = $(`comm2-slot-${i}`);
       if (slot2El) {
         const card2 = isDualBoard ? effectiveComm2[i] : null;
-        const nextKey2 = card2 ? `${card2.rank}${card2.suit}` : '';
-        const isFresh2 = slot2El.dataset.rawCard !== nextKey2;
+        const isGlow2 = !!(card2 && board2GlowSet.size > 0 && board2GlowSet.has(cardStrKey(card2)));
+        const raw2 = card2 ? `${card2.rank}${card2.suit}` : '';
+        const nextKey2 = card2 ? `${raw2}${isGlow2 ? '_GL' : ''}` : '';
+        const isFresh2 = slot2El.dataset.rawCard !== raw2;
         slot2El.classList.toggle('shared-prefix', !!(card2 && i < dualStartLen));
         if (slot2El.dataset.cardKey !== nextKey2) {
           slot2El.dataset.cardKey = nextKey2;
-          slot2El.dataset.rawCard = nextKey2;
-          slot2El.innerHTML = card2 ? renderCardHtml(card2, false) : '';
+          slot2El.dataset.rawCard = raw2;
+          slot2El.innerHTML = card2 ? renderCardHtml(card2, isGlow2) : '';
           slot2El.classList.remove('just-revealed', 'river-reveal');
           if (card2 && isFresh2 && i >= dualStartLen) {
             void slot2El.offsetWidth;
@@ -3085,8 +3216,9 @@
     // Auto-compact styling when >= 7 seats to guarantee zero overlap on 9-Max!
     el.seatsLayer.classList.toggle('compact-9max', st.players.length >= 7);
 
-    const mySeatId = st.mySeatId >= 0 ? st.mySeatId : 0;
-    const hero = st.players.find(p => p.id === mySeatId) || st.players[0];
+    const aiThinkingId = (!isRunout && !isRitVote && !st.handOver && !(activeTransport === 'solo' && soloPaused))
+      ? (typeof st.aiThinkingSeatId === 'number' ? st.aiThinkingSeatId : -1)
+      : -1;
     const oppHtml = [];
 
     for (const p of st.players) {
@@ -3094,6 +3226,7 @@
       const sl = seatToSlot.get(p.id);
       if (!sl) continue;
       const isTurn = !isRunout && !isRitVote && !st.handOver && st.turnIdx === p.id;
+      const isAiThinking = !!(p.isAI && isTurn && aiThinkingId === p.id);
       const isWinner = effectiveWinners.includes(p.id);
       // Prominent high-contrast SB/BB solid capsules (Ivory 3D Dealer puck sits on the felt right beside dealer!)
       const roleHtml = p.id === st.sbIdx
@@ -3106,7 +3239,7 @@
 
       const cardsHtml = (displayCards && displayCards.length && !p.folded)
         ? `<div class="seat-mini-cards">${displayCards.map(c => {
-            const b5 = isWinner && !isRunout && !isDualBoard && winningBest5Set.has(cardKeyCode(c));
+            const b5 = isWinner && !isRunout && !isDualBoard && winnerHoleGlowSet.has(cardStrKey(c));
             return `<div class="seat-mini-card">${renderCardHtml(c, b5)}</div>`;
           }).join('')}</div>`
         : '';
@@ -3128,14 +3261,16 @@
       else if (p.allIn) actCls = 'allin';
       else if (/加注|下注/.test(actLabel)) actCls = 'raise';
 
-      const actBadge = actLabel ? `<span class="seat-action-tag ${actCls}">${actLabel}</span>` : '';
+      const actBadge = isAiThinking
+        ? '<span class="seat-thinking-pill">思考中<span class="think-dots"><i></i><i></i><i></i></span></span>'
+        : (actLabel ? `<span class="seat-action-tag ${actCls}">${actLabel}</span>` : '');
       const avId = p.avatar || (window.HoldemRoster ? window.HoldemRoster.DEFAULT_AVATAR_ID : 'lebron');
       const oppAvatarHtml = window.HoldemAvatars
         ? window.HoldemAvatars.renderAvatarHtml(avId, { showBadge: false })
         : `<div class="seat-avatar" style="background:${AVATAR_COLORS[p.id % AVATAR_COLORS.length]};">${p.name.slice(0, 1).toUpperCase()}</div>`;
 
       oppHtml.push(`
-        <div class="seat-node ${p.folded ? 'folded' : ''} ${p.eliminated ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isWinner ? 'winner' : ''}"
+        <div class="seat-node ${p.folded ? 'folded' : ''} ${p.eliminated ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isAiThinking ? 'ai-thinking' : ''} ${isWinner ? 'winner' : ''}"
              style="left:${(sl.seatX * 100).toFixed(2)}%;top:${(sl.seatY * 100).toFixed(2)}%;">
           <div class="seat-plate">
             ${roleHtml}
@@ -3154,13 +3289,12 @@
     el.seatsLayer.innerHTML = oppHtml.join('');
 
     if (hero) {
-      const heroIsWinner = effectiveWinners.includes(hero.id);
-      const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}${heroIsWinner && !isRunout && !isDualBoard && winningBest5Set.has(cardKeyCode(c)) ? '_B5' : ''}`).join('_');
+      const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}${heroGlowSet.has(cardStrKey(c)) ? '_GL' : ''}`).join('_');
       if (el.heroCardsFan.dataset.heroKey !== heroKey) {
         el.heroCardsFan.dataset.heroKey = heroKey;
         el.heroCardsFan.innerHTML = (hero.cards || []).map(c => {
-          const b5 = heroIsWinner && !isRunout && !isDualBoard && winningBest5Set.has(cardKeyCode(c));
-          return `<div class="hero-card-wrap">${renderCardHtml(c, b5)}</div>`;
+          const isGlow = heroGlowSet.has(cardStrKey(c));
+          return `<div class="hero-card-wrap">${renderCardHtml(c, isGlow)}</div>`;
         }).join('');
       }
 
@@ -3296,6 +3430,66 @@
     }
   }
 
+  let raiseUIState = {
+    min: 400,
+    max: 100000,
+    val: 600,
+    step: 100,
+    bb: 200,
+    sb: 100,
+    toCall: 0,
+    presetsKey: ''
+  };
+
+  function setRaiseAmount(rawVal, snapToStep = true) {
+    const min = raiseUIState.min;
+    const max = raiseUIState.max;
+    let v = Number(rawVal);
+    if (!Number.isFinite(v)) v = min;
+    if (snapToStep && v < max) {
+      const step = Math.max(1, raiseUIState.step || 100);
+      v = min + Math.round((v - min) / step) * step;
+    }
+    v = Math.max(min, Math.min(max, Math.round(v)));
+    raiseUIState.val = v;
+
+    if (el.raiseSlider) {
+      el.raiseSlider.min = String(min);
+      el.raiseSlider.max = String(max);
+      el.raiseSlider.step = String(raiseUIState.step);
+      el.raiseSlider.value = String(v);
+    }
+
+    const frac = max > min ? (v - min) / (max - min) : 1;
+    const pct = Math.max(0, Math.min(100, frac * 100));
+    if (el.raiseTrackFill) el.raiseTrackFill.style.width = `${pct.toFixed(2)}%`;
+    if (el.raiseTrackThumb) el.raiseTrackThumb.style.left = `${pct.toFixed(2)}%`;
+
+    const isAllIn = v >= max;
+    const bbVal = v / Math.max(1, raiseUIState.bb);
+    const bbStr = bbVal >= 20 ? `${Math.round(bbVal)} BB` : `${Number(bbVal.toFixed(1))} BB`;
+    const verb = isAllIn ? '全下' : (raiseUIState.toCall === 0 ? '下注' : '加注至');
+
+    if (el.raiseAmountDisplay) {
+      el.raiseAmountDisplay.textContent = `${verb} ${fmtNum(v)} (${bbStr})`;
+    }
+    if (el.btnConfirmRaise) {
+      el.btnConfirmRaise.textContent = isAllIn ? `确认全下 ${fmtNum(v)}` : `确认${raiseUIState.toCall === 0 ? '下注' : '加注'} ${fmtNum(v)}`;
+      el.btnConfirmRaise.classList.toggle('allin-confirm', isAllIn);
+    }
+    if (el.btnRaiseMinus) el.btnRaiseMinus.disabled = v <= min;
+    if (el.btnRaisePlus) el.btnRaisePlus.disabled = v >= max;
+
+    if (el.raisePresetsGrid) {
+      el.raisePresetsGrid.querySelectorAll('.preset-btn').forEach((btn) => {
+        const bv = Number(btn.dataset.val);
+        const isPresetAllin = btn.dataset.allin === '1';
+        const match = isPresetAllin ? isAllIn : (!btn.disabled && bv === v);
+        btn.classList.toggle('selected', match);
+      });
+    }
+  }
+
   function updateActionBar(st, hero, isHeroTurn) {
     const isRunout = runoutView.active;
     const isRitVote = !!(st.ritState && st.ritState.active);
@@ -3309,6 +3503,7 @@
 
     if (!isHeroTurn) {
       el.raisePopover.classList.add('hidden');
+      raiseUIState.presetsKey = '';
       el.btnFold.disabled = true;
       el.btnCall.disabled = true;
       el.btnRaise.disabled = true;
@@ -3335,43 +3530,91 @@
     const activeOpps = st.players.filter(o => o.id !== hero.id && !o.folded && !o.eliminated);
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : maxTotal;
     const effStackBB = Math.min(maxTotal, maxOpp) / Math.max(1, st.bb);
-    const is3BP = st.preflopRaiseCount >= 2;
-    const isShort = effStackBB <= 45;
+    const potAfterCall = Math.max(st.bb, st.pot + toCall);
+    const step = Math.max(5, st.sb || Math.floor(st.bb / 2) || 25);
+
+    const clampPreset = (raw, label, isAllIn = false) => {
+      if (isAllIn) return { label, val: maxTotal, disabled: false, isAllIn: true };
+      const r = roundToStep(raw, st.bb);
+      const disabled = r > maxTotal || r < minRaiseTo;
+      return { label, val: Math.min(maxTotal, Math.max(minRaiseTo, r)), disabled, isAllIn: false };
+    };
 
     let tagLabel;
+    let isThreeCol = false;
     if (st.phase === 'preflop' && st.preflopRaiseCount === 0) {
-      tagLabel = isShort ? `短码 (${Math.round(effStackBB)}BB)` : '翻前开池';
+      tagLabel = effStackBB <= 45 ? `翻前开池 · 短码 ${Math.round(effStackBB)}BB` : '翻前开池';
+      isThreeCol = true;
       raisePresets = [
-        { label: '2.2 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 2.2, st.bb))) },
-        { label: '2.5 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 2.5, st.bb))) },
-        { label: '3.0 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 3.0, st.bb))) }
+        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
+        clampPreset(st.bb * 2.5, '2.5BB'),
+        clampPreset(st.bb * 3.0, '3BB'),
+        clampPreset(st.bb * 4.0, '4BB'),
+        clampPreset(st.currentBet + potAfterCall, '满池'),
+        clampPreset(maxTotal, '全下', true)
+      ];
+    } else if (st.phase === 'preflop') {
+      tagLabel = st.preflopRaiseCount >= 2 ? '翻前 4-Bet' : '翻前 3-Bet';
+      isThreeCol = true;
+      const baseBet = Math.max(st.bb, st.currentBet);
+      raisePresets = [
+        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
+        clampPreset(baseBet * 2.2, '2.2x'),
+        clampPreset(baseBet * 3.0, '3x'),
+        clampPreset(baseBet * 4.0, '4x'),
+        clampPreset(st.currentBet + potAfterCall, '满池'),
+        clampPreset(maxTotal, '全下', true)
       ];
     } else {
-      let pcts;
-      if (isShort) { pcts = [0.25, 0.50, 1.00]; tagLabel = `短码 ${Math.round(effStackBB)}BB`; }
-      else if (is3BP) { pcts = [0.30, 0.60, 0.90]; tagLabel = '3BP 尺码'; }
-      else { pcts = [0.33, 0.75, 1.25]; tagLabel = '深码 SRP'; }
-      const potAfterCall = Math.max(st.bb, st.pot + toCall);
-      raisePresets = pcts.map(f => ({
-        label: `${Math.round(f * 100)}%`,
-        val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.currentBet + potAfterCall * f, st.bb)))
-      }));
+      tagLabel = st.preflopRaiseCount >= 2
+        ? `3BP 底池 · ${fmtNum(st.pot)}`
+        : (effStackBB <= 45 ? `短码 ${Math.round(effStackBB)}BB · 池 ${fmtNum(st.pot)}` : `底池 ${fmtNum(st.pot)}`);
+      isThreeCol = false;
+      raisePresets = [
+        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
+        clampPreset(st.currentBet + potAfterCall * (1 / 3), '1/3 池'),
+        clampPreset(st.currentBet + potAfterCall * 0.5, '1/2 池'),
+        clampPreset(st.currentBet + potAfterCall * (2 / 3), '2/3 池'),
+        clampPreset(st.currentBet + potAfterCall * 0.75, '3/4 池'),
+        clampPreset(st.currentBet + potAfterCall * 1.0, '满池'),
+        clampPreset(st.currentBet + potAfterCall * 1.5, '1.5x 池'),
+        clampPreset(maxTotal, '全下', true)
+      ];
     }
 
     el.raiseContextTag.textContent = tagLabel;
-    document.querySelectorAll('.preset-btn').forEach((btn, i) => {
-      if (raisePresets[i]) {
-        btn.textContent = raisePresets[i].label;
-        btn.dataset.val = String(raisePresets[i].val);
-      }
-    });
 
-    el.raiseSlider.min = String(minRaiseTo);
-    el.raiseSlider.max = String(maxTotal);
-    el.raiseSlider.step = String(st.bb >= 50 ? 25 : 5);
-    const defaultVal = raisePresets[1] ? raisePresets[1].val : minRaiseTo;
-    el.raiseSlider.value = String(defaultVal);
-    el.raiseAmountDisplay.textContent = fmtNum(defaultVal);
+    const pKey = `${st.handNumber}_${st.phase}_${st.currentBet}_${minRaiseTo}_${maxTotal}_${st.pot}`;
+    const needRebuild = pKey !== raiseUIState.presetsKey;
+    raiseUIState.min = minRaiseTo;
+    raiseUIState.max = maxTotal;
+    raiseUIState.step = step;
+    raiseUIState.bb = Math.max(1, st.bb || 200);
+    raiseUIState.sb = Math.max(1, st.sb || 100);
+    raiseUIState.toCall = toCall;
+
+    if (needRebuild && el.raisePresetsGrid) {
+      raiseUIState.presetsKey = pKey;
+      el.raisePresetsGrid.classList.toggle('cols-3', isThreeCol);
+      el.raisePresetsGrid.innerHTML = '';
+      for (const pr of raisePresets) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `preset-btn${pr.isAllIn ? ' allin-preset' : ''}`;
+        b.textContent = pr.label;
+        b.dataset.val = String(pr.val);
+        b.dataset.allin = pr.isAllIn ? '1' : '0';
+        b.disabled = !!pr.disabled;
+        b.addEventListener('click', () => {
+          setRaiseAmount(pr.val, !pr.isAllIn);
+        });
+        el.raisePresetsGrid.appendChild(b);
+      }
+      const defPreset = raisePresets.find((p, idx) => idx > 0 && !p.disabled && !p.isAllIn) || raisePresets[0];
+      setRaiseAmount(defPreset ? defPreset.val : minRaiseTo, false);
+    } else {
+      setRaiseAmount(raiseUIState.val, false);
+    }
   }
 
   function submitHeroAction(act, raiseTo = 0) {
@@ -3941,18 +4184,77 @@
   });
   el.btnAllin.addEventListener('click', () => submitHeroAction('allin', 0));
 
-  document.querySelectorAll('.preset-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const v = Number(btn.dataset.val) || Number(el.raiseSlider.min);
-      el.raiseSlider.value = String(v);
-      el.raiseAmountDisplay.textContent = fmtNum(v);
+  // 90°-Rotation-Safe Custom Pointer Slider + -/+ Steppers + Confirm/Cancel
+  if (el.raiseCustomTrack) {
+    let sliderPointerId = null;
+    const applyTrackPointer = (clientX, clientY) => {
+      const rect = el.raiseCustomTrack.getBoundingClientRect();
+      let frac = 0;
+      if (isTableRotated90) {
+        // Under CSS rotate(90deg), visual left->right maps to physical top->bottom (clientY)!
+        frac = rect.height > 1 ? (clientY - rect.top) / rect.height : 0;
+      } else {
+        frac = rect.width > 1 ? (clientX - rect.left) / rect.width : 0;
+      }
+      frac = Math.max(0, Math.min(1, frac));
+      const target = raiseUIState.min + frac * (raiseUIState.max - raiseUIState.min);
+      setRaiseAmount(target, frac < 0.995);
+    };
+
+    const onSliderMove = (e) => {
+      if (sliderPointerId !== e.pointerId) return;
+      applyTrackPointer(e.clientX, e.clientY);
+    };
+    const onSliderEnd = (e) => {
+      if (sliderPointerId !== e.pointerId) return;
+      sliderPointerId = null;
+      window.removeEventListener('pointermove', onSliderMove);
+      window.removeEventListener('pointerup', onSliderEnd);
+      window.removeEventListener('pointercancel', onSliderEnd);
+    };
+
+    el.raiseCustomTrack.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      sliderPointerId = e.pointerId;
+      applyTrackPointer(e.clientX, e.clientY);
+      window.addEventListener('pointermove', onSliderMove, { passive: true });
+      window.addEventListener('pointerup', onSliderEnd);
+      window.addEventListener('pointercancel', onSliderEnd);
     });
-  });
+    el.raiseCustomTrack.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setRaiseAmount(raiseUIState.val + raiseUIState.step, true);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        setRaiseAmount(raiseUIState.val - raiseUIState.step, true);
+      }
+    });
+  }
+
+  if (el.btnRaiseMinus) {
+    el.btnRaiseMinus.addEventListener('click', () => {
+      setRaiseAmount(raiseUIState.val - raiseUIState.step, true);
+    });
+  }
+  if (el.btnRaisePlus) {
+    el.btnRaisePlus.addEventListener('click', () => {
+      setRaiseAmount(raiseUIState.val + raiseUIState.step, true);
+    });
+  }
+  if (el.btnCancelRaise) {
+    el.btnCancelRaise.addEventListener('click', () => {
+      el.raisePopover.classList.add('hidden');
+    });
+  }
   el.raiseSlider.addEventListener('input', () => {
-    el.raiseAmountDisplay.textContent = fmtNum(Number(el.raiseSlider.value));
+    setRaiseAmount(Number(el.raiseSlider.value), false);
   });
   $('btn-confirm-raise').addEventListener('click', () => {
-    submitHeroAction('raise', Number(el.raiseSlider.value) || 0);
+    const val = raiseUIState.val || Number(el.raiseSlider.value) || 0;
+    if (val >= raiseUIState.max) submitHeroAction('allin', 0);
+    else submitHeroAction('raise', val);
   });
 
   el.btnLaunchRevive.addEventListener('click', () => openCashReviveFlow());

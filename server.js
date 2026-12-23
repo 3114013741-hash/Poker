@@ -189,6 +189,8 @@ class HoldemRoom {
 
     this.turnTimer = null;
     this.turnDeadline = 0;
+    this.turnVersion = 0;
+    this.aiThinkingSeatId = -1;
     this.aiTimer = null;
     this.nextHandTimer = null;
     this.ritTimer = null;
@@ -200,6 +202,8 @@ class HoldemRoom {
   }
 
   clearTimers(includeDisconnect = false) {
+    this.turnVersion++;
+    this.aiThinkingSeatId = -1;
     if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
     if (this.nextHandTimer) { clearTimeout(this.nextHandTimer); this.nextHandTimer = null; }
@@ -827,20 +831,38 @@ class HoldemRoom {
       return;
     }
 
+    const scheduledHandId = this.handId;
+    const scheduledTurnVer = this.turnVersion;
+
     if (p.isAI) {
-      const delay = 450 + crypto.randomInt(0, 350);
-      this.aiTimer = setTimeout(() => this.runAITurn(p.id), delay);
+      const toCall = Math.max(0, this.currentBet - p.bet);
+      const activeOpps = this.players.filter(o => o.id !== p.id && !o.folded && !o.eliminated && !o.sittingOut);
+      const facingAllIn = activeOpps.some(o => o.allIn && o.bet >= this.currentBet && toCall > 0);
+      const delay = holdemAI.computeAiThinkDelayMs({
+        phase: this.phase,
+        toCall,
+        pot: this.pot,
+        bb: this.bb,
+        chips: p.chips,
+        activeOpps: activeOpps.length,
+        preflopRaiseCount: this.preflopRaiseCount,
+        facingAllIn,
+        personaId: p.personaId || p.avatar
+      });
+      this.aiThinkingSeatId = p.id;
+      this.sendStateToAll();
+      this.aiTimer = setTimeout(() => this.runAITurn(p.id, scheduledHandId, scheduledTurnVer), delay);
     } else if (p.disconnected) {
       // Offline human: 12s quick-return buffer, then auto Check/Fold so friends NEVER stall!
       const delay = this.disconnectTurnGraceMs;
       this.turnDeadline = Date.now() + delay;
       this.sendStateToAll();
-      this.aiTimer = setTimeout(() => this.runAITurn(p.id), delay);
+      this.aiTimer = setTimeout(() => this.runAITurn(p.id, scheduledHandId, scheduledTurnVer), delay);
     } else {
       this.turnDeadline = Date.now() + 30000;
       this.sendStateToAll();
       this.turnTimer = setTimeout(() => {
-        if (!this.handOver && this.turnIdx === p.id) {
+        if (!this.handOver && this.handId === scheduledHandId && this.turnVersion === scheduledTurnVer && this.turnIdx === p.id) {
           const toCall = Math.max(0, this.currentBet - p.bet);
           this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
         }
@@ -848,8 +870,11 @@ class HoldemRoom {
     }
   }
 
-  runAITurn(seatId) {
+  runAITurn(seatId, expectedHandId = null, expectedTurnVer = null) {
+    if (expectedHandId !== null && this.handId !== expectedHandId) return;
+    if (expectedTurnVer !== null && this.turnVersion !== expectedTurnVer) return;
     if (this.handOver || this.turnIdx !== seatId) return;
+    this.aiThinkingSeatId = -1;
     const p = this.players[seatId];
     if (!p || p.folded || p.allIn || p.eliminated) return;
 
@@ -1644,6 +1669,7 @@ class HoldemRoom {
       bbIdx: this.bbIdx,
       turnIdx: this.turnIdx,
       turnDeadline: this.turnDeadline,
+      aiThinkingSeatId: this.aiThinkingSeatId,
       preflopRaiseCount: this.preflopRaiseCount,
       preflopAggressorIdx: this.preflopAggressorIdx,
       community: this.community,
@@ -1888,7 +1914,18 @@ function createAppServer() {
           flopCheckedThrough: !!d.flopCheckedThrough,
           roundChips: (v) => roundToStep(v, bb)
         });
-        return sendJson(res, 200, { ok: true, decision: dec });
+        const suggestedThinkMs = holdemAI.computeAiThinkDelayMs({
+          phase,
+          toCall: Math.max(0, Number(d.toCall) || 0),
+          pot: Math.max(bb, Number(d.pot) || bb),
+          bb,
+          chips: Math.max(0, Number(d.chips) || 0),
+          activeOpps: Math.max(1, Number(d.activeOpps) || 1),
+          preflopRaiseCount: Number(d.preflopRaiseCount) || 0,
+          facingAllIn: !!d.facingAllIn,
+          personaId: d.personaId || null
+        });
+        return sendJson(res, 200, { ok: true, decision: dec, suggestedThinkMs });
       }
 
       // Solo AI Run-It-Twice Smart Decision API (< 0.5 ms)

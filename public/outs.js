@@ -578,12 +578,144 @@
     return result;
   }
 
+  /**
+   * Precise Core Made-Hand Highlight Finder (Pair+ ONLY, zero irrelevant kickers!):
+   * - Requires holeCards (2) + community (3..5).
+   * - Triggers ONLY when best hand is Pair or better (cat >= 1) AND at least 1 Hero hole card
+   *   actively forms the core made-hand (never misleads on an unconnected board pair or pure playing-the-board).
+   * - Exact core card counts:
+   *     Pair: 2 | Two Pair: 4 | Trips: 3 | Straight (incl. A-2-3-4-5 wheel): 5
+   *     Flush: 5 | Full House: 5 | Quads: 4 | Straight Flush / Royal Flush: 5
+   * Returns { active, cat, catName, cardCodes } where cardCodes are `${rank}${suit}` strings.
+   */
+  function findMadeHandHighlightCodes(holeCards, community) {
+    const empty = { active: false, cat: 0, catName: '高牌', cardCodes: [] };
+    const h = (holeCards || []).map(normalizeCard).filter(Boolean);
+    const b = (community || []).map(normalizeCard).filter(Boolean);
+    if (h.length < 2 || b.length < 3) return empty;
+
+    const all = [
+      ...h.map(c => ({ ...c, key: `${c.rank}${c.suit}`, isHole: true })),
+      ...b.map(c => ({ ...c, key: `${c.rank}${c.suit}`, isHole: false }))
+    ];
+    const allCodes = all.map(c => c.code);
+    const ev = evalCodes(allCodes);
+    if (!ev || ev.cat < 1) return empty;
+
+    // If full 5-card board already makes the exact same hand & score (playing the board), don't falsely highlight!
+    if (b.length >= 5) {
+      const boardEv = evalCodes(b.map(c => c.code));
+      if (boardEv && boardEv.cat === ev.cat && boardEv.score === ev.score) {
+        return empty;
+      }
+    }
+
+    const rCount = new Uint8Array(15);
+    const sCount = new Uint8Array(4);
+    const sMask = new Uint16Array(4);
+    let rMask = 0;
+    for (const c of all) {
+      rCount[c.rank]++;
+      sCount[c.suitIdx]++;
+      const bit = 1 << (c.rank - 2);
+      rMask |= bit;
+      sMask[c.suitIdx] |= bit;
+    }
+
+    const byRankHoleFirst = (rank) =>
+      all.filter(c => c.rank === rank).sort((a, z) => (z.isHole ? 1 : 0) - (a.isHole ? 1 : 0));
+
+    const pickStraightCards = (pool, hiRank) => {
+      const reqRanks = hiRank === 5 ? [5, 4, 3, 2, 14] : [hiRank, hiRank - 1, hiRank - 2, hiRank - 3, hiRank - 4];
+      const chosen = [];
+      for (const r of reqRanks) {
+        const match = pool.filter(c => c.rank === r).sort((a, z) => (z.isHole ? 1 : 0) - (a.isHole ? 1 : 0))[0];
+        if (!match) return [];
+        chosen.push(match);
+      }
+      return chosen;
+    };
+
+    let core = [];
+    if (ev.cat === 8) {
+      // Straight Flush / Royal Flush (5 cards, supports A-2-3-4-5 steel wheel)
+      for (let s = 0; s < 4; s++) {
+        if (sCount[s] >= 5) {
+          const sfHi = findStraightHigh(sMask[s]);
+          if (sfHi > 0) {
+            core = pickStraightCards(all.filter(c => c.suitIdx === s), sfHi);
+            break;
+          }
+        }
+      }
+    } else if (ev.cat === 7) {
+      // Quads (exact 4 cards)
+      for (let r = 14; r >= 2; r--) {
+        if (rCount[r] === 4) { core = byRankHoleFirst(r).slice(0, 4); break; }
+      }
+    } else if (ev.cat === 6) {
+      // Full House (exact 5 cards: trips + highest pair)
+      let trip1 = 0, fhPair = 0;
+      for (let r = 14; r >= 2; r--) {
+        if (rCount[r] === 3 && !trip1) trip1 = r;
+        else if (rCount[r] >= 2 && !fhPair) fhPair = r;
+      }
+      if (trip1 && fhPair) {
+        core = byRankHoleFirst(trip1).slice(0, 3).concat(byRankHoleFirst(fhPair).slice(0, 2));
+      }
+    } else if (ev.cat === 5) {
+      // Flush (top 5 cards of flush suit)
+      for (let s = 0; s < 4; s++) {
+        if (sCount[s] >= 5) {
+          core = all.filter(c => c.suitIdx === s).sort((a, z) => z.rank - a.rank).slice(0, 5);
+          break;
+        }
+      }
+    } else if (ev.cat === 4) {
+      // Straight (exact 5 cards, supports A-2-3-4-5 wheel!)
+      const stHi = findStraightHigh(rMask);
+      if (stHi > 0) core = pickStraightCards(all, stHi);
+    } else if (ev.cat === 3) {
+      // Trips / Set (exact 3 cards)
+      for (let r = 14; r >= 2; r--) {
+        if (rCount[r] === 3) { core = byRankHoleFirst(r).slice(0, 3); break; }
+      }
+    } else if (ev.cat === 2) {
+      // Two Pair (exact 4 cards of top two pairs)
+      const pairs = [];
+      for (let r = 14; r >= 2; r--) {
+        if (rCount[r] === 2) { pairs.push(r); if (pairs.length === 2) break; }
+      }
+      if (pairs.length === 2) {
+        core = byRankHoleFirst(pairs[0]).slice(0, 2).concat(byRankHoleFirst(pairs[1]).slice(0, 2));
+      }
+    } else if (ev.cat === 1) {
+      // One Pair (exact 2 cards)
+      for (let r = 14; r >= 2; r--) {
+        if (rCount[r] === 2) { core = byRankHoleFirst(r).slice(0, 2); break; }
+      }
+    }
+
+    // Must have at least 1 Hero hole card directly participating in the core made hand!
+    if (!core.length || !core.some(c => c.isHole)) {
+      return empty;
+    }
+
+    return {
+      active: true,
+      cat: ev.cat,
+      catName: ev.catName,
+      cardCodes: core.map(c => c.key)
+    };
+  }
+
   const api = {
     evaluateHand,
     calculateOuts,
     estimateEquity,
     computeShowdownEquities,
     findBest5CardCodes,
+    findMadeHandHighlightCodes,
     normalizeCard,
     CAT_NAMES,
     RANK_LABEL

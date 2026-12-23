@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261223-v39" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261223-v40" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -280,17 +280,26 @@
           <button type="button" id="btn-next-hand" class="recovery-btn next hidden">进入下一手 →</button>
         </div>
 
-        <div id="raise-popover" class="raise-popover hidden">
-          <div class="raise-presets">
-            <span id="raise-context-tag" class="raise-context-tag">深码 SRP</span>
-            <button type="button" class="preset-btn" data-preset-idx="0">33%</button>
-            <button type="button" class="preset-btn" data-preset-idx="1">75%</button>
-            <button type="button" class="preset-btn" data-preset-idx="2">125%</button>
+        <div id="raise-popover" class="raise-popover hidden" role="dialog" aria-label="下注与加注面板">
+          <div class="raise-pop-head">
+            <span id="raise-context-tag" class="raise-context-tag">翻前开池</span>
+            <span id="raise-amount-display" class="raise-amount-display">加注至 600 (3 BB)</span>
           </div>
+          <div id="raise-presets-grid" class="raise-presets-grid"></div>
           <div class="raise-slider-row">
-            <input id="raise-slider" type="range" min="400" max="100000" step="25" value="600" />
-            <span id="raise-amount-display" class="raise-amount-display">600</span>
-            <button type="button" id="btn-confirm-raise" class="primary-cta amber compact-btn">确认加注</button>
+            <button type="button" id="btn-raise-minus" class="raise-step-btn" aria-label="减少下注额">−</button>
+            <div id="raise-custom-track" class="raise-custom-track" role="slider" tabindex="0" aria-label="调整下注金额">
+              <div class="raise-track-rail">
+                <div id="raise-track-fill" class="raise-track-fill"></div>
+              </div>
+              <div id="raise-track-thumb" class="raise-track-thumb"></div>
+            </div>
+            <input id="raise-slider" class="sr-only-range" type="range" min="400" max="100000" step="100" value="600" />
+            <button type="button" id="btn-raise-plus" class="raise-step-btn" aria-label="增加下注额">+</button>
+          </div>
+          <div class="raise-pop-foot">
+            <button type="button" id="btn-cancel-raise" class="raise-cancel-btn">取消</button>
+            <button type="button" id="btn-confirm-raise" class="raise-confirm-btn">确认加注</button>
           </div>
         </div>
 
@@ -384,12 +393,12 @@
     </div>
   </section>
 
-  <script src="/public/roster.js?v=20261223-v39"></script>
-  <script src="/public/avatars.js?v=20261223-v39"></script>
-  <script src="/public/audio.js?v=20261223-v39"></script>
-  <script src="/public/outs.js?v=20261223-v39"></script>
-  <script src="/public/revive.js?v=20261223-v39"></script>
-  <script src="/public/tableRenderer.js?v=20261223-v39"></script>
-  <script src="/public/app.js?v=20261223-v39"></script>
+  <script src="/public/roster.js?v=20261223-v40"></script>
+  <script src="/public/avatars.js?v=20261223-v40"></script>
+  <script src="/public/audio.js?v=20261223-v40"></script>
+  <script src="/public/outs.js?v=20261223-v40"></script>
+  <script src="/public/revive.js?v=20261223-v40"></script>
+  <script src="/public/tableRenderer.js?v=20261223-v40"></script>
+  <script src="/public/app.js?v=20261223-v40"></script>
 </body>
 </html>

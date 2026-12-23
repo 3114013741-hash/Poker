@@ -16,18 +16,18 @@
    *      4) Winner pot-sweep chip flights from center pot into winner's personal 3D stack
    */
 
-  // 9 balanced symmetric visual slots inside the 1280x680 logical landscape table
+  // 9 balanced symmetric visual slots inside the 1280x680 logical landscape table (safe-area clamped for enlarged avatars!)
   // Slot 0 = Hero bottom-center; Slots 1..8 arc symmetrically around left, top-left, top-right, right (avoiding Eggplant Dealer at x=0.50, y=0.17)
   const VISUAL_SLOTS = [
-    { id: 0, seatX: 0.500, seatY: 0.840, chipX: 0.640, chipY: 0.692, cardX: 0.500, cardY: 0.705, align: 'bottom' }, // Hero
-    { id: 1, seatX: 0.148, seatY: 0.690, chipX: 0.270, chipY: 0.630, cardX: 0.228, cardY: 0.605, align: 'left' },   // Bottom-Left
-    { id: 2, seatX: 0.088, seatY: 0.495, chipX: 0.214, chipY: 0.505, cardX: 0.180, cardY: 0.495, align: 'left' },   // Mid-Left
-    { id: 3, seatX: 0.140, seatY: 0.295, chipX: 0.258, chipY: 0.365, cardX: 0.222, cardY: 0.355, align: 'left' },   // Upper-Left
-    { id: 4, seatX: 0.305, seatY: 0.155, chipX: 0.362, chipY: 0.285, cardX: 0.326, cardY: 0.280, align: 'top' },    // Top-Left
-    { id: 5, seatX: 0.695, seatY: 0.155, chipX: 0.638, chipY: 0.285, cardX: 0.674, cardY: 0.280, align: 'top' },    // Top-Right
-    { id: 6, seatX: 0.860, seatY: 0.295, chipX: 0.742, chipY: 0.365, cardX: 0.778, cardY: 0.355, align: 'right' },  // Upper-Right
-    { id: 7, seatX: 0.912, seatY: 0.495, chipX: 0.786, chipY: 0.505, cardX: 0.820, cardY: 0.495, align: 'right' },  // Mid-Right
-    { id: 8, seatX: 0.852, seatY: 0.690, chipX: 0.730, chipY: 0.630, cardX: 0.772, cardY: 0.605, align: 'right' }   // Bottom-Right
+    { id: 0, seatX: 0.500, seatY: 0.840, chipX: 0.640, chipY: 0.692, cardX: 0.500, cardY: 0.680, align: 'bottom' }, // Hero
+    { id: 1, seatX: 0.145, seatY: 0.678, chipX: 0.272, chipY: 0.628, cardX: 0.228, cardY: 0.602, align: 'left' },   // Bottom-Left
+    { id: 2, seatX: 0.098, seatY: 0.495, chipX: 0.222, chipY: 0.505, cardX: 0.186, cardY: 0.495, align: 'left' },   // Mid-Left
+    { id: 3, seatX: 0.144, seatY: 0.305, chipX: 0.262, chipY: 0.368, cardX: 0.226, cardY: 0.358, align: 'left' },   // Upper-Left
+    { id: 4, seatX: 0.298, seatY: 0.172, chipX: 0.362, chipY: 0.292, cardX: 0.326, cardY: 0.285, align: 'top' },    // Top-Left
+    { id: 5, seatX: 0.702, seatY: 0.172, chipX: 0.638, chipY: 0.292, cardX: 0.674, cardY: 0.285, align: 'top' },    // Top-Right
+    { id: 6, seatX: 0.856, seatY: 0.305, chipX: 0.738, chipY: 0.368, cardX: 0.774, cardY: 0.358, align: 'right' },  // Upper-Right
+    { id: 7, seatX: 0.902, seatY: 0.495, chipX: 0.778, chipY: 0.505, cardX: 0.814, cardY: 0.495, align: 'right' },  // Mid-Right
+    { id: 8, seatX: 0.855, seatY: 0.678, chipX: 0.728, chipY: 0.628, cardX: 0.772, cardY: 0.602, align: 'right' }   // Bottom-Right
   ];
 
   const SEAT_COUNT_LAYOUTS = {
