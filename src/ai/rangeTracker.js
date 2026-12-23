@@ -60,8 +60,10 @@ const COMBO_IS_WHEEL_A = new Uint8Array(NUM_COMBOS);
 
 // Position open cutoffs (higher = tighter)
 const POS_OPEN_CUTOFF = {
-  UTG: 66,
-  MP: 60,
+  UTG: 68,
+  'UTG+1': 65,
+  MP: 61,
+  LJ: 58,
   HJ: 56,
   CO: 49,
   BTN: 39,

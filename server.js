@@ -40,9 +40,10 @@ const MTT_LEVELS = [
 ];
 const MTT_START_CHIPS = 10000; // 50 BB at L1 -> quickly enters 40/30/20 BB shortStackCharts range
 const MTT_HANDS_PER_LEVEL = 5;
+const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
 
-const AI_NAMES = ['Alex', 'Meshal', 'Elena', 'Marcus', 'Chloe', 'Victor', 'Sofia', 'Leo'];
-const AI_AVATARS = ['avatar_1', 'avatar_2', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6'];
+const AI_NAMES = ['Alex', 'Meshal', 'Elena', 'Marcus', 'Chloe', 'Victor', 'Sofia', 'Leo', 'Nora', 'Liam'];
+const AI_AVATARS = ['avatar_1', 'avatar_2', 'avatar_3', 'avatar_4', 'avatar_5', 'avatar_6', 'avatar_7', 'avatar_8', 'avatar_9'];
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -125,7 +126,7 @@ class HoldemRoom {
   constructor(code, options = {}) {
     this.code = code;
     this.format = options.format === 'tournament' ? 'tournament' : 'cash';
-    this.maxSeats = Math.max(2, Math.min(6, Number(options.maxSeats) || 6));
+    this.maxSeats = Math.max(2, Math.min(9, Number(options.maxSeats) || 9));
     this.aiDifficulty = ['rookie', 'pro', 'master'].includes(options.aiDifficulty) ? options.aiDifficulty : 'master';
     this.createdAt = Date.now();
     this.lastActivityAt = Date.now();
@@ -144,6 +145,7 @@ class HoldemRoom {
 
     this.players = []; // seated players (humans + AI)
     this.clients = new Map(); // clientId -> ws
+    this.disconnectTimers = new Map(); // clientId -> Timeout (90s grace)
     this.hostClientId = null;
 
     // Active hand state
@@ -182,15 +184,24 @@ class HoldemRoom {
     this.lastActivityAt = Date.now();
   }
 
-  clearTimers() {
+  clearTimers(includeDisconnect = false) {
     if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
     if (this.nextHandTimer) { clearTimeout(this.nextHandTimer); this.nextHandTimer = null; }
     this.turnDeadline = 0;
+    if (includeDisconnect) {
+      for (const t of this.disconnectTimers.values()) clearTimeout(t);
+      this.disconnectTimers.clear();
+    }
   }
 
   hasConnectedHumans() {
     return this.players.some(p => !p.isAI && !p.disconnected && this.clients.has(p.clientId));
+  }
+
+  hasGraceHumans() {
+    const now = Date.now();
+    return this.players.some(p => !p.isAI && p.disconnected && p.disconnectedAt && (now - p.disconnectedAt) < DISCONNECT_GRACE_MS);
   }
 
   sendTo(ws, payload) {
@@ -212,21 +223,37 @@ class HoldemRoom {
     this.broadcast({ type: 'toast', text, tone });
   }
 
-  // Zero-entry-fee join: humans join completely free with default chips!
-  addHuman(ws, clientId, rawName) {
+  cancelDisconnectTimer(clientId) {
+    const t = this.disconnectTimers.get(clientId);
+    if (t) {
+      clearTimeout(t);
+      this.disconnectTimers.delete(clientId);
+    }
+  }
+
+  // Zero-entry-fee join: humans join completely free with default chips + persistent playerToken!
+  addHuman(ws, clientId, rawName, rawToken = '') {
     this.touch();
     const name = String(rawName || '玩家').trim().slice(0, 14) || '玩家';
-    const existing = this.players.find(p => !p.isAI && p.clientId === clientId);
+    const token = String(rawToken || '').trim() || crypto.randomBytes(12).toString('hex');
+    const existing = this.players.find(p => !p.isAI && (p.clientId === clientId || (rawToken && p.playerToken === rawToken)));
     if (existing) {
+      this.cancelDisconnectTimer(existing.clientId);
+      if (existing.clientId !== clientId) {
+        this.clients.delete(existing.clientId);
+        if (this.hostClientId === existing.clientId) this.hostClientId = clientId;
+        existing.clientId = clientId;
+      }
       existing.disconnected = false;
+      existing.disconnectedAt = 0;
       existing.name = name;
-      this.clients.set(clientId, ws);
-      if (!this.hostClientId) this.hostClientId = clientId;
+      this.clients.set(existing.clientId, ws);
+      if (!this.hostClientId) this.hostClientId = existing.clientId;
       this.sendStateToAll();
       if (this.format === 'cash' && existing.needsRevive && existing.chips <= 0) {
         this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
       }
-      return { ok: true, reconnected: true, playerId: existing.id };
+      return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken };
     }
 
     if (this.started) {
@@ -240,11 +267,13 @@ class HoldemRoom {
     const player = {
       id: seatId,
       clientId,
+      playerToken: token,
       name,
       avatar: AI_AVATARS[seatId % AI_AVATARS.length],
       isAI: false,
       aiDifficulty: null,
       disconnected: false,
+      disconnectedAt: 0,
       chips: this.startChips,
       cards: [],
       bet: 0,
@@ -264,7 +293,40 @@ class HoldemRoom {
     this.clients.set(clientId, ws);
     if (!this.hostClientId) this.hostClientId = clientId;
     this.sendStateToAll();
-    return { ok: true, reconnected: false, playerId: seatId };
+    return { ok: true, reconnected: false, playerId: seatId, playerToken: token };
+  }
+
+  // Seamless reconnect via persistent playerToken (within 90s grace window!)
+  rejoinHuman(ws, playerToken, clientId) {
+    this.touch();
+    const p = this.players.find(pl => !pl.isAI && ((playerToken && pl.playerToken === playerToken) || (clientId && pl.clientId === clientId)));
+    if (!p) {
+      return { ok: false, reason: 'seat_not_found' };
+    }
+    this.cancelDisconnectTimer(p.clientId);
+    if (clientId && p.clientId !== clientId) {
+      this.clients.delete(p.clientId);
+      if (this.hostClientId === p.clientId) this.hostClientId = clientId;
+      p.clientId = clientId;
+    }
+    p.disconnected = false;
+    p.disconnectedAt = 0;
+    this.clients.set(p.clientId, ws);
+    if (!this.hostClientId) this.hostClientId = p.clientId;
+
+    // If it is currently this player's turn and a short disconnect auto-act timer was pending, restore full turn!
+    if (!this.handOver && this.turnIdx === p.id && this.aiTimer) {
+      clearTimeout(this.aiTimer);
+      this.aiTimer = null;
+      this.scheduleCurrentTurn();
+    } else {
+      this.sendStateToAll();
+    }
+
+    if (this.format === 'cash' && p.needsRevive && p.chips <= 0) {
+      this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
+    }
+    return { ok: true, playerId: p.id, clientId: p.clientId, playerToken: p.playerToken };
   }
 
   addAI(difficulty) {
@@ -278,11 +340,13 @@ class HoldemRoom {
     this.players.push({
       id: seatId,
       clientId: `ai_${seatId}_${crypto.randomBytes(3).toString('hex')}`,
+      playerToken: '',
       name: pickName,
       avatar: AI_AVATARS[(seatId + 1) % AI_AVATARS.length],
       isAI: true,
       aiDifficulty: diff,
       disconnected: false,
+      disconnectedAt: 0,
       chips: this.startChips,
       cards: [],
       bet: 0,
@@ -316,25 +380,69 @@ class HoldemRoom {
     return { ok: false, error: '当前没有可移除的人机' };
   }
 
-  handleDisconnect(clientId) {
+  handleDisconnect(clientId, isExplicitLeave = false) {
     this.clients.delete(clientId);
     const p = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
     if (!p) return;
-    if (!this.started) {
-      this.players = this.players.filter(pl => pl.clientId !== clientId);
-      this.players.forEach((pl, idx) => { pl.id = idx; });
-      if (this.hostClientId === clientId) {
-        const nextHuman = this.players.find(pl => !pl.isAI);
-        this.hostClientId = nextHuman ? nextHuman.clientId : null;
+
+    // Explicit "Leave Room" button click -> clean immediate removal
+    if (isExplicitLeave) {
+      this.cancelDisconnectTimer(clientId);
+      if (!this.started) {
+        this.players = this.players.filter(pl => pl.clientId !== clientId);
+        this.players.forEach((pl, idx) => { pl.id = idx; });
+        if (this.hostClientId === clientId) {
+          const nextHuman = this.players.find(pl => !pl.isAI);
+          this.hostClientId = nextHuman ? nextHuman.clientId : null;
+        }
+        this.sendStateToAll();
+        return;
       }
+      p.disconnected = true;
+      p.disconnectedAt = 0;
       this.sendStateToAll();
+      if (!this.handOver && this.turnIdx === p.id) {
+        const toCall = Math.max(0, this.currentBet - p.bet);
+        this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+      }
       return;
     }
+
+    // Accidental / iOS Safari background disconnect -> PRESERVE seat, chips & hole cards for 90s!
     p.disconnected = true;
+    p.disconnectedAt = Date.now();
+    this.touch();
     this.sendStateToAll();
-    if (!this.handOver && this.turnIdx === p.id) {
-      const toCall = Math.max(0, this.currentBet - p.bet);
-      this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+
+    // Schedule 90s grace expiration (only removes waiting-room seat if still gone after 90s)
+    this.cancelDisconnectTimer(clientId);
+    const graceTimer = setTimeout(() => {
+      this.disconnectTimers.delete(clientId);
+      const stillGone = this.players.find(pl => !pl.isAI && pl.clientId === clientId && pl.disconnected);
+      if (!stillGone) return;
+      if (!this.started) {
+        this.players = this.players.filter(pl => pl.clientId !== clientId);
+        this.players.forEach((pl, idx) => { pl.id = idx; });
+        if (this.hostClientId === clientId) {
+          const nextHuman = this.players.find(pl => !pl.isAI);
+          this.hostClientId = nextHuman ? nextHuman.clientId : null;
+        }
+        this.sendStateToAll();
+      }
+    }, DISCONNECT_GRACE_MS);
+    if (graceTimer.unref) graceTimer.unref();
+    this.disconnectTimers.set(clientId, graceTimer);
+
+    // If it's currently their turn, give them an 8s brief app-switch grace before auto-check/fold
+    if (this.started && !this.handOver && this.turnIdx === p.id) {
+      if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
+      if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      this.aiTimer = setTimeout(() => {
+        if (!this.handOver && this.turnIdx === p.id && p.disconnected) {
+          const toCall = Math.max(0, this.currentBet - p.bet);
+          this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+        }
+      }, 8000);
     }
   }
 
@@ -571,7 +679,7 @@ class HoldemRoom {
     }
 
     if (p.isAI || p.disconnected) {
-      const delay = p.disconnected ? 300 : (450 + crypto.randomInt(0, 350));
+      const delay = p.disconnected ? 8000 : (450 + crypto.randomInt(0, 350));
       this.aiTimer = setTimeout(() => this.runAITurn(p.id), delay);
     } else {
       this.turnDeadline = Date.now() + 30000;
@@ -1225,7 +1333,7 @@ function createAppServer() {
         const d = await readJsonBody(req);
         const hole = Array.isArray(d.holeCards) ? d.holeCards : [];
         const comm = Array.isArray(d.community) ? d.community : [];
-        const opps = Math.max(1, Math.min(5, Number(d.activeOpps) || 1));
+        const opps = Math.max(1, Math.min(8, Number(d.activeOpps) || 1));
         if (hole.length < 2) return sendJson(res, 200, { ok: true, equity: 0.5 });
         const eq = holdemAI.fastMonteCarloEquity(hole, comm, opps, 360);
         return sendJson(res, 200, { ok: true, equity: Number(eq.toFixed(4)) });
@@ -1285,12 +1393,12 @@ function createAppServer() {
         const code = generateRoomCode(rooms);
         const room = new HoldemRoom(code, {
           format: msg.format === 'tournament' ? 'tournament' : 'cash',
-          maxSeats: Number(msg.maxSeats) || 6,
+          maxSeats: Number(msg.maxSeats) || 9,
           aiDifficulty: msg.aiDifficulty || 'master'
         });
         rooms.set(code, room);
         ws.roomCode = code;
-        const res = room.addHuman(ws, clientId, msg.name);
+        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'roomJoined', roomCode: code, ...res }));
         return;
       }
@@ -1303,12 +1411,30 @@ function createAppServer() {
           return;
         }
         ws.roomCode = code;
-        const res = room.addHuman(ws, clientId, msg.name);
+        const res = room.addHuman(ws, clientId, msg.name, msg.playerToken);
         if (!res.ok) {
           if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: res.error }));
           return;
         }
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'roomJoined', roomCode: code, ...res }));
+        return;
+      }
+
+      if (msg.type === 'REJOIN_ROOM') {
+        const code = String(msg.roomCode || '').trim().toUpperCase();
+        const room = rooms.get(code);
+        if (!room) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinFailed', reason: 'room_expired', roomCode: code }));
+          return;
+        }
+        const res = room.rejoinHuman(ws, msg.playerToken, clientId);
+        if (!res.ok) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinFailed', reason: res.reason, roomCode: code }));
+          return;
+        }
+        ws.roomCode = code;
+        ws.clientId = res.clientId;
+        if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'rejoinSuccess', roomCode: code, ...res }));
         return;
       }
 
@@ -1331,7 +1457,7 @@ function createAppServer() {
         const r = room.handleCashReviveGrant(clientId, msg.amount);
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'cashReviveResult', ...r }));
       } else if (msg.type === 'leaveRoom') {
-        room.handleDisconnect(clientId);
+        room.handleDisconnect(clientId, true);
         ws.roomCode = null;
       }
     });
@@ -1339,12 +1465,12 @@ function createAppServer() {
     ws.on('close', () => {
       if (ws.roomCode && ws.clientId) {
         const room = rooms.get(ws.roomCode);
-        if (room) room.handleDisconnect(ws.clientId);
+        if (room) room.handleDisconnect(ws.clientId, false);
       }
     });
   });
 
-  // Heartbeat & idle room GC (keeps memory lean well under Render 512 MB cap)
+  // Heartbeat & idle room GC (protects 90s grace rooms & keeps memory well under Render 512 MB cap)
   const hbInterval = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.isAlive) { try { ws.terminate(); } catch (_) {} continue; }
@@ -1353,8 +1479,8 @@ function createAppServer() {
     }
     const now = Date.now();
     for (const [code, r] of rooms.entries()) {
-      if (!r.hasConnectedHumans() && now - r.lastActivityAt > 15 * 60 * 1000) {
-        r.clearTimers();
+      if (!r.hasConnectedHumans() && !r.hasGraceHumans() && now - r.lastActivityAt > 15 * 60 * 1000) {
+        r.clearTimers(true);
         rooms.delete(code);
       }
     }

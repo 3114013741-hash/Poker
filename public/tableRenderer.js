@@ -16,22 +16,29 @@
    *      4) Winner pot-sweep chip flights from center pot into winner's personal 3D stack
    */
 
-  // 6 balanced visual slots around the 16:9 oval table (normalized 0..1 coordinates)
+  // 9 balanced symmetric visual slots inside the 1280x680 logical landscape table
+  // Slot 0 = Hero bottom-center; Slots 1..8 arc symmetrically around left, top-left, top-right, right (avoiding Eggplant Dealer at x=0.50, y=0.17)
   const VISUAL_SLOTS = [
-    { id: 0, seatX: 0.500, seatY: 0.805, chipX: 0.618, chipY: 0.692, cardX: 0.500, cardY: 0.745, align: 'bottom' }, // Hero (chips cleanly beside hero cards!)
-    { id: 1, seatX: 0.125, seatY: 0.620, chipX: 0.242, chipY: 0.595, cardX: 0.215, cardY: 0.555, align: 'left' },   // Bottom-Left
-    { id: 2, seatX: 0.132, seatY: 0.375, chipX: 0.252, chipY: 0.415, cardX: 0.220, cardY: 0.395, align: 'left' },   // Mid-Left
-    { id: 3, seatX: 0.312, seatY: 0.210, chipX: 0.372, chipY: 0.318, cardX: 0.332, cardY: 0.326, align: 'top' },    // Top-Left
-    { id: 4, seatX: 0.688, seatY: 0.210, chipX: 0.682, chipY: 0.318, cardX: 0.642, cardY: 0.326, align: 'top' },    // Top-Right
-    { id: 5, seatX: 0.875, seatY: 0.610, chipX: 0.748, chipY: 0.595, cardX: 0.778, cardY: 0.555, align: 'right' }   // Bottom-Right
+    { id: 0, seatX: 0.500, seatY: 0.790, chipX: 0.620, chipY: 0.680, cardX: 0.500, cardY: 0.735, align: 'bottom' }, // Hero
+    { id: 1, seatX: 0.148, seatY: 0.690, chipX: 0.270, chipY: 0.630, cardX: 0.228, cardY: 0.605, align: 'left' },   // Bottom-Left
+    { id: 2, seatX: 0.088, seatY: 0.495, chipX: 0.214, chipY: 0.505, cardX: 0.180, cardY: 0.495, align: 'left' },   // Mid-Left
+    { id: 3, seatX: 0.140, seatY: 0.295, chipX: 0.258, chipY: 0.365, cardX: 0.222, cardY: 0.355, align: 'left' },   // Upper-Left
+    { id: 4, seatX: 0.305, seatY: 0.155, chipX: 0.362, chipY: 0.285, cardX: 0.326, cardY: 0.280, align: 'top' },    // Top-Left
+    { id: 5, seatX: 0.695, seatY: 0.155, chipX: 0.638, chipY: 0.285, cardX: 0.674, cardY: 0.280, align: 'top' },    // Top-Right
+    { id: 6, seatX: 0.860, seatY: 0.295, chipX: 0.742, chipY: 0.365, cardX: 0.778, cardY: 0.355, align: 'right' },  // Upper-Right
+    { id: 7, seatX: 0.912, seatY: 0.495, chipX: 0.786, chipY: 0.505, cardX: 0.820, cardY: 0.495, align: 'right' },  // Mid-Right
+    { id: 8, seatX: 0.852, seatY: 0.690, chipX: 0.730, chipY: 0.630, cardX: 0.772, cardY: 0.605, align: 'right' }   // Bottom-Right
   ];
 
   const SEAT_COUNT_LAYOUTS = {
-    2: [0, 4],
-    3: [0, 3, 4],
-    4: [0, 1, 3, 5],
-    5: [0, 1, 3, 4, 5],
-    6: [0, 1, 2, 3, 4, 5]
+    2: [0, 5],
+    3: [0, 4, 5],
+    4: [0, 1, 4, 8],
+    5: [0, 1, 4, 5, 8],
+    6: [0, 1, 3, 4, 5, 8],
+    7: [0, 1, 2, 4, 5, 7, 8],
+    8: [0, 1, 2, 3, 4, 5, 7, 8],
+    9: [0, 1, 2, 3, 4, 5, 6, 7, 8]
   };
 
   // Glossy casino chip palettes (preserved & upgraded from V35.3 drawTall3DChip)
@@ -226,8 +233,8 @@
   // Refined 3D Cute Eggplant Dealer ("茄子荷官") matching the bright 16:9 visual reference
   function drawEggplantDealer(ctx, w, h, nowMs, dealerState) {
     const cx = w * 0.50;
-    const baseY = h * 0.245;
-    const scale = Math.min(w / 1280, h / 720);
+    const baseY = h * 0.215;
+    const scale = Math.min(w / 1280, h / 680) * 0.94;
     const breath = Math.sin(nowMs * 0.0024) * 1.6;
     const dealPulse = dealerState.dealUntil > nowMs
       ? Math.sin(((dealerState.dealUntil - nowMs) / 420) * Math.PI)
@@ -517,18 +524,18 @@
     }
 
     resize() {
-      if (!this.canvas || !this.canvas.parentElement) return;
-      const rect = this.canvas.parentElement.getBoundingClientRect();
-      this.width = Math.max(320, rect.width);
-      this.height = Math.max(200, rect.height);
+      if (!this.canvas) return;
+      // Fixed 1280x680 logical design resolution scaled smoothly by CSS transform on #table-landscape-shell
+      this.width = 1280;
+      this.height = 680;
       this.dpr = Math.min(2, global.devicePixelRatio || 1);
       this.canvas.width = Math.round(this.width * this.dpr);
       this.canvas.height = Math.round(this.height * this.dpr);
     }
 
     getLayoutSlots(playerCount) {
-      const n = Math.max(2, Math.min(6, playerCount || 2));
-      return (SEAT_COUNT_LAYOUTS[n] || SEAT_COUNT_LAYOUTS[6]).map(id => VISUAL_SLOTS[id]);
+      const n = Math.max(2, Math.min(9, playerCount || 2));
+      return (SEAT_COUNT_LAYOUTS[n] || SEAT_COUNT_LAYOUTS[9]).map(id => VISUAL_SLOTS[id]);
     }
 
     updateState(state, seatToSlotMap) {
@@ -676,11 +683,13 @@
       drawEggplantDealer(ctx, w, h, nowMs, this.dealerState);
 
       // 3. All Seated Players' Glossy 3D Chip Stacks + Center Pot 3D Chip Stacks
-      const chipRx = Math.max(7.5, Math.min(13.5, w * 0.0102));
+      const chipRx = Math.max(8, Math.min(12.5, w * 0.0098));
+      const pCount = (this.state && Array.isArray(this.state.players)) ? this.state.players.length : 0;
+      const isCompact9 = pCount >= 7;
       if (this.state && Array.isArray(this.state.players)) {
         // Center pot stack right in front of the Eggplant Dealer
         if (this.state.pot > 0) {
-          drawChipCluster(ctx, w * 0.50, h * 0.352, this.state.pot, chipRx * 0.96, 4, 7);
+          drawChipCluster(ctx, w * 0.50, h * 0.316, this.state.pot, chipRx * 0.92, 4, 6);
         }
 
         // Personal 3D chip stacks in front of EVERY seated player (including Hero!)
@@ -690,15 +699,10 @@
           if (!sl) continue;
           const isHero = sl.id === 0;
           if (p.chips > 0) {
-            drawChipCluster(
-              ctx,
-              w * sl.chipX,
-              h * sl.chipY,
-              p.chips,
-              isHero ? chipRx * 1.06 : chipRx * 0.88,
-              isHero ? 4 : 3,
-              isHero ? 8 : 6
-            );
+            const rxUse = isHero ? chipRx * 1.02 : (isCompact9 ? chipRx * 0.72 : chipRx * 0.85);
+            const colsUse = isHero ? 4 : (isCompact9 ? 3 : 3);
+            const perColUse = isHero ? 7 : (isCompact9 ? 5 : 6);
+            drawChipCluster(ctx, w * sl.chipX, h * sl.chipY, p.chips, rxUse, colsUse, perColUse);
           }
         }
       }
@@ -711,9 +715,9 @@
 
     drawPokerTable(ctx, w, h) {
       const cx = w * 0.50;
-      const cy = h * 0.505;
-      const rx = w * 0.372;
-      const ry = h * 0.312;
+      const cy = h * 0.485;
+      const rx = w * 0.378;
+      const ry = h * 0.318;
 
       // Soft ambient table shadow on steel-blue carpet
       ctx.save();

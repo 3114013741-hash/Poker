@@ -159,9 +159,9 @@ async function main() {
 
     const idx = await httpRequest(port, 'GET', '/');
     assert.strictEqual(idx.status, 200);
-    assert(idx.text.includes('纯正德州扑克'), 'index.html must load Pure Holdem V3');
+    assert(idx.text.includes('德州扑克') && idx.text.includes('table-landscape-shell'), 'index.html must load Pure Holdem V3.1');
     assert(!/ShowHand|BlackjackRoom|21点模式|港式沙蟹/.test(idx.text), 'Non-Holdem modes must be completely purged');
-    console.log('  PASS GET / -> Pure Holdem V3 HTML served, zero Stud/Blackjack/SicBo-Hall code');
+    console.log('  PASS GET / -> Pure Holdem V3.1 HTML served, zero Stud/Blackjack/SicBo-Hall code');
 
     for (const asset of ['/public/styles.css', '/public/audio.js', '/public/outs.js', '/public/revive.js', '/public/tableRenderer.js', '/public/app.js']) {
       const a = await httpRequest(port, 'GET', asset);
@@ -182,62 +182,118 @@ async function main() {
       phase: 'flop', community: [{ rank: 10, suit: '♦' }, { rank: 5, suit: '♠' }, { rank: 13, suit: '♥' }],
       holeCards: [{ rank: 12, suit: '♠' }, { rank: 14, suit: '♥' }],
       toCall: 0, pot: 1200, bb: 200, chips: 98800, bet: 0, minRaise: 200,
-      tableSize: 5, activeOpps: 1, pos: 'BTN', isIP: true, isPFA: true, effStackBB: 500
+      tableSize: 9, activeOpps: 4, pos: 'LJ', isIP: true, isPFA: true, effStackBB: 500
     });
     const aiMs = performance.now() - t0;
     assert.strictEqual(aiResp.status, 200);
     const aiJson = JSON.parse(aiResp.text);
     assert.strictEqual(aiJson.ok, true);
     assert(aiJson.decision && aiJson.decision.action);
-    console.log(`  PASS POST /api/ai-decision -> ${aiJson.decision.action} (${aiMs.toFixed(1)}ms)`);
+    console.log(`  PASS POST /api/ai-decision (9-Max LJ) -> ${aiJson.decision.action} (${aiMs.toFixed(1)}ms)`);
 
     const gtoResp = await httpRequest(port, 'POST', '/api/gto-eval', {
       phase: 'flop', community: [{ rank: 10, suit: '♠' }, { rank: 5, suit: '♦' }, { rank: 2, suit: '♣' }],
       holeCards: [{ rank: 14, suit: '♠' }, { rank: 13, suit: '♠' }],
       toCall: 0, pot: 1200, bb: 200, chips: 4000, bet: 0, minRaise: 200,
-      tableSize: 6, activeOpps: 1, pos: 'UTG', isIP: false, isPFA: true, effStackBB: 20, isTournament: true
+      tableSize: 9, activeOpps: 1, pos: 'UTG+1', isIP: false, isPFA: true, effStackBB: 20, isTournament: true
     });
     assert.strictEqual(gtoResp.status, 200);
     const gtoJson = JSON.parse(gtoResp.text);
     assert.strictEqual(gtoJson.ok, true);
     assert(gtoJson.flopChart && String(gtoJson.flopChart.sourceTable).startsWith('shortStackCharts.'), 'MTT 20BB must route to shortStackCharts');
     assert(gtoJson.fiveDimReview && gtoJson.fiveDimReview.boardAndChart.includes('MTT 短码深度联动'));
-    console.log(`  PASS POST /api/gto-eval (MTT 20BB) -> ${gtoJson.flopChart.matchDesc} (${gtoJson.flopChart.sourceTable})`);
+    console.log(`  PASS POST /api/gto-eval (MTT 20BB UTG+1) -> ${gtoJson.flopChart.matchDesc} (${gtoJson.flopChart.sourceTable})`);
 
-    // Live WebSocket createRoom -> addAI -> startGame smoke test
+    console.log('\n=== 6. 9-Max Full Table Position Mapping & Room Deal Tests ===');
+    const holdemAI = require('../src/ai');
+    const ninePlayers = Array.from({ length: 9 }, (_, i) => ({ id: i, eliminated: false, folded: false, allIn: false }));
+    const posLabels = ninePlayers.map((_, i) => holdemAI.computeExactPosition(ninePlayers, 0, i).pos);
+    assert.deepStrictEqual(posLabels, ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO']);
+    console.log(`  PASS 9-Max exact positions -> ${posLabels.join(' / ')}`);
+
+    console.log('\n=== 7. Live 9-Max WebSocket + Disconnect 90s Grace + playerToken REJOIN_ROOM ===');
+    let savedCode = '';
+    let savedToken = '';
+    let savedCards = null;
+    let savedPot = 0;
+
+    // Step 7a: Create 9-Max room, fill 8 AIs (= 9 players), start game, verify ping/pong, then abruptly drop socket!
     await new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
-      let joinedCode = '';
-      const timer = setTimeout(() => { ws.close(); reject(new Error('WS timeout')); }, 5000);
-      ws.on('open', () => {
-        ws.send(JSON.stringify({ type: 'createRoom', clientId: 'ws_smoke_1', name: 'Cary', format: 'cash', maxSeats: 6 }));
+      const ws1 = new WebSocket(`ws://127.0.0.1:${port}`);
+      let gotPong = false;
+      const timer = setTimeout(() => { ws1.close(); reject(new Error('WS1 timeout')); }, 6000);
+      ws1.on('open', () => {
+        ws1.send(JSON.stringify({ type: 'ping' }));
+        ws1.send(JSON.stringify({ type: 'createRoom', clientId: 'ios_cid_1', playerToken: 'pt_safari_test_99', name: 'Cary', format: 'cash', maxSeats: 9 }));
       });
-      ws.on('message', (raw) => {
+      ws1.on('message', (raw) => {
         const m = JSON.parse(String(raw));
+        if (m.type === 'pong') gotPong = true;
         if (m.type === 'roomJoined') {
-          joinedCode = m.roomCode;
-          ws.send(JSON.stringify({ type: 'addAI', clientId: 'ws_smoke_1', roomCode: joinedCode, difficulty: 'master' }));
-          ws.send(JSON.stringify({ type: 'startGame', clientId: 'ws_smoke_1', roomCode: joinedCode }));
-        } else if (m.type === 'state' && m.started && m.handNumber >= 1) {
-          assert.strictEqual(m.mySeatId, 0);
-          assert.strictEqual(m.players[0].cards.length, 2);
+          savedCode = m.roomCode;
+          savedToken = m.playerToken;
+          assert.strictEqual(savedToken, 'pt_safari_test_99');
+          for (let i = 0; i < 8; i++) {
+            ws1.send(JSON.stringify({ type: 'addAI', clientId: 'ios_cid_1', roomCode: savedCode, difficulty: 'master' }));
+          }
+          ws1.send(JSON.stringify({ type: 'startGame', clientId: 'ios_cid_1', roomCode: savedCode }));
+        } else if (m.type === 'state' && m.started && m.players.length === 9 && m.players[0].cards.length === 2) {
+          assert.strictEqual(gotPong, true, 'Heartbeat ping must receive pong');
+          savedCards = m.players[0].cards;
+          savedPot = m.pot;
           clearTimeout(timer);
-          ws.close();
+          // Simulate iOS Safari backgrounding -> abrupt socket close (NOT leaveRoom!)
+          ws1.close();
           resolve();
         }
       });
-      ws.on('error', reject);
+      ws1.on('error', reject);
     });
-    console.log('  PASS Live WebSocket createRoom -> addAI -> startGame dealt 2 hole cards cleanly!');
+
+    // Wait briefly so close handler runs on server
+    await new Promise(r => setTimeout(r, 200));
+    const liveRoom = rooms.get(savedCode);
+    assert(liveRoom, 'Room must remain alive during 90s disconnect grace');
+    assert.strictEqual(liveRoom.players.length, 9, 'All 9 seats must remain preserved');
+    assert.strictEqual(liveRoom.players[0].disconnected, true, 'Seat 0 must be marked disconnected (not removed!)');
+    assert.strictEqual(liveRoom.hasGraceHumans(), true, 'hasGraceHumans() must protect room from GC');
+    console.log(`  PASS 9-Max Room ${savedCode} preserved seat 0 after abrupt socket close (pot=${savedPot})`);
+
+    // Step 7b: Reconnect on a brand-new WebSocket with REJOIN_ROOM + playerToken!
+    await new Promise((resolve, reject) => {
+      const ws2 = new WebSocket(`ws://127.0.0.1:${port}`);
+      let rejoined = false;
+      const timer = setTimeout(() => { ws2.close(); reject(new Error('WS2 REJOIN timeout')); }, 6000);
+      ws2.on('open', () => {
+        ws2.send(JSON.stringify({ type: 'REJOIN_ROOM', roomCode: savedCode, playerToken: savedToken, clientId: 'ios_cid_reconnected' }));
+      });
+      ws2.on('message', (raw) => {
+        const m = JSON.parse(String(raw));
+        if (m.type === 'rejoinSuccess') {
+          rejoined = true;
+          assert.strictEqual(m.playerId, 0);
+        } else if (m.type === 'state' && rejoined && m.mySeatId === 0) {
+          assert.strictEqual(m.players.length, 9);
+          assert.strictEqual(m.players[0].disconnected, false, 'Rejoined seat must be active again');
+          assert.deepStrictEqual(m.players[0].cards, savedCards, 'Rejoined seat must receive its exact preserved hole cards!');
+          assert(m.pot >= savedPot, 'Rejoined room must preserve active pot');
+          clearTimeout(timer);
+          ws2.close();
+          resolve();
+        }
+      });
+      ws2.on('error', reject);
+    });
+    console.log('  PASS REJOIN_ROOM with playerToken seamlessly restored seat 0, exact hole cards & pot on new WS!');
   } finally {
-    for (const r of rooms.values()) r.clearTimers();
+    for (const r of rooms.values()) r.clearTimers(true);
     rooms.clear();
     wss.close();
     if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     await new Promise(r => server.close(r));
   }
 
-  console.log('\n✅ ALL V3 PURE-HOLDEM REDESIGN, OUTS, REVIVE & SMOKE TESTS PASSED!');
+  console.log('\n✅ ALL V3.1 PURE-HOLDEM 9-MAX, OUTS, REVIVE & 90s REJOIN TESTS PASSED!');
 }
 
 main().catch(err => {

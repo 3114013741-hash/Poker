@@ -160,12 +160,14 @@ function decidePreflopV2(ctx) {
   else if (limpersInPot > 0) spot = 'vsLimp';
   else spot = 'RFI';
 
-  // Position open thresholds (table-size calibrated)
+  // Position open thresholds (table-size calibrated up to 9-Max)
   const cutTable = tableSize <= 2
     ? { BTN: 38, SB: 38, BB: 46 }
     : (tableSize <= 4
       ? { UTG: 60, HJ: 60, CO: 54, BTN: 44, SB: 48, BB: 46 }
-      : { UTG: 69, MP: 64, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 });
+      : (tableSize <= 6
+        ? { UTG: 69, 'UTG+1': 67, MP: 64, LJ: 62, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 }
+        : { UTG: 73, 'UTG+1': 70, MP: 66, LJ: 63, HJ: 60, CO: 53, BTN: 43, SB: 47, BB: 45 }));
 
   let openCut = cutTable[pos] !== undefined ? cutTable[pos] : 56;
   const isStealPos = pos === 'BTN' || pos === 'SB';

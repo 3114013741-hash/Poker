@@ -44,8 +44,10 @@ const SIZING_MULT_MAP = {
 
 const SRP_POS_ALPHA = {
   UTG: 0.0,
-  MP: 0.30,
-  HJ: 0.40,
+  'UTG+1': 0.08,
+  MP: 0.22,
+  LJ: 0.32,
+  HJ: 0.42,
   CO: 0.70,
   BTN: 1.0,
   SB: 0.65,

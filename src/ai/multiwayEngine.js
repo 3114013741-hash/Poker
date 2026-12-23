@@ -87,7 +87,7 @@ class MultiwayRangeBook {
 
   updatePreflop(seatId, { pos = 'BTN', action = 'call', raiseCount = 0, effStackBB = 100 }) {
     const w = this.ensureSeat(seatId);
-    const posCut = { UTG: 66, MP: 60, HJ: 56, CO: 49, BTN: 39, SB: 43, BB: 36 }[pos] || 52;
+    const posCut = { UTG: 68, 'UTG+1': 65, MP: 61, LJ: 58, HJ: 56, CO: 49, BTN: 39, SB: 43, BB: 36 }[pos] || 52;
     const isDeep = effStackBB >= 180;
     let sumW = 0;
     let weightedSc = 0;

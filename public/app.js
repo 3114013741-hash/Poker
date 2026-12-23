@@ -5,8 +5,13 @@
   const SUIT_CLS = { '♠': 'suit-s', '♥': 'suit-h', '♦': 'suit-d', '♣': 'suit-c' };
   const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
   const RANK_TEXT = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J', 10: '10', 9: '9', 8: '8', 7: '7', 6: '6', 5: '5', 4: '4', 3: '3', 2: '2' };
-  const AVATAR_COLORS = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be123c', '#334155'];
-  const AI_NAMES = ['Alex', 'Meshal', 'Elena', 'Marcus', 'Chloe'];
+  const AVATAR_COLORS = ['#2563eb', '#0f766e', '#7c3aed', '#b45309', '#be123c', '#334155', '#0369a1', '#4d7c0f', '#9333ea'];
+  const AI_NAMES = ['Alex', 'Meshal', 'Elena', 'Marcus', 'Chloe', 'Victor', 'Sofia', 'Leo', 'Nora'];
+
+  const LOGICAL_W = 1280;
+  const LOGICAL_H = 680;
+  const PING_INTERVAL_MS = 15000;
+  const RECONNECT_DELAYS = [300, 1000, 2000, 4000, 4000, 4000, 4000, 4000];
 
   const MTT_LEVELS = [
     { level: 1, sb: 100, bb: 200, ante: 0 },
@@ -24,34 +29,50 @@
   const MTT_HANDS_PER_LEVEL = 5;
   const CASH_START_CHIPS = 100000;
 
-  // Persistent client identity & preferences
-  let clientId = '';
+  // ===================== PERSISTENT IDENTITY (clientId + playerToken for 90s Safari Rejoin) =====================
+  function readStore(key) {
+    try { return sessionStorage.getItem(key) || localStorage.getItem(key) || ''; } catch (_) { return ''; }
+  }
+  function writeStore(key, val) {
+    try { sessionStorage.setItem(key, val); } catch (_) {}
+    try { localStorage.setItem(key, val); } catch (_) {}
+  }
+
+  let clientId = readStore('holdem_v3_cid');
+  if (!clientId) {
+    clientId = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    writeStore('holdem_v3_cid', clientId);
+  }
+
+  let playerToken = readStore('holdem_v3_ptoken');
+  if (!playerToken) {
+    playerToken = 'pt_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    writeStore('holdem_v3_ptoken', playerToken);
+  }
+
   try {
-    clientId = localStorage.getItem('holdem_v3_cid') || '';
-    if (!clientId) {
-      clientId = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-      localStorage.setItem('holdem_v3_cid', clientId);
-    }
     if (localStorage.getItem('holdem_v3_fourcolor') === '1') {
       document.body.classList.add('four-color-deck');
     }
-  } catch (_) {
-    clientId = 'c_' + Math.random().toString(36).slice(2, 10);
-  }
+  } catch (_) {}
 
-  // DOM helpers
+  // DOM refs
   const $ = (id) => document.getElementById(id);
   const el = {
     lobbyView: $('lobby-view'),
     lobbyMainCard: $('lobby-main-card'),
     waitingRoomCard: $('waiting-room-card'),
     tableView: $('table-view'),
+    landscapeShell: $('table-landscape-shell'),
+    lobbyToastSlot: $('lobby-toast-slot'),
+    tableToastSlot: $('table-toast-slot'),
+    reconnectPill: $('reconnect-pill'),
     playerNameInput: $('player-name-input'),
     soloConfigBar: $('solo-config-bar'),
     onlineConfigBar: $('online-config-bar'),
     soloSeatsSelect: $('solo-seats-select'),
     soloDiffSelect: $('solo-diff-select'),
-    onlineDiffSelect: $('online-diff-select'),
+    onlineSeatsSelect: $('online-seats-select'),
     joinCodeInput: $('join-code-input'),
     waitRoomTitle: $('wait-room-title'),
     waitRoomSub: $('wait-room-sub'),
@@ -95,16 +116,43 @@
     mttFinishModal: $('mtt-finish-modal'),
     mttFinishTitle: $('mtt-finish-title'),
     mttFinishSub: $('mtt-finish-sub'),
-    mttStandingsList: $('mtt-standings-list'),
-    toastStack: $('toast-stack')
+    mttStandingsList: $('mtt-standings-list')
   };
 
+  // ===================== NON-STACKING SINGLE-SLOT TOAST (Replaces cleanly & fades in 2.0s) =====================
+  let toastFadeTimer = null;
+  let toastRemoveTimer = null;
+
   function showToast(text, tone = 'info') {
+    const inTable = !el.tableView.classList.contains('hidden');
+    const slot = inTable ? el.tableToastSlot : el.lobbyToastSlot;
+    const otherSlot = inTable ? el.lobbyToastSlot : el.tableToastSlot;
+    if (otherSlot) otherSlot.innerHTML = '';
+
+    if (toastFadeTimer) { clearTimeout(toastFadeTimer); toastFadeTimer = null; }
+    if (toastRemoveTimer) { clearTimeout(toastRemoveTimer); toastRemoveTimer = null; }
+
+    slot.innerHTML = '';
     const div = document.createElement('div');
     div.className = `toast-item ${tone}`;
     div.textContent = text;
-    el.toastStack.appendChild(div);
-    setTimeout(() => { div.remove(); }, 3200);
+    slot.appendChild(div);
+
+    toastFadeTimer = setTimeout(() => {
+      div.classList.add('fade-out');
+    }, 1850);
+    toastRemoveTimer = setTimeout(() => {
+      if (div.parentElement === slot) div.remove();
+    }, 2150);
+  }
+
+  function showReconnectPill(text, isOk = false) {
+    el.reconnectPill.textContent = text;
+    el.reconnectPill.classList.toggle('ok', isOk);
+    el.reconnectPill.classList.remove('hidden');
+  }
+  function hideReconnectPill() {
+    el.reconnectPill.classList.add('hidden');
   }
 
   function fmtNum(n) {
@@ -131,6 +179,41 @@
     `;
   }
 
+  // ===================== AUTO-LANDSCAPE ZERO-CLIPPING VIEWPORT SCALER (iOS Safari Safe!) =====================
+  function updateTableViewportLayout() {
+    if (el.tableView.classList.contains('hidden')) return;
+    const vv = window.visualViewport;
+    const vw = vv ? vv.width : window.innerWidth;
+    const vh = vv ? vv.height : window.innerHeight;
+    const offsetLeft = vv ? vv.offsetLeft : 0;
+    const offsetTop = vv ? vv.offsetTop : 0;
+
+    // Pin #table-view strictly to the live visible Safari viewport (below thick address/tab bar!)
+    el.tableView.style.left = `${offsetLeft}px`;
+    el.tableView.style.top = `${offsetTop}px`;
+    el.tableView.style.width = `${vw}px`;
+    el.tableView.style.height = `${vh}px`;
+
+    const isPortrait = vh > vw;
+    // Portrait phone -> auto-rotate 90deg into standard landscape! Physical landscape -> 0deg!
+    const availW = isPortrait ? vh : vw;
+    const availH = isPortrait ? vw : vh;
+    const scale = Math.min(availW / LOGICAL_W, availH / LOGICAL_H);
+
+    el.landscapeShell.style.transform = isPortrait
+      ? `translate(-50%, -50%) rotate(90deg) scale(${scale.toFixed(5)})`
+      : `translate(-50%, -50%) scale(${scale.toFixed(5)})`;
+
+    if (renderer) renderer.resize();
+  }
+
+  window.addEventListener('resize', updateTableViewportLayout);
+  window.addEventListener('orientationchange', () => setTimeout(updateTableViewportLayout, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateTableViewportLayout);
+    window.visualViewport.addEventListener('scroll', updateTableViewportLayout);
+  }
+
   // ===================== APP STATE =====================
   let selectedLobbyMode = 'solo_cash'; // solo_cash | online_cash | solo_mtt | online_mtt
   let activeTransport = 'solo'; // 'solo' | 'online'
@@ -142,18 +225,25 @@
   let lastRenderedCommLen = 0;
   let cachedEquityKey = '';
   let cachedEquityVal = 50;
-  let reviewSnapshots = []; // history of Hero decision spots for AI 复盘
+  let reviewSnapshots = [];
   let raisePresets = [];
+
+  // Online WS + Seamless Auto-Reconnect State
   let ws = null;
   let onlineRoomCode = '';
   let onlineState = null;
+  let intentionalDisconnect = false;
+  let reconnectAttempt = 0;
+  let reconnectTimer = null;
+  let pingTimer = null;
+  let reconnectOkHideTimer = null;
 
-  // ===================== SOLO HOLD'EM ENGINE (Uses Real Backend /api/ai-decision!) =====================
+  // ===================== SOLO HOLD'EM ENGINE (2-9 Players + Backend /api/ai-decision) =====================
   const solo = {
     active: false,
     format: 'cash',
     aiDifficulty: 'master',
-    seatCount: 5,
+    seatCount: 6,
     handNumber: 0,
     blindLevelIdx: 0,
     sb: 100,
@@ -199,23 +289,9 @@
 
   function makeSoloPlayer(id, name, isAI, startChips, diff) {
     return {
-      id,
-      name,
-      isAI,
-      aiDifficulty: diff,
-      chips: startChips,
-      cards: [],
-      bet: 0,
-      totalBet: 0,
-      folded: false,
-      allIn: false,
-      acted: false,
-      eliminated: false,
-      needsRevive: false,
-      finishRank: null,
-      lastAction: '',
-      handCat: '',
-      handLine: [],
+      id, name, isAI, aiDifficulty: diff, chips: startChips,
+      cards: [], bet: 0, totalBet: 0, folded: false, allIn: false, acted: false,
+      eliminated: false, needsRevive: false, finishRank: null, lastAction: '', handCat: '', handLine: [],
       stats: {
         hands: 0, vpip: 0, pfr: 0, pfShoves: 0, postBets: 0, postOverbets: 0,
         postCalls: 0, postFacedBet: 0, postFoldedToBet: 0, facedFlopCbet: 0, foldedToFlopCbet: 0, riverOpp: 0, riverBets: 0
@@ -238,7 +314,7 @@
     solo.active = true;
     solo.format = format;
     solo.aiDifficulty = diff;
-    solo.seatCount = Math.max(2, Math.min(6, seatCount));
+    solo.seatCount = Math.max(2, Math.min(9, seatCount));
     solo.handNumber = 0;
     solo.blindLevelIdx = 0;
     solo.sb = format === 'tournament' ? MTT_LEVELS[0].sb : 100;
@@ -298,7 +374,6 @@
 
     const hero = solo.players[0];
 
-    // CRITICAL FIX: Cash mode bust check ALWAYS triggers the 10-round 3-Dice revive mission!
     if (solo.format === 'cash') {
       for (const p of solo.players) {
         if (p.isAI && p.chips <= 0) {
@@ -319,7 +394,6 @@
       hero.eliminated = false;
       hero.needsRevive = false;
     } else {
-      // MTT mode: standard elimination + blind escalation (links to shortStackCharts.json!)
       const alive = solo.players.filter(p => !p.eliminated && p.chips > 0);
       if (hero.eliminated || hero.chips <= 0 || alive.length <= 1) {
         soloFinishMtt(alive[0] || null);
@@ -332,7 +406,7 @@
         solo.sb = lv.sb;
         solo.bb = lv.bb;
         solo.ante = lv.ante;
-        showToast(`⏱️ MTT 升盲至 Level ${lv.level}：${lv.sb}/${lv.bb}${lv.ante ? ' (前注 ' + lv.ante + ')' : ''}`, 'amber');
+        showToast(`⏱️ 升盲 Level ${lv.level}：${lv.sb}/${lv.bb}`, 'amber');
       }
     }
 
@@ -403,6 +477,7 @@
     soloScheduleTurn();
   }
 
+  // Exact 2..9 player position labels matching src/ai/index.js (UTG/UTG+1/MP/LJ/HJ/CO/BTN/SB/BB)
   function soloComputePos(seatId) {
     const order = [];
     for (let o = 0; o < solo.players.length; o++) {
@@ -416,7 +491,10 @@
     else if (n === 3) pos = ['BTN', 'SB', 'BB'][posIdx] || 'BTN';
     else if (n === 4) pos = ['BTN', 'SB', 'BB', 'CO'][posIdx] || 'CO';
     else if (n === 5) pos = ['BTN', 'SB', 'BB', 'UTG', 'CO'][posIdx] || 'CO';
-    else pos = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'][posIdx] || 'CO';
+    else if (n === 6) pos = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'][posIdx] || 'CO';
+    else if (n === 7) pos = ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ', 'CO'][posIdx] || 'CO';
+    else if (n === 8) pos = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO'][posIdx] || 'CO';
+    else pos = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO'][posIdx] || 'CO';
 
     const rankOf = (idx) => { const k = order.indexOf(idx); return k === 0 ? n : k; };
     const myRank = rankOf(seatId);
@@ -443,10 +521,9 @@
       return;
     }
     if (p.isAI) {
-      const delay = 480 + Math.floor(Math.random() * 340);
+      const delay = solo.players.length >= 7 ? (340 + Math.floor(Math.random() * 240)) : (460 + Math.floor(Math.random() * 320));
       solo.aiTimer = setTimeout(() => soloRunAI(p.id), delay);
     } else {
-      // Hero's turn: record decision snapshot for AI 复盘
       captureHeroReviewSnapshot(buildSoloViewState());
       renderTable(buildSoloViewState());
     }
@@ -506,11 +583,9 @@
       }
     } catch (_) {}
 
-    // Guard in case user left table while fetch was in-flight
     if (!solo.active || solo.handOver || solo.turnIdx !== seatId) return;
 
     if (!dec) {
-      // Lightweight fallback if network temporarily hiccups
       const eq = window.HoldemOuts ? window.HoldemOuts.estimateEquity(p.cards, solo.community, activeOpps.length, 90) : 0.5;
       if (toCall === 0) {
         dec = eq > 0.62 ? { action: 'raise', raiseTo: p.bet + roundToStep(solo.pot * 0.5, solo.bb) } : { action: 'check', raiseTo: 0 };
@@ -602,7 +677,7 @@
           if (o.id !== seatId && !o.folded && !o.allIn && !o.eliminated) o.acted = false;
         }
       }
-      p.lastAction = p.allIn ? `全下 ${fmtNum(p.bet)}` : (toCall === 0 ? `下注 ${fmtNum(putAmt)}` : `加注至 ${fmtNum(p.bet)}`);
+      p.lastAction = p.allIn ? `全下 ${fmtNum(p.bet)}` : (toCall === 0 ? `下注 ${fmtNum(putAmt)}` : `加注 ${fmtNum(p.bet)}`);
       if (renderer) renderer.triggerBetChips(seatId, putAmt);
       if (window.HoldemAudio) window.HoldemAudio.playBet(putAmt, potBefore, p.allIn);
     }
@@ -699,7 +774,7 @@
 
     if (survivors.length === 1) {
       survivors[0].chips += solo.pot;
-      survivors[0].lastAction = `赢池 +${fmtNum(solo.pot)}`;
+      survivors[0].lastAction = `赢 +${fmtNum(solo.pot)}`;
       solo.winnerIds = [survivors[0].id];
     } else {
       solo.phase = 'showdown';
@@ -709,7 +784,6 @@
         scores.set(p.id, ev.score);
         p.handCat = ev.catName;
       }
-      // Side pots
       const layers = [...new Set(solo.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
       let prev = 0;
       const wonMap = new Map();
@@ -720,11 +794,11 @@
         if (elig.length > 0 && lp > 0) {
           let best = -1;
           for (const p of elig) if (scores.get(p.id) > best) best = scores.get(p.id);
-          const ws = elig.filter(p => scores.get(p.id) === best);
-          const share = Math.floor(lp / ws.length);
-          for (const w of ws) { w.chips += share; wonMap.set(w.id, (wonMap.get(w.id) || 0) + share); }
-          const rem = lp - share * ws.length;
-          if (rem > 0) { ws[0].chips += rem; wonMap.set(ws[0].id, (wonMap.get(ws[0].id) || 0) + rem); }
+          const wsList = elig.filter(p => scores.get(p.id) === best);
+          const share = Math.floor(lp / wsList.length);
+          for (const w of wsList) { w.chips += share; wonMap.set(w.id, (wonMap.get(w.id) || 0) + share); }
+          const rem = lp - share * wsList.length;
+          if (rem > 0) { wsList[0].chips += rem; wonMap.set(wsList[0].id, (wonMap.get(wsList[0].id) || 0) + rem); }
         }
         prev = cap;
       }
@@ -732,7 +806,7 @@
         if (amt > 0) {
           solo.winnerIds.push(id);
           const pl = solo.players[id];
-          pl.lastAction = `${pl.handCat} 赢 +${fmtNum(amt)}`;
+          pl.lastAction = `${pl.handCat} +${fmtNum(amt)}`;
         }
       }
     }
@@ -741,7 +815,6 @@
     solo.pot = 0;
     for (const p of solo.players) p.bet = 0;
 
-    // Post-hand bust handling — 100% BUG-FREE separation of Cash Revive vs MTT Elimination!
     const hero = solo.players[0];
     if (solo.format === 'cash') {
       for (const p of solo.players) {
@@ -754,24 +827,20 @@
       if (hero.chips <= 0) {
         hero.eliminated = true;
         hero.needsRevive = true;
-        hero.lastAction = '筹码归零 · 待复活';
+        hero.lastAction = '待复活';
         renderTable(buildSoloViewState());
-        // Always launch 10-round 3-Dice revive mission after pot sweep settles!
         setTimeout(() => {
-          if (solo.active && solo.format === 'cash' && hero.chips <= 0) {
-            openCashReviveFlow();
-          }
+          if (solo.active && solo.format === 'cash' && hero.chips <= 0) openCashReviveFlow();
         }, 700);
         return;
       }
     } else {
-      // MTT Mode: strict elimination, NEVER triggers cash dice revive
       const newlyOut = solo.players.filter(p => !p.eliminated && p.chips <= 0);
       const aliveRem = solo.players.filter(p => !p.eliminated && p.chips > 0).length;
       newlyOut.forEach((p, idx) => {
         p.eliminated = true;
         p.finishRank = aliveRem + newlyOut.length - idx;
-        p.lastAction = `第 ${p.finishRank} 名出局`;
+        p.lastAction = `第${p.finishRank}名`;
         solo.eliminationOrder.push(p);
       });
       const survivorsLeft = solo.players.filter(p => !p.eliminated && p.chips > 0);
@@ -790,7 +859,7 @@
     }, 3400);
   }
 
-  function soloFinishMtt(champion) {
+  function soloFinishMtt() {
     clearSoloTimers();
     solo.tournamentOver = true;
     solo.handOver = true;
@@ -798,7 +867,11 @@
     const ordered = [...aliveLeft, ...[...solo.eliminationOrder].reverse()];
     solo.standings = ordered.map((p, i) => ({ rank: i + 1, id: p.id, name: p.name, isAI: p.isAI, chips: p.chips }));
     const heroRank = solo.standings.find(s => s.id === 0)?.rank || solo.players.length;
-    showMttFinishModal(heroRank === 1 ? '🏆 恭喜夺得 MTT 锦标赛冠军！' : `锦标赛结束 · 你获得第 ${heroRank} 名`, `共进行 ${solo.handNumber} 手 · 终局盲注 ${solo.sb}/${solo.bb}`, solo.standings);
+    showMttFinishModal(
+      heroRank === 1 ? '🏆 恭喜夺得 MTT 锦标赛冠军！' : `锦标赛结束 · 第 ${heroRank} 名`,
+      `共进行 ${solo.handNumber} 手 · 终局盲注 ${solo.sb}/${solo.bb}`,
+      solo.standings
+    );
   }
 
   function buildSoloViewState() {
@@ -844,14 +917,13 @@
     };
   }
 
-  // ===================== CASH REVIVE MISSION TRIGGER (SOLO & ONLINE) =====================
+  // ===================== CASH REVIVE MISSION (10-Round 3-Dice, Unchanged Core) =====================
   function openCashReviveFlow() {
-    if (activeFormat !== 'cash') return;
-    if (!window.HoldemRevive) return;
+    if (activeFormat !== 'cash' || !window.HoldemRevive) return;
     window.HoldemRevive.open((grantedChips) => {
       if (activeTransport === 'online') {
         wsSend({ type: 'cashReviveGrant', amount: grantedChips });
-        showToast(`🔥 复活任务完成！正在发放 +${fmtNum(grantedChips)} 筹码...`, 'emerald');
+        showToast(`🔥 复活成功，发放 +${fmtNum(grantedChips)} 筹码`, 'emerald');
       } else {
         const hero = solo.players[0];
         if (!hero) return;
@@ -864,48 +936,122 @@
         hero.totalBet = 0;
         hero.lastAction = `复活 +${fmtNum(grantedChips)}`;
         solo.tournamentOver = false;
-        showToast(`🔥 复活成功！携带 +${fmtNum(grantedChips)} 筹码重返牌桌！`, 'emerald');
+        showToast(`🔥 复活成功 +${fmtNum(grantedChips)} 筹码`, 'emerald');
         renderTable(buildSoloViewState());
         setTimeout(() => {
           if (solo.active && solo.handOver && hero.chips > 0) soloStartNewHand();
         }, 420);
       }
     }, () => {
-      showToast('已暂缓复活，随时点击下方金色按钮可继续 10 局三骰子复活任务！', 'amber');
+      showToast('点击下方金色按钮可随时继续复活任务', 'amber');
       renderTable(getCurrentViewState());
     });
   }
 
-  // ===================== ONLINE WEBSOCKET CLIENT =====================
-  function ensureWs(onReady) {
+  // ===================== ONLINE WEBSOCKET + SEAMLESS iOS SAFARI AUTO-RECONNECT =====================
+  function stopWsHeartbeat() {
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+  }
+
+  function startWsHeartbeat() {
+    stopWsHeartbeat();
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
+      }
+    }, PING_INTERVAL_MS);
+  }
+
+  function clearReconnectTimer() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  }
+
+  function openWsSocket(onOpenCallback) {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      if (onReady) onReady();
+      if (onOpenCallback) onOpenCallback();
       return;
     }
+    if (ws && ws.readyState === WebSocket.CONNECTING) {
+      if (onOpenCallback) ws.addEventListener('open', onOpenCallback, { once: true });
+      return;
+    }
+
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${location.host}`);
-    ws.onopen = () => {
-      if (onReady) onReady();
+    const sock = new WebSocket(`${proto}//${location.host}`);
+    ws = sock;
+
+    sock.onopen = () => {
+      startWsHeartbeat();
+      if (onOpenCallback) onOpenCallback();
     };
-    ws.onmessage = (ev) => {
+
+    sock.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch (_) { return; }
       handleOnlineMsg(msg);
     };
-    ws.onclose = () => {
-      if (activeTransport === 'online') {
-        showToast('联机连接已断开，请重新加入房间', 'rose');
+
+    sock.onclose = () => {
+      stopWsHeartbeat();
+      if (ws === sock) ws = null;
+      // Seamless auto-reconnect if we are inside an active online room/table (NEVER flash red kick-out error!)
+      if (!intentionalDisconnect && activeTransport === 'online' && onlineRoomCode) {
+        scheduleAutoReconnect();
       }
+    };
+
+    sock.onerror = () => {
+      // onclose handles backoff cleanly
     };
   }
 
+  function scheduleAutoReconnect(immediate = false) {
+    if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
+    clearReconnectTimer();
+
+    if (reconnectAttempt >= RECONNECT_DELAYS.length) {
+      hideReconnectPill();
+      showToast('房间连接已超时，请重新输入房号或新建房间', 'rose');
+      return;
+    }
+
+    const delay = immediate ? 150 : RECONNECT_DELAYS[Math.min(reconnectAttempt, RECONNECT_DELAYS.length - 1)];
+    reconnectAttempt++;
+    showReconnectPill('正在恢复连接…', false);
+
+    reconnectTimer = setTimeout(() => {
+      if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
+      openWsSocket(() => {
+        wsSend({ type: 'REJOIN_ROOM', roomCode: onlineRoomCode, playerToken });
+      });
+    }, delay);
+  }
+
+  function triggerForegroundReconnectIfNeeded() {
+    if (intentionalDisconnect || activeTransport !== 'online' || !onlineRoomCode) return;
+    if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+      reconnectAttempt = 0;
+      scheduleAutoReconnect(true);
+    } else if (ws.readyState === WebSocket.OPEN) {
+      // Gently ping & refresh state snapshot on returning to foreground
+      try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') triggerForegroundReconnectIfNeeded();
+  });
+  window.addEventListener('pageshow', triggerForegroundReconnectIfNeeded);
+  window.addEventListener('online', triggerForegroundReconnectIfNeeded);
+
   function wsSend(payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ ...payload, clientId, roomCode: onlineRoomCode || payload.roomCode }));
+      ws.send(JSON.stringify({ ...payload, clientId, playerToken, roomCode: onlineRoomCode || payload.roomCode }));
     }
   }
 
   function handleOnlineMsg(msg) {
+    if (msg.type === 'pong') return;
     if (msg.type === 'error') {
       showToast(msg.message || '操作失败', 'rose');
       return;
@@ -916,7 +1062,34 @@
     }
     if (msg.type === 'roomJoined') {
       onlineRoomCode = msg.roomCode;
-      showToast(`已进入联机房间 ${msg.roomCode}`, 'emerald');
+      if (msg.playerToken) {
+        playerToken = msg.playerToken;
+        writeStore('holdem_v3_ptoken', playerToken);
+      }
+      reconnectAttempt = 0;
+      hideReconnectPill();
+      showToast(`已进入房间 ${msg.roomCode}`, 'emerald');
+      return;
+    }
+    if (msg.type === 'rejoinSuccess') {
+      onlineRoomCode = msg.roomCode;
+      if (msg.playerToken) {
+        playerToken = msg.playerToken;
+        writeStore('holdem_v3_ptoken', playerToken);
+      }
+      reconnectAttempt = 0;
+      clearReconnectTimer();
+      showReconnectPill('已重连 ✓', true);
+      if (reconnectOkHideTimer) clearTimeout(reconnectOkHideTimer);
+      reconnectOkHideTimer = setTimeout(hideReconnectPill, 1800);
+      return;
+    }
+    if (msg.type === 'rejoinFailed') {
+      clearReconnectTimer();
+      hideReconnectPill();
+      onlineRoomCode = '';
+      showToast('原房间已过期或已解散，请重新加入或创建房间', 'rose');
+      returnToLobby();
       return;
     }
     if (msg.type === 'reviveRequired') {
@@ -986,34 +1159,38 @@
     }
   }
 
+  // Compact 3x3 9-Max Waiting Room
   function renderWaitingRoom(st) {
     el.lobbyView.classList.remove('hidden');
     el.tableView.classList.add('hidden');
     el.lobbyMainCard.classList.add('hidden');
     el.waitingRoomCard.classList.remove('hidden');
-    el.waitRoomTitle.textContent = `${st.format === 'tournament' ? '🏆 MTT 锦标赛' : '🃏 正常德州'} · 房号 ${st.roomCode}`;
-    el.waitRoomSub.textContent = `零门槛免费入局 · 起始筹码 ${fmtNum(st.format === 'tournament' ? MTT_START_CHIPS : CASH_START_CHIPS)} · 盲注 ${st.sb}/${st.bb}`;
+
+    const maxS = Math.max(2, Math.min(9, st.maxSeats || 9));
+    el.waitRoomTitle.textContent = `${st.format === 'tournament' ? '🏆 MTT' : '🃏 正常桌'} · 房号 ${st.roomCode}`;
+    el.waitRoomSub.textContent = `${st.players.length}/${maxS} 人 · 盲注 ${st.sb}/${st.bb}`;
 
     const seatsHtml = [];
-    for (let i = 0; i < st.maxSeats; i++) {
+    for (let i = 0; i < maxS; i++) {
       const p = st.players[i];
       if (p) {
+        const sub = p.disconnected ? '重连保座中' : (p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5' : 'AI') : '真人');
         seatsHtml.push(`
-          <div class="waiting-seat">
-            <span>${p.isAI ? '🤖' : '🧑'} ${p.name}</span>
-            <span style="font-size:11.5px;color:#475569;">${p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5+' : p.aiDifficulty) : '真人玩家'}</span>
+          <div class="waiting-seat ${p.disconnected ? 'dc' : ''}">
+            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.isAI ? '🤖' : '🧑'} ${p.name}</span>
+            <span style="font-size:10.5px;color:${p.disconnected ? '#b45309' : '#64748b'};">${sub}</span>
           </div>
         `);
       } else {
-        seatsHtml.push(`<div class="waiting-seat empty">空座位 #${i + 1}</div>`);
+        seatsHtml.push(`<div class="waiting-seat empty">空座 #${i + 1}</div>`);
       }
     }
     el.waitSeatList.innerHTML = seatsHtml.join('');
     $('btn-wait-start').disabled = !st.isHost;
-    $('btn-wait-start').textContent = st.isHost ? '开始发牌' : '等待房主开始...';
+    $('btn-wait-start').textContent = st.isHost ? '开始发牌' : '等房主开局';
   }
 
-  // ===================== UNIFIED TABLE RENDERING =====================
+  // ===================== UNIFIED 9-MAX TABLE RENDERING =====================
   function getCurrentViewState() {
     return activeTransport === 'online' ? onlineState : buildSoloViewState();
   }
@@ -1024,18 +1201,17 @@
     el.menuRoomRow.classList.toggle('hidden', activeTransport !== 'online');
     el.btnMenuRestart.classList.toggle('hidden', activeTransport === 'online');
     if (activeTransport === 'online') {
-      el.menuRoomCodeLabel.textContent = `联机房间号：${onlineRoomCode}`;
+      el.menuRoomCodeLabel.textContent = `房间号：${onlineRoomCode}`;
     }
     el.menuModeDesc.textContent = activeFormat === 'tournament'
-      ? '德州锦标赛 MTT（50 BB 起步 · 每 5 手升盲 · 深度联动 20/30/40 BB 短码策略表 · 淘汰赛制）'
-      : '正常德州（100/200 · 零门槛免费入局 · 输光触发 10 局三骰子复活任务）';
+      ? '德州锦标赛 MTT（50BB 涨盲 · 联动 20/30/40BB 短码表）'
+      : '正常德州（100/200 · 输光触发 10 局三骰子复活任务）';
 
     if (!renderer) {
       renderer = new window.HoldemTableRenderer(el.tableCanvas);
       renderer.start();
-    } else {
-      renderer.resize();
     }
+    updateTableViewportLayout();
   }
 
   function mapSeatsToVisualSlots(st) {
@@ -1045,7 +1221,6 @@
     const mySeatId = st.mySeatId >= 0 ? st.mySeatId : 0;
     const map = new Map();
 
-    // Rotate order so Hero is ALWAYS at layout[0] (Bottom Center)!
     const myIdx = Math.max(0, players.findIndex(p => p.id === mySeatId));
     for (let offset = 0; offset < n; offset++) {
       const p = players[(myIdx + offset) % n];
@@ -1057,32 +1232,30 @@
   function renderTable(st) {
     if (!st) return;
 
-    // 1. Top-left minimalist pill
     if (st.format === 'tournament') {
-      el.hudTableInfo.textContent = `德州 MTT L${st.blindLevel || 1} · ${fmtNum(st.sb)}/${fmtNum(st.bb)}${st.ante ? ` (前注 ${st.ante})` : ''} · 剩 ${st.aliveCount}人`;
+      el.hudTableInfo.textContent = `MTT L${st.blindLevel || 1} · ${fmtNum(st.sb)}/${fmtNum(st.bb)} · 剩${st.aliveCount}人`;
     } else {
       el.hudTableInfo.textContent = `德州扑克 · ${fmtNum(st.sb)}/${fmtNum(st.bb)}`;
     }
 
-    // 2. Center pot
     el.centerPotPill.textContent = `总底池 ${fmtNum(st.pot)}`;
 
-    // 3. Community cards (5 slots)
     for (let i = 0; i < 5; i++) {
       const slotEl = $(`comm-slot-${i}`);
       const card = st.community && st.community[i];
-      const nextHtml = card ? renderCardHtml(card) : '';
-      if (slotEl.dataset.cardKey !== (card ? `${card.rank}${card.suit}` : '')) {
-        slotEl.dataset.cardKey = card ? `${card.rank}${card.suit}` : '';
-        slotEl.innerHTML = nextHtml;
+      const nextKey = card ? `${card.rank}${card.suit}` : '';
+      if (slotEl.dataset.cardKey !== nextKey) {
+        slotEl.dataset.cardKey = nextKey;
+        slotEl.innerHTML = card ? renderCardHtml(card) : '';
       }
     }
 
-    // 4. Seat mapping & Canvas update (Eggplant dealer + All 3D chip stacks)
     const seatToSlot = mapSeatsToVisualSlots(st);
     if (renderer) renderer.updateState(st, seatToSlot);
 
-    // 5. Render Opponent Seat Nameplates + Hero Bottom Area
+    // Auto-compact styling when >= 7 seats to guarantee zero overlap on 9-Max!
+    el.seatsLayer.classList.toggle('compact-9max', st.players.length >= 7);
+
     const mySeatId = st.mySeatId >= 0 ? st.mySeatId : 0;
     const hero = st.players.find(p => p.id === mySeatId) || st.players[0];
     const oppHtml = [];
@@ -1102,16 +1275,16 @@
         : '';
 
       let actCls = '';
-      if (p.folded) actCls = 'fold';
+      let actLabel = p.lastAction || '';
+      if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
+      else if (p.folded) { actCls = 'fold'; actLabel = actLabel || '弃牌'; }
       else if (isWinner) actCls = 'win';
       else if (p.allIn) actCls = 'allin';
-      else if (/加注|下注/.test(p.lastAction || '')) actCls = 'raise';
+      else if (/加注|下注/.test(actLabel)) actCls = 'raise';
 
-      const actBadge = p.lastAction
-        ? `<span class="seat-action-tag ${actCls}">${p.lastAction}</span>`
-        : (p.folded ? '<span class="seat-action-tag fold">弃牌 FOLD</span>' : '');
-
+      const actBadge = actLabel ? `<span class="seat-action-tag ${actCls}">${actLabel}</span>` : '';
       const avBg = AVATAR_COLORS[p.id % AVATAR_COLORS.length];
+
       oppHtml.push(`
         <div class="seat-node ${p.folded ? 'folded' : ''} ${p.eliminated ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isWinner ? 'winner' : ''}"
              style="left:${(sl.seatX * 100).toFixed(2)}%;top:${(sl.seatY * 100).toFixed(2)}%;">
@@ -1130,7 +1303,6 @@
     }
     el.seatsLayer.innerHTML = oppHtml.join('');
 
-    // 6. Hero Cards + Real-Time OUTS Panel + Equity Pill
     if (hero) {
       const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}`).join('_');
       if (el.heroCardsFan.dataset.heroKey !== heroKey) {
@@ -1143,10 +1315,8 @@
       const isHeroTurn = !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn;
       el.heroNameplate.classList.toggle('active-turn', isHeroTurn);
 
-      // Alarm Clock countdown on Hero turn (online timer or live indicator)
       updateTurnClock(st, isHeroTurn);
 
-      // Real-time OUTS panel on Flop & Turn (when Hero holds live cards & not folded)
       if (!hero.folded && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden && st.community && (st.community.length === 3 || st.community.length === 4)) {
         const outsRes = window.HoldemOuts.calculateOuts(hero.cards, st.community);
         if (outsRes && outsRes.active) {
@@ -1162,14 +1332,13 @@
         el.outsPanel.classList.add('hidden');
       }
 
-      // Live Hero Hand Category + Win Equity Pill (e.g. "高牌 · 胜率 62%")
       if (!hero.folded && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden) {
         const ev = window.HoldemOuts.evaluateHand(hero.cards, st.community || []);
         const oppCnt = Math.max(1, st.players.filter(p => p.id !== hero.id && !p.folded && !p.eliminated).length);
         const eqKey = `${heroKey}|${(st.community || []).map(c => `${c.rank}${c.suit}`).join('')}|${oppCnt}`;
         if (eqKey !== cachedEquityKey) {
           cachedEquityKey = eqKey;
-          cachedEquityVal = Math.round(window.HoldemOuts.estimateEquity(hero.cards, st.community || [], oppCnt, 160) * 100);
+          cachedEquityVal = Math.round(window.HoldemOuts.estimateEquity(hero.cards, st.community || [], oppCnt, 140) * 100);
         }
         el.heroEquityPill.classList.remove('hidden');
         el.heroEquityPill.textContent = `${ev.catName} · 胜率 ${cachedEquityVal}%`;
@@ -1177,7 +1346,6 @@
         el.heroEquityPill.classList.add('hidden');
       }
 
-      // 7. Bottom 4-Button Action Bar + Recovery / Revive Banner
       updateActionBar(st, hero, isHeroTurn);
     }
   }
@@ -1202,7 +1370,6 @@
   }
 
   function updateActionBar(st, hero, isHeroTurn) {
-    // Recovery Banner: shows Revive CTA if busted in Cash, or Next Hand CTA when hand is over
     const needCashRevive = st.format === 'cash' && hero.chips <= 0;
     const showNextBtn = st.handOver && !st.tournamentOver && !needCashRevive;
     el.btnLaunchRevive.classList.toggle('hidden', !needCashRevive);
@@ -1229,37 +1396,28 @@
     el.btnRaise.disabled = !canRaise;
     el.btnAllin.disabled = hero.chips <= 0;
 
-    el.btnCall.textContent = toCall === 0 ? '过牌' : (toCall >= hero.chips ? `跟注全下 ${fmtNum(hero.chips)}` : `跟注 ${fmtNum(toCall)}`);
+    el.btnCall.textContent = toCall === 0 ? '过牌' : (toCall >= hero.chips ? `跟注 ${fmtNum(hero.chips)}` : `跟注 ${fmtNum(toCall)}`);
     el.btnRaise.textContent = toCall === 0 ? '下注' : '加注';
 
-    // Prepare pot-aligned quick sizing presets (SRP 33/75/125 | 3BP 30/60/90 | Short <=45BB 25/50/100)
     const activeOpps = st.players.filter(o => o.id !== hero.id && !o.folded && !o.eliminated);
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : maxTotal;
     const effStackBB = Math.min(maxTotal, maxOpp) / Math.max(1, st.bb);
     const is3BP = st.preflopRaiseCount >= 2;
     const isShort = effStackBB <= 45;
 
-    let pcts;
     let tagLabel;
     if (st.phase === 'preflop' && st.preflopRaiseCount === 0) {
-      // Preflop open presets: 2.2BB / 2.5BB / 3BB
-      tagLabel = isShort ? `短码 (${Math.round(effStackBB)}BB) 开池` : '翻前标准开池';
+      tagLabel = isShort ? `短码 (${Math.round(effStackBB)}BB)` : '翻前开池';
       raisePresets = [
         { label: '2.2 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 2.2, st.bb))) },
         { label: '2.5 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 2.5, st.bb))) },
         { label: '3.0 BB', val: Math.min(maxTotal, Math.max(minRaiseTo, roundToStep(st.bb * 3.0, st.bb))) }
       ];
     } else {
-      if (isShort) {
-        pcts = [0.25, 0.50, 1.00];
-        tagLabel = `短码 (${Math.round(effStackBB)}BB) · 25/50/100%`;
-      } else if (is3BP) {
-        pcts = [0.30, 0.60, 0.90];
-        tagLabel = '3BP 底池 · 30/60/90%';
-      } else {
-        pcts = [0.33, 0.75, 1.25];
-        tagLabel = '深码 SRP · 33/75/125%';
-      }
+      let pcts;
+      if (isShort) { pcts = [0.25, 0.50, 1.00]; tagLabel = `短码 ${Math.round(effStackBB)}BB`; }
+      else if (is3BP) { pcts = [0.30, 0.60, 0.90]; tagLabel = '3BP 尺码'; }
+      else { pcts = [0.33, 0.75, 1.25]; tagLabel = '深码 SRP'; }
       const potAfterCall = Math.max(st.bb, st.pot + toCall);
       raisePresets = pcts.map(f => ({
         label: `${Math.round(f * 100)}%`,
@@ -1304,7 +1462,7 @@
 
     const snap = {
       id: `${st.handNumber}_${st.phase}_${Date.now()}`,
-      label: `第 ${st.handNumber} 手 · ${st.phase.toUpperCase()} (${hero.cards.map(c => (RANK_TEXT[c.rank] || c.rank) + c.suit).join(' ')})`,
+      label: `第${st.handNumber}手 · ${st.phase.toUpperCase()} (${hero.cards.map(c => (RANK_TEXT[c.rank] || c.rank) + c.suit).join(' ')})`,
       payload: {
         phase: st.phase,
         community: (st.community || []).slice(),
@@ -1333,7 +1491,7 @@
 
   function refreshReviewSelect() {
     if (!reviewSnapshots.length) {
-      el.reviewSpotSelect.innerHTML = '<option value="">当前暂无可复盘节点</option>';
+      el.reviewSpotSelect.innerHTML = '<option value="">暂无节点</option>';
       return;
     }
     el.reviewSpotSelect.innerHTML = reviewSnapshots.map((s, idx) =>
@@ -1344,10 +1502,10 @@
   async function runGtoReview(idx = 0) {
     const snap = reviewSnapshots[idx];
     if (!snap) {
-      el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">暂无手牌节点</div><div class="gto-box-text">请先开始牌局并轮到你行动后，点击「实时评估」查看 V2.5+ 5 张 Solver 策略表解析。</div></div>';
+      el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">暂无手牌节点</div><div class="gto-box-text">轮到你行动后点击「实时评估」即可查看 V2.5+ 5 张 Solver 策略表五维解析。</div></div>';
       return;
     }
-    el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">正在求解...</div><div class="gto-box-text">正在查表并运行 5 维 GTO 评估...</div></div>';
+    el.reviewContent.innerHTML = '<div class="gto-box"><div class="gto-box-title">正在求解...</div><div class="gto-box-text">调用 V2.5+ Solver 策略表评估中...</div></div>';
     try {
       const resp = await fetch('/api/gto-eval', {
         method: 'POST',
@@ -1382,22 +1540,10 @@
           ${freqBarHtml}
           <div class="gto-box-text">${data.summary || ''}</div>
         </div>
-        <div class="gto-box">
-          <div class="gto-box-title">1. 牌面结构与 Solver 查表</div>
-          <div class="gto-box-text">${r.boardAndChart || ''}</div>
-        </div>
-        <div class="gto-box">
-          <div class="gto-box-title">2. 多人底池平衡</div>
-          <div class="gto-box-text">${r.multiwayBalance || ''}</div>
-        </div>
-        <div class="gto-box">
-          <div class="gto-box-title">3. 诈唬比例与阻断牌</div>
-          <div class="gto-box-text">${r.bluffValueAndBlockers || ''}</div>
-        </div>
-        <div class="gto-box">
-          <div class="gto-box-title">4. MDF 抓鸡与筹码深度</div>
-          <div class="gto-box-text">${r.mdfBluffCatchAndDepth || ''}</div>
-        </div>
+        <div class="gto-box"><div class="gto-box-title">1. 牌面与 Solver 查表</div><div class="gto-box-text">${r.boardAndChart || ''}</div></div>
+        <div class="gto-box"><div class="gto-box-title">2. 多人底池平衡</div><div class="gto-box-text">${r.multiwayBalance || ''}</div></div>
+        <div class="gto-box"><div class="gto-box-title">3. 诈唬与阻断牌</div><div class="gto-box-text">${r.bluffValueAndBlockers || ''}</div></div>
+        <div class="gto-box"><div class="gto-box-title">4. MDF 抓鸡与筹码深度</div><div class="gto-box-text">${r.mdfBluffCatchAndDepth || ''}</div></div>
       `;
     } catch (err) {
       el.reviewContent.innerHTML = `<div class="gto-box"><div class="gto-box-title">评估异常</div><div class="gto-box-text">${err.message}</div></div>`;
@@ -1418,13 +1564,18 @@
 
   function returnToLobby() {
     clearSoloTimers();
+    clearReconnectTimer();
+    hideReconnectPill();
     solo.active = false;
     if (window.HoldemRevive) window.HoldemRevive.closeHard();
-    if (activeTransport === 'online' && ws && ws.readyState === WebSocket.OPEN) {
-      wsSend({ type: 'leaveRoom' });
+    if (activeTransport === 'online') {
+      intentionalDisconnect = true;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        wsSend({ type: 'leaveRoom' });
+      }
+      onlineRoomCode = '';
+      onlineState = null;
     }
-    onlineRoomCode = '';
-    onlineState = null;
     el.menuBackdrop.classList.add('hidden');
     el.reviewBackdrop.classList.add('hidden');
     el.mttFinishModal.classList.add('hidden');
@@ -1449,26 +1600,30 @@
   $('btn-start-solo').addEventListener('click', () => {
     if (window.HoldemAudio) window.HoldemAudio.unlock();
     const fmt = selectedLobbyMode === 'solo_mtt' ? 'tournament' : 'cash';
-    startSoloSession(fmt, Number(el.soloSeatsSelect.value) || 5, el.soloDiffSelect.value || 'master');
+    startSoloSession(fmt, Number(el.soloSeatsSelect.value) || 6, el.soloDiffSelect.value || 'master');
   });
 
   $('btn-create-online').addEventListener('click', () => {
     if (window.HoldemAudio) window.HoldemAudio.unlock();
+    intentionalDisconnect = false;
+    reconnectAttempt = 0;
     const fmt = selectedLobbyMode === 'online_mtt' ? 'tournament' : 'cash';
     const name = (el.playerNameInput.value || 'Cary').trim().slice(0, 14) || 'Cary';
-    const diff = el.onlineDiffSelect.value || 'master';
-    ensureWs(() => {
-      wsSend({ type: 'createRoom', format: fmt, maxSeats: 6, aiDifficulty: diff, name });
+    const maxSeats = Number(el.onlineSeatsSelect.value) || 9;
+    openWsSocket(() => {
+      wsSend({ type: 'createRoom', format: fmt, maxSeats, aiDifficulty: 'master', name, playerToken });
     });
   });
 
   $('btn-join-online').addEventListener('click', () => {
     if (window.HoldemAudio) window.HoldemAudio.unlock();
+    intentionalDisconnect = false;
+    reconnectAttempt = 0;
     const code = (el.joinCodeInput.value || '').trim().toUpperCase();
-    if (!code) { showToast('请输入 4 位房间号', 'amber'); return; }
+    if (!code) { showToast('请输入房间号', 'amber'); return; }
     const name = (el.playerNameInput.value || 'Cary').trim().slice(0, 14) || 'Cary';
-    ensureWs(() => {
-      wsSend({ type: 'joinRoom', roomCode: code, name });
+    openWsSocket(() => {
+      wsSend({ type: 'joinRoom', roomCode: code, name, playerToken });
     });
   });
 
@@ -1478,12 +1633,11 @@
       showToast(`已复制房号 ${onlineRoomCode}`, 'emerald');
     }
   });
-  $('btn-wait-add-ai').addEventListener('click', () => wsSend({ type: 'addAI', difficulty: el.onlineDiffSelect.value || 'master' }));
+  $('btn-wait-add-ai').addEventListener('click', () => wsSend({ type: 'addAI', difficulty: 'master' }));
   $('btn-wait-rem-ai').addEventListener('click', () => wsSend({ type: 'removeAI' }));
   $('btn-wait-start').addEventListener('click', () => wsSend({ type: 'startGame' }));
   $('btn-wait-leave').addEventListener('click', returnToLobby);
 
-  // Action bar buttons
   el.btnFold.addEventListener('click', () => submitHeroAction('fold', 0));
   el.btnCall.addEventListener('click', () => {
     const st = getCurrentViewState();
@@ -1516,7 +1670,6 @@
     else soloStartNewHand();
   });
 
-  // Top-right 2 pills: AI 复盘 & 菜单
   $('btn-open-menu').addEventListener('click', () => {
     syncMenuToggles();
     el.menuBackdrop.classList.remove('hidden');
@@ -1565,15 +1718,10 @@
   $('btn-refresh-review').addEventListener('click', () => runGtoReview(Number(el.reviewSpotSelect.value) || 0));
   el.reviewSpotSelect.addEventListener('change', () => runGtoReview(Number(el.reviewSpotSelect.value) || 0));
 
-  // MTT finish modal buttons
   $('btn-mtt-replay').addEventListener('click', () => {
     el.mttFinishModal.classList.add('hidden');
     if (activeTransport === 'solo') startSoloSession('tournament', solo.seatCount, solo.aiDifficulty);
     else returnToLobby();
   });
   $('btn-mtt-lobby').addEventListener('click', returnToLobby);
-
-  window.addEventListener('resize', () => {
-    if (renderer) renderer.resize();
-  });
 })();

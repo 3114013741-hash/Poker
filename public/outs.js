@@ -374,7 +374,7 @@
     const pool = [];
     for (let i = 0; i < 52; i++) if (!used[i]) pool.push(i);
 
-    const opps = Math.max(1, Math.min(5, numOpps || 1));
+    const opps = Math.max(1, Math.min(8, numOpps || 1));
     const needBoard = 5 - bCodes.length;
     const needDraw = needBoard + opps * 2;
     let wins = 0;

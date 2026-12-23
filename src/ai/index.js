@@ -35,7 +35,8 @@ function computeExactPosition(players, dealerIdx, heroIdx) {
   else if (n === 5) pos = ['BTN', 'SB', 'BB', 'UTG', 'CO'][posIdx] || 'CO';
   else if (n === 6) pos = ['BTN', 'SB', 'BB', 'UTG', 'HJ', 'CO'][posIdx] || 'CO';
   else if (n === 7) pos = ['BTN', 'SB', 'BB', 'UTG', 'MP', 'HJ', 'CO'][posIdx] || 'CO';
-  else pos = ['BTN', 'SB', 'BB', 'UTG', 'UTG', 'MP', 'HJ', 'CO'][posIdx] || 'CO';
+  else if (n === 8) pos = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO'][posIdx] || 'CO';
+  else pos = ['BTN', 'SB', 'BB', 'UTG', 'UTG+1', 'MP', 'LJ', 'HJ', 'CO'][posIdx] || 'CO';
 
   // Postflop acting order: SB (1) -> BB (2) -> UTG (3) -> ... -> CO (n-1) -> BTN (0, acts last!)
   const postOrderRank = (idx) => {

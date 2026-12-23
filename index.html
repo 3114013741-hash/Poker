@@ -8,276 +8,275 @@
   <link rel="stylesheet" href="/public/styles.css" />
 </head>
 <body>
-  <!-- Bright Sunlit Luxury Room Backdrop + Ivory/Gold Wainscoting Strip -->
+  <!-- Bright Steel-Blue Luxury Room Backdrop -->
   <div class="room-backdrop" aria-hidden="true"></div>
-  <div class="room-wall-strip" aria-hidden="true">
-    <div class="wall-panel"></div>
-    <div class="wall-panel"></div>
-    <div class="wall-panel"></div>
-  </div>
 
-  <!-- Toast Stack -->
-  <div id="toast-stack" aria-live="polite"></div>
+  <!-- Single-Slot Non-Stacking Toast Container (Lobby Scope) -->
+  <div id="lobby-toast-slot" class="toast-slot" aria-live="polite"></div>
 
-  <!-- ===================== 1. PURE HOLD'EM LOBBY ===================== -->
+  <!-- ===================== 1. STRICT ONE-SCREEN 100dvh PURE HOLD'EM LOBBY ===================== -->
   <main id="lobby-view">
     <section id="lobby-main-card" class="lobby-shell">
+      <!-- Compact Single-Row Top Bar -->
       <header class="lobby-header">
         <div class="lobby-brand">
-          <div class="brand-eggplant-badge" aria-hidden="true">🍆</div>
-          <div>
-            <h1>纯正德州扑克 · V3 横屏竞技桌</h1>
-            <p>茄子荷官坐镇 · 5 张 GTO Solver 策略表引擎 · 3D 筹码堆与实时 OUTS 辅助</p>
+          <div class="brand-eggplant-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
+              <defs>
+                <radialGradient id="egHead" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#c084fc"/>
+                  <stop offset="55%" stop-color="#7e22ce"/>
+                  <stop offset="100%" stop-color="#3b0764"/>
+                </radialGradient>
+              </defs>
+              <path d="M32 10 C45 10 51 24 48 40 C46 51 39 56 32 56 C25 56 18 51 16 40 C13 24 19 10 32 10 Z" fill="url(#egHead)"/>
+              <path d="M30 12 Q31 4 39 3 Q41 6 35 10 Q34 12 34 13 Z" fill="#65a30d"/>
+              <path d="M20 18 Q25 10 32 13 Q39 10 44 18 Q37 15 32 17 Q27 15 20 18 Z" fill="#84cc16"/>
+              <ellipse cx="26" cy="31" rx="3.4" ry="4.2" fill="#fff"/><circle cx="26.6" cy="31.3" r="1.9" fill="#1e1b4b"/>
+              <ellipse cx="38" cy="31" rx="3.4" ry="4.2" fill="#fff"/><circle cx="38.6" cy="31.3" r="1.9" fill="#1e1b4b"/>
+              <path d="M26 41 Q32 46 38 41" fill="none" stroke="#f5d0fe" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
           </div>
+          <h1>德州扑克</h1>
         </div>
-        <div class="lobby-profile-bar">
-          <input id="player-name-input" class="lobby-name-input" type="text" maxlength="14" placeholder="输入你的昵称" value="Cary" />
-          <span class="free-entry-pill">✨ 零门槛免费入局</span>
-        </div>
+        <input id="player-name-input" class="lobby-name-input" type="text" maxlength="14" placeholder="玩家昵称" value="Cary" aria-label="玩家昵称" />
       </header>
 
-      <!-- Strictly 4 Pure Hold'em Modes -->
-      <div class="mode-grid" role="radiogroup" aria-label="德州扑克模式">
+      <!-- Always-2x2 Sleek Game Mode Cards (Zero Long Text!) -->
+      <div class="mode-grid" role="radiogroup" aria-label="选择德州模式">
         <button type="button" class="mode-card active" data-mode="solo_cash">
-          <div class="mode-card-top">
-            <span class="mode-title">🤖 正常德州 · 单机人机</span>
-            <span class="mode-badge cash">100/200 · 10万深码</span>
-          </div>
-          <p class="mode-desc">免费带入 100,000 筹码，随时对战 V2.5+ AI；筹码归零触发专属「10 局三骰子猜大小」复活任务。</p>
+          <span class="mode-badge cash">100/200</span>
+          <span class="mode-icon" aria-hidden="true">🃏</span>
+          <span class="mode-title">单机 · 正常桌</span>
         </button>
 
         <button type="button" class="mode-card" data-mode="online_cash">
-          <div class="mode-card-top">
-            <span class="mode-title">🌐 正常德州 · 联机对战</span>
-            <span class="mode-badge cash">好友开房 · 零扣费</span>
-          </div>
-          <p class="mode-desc">4 位房号一键邀友开桌，支持添加 V2.5+ AI 补位；输光后同样可通过 10 局三骰子任务无缝复活。</p>
+          <span class="mode-badge cash">好友开房</span>
+          <span class="mode-icon" aria-hidden="true">🌐</span>
+          <span class="mode-title">联机 · 正常桌</span>
         </button>
 
         <button type="button" class="mode-card" data-mode="solo_mtt">
-          <div class="mode-card-top">
-            <span class="mode-title">🏆 德州锦标赛 MTT · 单机人机</span>
-            <span class="mode-badge mtt">涨盲淘汰 · 短码表联动</span>
-          </div>
-          <p class="mode-desc">10,000 起始筹码（50 BB），每 5 手升盲并含前注，深度联动 20/30/40 BB 短码 GTO 策略表，出局即结算名次。</p>
+          <span class="mode-badge mtt">MTT</span>
+          <span class="mode-icon" aria-hidden="true">🏆</span>
+          <span class="mode-title">单机 · 锦标赛</span>
         </button>
 
         <button type="button" class="mode-card" data-mode="online_mtt">
-          <div class="mode-card-top">
-            <span class="mode-title">👑 德州锦标赛 MTT · 联机对战</span>
-            <span class="mode-badge mtt">多人角逐 · 冠军排行</span>
-          </div>
-          <p class="mode-desc">与好友及高阶 AI 同场角逐 MTT 冠军，遵循标准淘汰赛赛制，出局后可直接免费开新局。</p>
+          <span class="mode-badge mtt">MTT</span>
+          <span class="mode-icon" aria-hidden="true">👑</span>
+          <span class="mode-title">联机 · 锦标赛</span>
         </button>
       </div>
 
-      <!-- Contextual Config Bar -->
-      <div id="solo-config-bar" class="lobby-config-panel">
-        <div class="config-group">
-          <span class="config-label">牌桌人数</span>
-          <select id="solo-seats-select" class="pill-select">
-            <option value="2">2 人单挑 (HU)</option>
-            <option value="4">4 人快桌</option>
-            <option value="5" selected>5 人标准桌</option>
-            <option value="6">6 人满员桌 (6-Max)</option>
+      <!-- Compact Single-Row Bottom Action Bar (2-9 Players) -->
+      <div id="solo-config-bar" class="lobby-action-row">
+        <div class="compact-selects">
+          <select id="solo-seats-select" class="pill-select" aria-label="人数">
+            <option value="2">2 人桌</option>
+            <option value="4">4 人桌</option>
+            <option value="6" selected>6 人桌</option>
+            <option value="9">9 人满桌</option>
           </select>
-          <span class="config-label">AI 强度</span>
-          <select id="solo-diff-select" class="pill-select">
-            <option value="rookie">新手陪练</option>
-            <option value="pro">进阶常客</option>
-            <option value="master" selected>大师 GTO V2.5+</option>
+          <select id="solo-diff-select" class="pill-select" aria-label="AI强度">
+            <option value="rookie">新手 AI</option>
+            <option value="pro">进阶 AI</option>
+            <option value="master" selected>大师 V2.5</option>
           </select>
         </div>
-        <button type="button" id="btn-start-solo" class="primary-cta">立即免费上桌发牌</button>
+        <button type="button" id="btn-start-solo" class="primary-cta">开始发牌</button>
       </div>
 
-      <div id="online-config-bar" class="lobby-config-panel hidden">
-        <div class="config-group">
-          <span class="config-label">AI 补位难度</span>
-          <select id="online-diff-select" class="pill-select">
-            <option value="rookie">新手</option>
-            <option value="pro">进阶</option>
-            <option value="master" selected>大师 V2.5+</option>
+      <div id="online-config-bar" class="lobby-action-row hidden">
+        <div class="compact-selects">
+          <select id="online-seats-select" class="pill-select" aria-label="最大人数">
+            <option value="6">最多6人</option>
+            <option value="9" selected>最多9人</option>
           </select>
-          <button type="button" id="btn-create-online" class="primary-cta blue">创建联机房间</button>
+          <button type="button" id="btn-create-online" class="primary-cta blue">创建房间</button>
         </div>
-        <div class="config-group">
-          <input id="join-code-input" class="room-code-input" type="text" maxlength="6" placeholder="房间号" />
-          <button type="button" id="btn-join-online" class="primary-cta amber">输入房号加入</button>
+        <div class="compact-join">
+          <input id="join-code-input" class="room-code-input" type="text" maxlength="6" placeholder="房号" aria-label="房间号" />
+          <button type="button" id="btn-join-online" class="primary-cta amber">加入</button>
         </div>
       </div>
     </section>
 
-    <!-- Online Waiting Room -->
+    <!-- Online Waiting Room (Compact 3x3 9-Max Seat Grid, 100dvh Safe) -->
     <section id="waiting-room-card" class="waiting-room-card hidden">
-      <div class="lobby-header">
+      <header class="wait-head">
         <div>
-          <h2 id="wait-room-title" style="font-size:20px;font-weight:900;">联机等候室 · 房号 ----</h2>
-          <p id="wait-room-sub" style="font-size:13px;color:#475569;margin-top:2px;">把房号发给好友即可免费加入</p>
+          <h2 id="wait-room-title">联机房间 · ----</h2>
+          <span id="wait-room-sub" class="wait-sub">0/9 人 · 免费入局</span>
         </div>
-        <button type="button" id="btn-wait-copy" class="primary-cta blue" style="height:36px;padding:0 14px;font-size:13px;">复制房号</button>
-      </div>
+        <button type="button" id="btn-wait-copy" class="primary-cta blue compact-btn">复制房号</button>
+      </header>
       <div id="wait-seat-list" class="waiting-seat-list"></div>
-      <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;">
-        <div style="display:flex;gap:8px;">
-          <button type="button" id="btn-wait-add-ai" class="pill-select">+ 添加 AI</button>
-          <button type="button" id="btn-wait-rem-ai" class="pill-select">- 移除 AI</button>
+      <div class="wait-foot">
+        <div class="compact-selects">
+          <button type="button" id="btn-wait-add-ai" class="pill-select">+ 加 AI</button>
+          <button type="button" id="btn-wait-rem-ai" class="pill-select">- 减 AI</button>
+          <button type="button" id="btn-wait-leave" class="pill-select danger-text">离开</button>
         </div>
-        <div style="display:flex;gap:10px;">
-          <button type="button" id="btn-wait-leave" class="pill-select" style="color:#b91c1c;border-color:#fca5a5;">离开房间</button>
-          <button type="button" id="btn-wait-start" class="primary-cta">开始发牌</button>
-        </div>
+        <button type="button" id="btn-wait-start" class="primary-cta">开始发牌</button>
       </div>
     </section>
   </main>
 
-  <!-- ===================== 2. BRIGHT 16:9 POKER TABLE VIEW ===================== -->
+  <!-- ===================== 2. AUTO-LANDSCAPE SCALED 1280x680 POKER TABLE ===================== -->
   <section id="table-view" class="hidden">
-    <!-- Minimalist Top HUD: Left = 1 Table Info Pill | Right = ONLY AI 复盘 + 菜单 -->
-    <header class="top-hud">
-      <div id="hud-table-info" class="hud-pill">德州扑克 · 100/200</div>
-      <div class="top-hud-right">
-        <button type="button" id="btn-open-review" class="hud-pill hud-btn">🔍 AI 复盘</button>
-        <button type="button" id="btn-open-menu" class="hud-pill hud-btn">☰ 菜单</button>
-      </div>
-    </header>
+    <!-- Fixed-Aspect 1280x680 Logical Landscape Shell (Auto-Rotates 90deg in Portrait & Scales to Fit VisualViewport!) -->
+    <div id="table-landscape-shell" class="table-landscape-shell">
+      <!-- Single-Slot Non-Stacking Toast inside Landscape Stage -->
+      <div id="table-toast-slot" class="toast-slot in-table" aria-live="polite"></div>
 
-    <div class="table-stage">
-      <!-- High-DPI 2.5D Canvas: Table + Eggplant Dealer + All 3D Chip Stacks + Deal/Fold/Chip Animations -->
-      <canvas id="table-canvas"></canvas>
+      <!-- Subtle Reconnecting Status Pill -->
+      <div id="reconnect-pill" class="reconnect-pill hidden" aria-live="polite">正在恢复连接…</div>
 
-      <!-- Center Pot Pill -->
-      <div id="center-pot-pill" class="center-pot-pill">总底池 0</div>
+      <!-- Minimalist Top HUD: Left = 1 Table Info Pill | Right = ONLY AI 复盘 + 菜单 -->
+      <header class="top-hud">
+        <div id="hud-table-info" class="hud-pill">德州扑克 · 100/200</div>
+        <div class="top-hud-right">
+          <button type="button" id="btn-open-review" class="hud-pill hud-btn">🔍 AI 复盘</button>
+          <button type="button" id="btn-open-menu" class="hud-pill hud-btn">☰ 菜单</button>
+        </div>
+      </header>
 
-      <!-- Community Cards (5 slots) + Live Real-Time OUTS Panel on the Right -->
-      <div class="community-zone">
-        <div id="comm-slot-0" class="comm-slot"></div>
-        <div id="comm-slot-1" class="comm-slot"></div>
-        <div id="comm-slot-2" class="comm-slot"></div>
-        <div id="comm-slot-3" class="comm-slot"></div>
-        <div id="comm-slot-4" class="comm-slot"></div>
-        <div id="outs-panel" class="outs-box hidden" aria-live="polite">
-          <span class="outs-head">OUTS</span>
-          <div id="outs-mini-card" class="outs-mini-card">
-            <span id="outs-mini-top" class="outs-mini-top">Any</span>
-            <span id="outs-mini-main" class="outs-mini-main">J</span>
+      <div class="table-stage">
+        <!-- High-DPI 2.5D Canvas (1280x680 logical): Table + Eggplant Dealer + 9-Max 3D Chip Stacks + Animations -->
+        <canvas id="table-canvas"></canvas>
+
+        <!-- Center Pot Pill -->
+        <div id="center-pot-pill" class="center-pot-pill">总底池 0</div>
+
+        <!-- Community Cards (5 slots) + Live Real-Time OUTS Panel -->
+        <div class="community-zone">
+          <div id="comm-slot-0" class="comm-slot"></div>
+          <div id="comm-slot-1" class="comm-slot"></div>
+          <div id="comm-slot-2" class="comm-slot"></div>
+          <div id="comm-slot-3" class="comm-slot"></div>
+          <div id="comm-slot-4" class="comm-slot"></div>
+          <div id="outs-panel" class="outs-box hidden" aria-live="polite">
+            <span class="outs-head">OUTS</span>
+            <div id="outs-mini-card" class="outs-mini-card">
+              <span id="outs-mini-top" class="outs-mini-top">Any</span>
+              <span id="outs-mini-main" class="outs-mini-main">J</span>
+            </div>
+            <span id="outs-sub" class="outs-sub">顺子 16.5%</span>
           </div>
-          <span id="outs-sub" class="outs-sub">顺子 16.5%</span>
+        </div>
+
+        <!-- Dynamic Opponent Seat Plates (Supports 2..9 Players Cleanly) -->
+        <div id="seats-layer"></div>
+
+        <!-- Hero Bottom Center: 100% Unclipped Large White Hole Cards + Strength/Equity + Nameplate -->
+        <div id="hero-area" class="hero-area">
+          <div id="hero-cards-fan" class="hero-cards-fan"></div>
+          <div id="hero-equity-pill" class="hero-equity-pill hidden">高牌 · 胜率 50%</div>
+          <div id="hero-nameplate" class="hero-nameplate">
+            <span id="hero-clock" class="hero-clock hidden">⏰ <span id="hero-clock-sec">30s</span></span>
+            <span id="hero-name-chips">Cary · 100,000</span>
+          </div>
         </div>
       </div>
 
-      <!-- Dynamic Opponent Seat Plates -->
-      <div id="seats-layer"></div>
-
-      <!-- Hero Bottom Center: Large Tilted White Cards + Strength/Equity + Nameplate & Clock -->
-      <div id="hero-area" class="hero-area">
-        <div id="hero-cards-fan" class="hero-cards-fan"></div>
-        <div id="hero-equity-pill" class="hero-equity-pill hidden">高牌 · 胜率 50%</div>
-        <div id="hero-nameplate" class="hero-nameplate">
-          <span id="hero-clock" class="hero-clock hidden">⏰ <span id="hero-clock-sec">30s</span></span>
-          <span id="hero-name-chips">Cary · 100,000</span>
+      <!-- Bottom High-Contrast 4-Button Landscape Action Bar (Always 100% Visible Inside 680px Logical Height!) -->
+      <div class="action-bar-wrap">
+        <div id="table-recovery-banner" class="table-recovery-banner hidden">
+          <button type="button" id="btn-launch-revive" class="recovery-btn hidden">🎲 筹码归零 · 启动 10 局三骰子复活任务</button>
+          <button type="button" id="btn-next-hand" class="recovery-btn next hidden">进入下一手 →</button>
         </div>
-      </div>
-    </div>
 
-    <!-- Bottom High-Contrast 4-Button Action Bar + Pot-Aligned Raise Popover -->
-    <div class="action-bar-wrap">
-      <!-- Recovery / Next Hand Floating CTA (guarantees Hero can NEVER get stuck!) -->
-      <div id="table-recovery-banner" class="table-recovery-banner hidden">
-        <button type="button" id="btn-launch-revive" class="recovery-btn hidden">🎲 筹码归零 · 启动 10 局三骰子复活任务</button>
-        <button type="button" id="btn-next-hand" class="recovery-btn next hidden">进入下一手 →</button>
-      </div>
-
-      <!-- Dynamic Pot-Aligned Raise Sizing Popover -->
-      <div id="raise-popover" class="raise-popover hidden">
-        <div class="raise-presets">
-          <span id="raise-context-tag" class="raise-context-tag">深码 SRP 尺码</span>
-          <button type="button" class="preset-btn" data-preset-idx="0">33%</button>
-          <button type="button" class="preset-btn" data-preset-idx="1">75%</button>
-          <button type="button" class="preset-btn" data-preset-idx="2">125%</button>
+        <div id="raise-popover" class="raise-popover hidden">
+          <div class="raise-presets">
+            <span id="raise-context-tag" class="raise-context-tag">深码 SRP</span>
+            <button type="button" class="preset-btn" data-preset-idx="0">33%</button>
+            <button type="button" class="preset-btn" data-preset-idx="1">75%</button>
+            <button type="button" class="preset-btn" data-preset-idx="2">125%</button>
+          </div>
+          <div class="raise-slider-row">
+            <input id="raise-slider" type="range" min="400" max="100000" step="25" value="600" />
+            <span id="raise-amount-display" class="raise-amount-display">600</span>
+            <button type="button" id="btn-confirm-raise" class="primary-cta amber compact-btn">确认加注</button>
+          </div>
         </div>
-        <div class="raise-slider-row">
-          <input id="raise-slider" type="range" min="400" max="100000" step="25" value="600" />
-          <span id="raise-amount-display" class="raise-amount-display">600</span>
-          <button type="button" id="btn-confirm-raise" class="primary-cta amber" style="height:36px;padding:0 16px;font-size:14px;">确认加注</button>
+
+        <div id="action-bar" class="action-bar">
+          <button type="button" id="btn-fold" class="act-btn fold">弃牌</button>
+          <button type="button" id="btn-call" class="act-btn call">过牌</button>
+          <button type="button" id="btn-raise" class="act-btn raise">加注</button>
+          <button type="button" id="btn-allin" class="act-btn allin">全下 ALL-IN</button>
         </div>
       </div>
 
-      <!-- 4 Main Landscape Action Buttons -->
-      <div id="action-bar" class="action-bar">
-        <button type="button" id="btn-fold" class="act-btn fold">弃牌</button>
-        <button type="button" id="btn-call" class="act-btn call">过牌</button>
-        <button type="button" id="btn-raise" class="act-btn raise">加注</button>
-        <button type="button" id="btn-allin" class="act-btn allin">全下 ALL-IN</button>
+      <!-- ===================== DRAWERS & MODALS (Inside Landscape Shell so Auto-Rotated Too!) ===================== -->
+      <div id="menu-drawer-backdrop" class="drawer-backdrop hidden">
+        <aside class="side-drawer" role="dialog" aria-label="牌桌菜单">
+          <div class="drawer-header">
+            <h3>☰ 牌桌设置</h3>
+            <button type="button" id="btn-close-menu" class="drawer-close">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div class="menu-item">
+              <span>🔊 陶瓷筹码与牌桌音效</span>
+              <button type="button" id="btn-toggle-mute" class="toggle-btn on">已开启</button>
+            </div>
+            <div class="menu-item">
+              <span>🃏 四色扑克牌（♦蓝 ♣绿）</span>
+              <button type="button" id="btn-toggle-fourcolor" class="toggle-btn">已关闭</button>
+            </div>
+            <div id="menu-room-row" class="menu-item hidden">
+              <span id="menu-room-code-label">房间号：----</span>
+              <button type="button" id="btn-menu-copy-room" class="toggle-btn on">复制</button>
+            </div>
+            <div class="gto-box">
+              <div class="gto-box-title">当前赛制</div>
+              <div id="menu-mode-desc" class="gto-box-text">正常德州 · 100/200</div>
+            </div>
+            <button type="button" id="btn-menu-restart" class="menu-action-btn">🔄 重新开局</button>
+            <button type="button" id="btn-menu-leave" class="menu-action-btn danger">🚪 返回大厅</button>
+          </div>
+        </aside>
       </div>
+
+      <div id="review-drawer-backdrop" class="drawer-backdrop hidden">
+        <aside class="side-drawer" role="dialog" aria-label="AI 复盘与 GTO 教练">
+          <div class="drawer-header">
+            <h3>🔍 AI 复盘 / GTO 教练</h3>
+            <button type="button" id="btn-close-review" class="drawer-close">✕</button>
+          </div>
+          <div class="drawer-body">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="review-spot-select" class="pill-select" style="flex:1;"></select>
+              <button type="button" id="btn-refresh-review" class="primary-cta blue compact-btn">实时评估</button>
+            </div>
+            <div id="review-content">
+              <div class="gto-box">
+                <div class="gto-box-title">等待评估</div>
+                <div class="gto-box-text">点击「实时评估」调用 V2.5+ 5 张 GTO 策略表五维解析。</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div id="mtt-finish-modal" class="modal-backdrop hidden">
+        <div class="mtt-result-card">
+          <div style="font-size:36px;">🏆</div>
+          <h2 id="mtt-finish-title" style="font-size:20px;font-weight:900;">锦标赛结算</h2>
+          <p id="mtt-finish-sub" style="font-size:13px;color:#475569;"></p>
+          <div id="mtt-standings-list" class="standings-list"></div>
+          <div style="display:flex;gap:10px;margin-top:6px;">
+            <button type="button" id="btn-mtt-replay" class="primary-cta" style="flex:1;">免费开新局</button>
+            <button type="button" id="btn-mtt-lobby" class="pill-select" style="flex:1;height:42px;">返回大厅</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dedicated Mount Point for 10-Round 3-Dice Revive Modal inside Landscape Stage -->
+      <div id="revive-modal-mount"></div>
     </div>
   </section>
-
-  <!-- ===================== 3. MENU DRAWER (Consolidated Settings) ===================== -->
-  <div id="menu-drawer-backdrop" class="drawer-backdrop hidden">
-    <aside class="side-drawer" role="dialog" aria-label="牌桌菜单">
-      <div class="drawer-header">
-        <h3>☰ 牌桌设置与菜单</h3>
-        <button type="button" id="btn-close-menu" class="drawer-close">✕</button>
-      </div>
-      <div class="drawer-body">
-        <div class="menu-item">
-          <span>🔊 陶瓷筹码与牌桌音效</span>
-          <button type="button" id="btn-toggle-mute" class="toggle-btn on">已开启</button>
-        </div>
-        <div class="menu-item">
-          <span>🃏 四色扑克牌（♦蓝 ♣绿）</span>
-          <button type="button" id="btn-toggle-fourcolor" class="toggle-btn">已关闭</button>
-        </div>
-        <div id="menu-room-row" class="menu-item hidden">
-          <span id="menu-room-code-label">联机房间号：----</span>
-          <button type="button" id="btn-menu-copy-room" class="toggle-btn on">复制房号</button>
-        </div>
-        <div class="gto-box">
-          <div class="gto-box-title">当前对局说明</div>
-          <div id="menu-mode-desc" class="gto-box-text">正常德州（100/200 · 零门槛入局 · 筹码归零触发 10 局三骰子复活任务）</div>
-        </div>
-        <button type="button" id="btn-menu-restart" class="menu-action-btn">🔄 重新开一局</button>
-        <button type="button" id="btn-menu-leave" class="menu-action-btn danger">🚪 返回纯德州大厅</button>
-      </div>
-    </aside>
-  </div>
-
-  <!-- ===================== 4. AI 复盘/教练 DRAWER ===================== -->
-  <div id="review-drawer-backdrop" class="drawer-backdrop hidden">
-    <aside class="side-drawer" role="dialog" aria-label="AI 复盘与 GTO 教练">
-      <div class="drawer-header">
-        <h3>🔍 AI 复盘 / GTO 教练</h3>
-        <button type="button" id="btn-close-review" class="drawer-close">✕</button>
-      </div>
-      <div class="drawer-body">
-        <div style="display:flex;gap:8px;align-items:center;">
-          <select id="review-spot-select" class="pill-select" style="flex:1;"></select>
-          <button type="button" id="btn-refresh-review" class="primary-cta blue" style="height:36px;padding:0 14px;font-size:13px;">实时评估</button>
-        </div>
-        <div id="review-content">
-          <div class="gto-box">
-            <div class="gto-box-title">等待评估</div>
-            <div class="gto-box-text">点击「实时评估」或选择历史决策节点，系统将调用 V2.5+ 5 张 Solver 策略表进行五维解析。</div>
-          </div>
-        </div>
-      </div>
-    </aside>
-  </div>
-
-  <!-- ===================== 5. MTT TOURNAMENT FINISH MODAL ===================== -->
-  <div id="mtt-finish-modal" class="modal-backdrop hidden">
-    <div class="mtt-result-card">
-      <div style="font-size:40px;">🏆</div>
-      <h2 id="mtt-finish-title" style="font-size:22px;font-weight:900;">锦标赛结算</h2>
-      <p id="mtt-finish-sub" style="font-size:13.5px;color:#475569;"></p>
-      <div id="mtt-standings-list" class="standings-list"></div>
-      <div style="display:flex;gap:10px;margin-top:6px;">
-        <button type="button" id="btn-mtt-replay" class="primary-cta" style="flex:1;">免费开新局</button>
-        <button type="button" id="btn-mtt-lobby" class="pill-select" style="flex:1;height:42px;">返回大厅</button>
-      </div>
-    </div>
-  </div>
 
   <script src="/public/audio.js"></script>
   <script src="/public/outs.js"></script>

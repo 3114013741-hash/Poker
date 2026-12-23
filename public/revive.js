@@ -115,7 +115,8 @@
           </div>
         </div>
       `;
-      document.body.appendChild(el);
+      const mount = document.getElementById('revive-modal-mount') || document.body;
+      mount.appendChild(el);
       this.modalEl = el;
 
       el.querySelector('#revive-btn-small').addEventListener('click', () => this.playRound('small'));
