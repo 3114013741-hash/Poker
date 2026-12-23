@@ -1,0 +1,419 @@
+(function (global) {
+  'use strict';
+
+  /**
+   * Exact Texas Hold'em Hand Evaluator & Real-Time OUTS Calculator
+   * Works identically in Browser (window.HoldemOuts) and Node (require('./public/outs.js')).
+   *
+   * Example: Hole [Q♠, A♥], Flop [10♦, 5♠, K♥]
+   *   -> Primary Draw: Straight, 4 outs (Any J), exact 2-card hit prob = 1 - (43/47)*(42/46) = 16.5%!
+   */
+  const SUITS = ['♠', '♥', '♦', '♣'];
+  const SUIT_TO_IDX = { '♠': 0, '♥': 1, '♦': 2, '♣': 3, s: 0, h: 1, d: 2, c: 3 };
+  const RANK_MAP = { A: 14, K: 13, Q: 12, J: 11, T: 10, '10': 10 };
+  const RANK_LABEL = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J', 10: '10', 9: '9', 8: '8', 7: '7', 6: '6', 5: '5', 4: '4', 3: '3', 2: '2' };
+  const CAT_NAMES = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'];
+
+  function normalizeCard(c) {
+    if (!c || c.hidden) return null;
+    if (typeof c === 'string') {
+      const sChar = c[c.length - 1];
+      const rPart = c.slice(0, -1).toUpperCase();
+      const rank = RANK_MAP[rPart] || Number(rPart);
+      const sIdx = SUIT_TO_IDX[sChar];
+      if (!rank || sIdx === undefined) return null;
+      return { rank, suitIdx: sIdx, suit: SUITS[sIdx], code: (rank - 2) * 4 + sIdx };
+    }
+    const rank = Number(c.rank);
+    const sIdx = SUIT_TO_IDX[c.suit];
+    if (!rank || sIdx === undefined) return null;
+    return { rank, suitIdx: sIdx, suit: SUITS[sIdx], code: (rank - 2) * 4 + sIdx };
+  }
+
+  function findStraightHigh(rankMask) {
+    for (let hi = 14; hi >= 5; hi--) {
+      if (hi === 5) {
+        if ((rankMask & 0x100F) === 0x100F) return 5; // A-2-3-4-5 wheel (bits 12,3,2,1,0)
+      } else {
+        const pat = 0x1F << (hi - 6);
+        if ((rankMask & pat) === pat) return hi;
+      }
+    }
+    return 0;
+  }
+
+  // Exact fast evaluator for 5, 6, or 7 card integers (code = (rank-2)*4 + suitIdx)
+  function evalCodes(codes) {
+    const n = codes.length;
+    if (n < 5) {
+      // Preflop / partial board simple category
+      const rc = new Uint8Array(15);
+      for (let i = 0; i < n; i++) rc[(codes[i] >> 2) + 2]++;
+      let pairR = 0;
+      let hi1 = 0, hi2 = 0;
+      for (let r = 14; r >= 2; r--) {
+        if (rc[r] >= 2 && !pairR) pairR = r;
+        if (rc[r] >= 1) {
+          if (!hi1) hi1 = r;
+          else if (!hi2) hi2 = r;
+        }
+      }
+      if (pairR) return { cat: 1, catName: '一对', score: (1 << 20) | (pairR << 16) };
+      return { cat: 0, catName: '高牌', score: (hi1 << 16) | (hi2 << 12) };
+    }
+
+    const rCount = new Uint8Array(15);
+    const sCount = new Uint8Array(4);
+    const sMask = new Uint16Array(4);
+    let rMask = 0;
+
+    for (let i = 0; i < n; i++) {
+      const r = (codes[i] >> 2) + 2;
+      const s = codes[i] & 3;
+      rCount[r]++;
+      sCount[s]++;
+      const bit = 1 << (r - 2);
+      rMask |= bit;
+      sMask[s] |= bit;
+    }
+
+    // Check flush / straight flush
+    let flushSuit = -1;
+    for (let s = 0; s < 4; s++) {
+      if (sCount[s] >= 5) { flushSuit = s; break; }
+    }
+    if (flushSuit !== -1) {
+      const sfHi = findStraightHigh(sMask[flushSuit]);
+      if (sfHi > 0) {
+        return { cat: 8, catName: sfHi === 14 ? '皇家同花顺' : '同花顺', score: (8 << 20) | (sfHi << 16) };
+      }
+    }
+
+    let quad = 0, trip1 = 0, trip2 = 0, pair1 = 0, pair2 = 0;
+    for (let r = 14; r >= 2; r--) {
+      const c = rCount[r];
+      if (c === 4 && !quad) quad = r;
+      else if (c === 3) {
+        if (!trip1) trip1 = r;
+        else if (!trip2) trip2 = r;
+      } else if (c === 2) {
+        if (!pair1) pair1 = r;
+        else if (!pair2) pair2 = r;
+      }
+    }
+
+    if (quad) {
+      let kick = 0;
+      for (let r = 14; r >= 2; r--) if (r !== quad && rCount[r] > 0) { kick = r; break; }
+      return { cat: 7, catName: '四条', score: (7 << 20) | (quad << 16) | (kick << 12) };
+    }
+    if (trip1 && (pair1 || trip2)) {
+      const fhPair = Math.max(pair1, trip2);
+      return { cat: 6, catName: '葫芦', score: (6 << 20) | (trip1 << 16) | (fhPair << 12) };
+    }
+    if (flushSuit !== -1) {
+      let sc = 5 << 20;
+      let shift = 16;
+      const fm = sMask[flushSuit];
+      for (let r = 14; r >= 2 && shift >= 0; r--) {
+        if (fm & (1 << (r - 2))) { sc |= (r << shift); shift -= 4; }
+      }
+      return { cat: 5, catName: '同花', score: sc };
+    }
+    const stHi = findStraightHigh(rMask);
+    if (stHi > 0) {
+      return { cat: 4, catName: '顺子', score: (4 << 20) | (stHi << 16) };
+    }
+    if (trip1) {
+      let sc = (3 << 20) | (trip1 << 16);
+      let shift = 12;
+      for (let r = 14; r >= 2 && shift >= 8; r--) {
+        if (r !== trip1 && rCount[r] > 0) { sc |= (r << shift); shift -= 4; }
+      }
+      return { cat: 3, catName: '三条', score: sc };
+    }
+    if (pair1 && pair2) {
+      let kick = 0;
+      for (let r = 14; r >= 2; r--) if (r !== pair1 && r !== pair2 && rCount[r] > 0) { kick = r; break; }
+      return { cat: 2, catName: '两对', score: (2 << 20) | (pair1 << 16) | (pair2 << 12) | (kick << 8) };
+    }
+    if (pair1) {
+      let sc = (1 << 20) | (pair1 << 16);
+      let shift = 12;
+      for (let r = 14; r >= 2 && shift >= 4; r--) {
+        if (r !== pair1 && rCount[r] > 0) { sc |= (r << shift); shift -= 4; }
+      }
+      return { cat: 1, catName: '一对', score: sc };
+    }
+    let sc = 0;
+    let shift = 16;
+    for (let r = 14; r >= 2 && shift >= 0; r--) {
+      if (rCount[r] > 0) { sc |= (r << shift); shift -= 4; }
+    }
+    return { cat: 0, catName: '高牌', score: sc };
+  }
+
+  function evaluateHand(holeCards, community) {
+    const h = (holeCards || []).map(normalizeCard).filter(Boolean);
+    const b = (community || []).map(normalizeCard).filter(Boolean);
+    const codes = h.concat(b).map(x => x.code);
+    return evalCodes(codes);
+  }
+
+  function hitProbability(outsCount, unseenCount, cardsToCome) {
+    if (outsCount <= 0 || unseenCount <= 0) return 0;
+    if (cardsToCome === 1) return Math.min(1, outsCount / unseenCount);
+    const miss1 = Math.max(0, unseenCount - outsCount) / unseenCount;
+    const miss2 = Math.max(0, unseenCount - 1 - outsCount) / Math.max(1, unseenCount - 1);
+    return Math.min(1, 1 - miss1 * miss2);
+  }
+
+  /**
+   * Compute real-time OUTS on Flop (3 community cards) or Turn (4 community cards).
+   * Returns structured primary draw info formatted cleanly for the table OUTS card box!
+   */
+  function calculateOuts(holeCards, community) {
+    const h = (holeCards || []).map(normalizeCard).filter(Boolean);
+    const b = (community || []).map(normalizeCard).filter(Boolean);
+    if (h.length < 2 || b.length < 3 || b.length > 4) {
+      return { active: false, outsCount: 0, probability: 0, label: '', cardBadge: '', subBadge: '', targetCatName: '', outCards: [] };
+    }
+
+    const used = new Uint8Array(52);
+    const baseCodes = [];
+    for (const c of h) { used[c.code] = 1; baseCodes.push(c.code); }
+    for (const c of b) { used[c.code] = 1; baseCodes.push(c.code); }
+
+    const current = evalCodes(baseCodes);
+    const boardOnly = evalCodes(b.map(c => c.code));
+    const boardMaxRank = Math.max(...b.map(c => c.rank));
+    const unseenCount = 52 - baseCodes.length;
+    const cardsToCome = b.length === 3 ? 2 : 1;
+
+    // Buckets by improved target category (prioritizing strong draws: SF > Quads > FH > Flush > Straight > Trips/TwoPair > TopPair)
+    const buckets = {
+      8: [], // Straight Flush
+      7: [], // Quads
+      6: [], // Full House
+      5: [], // Flush
+      4: [], // Straight
+      3: [], // Trips / Set
+      2: [], // Two Pair
+      1: []  // Overcard Top Pair (only if currently High Card)
+    };
+
+    const probe = baseCodes.slice();
+    probe.push(0);
+
+    for (let code = 0; code < 52; code++) {
+      if (used[code]) continue;
+      probe[probe.length - 1] = code;
+      const next = evalCodes(probe);
+      if (next.cat <= current.cat) continue;
+
+      // Ensure improvement actually uses Hero's hole cards (not a pure board pair/straight/flush!)
+      const bProbe = b.map(c => c.code);
+      bProbe.push(code);
+      const boardNext = bProbe.length >= 5 ? evalCodes(bProbe) : boardOnly;
+      if (boardNext.cat >= next.cat && boardNext.score >= next.score) continue;
+
+      const rank = (code >> 2) + 2;
+      const suitIdx = code & 3;
+
+      if (next.cat >= 2) {
+        buckets[next.cat].push({ code, rank, suitIdx, suit: SUITS[suitIdx] });
+      } else if (next.cat === 1 && current.cat === 0 && rank > boardMaxRank && (rank === h[0].rank || rank === h[1].rank)) {
+        // Overcard outs to make Top Pair
+        buckets[1].push({ code, rank, suitIdx, suit: SUITS[suitIdx] });
+      }
+    }
+
+    // Select primary headline draw (strongest draw >= 2 outs, or strong straight/flush draw combo!)
+    // Priority: Flush + Straight combo, Flush (5), Straight (4), Full House/Quads (6+7), Trips/TwoPair (3+2), Overcard Top Pair (1)
+    const strongFlush = buckets[5].concat(buckets[8]);
+    const strongStraight = buckets[4].concat(buckets[8]);
+    const strongBoat = buckets[6].concat(buckets[7]);
+    const strongTrips2P = buckets[3].concat(buckets[2]);
+
+    let primaryOutCards = [];
+    let targetCatName = '';
+
+    if (strongFlush.length >= 8 && strongStraight.length >= 4) {
+      // Monster combo draw! Deduplicate
+      const seen = new Set();
+      primaryOutCards = strongFlush.concat(strongStraight).filter(o => !seen.has(o.code) && seen.add(o.code));
+      targetCatName = '同花/顺子';
+    } else if (strongFlush.length >= 8) {
+      primaryOutCards = strongFlush;
+      targetCatName = '同花';
+    } else if (strongStraight.length >= 4) {
+      primaryOutCards = strongStraight;
+      targetCatName = '顺子';
+    } else if (strongBoat.length >= 4) {
+      primaryOutCards = strongBoat;
+      targetCatName = buckets[7].length > 0 && buckets[6].length === 0 ? '四条' : '葫芦';
+    } else if (strongTrips2P.length >= 2) {
+      primaryOutCards = strongTrips2P;
+      targetCatName = buckets[3].length >= buckets[2].length ? '三条' : '两对';
+    } else if (buckets[1].length >= 3) {
+      primaryOutCards = buckets[1];
+      targetCatName = '顶对';
+    } else {
+      // Pick highest non-empty category if any
+      for (const c of [8, 7, 6, 5, 4, 3, 2, 1]) {
+        if (buckets[c].length > 0) {
+          primaryOutCards = buckets[c];
+          targetCatName = CAT_NAMES[c];
+          break;
+        }
+      }
+    }
+
+    if (primaryOutCards.length === 0) {
+      return { active: false, outsCount: 0, probability: 0, label: '', cardBadge: '', subBadge: '', targetCatName: '', outCards: [] };
+    }
+
+    const prob = hitProbability(primaryOutCards.length, unseenCount, cardsToCome);
+    const pctStr = (prob * 100).toFixed(1) + '%';
+
+    // Build crisp visual card badge like "Any J" or "♥ 9张"
+    const byRank = new Map();
+    const bySuit = new Map();
+    for (const o of primaryOutCards) {
+      byRank.set(o.rank, (byRank.get(o.rank) || 0) + 1);
+      bySuit.set(o.suit, (bySuit.get(o.suit) || 0) + 1);
+    }
+
+    let cardBadge = '';
+    let cardSuit = '';
+    let isRedBadge = false;
+
+    // Check if flush draw dominates (all outs share 1 suit)
+    if (bySuit.size === 1 && primaryOutCards.length >= 7) {
+      const s = [...bySuit.keys()][0];
+      cardBadge = `${s}`;
+      cardSuit = s;
+      isRedBadge = (s === '♥' || s === '♦');
+      return {
+        active: true,
+        outsCount: primaryOutCards.length,
+        probability: Number((prob * 100).toFixed(1)),
+        targetCatName,
+        cardTop: 'Any',
+        cardMain: s,
+        isRed: isRedBadge,
+        cardBadge: `Any ${s}`,
+        subBadge: `${targetCatName} ${pctStr}`,
+        label: `OUTS: ${primaryOutCards.length}张 (${targetCatName} ${pctStr})`,
+        outCards: primaryOutCards
+      };
+    }
+
+    // Check if 1 or 2 ranks dominate (e.g. Any J for gutshot, Any 9/K for OESD, Any A/K for overcards)
+    const sortedRanks = [...byRank.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    if (sortedRanks.length === 1) {
+      const rTxt = RANK_LABEL[sortedRanks[0][0]];
+      return {
+        active: true,
+        outsCount: primaryOutCards.length,
+        probability: Number((prob * 100).toFixed(1)),
+        targetCatName,
+        cardTop: 'Any',
+        cardMain: rTxt,
+        isRed: true,
+        cardBadge: `Any ${rTxt}`,
+        subBadge: `${targetCatName} ${pctStr}`,
+        label: `OUTS: Any ${rTxt} (${targetCatName} ${pctStr})`,
+        outCards: primaryOutCards
+      };
+    }
+
+    if (sortedRanks.length === 2 && primaryOutCards.length <= 8) {
+      const r1 = RANK_LABEL[sortedRanks[0][0]];
+      const r2 = RANK_LABEL[sortedRanks[1][0]];
+      return {
+        active: true,
+        outsCount: primaryOutCards.length,
+        probability: Number((prob * 100).toFixed(1)),
+        targetCatName,
+        cardTop: 'Any',
+        cardMain: `${r1}/${r2}`,
+        isRed: true,
+        cardBadge: `Any ${r1}/${r2}`,
+        subBadge: `${targetCatName} ${pctStr}`,
+        label: `OUTS: Any ${r1}/${r2} (${targetCatName} ${pctStr})`,
+        outCards: primaryOutCards
+      };
+    }
+
+    // Combo or multi-rank draw
+    return {
+      active: true,
+      outsCount: primaryOutCards.length,
+      probability: Number((prob * 100).toFixed(1)),
+      targetCatName,
+      cardTop: `${primaryOutCards.length}`,
+      cardMain: 'OUTS',
+      isRed: true,
+      cardBadge: `${primaryOutCards.length} OUTS`,
+      subBadge: `${targetCatName} ${pctStr}`,
+      label: `OUTS: ${primaryOutCards.length}张 (${targetCatName} ${pctStr})`,
+      outCards: primaryOutCards
+    };
+  }
+
+  // Fast browser Monte Carlo equity estimator (~1-2 ms for 180 rollouts)
+  function estimateEquity(holeCards, community, numOpps = 1, trials = 180) {
+    const h = (holeCards || []).map(normalizeCard).filter(Boolean);
+    const b = (community || []).map(normalizeCard).filter(Boolean);
+    if (h.length < 2) return 0.5;
+
+    const used = new Uint8Array(52);
+    const hCodes = h.map(x => { used[x.code] = 1; return x.code; });
+    const bCodes = b.map(x => { used[x.code] = 1; return x.code; });
+    const pool = [];
+    for (let i = 0; i < 52; i++) if (!used[i]) pool.push(i);
+
+    const opps = Math.max(1, Math.min(5, numOpps || 1));
+    const needBoard = 5 - bCodes.length;
+    const needDraw = needBoard + opps * 2;
+    let wins = 0;
+
+    for (let t = 0; t < trials; t++) {
+      // Partial Fisher-Yates for only the cards we need
+      for (let i = 0; i < needDraw; i++) {
+        const j = i + Math.floor(Math.random() * (pool.length - i));
+        const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+      }
+      const board5 = bCodes.slice();
+      for (let i = 0; i < needBoard; i++) board5.push(pool[i]);
+
+      const myScore = evalCodes(hCodes.concat(board5)).score;
+      let lost = false;
+      let ties = 0;
+      for (let o = 0; o < opps; o++) {
+        const idx = needBoard + o * 2;
+        const oppScore = evalCodes([pool[idx], pool[idx + 1]].concat(board5)).score;
+        if (oppScore > myScore) { lost = true; break; }
+        if (oppScore === myScore) ties++;
+      }
+      if (!lost) wins += ties === 0 ? 1 : (1 / (ties + 1));
+    }
+
+    return Math.max(0.01, Math.min(0.99, wins / trials));
+  }
+
+  const api = {
+    evaluateHand,
+    calculateOuts,
+    estimateEquity,
+    CAT_NAMES,
+    RANK_LABEL
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  } else {
+    global.HoldemOuts = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -109,20 +109,20 @@ function decideHoldemV2(ctx) {
   });
   const blockerEval = scoreBluffCandidate(info);
 
-  // Compute Bayesian Range Equity + Range/Nut Advantage (fast ~0.18-0.35 ms)
+  // Compute Bayesian Range Equity + Range/Nut Advantage (upgraded MC precision, ~0.3-0.9 ms << 10 ms budget)
   let eq = 0.5;
   let rangeAdv = 0;
   let nutAdv = 0;
   let usedRangeTracker = false;
 
   if (rangeTracker && primaryOppId !== null && primaryOppId !== undefined) {
-    const rRes = rangeTracker.computeEquityAndAdvantage(heroId, primaryOppId, holeCards, community, activeOpps || 1, 180);
+    const rRes = rangeTracker.computeEquityAndAdvantage(heroId, primaryOppId, holeCards, community, activeOpps || 1, 280);
     eq = rRes.equity;
     rangeAdv = rRes.rangeAdv;
     nutAdv = rRes.nutAdv;
     usedRangeTracker = true;
   } else {
-    eq = fastMonteCarloEquity(holeCards, community, activeOpps || 1, 260);
+    eq = fastMonteCarloEquity(holeCards, community, activeOpps || 1, 420);
   }
 
   // Equity Realization (EqR)
@@ -534,20 +534,27 @@ function evaluateSpotForReviewV2(ctx) {
   const userAct = ctx.userAction || null;
   const userMatched = !userAct || userAct === dec.action || (userAct === 'bet' && dec.action === 'raise');
 
+  const effBBVal = Math.round(ctx.effStackBB || 100);
+  const isMtt = !!ctx.isTournament;
+  const sizingHint = effBBVal <= 45
+    ? '短码(≤45BB)推荐尺码 25% / 50% / 100%'
+    : (ctx.is3BetPot ? '3BP 底池推荐尺码 30% / 60% / 90%' : '深码 SRP 推荐尺码 33% / 75% / 125%');
+
   const fiveDimReview = {
     boardAndChart: flopChart
-      ? `牌面同构键 ${flopChart.canonicalKey}（${flopChart.matchDesc} · 来源 ${flopChart.sourceTable}），理论频次：${Object.entries(flopChart.rangeDist).map(([k, v]) => `${k} ${v}%`).join(' / ')}`
-      : `${bInfo.textureTag}${bInfo.runoutLabel ? ' · ' + bInfo.runoutLabel : ''}（翻前阶段）`,
+      ? `牌面同构键 ${flopChart.canonicalKey}（${flopChart.matchDesc} · 来源 ${flopChart.sourceTable}${isMtt && effBBVal <= 45 ? ' · MTT 短码深度联动' : ''}），理论频次：${Object.entries(flopChart.rangeDist).map(([k, v]) => `${k} ${v}%`).join(' / ')}`
+      : `${bInfo.textureTag}${bInfo.runoutLabel ? ' · ' + bInfo.runoutLabel : ''}（翻前阶段 · ${sizingHint}）`,
     multiwayBalance: mw.isMultiway
-      ? `${mw.posDesc}：多人底池持续下注频率收缩至单挑的 ${Math.round(mw.cbetScale * 100)}%，应剥离纯空气诈唬、抬高价值门槛${mw.isSandwiched ? '（夹心位严防后位加注）' : ''}。`
-      : `${mw.posDesc}：单挑底池可完整执行 Solver 理论频率与阻断牌极化策略。`,
+      ? `${mw.posDesc}：多人底池持续下注频率收缩至单挑的 ${Math.round(mw.cbetScale * 100)}%，应剥离纯空气诈唬、抬高价值门槛（仅顶级阻断保留小比例诈唬）${mw.isSandwiched ? '；夹心位严防后位加注' : ''}。`
+      : `${mw.posDesc}：单挑底池可完整执行 Solver 理论频率与阻断牌极化策略（${sizingHint}）。`,
     bluffValueAndBlockers: `当前尺度(${Math.round(betRatio * 100)}%池)理论平衡诈唬占比约 ${Math.round(theoBluff * 100)}%；手牌 [${bInfo.handLabel}/${bInfo.handTier}] 阻断分 ${blockerScore.score >= 0 ? '+' : ''}${blockerScore.score.toFixed(2)}${blockerScore.reasons.length ? '（' + blockerScore.reasons.join('、') + '）' : '（无显著价值阻断）'}。`,
     mdfBluffCatchAndDepth: toCall > 0
-      ? `面对 ${Math.round(betRatio * 100)}% 池，理论 MDF=${Math.round(mdf.rawMdf * 100)}%（综合位置/人数实效 MDF=${Math.round(mdf.effMdf * 100)}%），所需胜率 ${Math.round(mdf.potOddsReq * 100)}%${catchScore.note ? '；' + catchScore.note : ''}；有效后手 ${Math.round(ctx.effStackBB || 100)}BB${(ctx.effStackBB || 100) > 200 ? '（超深码单对严禁无脑打光）' : ''}。`
-      : `有效后手 ${Math.round(ctx.effStackBB || 100)}BB · SPR ${(dec.spr || 0).toFixed(1)}${(ctx.effStackBB || 100) <= 45 ? '（已切换短码20-40BB表尺度）' : ((ctx.effStackBB || 100) > 200 ? '（500BB超深码单对注重控池）' : '')}。`,
+      ? `面对 ${Math.round(betRatio * 100)}% 池，理论 MDF=${Math.round(mdf.rawMdf * 100)}%（综合位置/人数实效 MDF=${Math.round(mdf.effMdf * 100)}%），所需胜率 ${Math.round(mdf.potOddsReq * 100)}%${catchScore.note ? '；' + catchScore.note : ''}；有效后手 ${effBBVal}BB${effBBVal > 200 ? '（超深码单对严禁无脑打光）' : (effBBVal <= 45 ? '（短码已自动切换 20/30/40BB 策略表）' : '')}。`
+      : `有效后手 ${effBBVal}BB · SPR ${(dec.spr || 0).toFixed(1)}${effBBVal <= 45 ? '（已切换短码 20-40BB 表尺度）' : (effBBVal > 200 ? '（500BB 超深码单对注重控池）' : '')} · ${sizingHint}。`,
     verdict: userAct
-      ? (userMatched ? `✅ 你的选择 (${userAct}) 符合 V2 GTO 推荐 (${dec.action})` : `⚠️ 你的选择 (${userAct}) 偏离 V2 GTO 推荐 (${dec.action})，建议结合牌面频率与阻断牌微调`)
-      : `V2 推荐：${dec.action}${dec.raiseTo > 0 ? ' → ' + dec.raiseTo : ''}`,
+      ? (userMatched ? `✅ 你的选择 (${userAct}) 符合 V2.5 GTO 推荐 (${dec.action})` : `⚠️ 你的选择 (${userAct}) 偏离 V2.5 GTO 推荐 (${dec.action})，建议结合牌面频率与阻断牌微调`)
+      : `V2.5 推荐：${dec.action}${dec.raiseTo > 0 ? ' → ' + dec.raiseTo : ''}`,
+    sizingHint,
     // Backward compatibility aliases
     boardStructure: flopChart ? `${flopChart.canonicalKey} (${flopChart.matchDesc})` : bInfo.textureTag,
     theoryFrequencies: flopChart

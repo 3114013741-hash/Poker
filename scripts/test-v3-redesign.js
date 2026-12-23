@@ -1,0 +1,246 @@
+'use strict';
+
+const assert = require('assert');
+const http = require('http');
+const { WebSocket } = require('ws');
+const outs = require('../public/outs.js');
+const revive = require('../public/revive.js');
+const { HoldemRoom, createAppServer } = require('../server.js');
+
+function httpRequest(port, method, path, bodyObj = null) {
+  return new Promise((resolve, reject) => {
+    const raw = bodyObj ? JSON.stringify(bodyObj) : null;
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path,
+      method,
+      headers: raw ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(raw) } : {}
+    }, (res) => {
+      let data = '';
+      res.on('data', c => { data += c; });
+      res.on('end', () => resolve({ status: res.statusCode, text: data }));
+    });
+    req.on('error', reject);
+    if (raw) req.write(raw);
+    req.end();
+  });
+}
+
+async function main() {
+  console.log('=== 1. Real-Time OUTS Accuracy Tests ===');
+  // Exact match to user's 16:9 reference image: Qs Ah on Td 5s Kh -> Any J, Straight 16.5%!
+  const refOuts = outs.calculateOuts(['Qs', 'Ah'], ['Td', '5s', 'Kh']);
+  assert.strictEqual(refOuts.active, true);
+  assert.strictEqual(refOuts.outsCount, 4);
+  assert.strictEqual(refOuts.cardBadge, 'Any J');
+  assert.strictEqual(refOuts.targetCatName, '顺子');
+  assert.strictEqual(refOuts.probability, 16.5);
+  console.log(`  PASS Reference Flop [Qs Ah on Td 5s Kh] -> ${refOuts.cardBadge} | ${refOuts.subBadge}`);
+
+  // Flush draw on Flop: 9 outs -> 1 - (38/47)*(37/46) = 34.97% -> 35.0%
+  const fdOuts = outs.calculateOuts(['Ah', 'Kh'], ['7h', '2h', 'Jc']);
+  assert.strictEqual(fdOuts.active, true);
+  assert.strictEqual(fdOuts.outsCount, 9);
+  assert.strictEqual(fdOuts.targetCatName, '同花');
+  assert.strictEqual(fdOuts.probability, 35.0);
+  console.log(`  PASS Flush Draw Flop [Ah Kh on 7h 2h Jc] -> ${fdOuts.cardBadge} | ${fdOuts.subBadge}`);
+
+  // Turn OESD: 8 outs out of 46 unseen -> 8/46 = 17.39% -> 17.4%
+  const turnOesd = outs.calculateOuts(['9s', '8d'], ['Tc', '7h', '2s', 'Kd']);
+  assert.strictEqual(turnOesd.active, true);
+  assert.strictEqual(turnOesd.outsCount, 8);
+  assert.strictEqual(turnOesd.targetCatName, '顺子');
+  assert.strictEqual(turnOesd.probability, 17.4);
+  console.log(`  PASS Turn OESD [9s 8d on Tc 7h 2s Kd] -> ${turnOesd.cardBadge} | ${turnOesd.subBadge}`);
+
+  console.log('\n=== 2. 10-Round 3-Dice Revive Partition & Reward Tests ===');
+  let smallCnt = 0, bigCnt = 0;
+  for (let d1 = 1; d1 <= 6; d1++) {
+    for (let d2 = 1; d2 <= 6; d2++) {
+      for (let d3 = 1; d3 <= 6; d3++) {
+        const s = revive.simulateReviveRound(d1, d2, d3, 'small');
+        const b = revive.simulateReviveRound(d1, d2, d3, 'big');
+        assert(s.won !== b.won, `Sum ${s.sum} must be strictly small OR big (zero deadlocks!)`);
+        if (s.actual === 'small') { assert(s.sum >= 3 && s.sum <= 10); smallCnt++; }
+        else { assert(s.sum >= 11 && s.sum <= 18); bigCnt++; }
+        if (s.won) assert.strictEqual(s.reward, 10000);
+      }
+    }
+  }
+  assert.strictEqual(smallCnt, 108);
+  assert.strictEqual(bigCnt, 108);
+  console.log('  PASS All 216 3-dice outcomes strictly partition 108 Small (3-10) / 108 Big (11-18), +10,000/win');
+
+  console.log('\n=== 3. HoldemRoom Cash Mode: Zero-Entry-Fee + Bust(0 Chips) -> Revive -> Resume ===');
+  {
+    const sent = [];
+    const mockWs = { readyState: 1, send: (raw) => sent.push(JSON.parse(raw)) };
+    const room = new HoldemRoom('TEST', { format: 'cash', maxSeats: 6, aiDifficulty: 'master' });
+    const joinRes = room.addHuman(mockWs, 'human_1', 'Cary');
+    assert.strictEqual(joinRes.ok, true);
+    assert.strictEqual(room.players[0].chips, 100000, 'Zero-entry-fee Cash start chips must be 100,000');
+    room.addAI('master');
+    room.startGame('human_1');
+    assert.strictEqual(room.started, true);
+    assert.strictEqual(room.players[0].cards.length, 2);
+
+    // Simulate human losing all chips (chips === 0) and concluding hand
+    room.clearTimers();
+    room.players[0].chips = 0;
+    room.players[0].folded = true;
+    room.players[1].folded = false;
+    room.pot = 200000;
+    sent.length = 0;
+    room.concludeHand();
+
+    assert.strictEqual(room.players[0].chips, 0);
+    assert.strictEqual(room.players[0].needsRevive, true, 'Busted cash human MUST have needsRevive === true');
+    const reviveEvents = sent.filter(m => m.type === 'reviveRequired');
+    assert(reviveEvents.length >= 1, 'Server MUST emit reviveRequired event when cash player busts to 0');
+
+    // Simulate completing 10-round 3-Dice task with 6 wins (+60,000 chips)
+    const grantRes = room.handleCashReviveGrant('human_1', 60000);
+    assert.strictEqual(grantRes.ok, true);
+    assert.strictEqual(room.players[0].chips, 60000);
+    assert.strictEqual(room.players[0].eliminated, false);
+    assert.strictEqual(room.players[0].needsRevive, false);
+
+    // Confirm seamless resume into next hand
+    room.clearTimers();
+    room.startNewHand();
+    assert.strictEqual(room.handOver, false);
+    assert.strictEqual(room.players[0].cards.length, 2);
+    assert(room.players[0].chips > 50000, 'Revived player must be dealt seamlessly into next hand');
+    room.clearTimers();
+    console.log('  PASS Cash Mode: Free 100K join -> Bust(0) triggers reviveRequired -> +60K revive -> Seamless next hand!');
+  }
+
+  console.log('\n=== 4. HoldemRoom MTT Mode: Standard Elimination (No Cash Dice Revive) ===');
+  {
+    const sent = [];
+    const mockWs = { readyState: 1, send: (raw) => sent.push(JSON.parse(raw)) };
+    const room = new HoldemRoom('MTT1', { format: 'tournament', maxSeats: 6, aiDifficulty: 'master' });
+    room.addHuman(mockWs, 'human_mtt', 'Cary');
+    room.addAI('master');
+    room.addAI('master');
+    room.startGame('human_mtt');
+    assert.strictEqual(room.startChips, 10000, 'MTT starts at 10,000 chips (50 BB)');
+
+    room.clearTimers();
+    room.players[0].chips = 0;
+    room.players[0].folded = true;
+    room.players[1].folded = false;
+    room.players[2].folded = true;
+    room.pot = 20000;
+    sent.length = 0;
+    room.concludeHand();
+
+    assert.strictEqual(room.players[0].eliminated, true);
+    assert.strictEqual(room.players[0].needsRevive, false, 'MTT must NEVER trigger cash revive');
+    assert.strictEqual(sent.filter(m => m.type === 'reviveRequired').length, 0);
+    const blocked = room.handleCashReviveGrant('human_mtt', 50000);
+    assert.strictEqual(blocked.ok, false, 'MTT must reject cashReviveGrant');
+    room.clearTimers();
+    console.log('  PASS MTT Mode: Busted player gets finishRank elimination, zero reviveRequired, cashReviveGrant rejected');
+  }
+
+  console.log('\n=== 5. Live HTTP + WebSocket Smoke & Non-Holdem Cleanup Check ===');
+  const { server, wss, rooms } = createAppServer();
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+
+  try {
+    const health = await httpRequest(port, 'GET', '/health');
+    assert.strictEqual(health.status, 200);
+    const hJson = JSON.parse(health.text);
+    assert.strictEqual(hJson.mode, 'pure-holdem-v3');
+    console.log(`  PASS GET /health -> mode=${hJson.mode}, rss=${hJson.rssMB}MB`);
+
+    const idx = await httpRequest(port, 'GET', '/');
+    assert.strictEqual(idx.status, 200);
+    assert(idx.text.includes('纯正德州扑克'), 'index.html must load Pure Holdem V3');
+    assert(!/ShowHand|BlackjackRoom|21点模式|港式沙蟹/.test(idx.text), 'Non-Holdem modes must be completely purged');
+    console.log('  PASS GET / -> Pure Holdem V3 HTML served, zero Stud/Blackjack/SicBo-Hall code');
+
+    for (const asset of ['/public/styles.css', '/public/audio.js', '/public/outs.js', '/public/revive.js', '/public/tableRenderer.js', '/public/app.js']) {
+      const a = await httpRequest(port, 'GET', asset);
+      assert.strictEqual(a.status, 200, `Expected 200 for ${asset}, got ${a.status}`);
+    }
+    console.log('  PASS All 6 modular /public/* assets served cleanly (200 OK)');
+
+    // Confirm legacy non-Holdem routes are gone (404)
+    const oldRoute1 = await httpRequest(port, 'GET', '/api/challenge/leaderboard');
+    const oldRoute2 = await httpRequest(port, 'GET', '/api/puzzles/list');
+    assert.strictEqual(oldRoute1.status, 404);
+    assert.strictEqual(oldRoute2.status, 404);
+    console.log('  PASS Removed non-Holdem routes cleanly return 404');
+
+    // /api/ai-decision + /api/gto-eval (including MTT 20BB shortStackCharts integration!)
+    const t0 = performance.now();
+    const aiResp = await httpRequest(port, 'POST', '/api/ai-decision', {
+      phase: 'flop', community: [{ rank: 10, suit: '♦' }, { rank: 5, suit: '♠' }, { rank: 13, suit: '♥' }],
+      holeCards: [{ rank: 12, suit: '♠' }, { rank: 14, suit: '♥' }],
+      toCall: 0, pot: 1200, bb: 200, chips: 98800, bet: 0, minRaise: 200,
+      tableSize: 5, activeOpps: 1, pos: 'BTN', isIP: true, isPFA: true, effStackBB: 500
+    });
+    const aiMs = performance.now() - t0;
+    assert.strictEqual(aiResp.status, 200);
+    const aiJson = JSON.parse(aiResp.text);
+    assert.strictEqual(aiJson.ok, true);
+    assert(aiJson.decision && aiJson.decision.action);
+    console.log(`  PASS POST /api/ai-decision -> ${aiJson.decision.action} (${aiMs.toFixed(1)}ms)`);
+
+    const gtoResp = await httpRequest(port, 'POST', '/api/gto-eval', {
+      phase: 'flop', community: [{ rank: 10, suit: '♠' }, { rank: 5, suit: '♦' }, { rank: 2, suit: '♣' }],
+      holeCards: [{ rank: 14, suit: '♠' }, { rank: 13, suit: '♠' }],
+      toCall: 0, pot: 1200, bb: 200, chips: 4000, bet: 0, minRaise: 200,
+      tableSize: 6, activeOpps: 1, pos: 'UTG', isIP: false, isPFA: true, effStackBB: 20, isTournament: true
+    });
+    assert.strictEqual(gtoResp.status, 200);
+    const gtoJson = JSON.parse(gtoResp.text);
+    assert.strictEqual(gtoJson.ok, true);
+    assert(gtoJson.flopChart && String(gtoJson.flopChart.sourceTable).startsWith('shortStackCharts.'), 'MTT 20BB must route to shortStackCharts');
+    assert(gtoJson.fiveDimReview && gtoJson.fiveDimReview.boardAndChart.includes('MTT 短码深度联动'));
+    console.log(`  PASS POST /api/gto-eval (MTT 20BB) -> ${gtoJson.flopChart.matchDesc} (${gtoJson.flopChart.sourceTable})`);
+
+    // Live WebSocket createRoom -> addAI -> startGame smoke test
+    await new Promise((resolve, reject) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      let joinedCode = '';
+      const timer = setTimeout(() => { ws.close(); reject(new Error('WS timeout')); }, 5000);
+      ws.on('open', () => {
+        ws.send(JSON.stringify({ type: 'createRoom', clientId: 'ws_smoke_1', name: 'Cary', format: 'cash', maxSeats: 6 }));
+      });
+      ws.on('message', (raw) => {
+        const m = JSON.parse(String(raw));
+        if (m.type === 'roomJoined') {
+          joinedCode = m.roomCode;
+          ws.send(JSON.stringify({ type: 'addAI', clientId: 'ws_smoke_1', roomCode: joinedCode, difficulty: 'master' }));
+          ws.send(JSON.stringify({ type: 'startGame', clientId: 'ws_smoke_1', roomCode: joinedCode }));
+        } else if (m.type === 'state' && m.started && m.handNumber >= 1) {
+          assert.strictEqual(m.mySeatId, 0);
+          assert.strictEqual(m.players[0].cards.length, 2);
+          clearTimeout(timer);
+          ws.close();
+          resolve();
+        }
+      });
+      ws.on('error', reject);
+    });
+    console.log('  PASS Live WebSocket createRoom -> addAI -> startGame dealt 2 hole cards cleanly!');
+  } finally {
+    for (const r of rooms.values()) r.clearTimers();
+    rooms.clear();
+    wss.close();
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
+    await new Promise(r => server.close(r));
+  }
+
+  console.log('\n✅ ALL V3 PURE-HOLDEM REDESIGN, OUTS, REVIVE & SMOKE TESTS PASSED!');
+}
+
+main().catch(err => {
+  console.error('❌ V3 TEST FAILED:', err);
+  process.exit(1);
+});

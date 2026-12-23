@@ -101,18 +101,32 @@ function evaluateLeadBluff({
     return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '' };
   }
 
-  // Multiway pure-air multi-barrel ban on Turn/River
-  const hasStrongDraw = !isRiver && (boardInfo.hasFlushDraw || boardInfo.hasOESD);
-  if (mw.banAirMultiBarrel && !hasStrongDraw) {
-    return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '多人底池禁止无胜率空气连开' };
-  }
-
-  // CallingStation protection: crush river pure air bluff frequency toward 0%
-  if (isRiver && ex.stationScore >= 0.40) {
-    return { shouldBluff: false, bluffFreq: 0.01, targetBluffShare: 0, sizingMult: 0, blockerScore: 0, reason: '面对跟注站砍掉河牌纯空气诈唬' };
-  }
-
   const blocker = scoreBluffCandidate(boardInfo);
+  const hasEliteRiverBlocker = isRiver && (boardInfo.nutFlushBlocker || blocker.score >= 0.22) && !boardInfo.blocksMissedFlushDraw;
+
+  // Multiway pure-air multi-barrel ban on Turn/River (preserve small elite-blocker river bluff quota!)
+  const hasStrongDraw = !isRiver && (boardInfo.hasFlushDraw || boardInfo.hasOESD);
+  if (mw.banAirMultiBarrel && !hasStrongDraw && !hasEliteRiverBlocker) {
+    return { shouldBluff: false, bluffFreq: 0, targetBluffShare: 0, sizingMult: 0, blockerScore: blocker.score, reason: '多人底池禁止无胜率空气连开' };
+  }
+
+  // CallingStation protection: crush river pure air bluff frequency toward 0% (allow tiny elite-blocker stab only vs moderate station)
+  if (isRiver && ex.stationScore >= 0.40) {
+    if (hasEliteRiverBlocker && ex.stationScore < 0.72 && !mw.isSandwiched) {
+      const tinyFreq = Number(Math.max(0.05, Math.min(0.11, 0.14 - ex.stationScore * 0.12)).toFixed(3));
+      return {
+        shouldBluff: Math.random() < tinyFreq,
+        bluffFreq: tinyFreq,
+        targetBluffShare: theoreticalBluffShare(0.75, 'river'),
+        sizingMult: 0.75,
+        blockerScore: blocker.score,
+        isScareBarrel: false,
+        isDelayedCbetSpot: false,
+        reason: `混战/跟注站保留极佳阻断牌小比例河牌诈唬（${Math.round(tinyFreq * 100)}%，阻断分 +${blocker.score.toFixed(2)}）`
+      };
+    }
+    return { shouldBluff: false, bluffFreq: 0.01, targetBluffShare: 0, sizingMult: 0, blockerScore: blocker.score, reason: '面对跟注站砍掉河牌纯空气诈唬' };
+  }
 
   // Pick optimal polarized sizing based on blocker strength, scare runout, and street
   let sizingMult = isRiver ? 0.75 : 0.66;
@@ -159,8 +173,13 @@ function evaluateLeadBluff({
   freq -= ex.maniacScore * 0.22;
   freq += (sm.bluffMod || 0) * 0.6;
 
-  // Multiway / Sandwich contraction
-  if (mw.isMultiway) freq *= (hasStrongDraw ? 0.60 : 0.22);
+  // Multiway / Sandwich contraction (keep small elite-blocker floor so multiway river bluffs aren't 0.0%)
+  if (mw.isMultiway) {
+    freq *= (hasStrongDraw ? 0.60 : (hasEliteRiverBlocker ? 0.34 : 0.22));
+    if (hasEliteRiverBlocker && !mw.isSandwiched && ex.stationScore < 0.72) {
+      freq = Math.max(freq, 0.075);
+    }
+  }
   if (mw.isSandwiched) freq *= 0.65;
 
   // Hard cap: never bluff river with blocksMissedFlushDraw unless high-score nut blocker overrides

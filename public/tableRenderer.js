@@ -1,0 +1,867 @@
+(function (global) {
+  'use strict';
+
+  /**
+   * High-DPI 2.5D Bright Luxury Poker Table Canvas Renderer
+   * Features:
+   *  - Bright sunlit ivory/gold wainscoting room + steel-blue diamond-damask carpet
+   *  - 2.5D oval lake-blue felt + silver padded leather rail + 6 recessed metallic cupholders
+   *  - Exclusive finely-crafted 3D "Eggplant Dealer (茄子荷官)" at top-center with blinking eyes,
+   *    active-seat gaze tracking, white dress shirt, black fitted vest, bow tie, and animated dealing hands
+   *  - Upgraded glossy 3D extruded casino chip stacks (drawTall3DChip) for EVERY seated player + center pot
+   *  - Smooth 60fps physics-eased animations:
+   *      1) Arcing card deal flights from Eggplant Dealer hands to seats & community slots
+   *      2) Spin-and-shrink fold card flights with translucent motion trail to center muck
+   *      3) Betting chip split-and-glide flights from player's personal 3D stack to center pot
+   *      4) Winner pot-sweep chip flights from center pot into winner's personal 3D stack
+   */
+
+  // 6 balanced visual slots around the 16:9 oval table (normalized 0..1 coordinates)
+  const VISUAL_SLOTS = [
+    { id: 0, seatX: 0.500, seatY: 0.805, chipX: 0.618, chipY: 0.692, cardX: 0.500, cardY: 0.745, align: 'bottom' }, // Hero (chips cleanly beside hero cards!)
+    { id: 1, seatX: 0.125, seatY: 0.620, chipX: 0.242, chipY: 0.595, cardX: 0.215, cardY: 0.555, align: 'left' },   // Bottom-Left
+    { id: 2, seatX: 0.132, seatY: 0.375, chipX: 0.252, chipY: 0.415, cardX: 0.220, cardY: 0.395, align: 'left' },   // Mid-Left
+    { id: 3, seatX: 0.312, seatY: 0.210, chipX: 0.372, chipY: 0.318, cardX: 0.332, cardY: 0.326, align: 'top' },    // Top-Left
+    { id: 4, seatX: 0.688, seatY: 0.210, chipX: 0.682, chipY: 0.318, cardX: 0.642, cardY: 0.326, align: 'top' },    // Top-Right
+    { id: 5, seatX: 0.875, seatY: 0.610, chipX: 0.748, chipY: 0.595, cardX: 0.778, cardY: 0.555, align: 'right' }   // Bottom-Right
+  ];
+
+  const SEAT_COUNT_LAYOUTS = {
+    2: [0, 4],
+    3: [0, 3, 4],
+    4: [0, 1, 3, 5],
+    5: [0, 1, 3, 4, 5],
+    6: [0, 1, 2, 3, 4, 5]
+  };
+
+  // Glossy casino chip palettes (preserved & upgraded from V35.3 drawTall3DChip)
+  const CHIP_DENOMS = [
+    { val: 50000, label: '50K', top: '#d99b26', topLit: '#fcd34d', side: '#b47812', sideDark: '#784c08', sideLit: '#f5b83d', stripe: '#fffbeb' }, // Gold
+    { val: 10000, label: '10K', top: '#262b36', topLit: '#4b5563', side: '#151921', sideDark: '#090b0f', sideLit: '#3c4454', stripe: '#f8fafc' }, // Black
+    { val: 5000,  label: '5K',  top: '#7c3aed', topLit: '#a78bfa', side: '#5b21b6', sideDark: '#3b0764', sideLit: '#8b5cf6', stripe: '#f5f3ff' }, // Purple
+    { val: 1000,  label: '1K',  top: '#dc2626', topLit: '#f87171', side: '#991b1b', sideDark: '#6b0f12', sideLit: '#ef4444', stripe: '#ffffff' }, // Red
+    { val: 500,   label: '500', top: '#2563eb', topLit: '#60a5fa', side: '#1d4ed8', sideDark: '#1e3a8a', sideLit: '#3b82f6', stripe: '#eff6ff' }, // Blue
+    { val: 100,   label: '100', top: '#16a34a', topLit: '#4ade80', side: '#15803d', sideDark: '#14532d', sideLit: '#22c55e', stripe: '#f0fdf4' }  // Green
+  ];
+
+  // Realistic casino chip breakdown so round stacks (like 100,000) form rich multi-color 3D towers!
+  function decomposeChipColumns(amount, maxCols = 4, maxPerCol = 8) {
+    let rem = Math.max(0, Math.floor(amount || 0));
+    if (rem <= 0) return [];
+
+    // Spread clean round big stacks into realistic casino play denominations (Gold + Black + Red + Green)
+    if (rem >= 40000 && maxCols >= 3) {
+      const goldCnt = Math.min(maxPerCol, Math.max(2, Math.floor(rem / 35000)));
+      const blackCnt = Math.min(maxPerCol, Math.max(3, Math.floor((rem % 35000) / 5000) + 3));
+      const redCnt = Math.min(maxPerCol, 4 + (Math.floor(rem / 1000) % 3));
+      const cols = [
+        { pal: CHIP_DENOMS[3], count: redCnt },   // Red 1K
+        { pal: CHIP_DENOMS[1], count: blackCnt }, // Black 10K
+        { pal: CHIP_DENOMS[0], count: goldCnt }   // Gold 50K
+      ];
+      if (maxCols >= 4) cols.push({ pal: CHIP_DENOMS[5], count: Math.min(maxPerCol, 3 + (Math.floor(rem / 200) % 3)) });
+      return cols;
+    }
+
+    const cols = [];
+    for (const d of CHIP_DENOMS) {
+      if (cols.length >= maxCols) break;
+      const cnt = Math.floor(rem / d.val);
+      if (cnt > 0) {
+        const visualCnt = Math.min(maxPerCol, Math.max(1, cnt));
+        cols.push({ pal: d, count: visualCnt });
+        rem -= cnt * d.val;
+      }
+    }
+    if (cols.length === 0 && amount > 0) {
+      cols.push({ pal: CHIP_DENOMS[5], count: 1 });
+    }
+    return cols;
+  }
+
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  // Upgraded V35.3 True 3D Extruded Glossy Casino Chip Renderer
+  function drawTall3DChip(ctx, cx, baseY, zPx, rx, pal, drawShadow) {
+    const ry = rx * 0.52;
+    const thick = Math.max(3.2, rx * 0.34);
+    const botY = baseY - zPx;
+    const topY = botY - thick;
+
+    if (drawShadow) {
+      const liftFade = Math.max(0.14, 0.40 - zPx * 0.008);
+      const liftSpread = 1.14 + Math.min(0.32, zPx * 0.006);
+      ctx.save();
+      ctx.fillStyle = `rgba(10, 22, 38, ${liftFade.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(cx + 2.2 + zPx * 0.06, baseY + 2.6, rx * liftSpread, ry * liftSpread, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    // 3D Cylindrical Side Wall with glossy horizontal specular gradient
+    const sideGrad = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0);
+    sideGrad.addColorStop(0, pal.sideDark);
+    sideGrad.addColorStop(0.28, pal.side);
+    sideGrad.addColorStop(0.54, pal.sideLit);
+    sideGrad.addColorStop(0.82, pal.side);
+    sideGrad.addColorStop(1, pal.sideDark);
+    ctx.fillStyle = sideGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, botY, rx, ry, 0, 0, Math.PI);
+    ctx.lineTo(cx - rx, topY);
+    ctx.ellipse(cx, topY, rx, ry, 0, Math.PI, 0, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical casino edge stripes wrapped along the front wall
+    ctx.fillStyle = pal.stripe;
+    const stripeAngles = [0.22, 0.50, 0.78];
+    for (const frac of stripeAngles) {
+      const a0 = (frac - 0.055) * Math.PI;
+      const a1 = (frac + 0.055) * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(cx, botY, rx, ry, 0, a0, a1);
+      ctx.lineTo(cx + Math.cos(a1) * rx, topY + Math.sin(a1) * ry);
+      ctx.ellipse(cx, topY, rx, ry, 0, a1, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Crisp rim seam separating stacked chips
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.ellipse(cx, botY, rx, ry, 0, 0, Math.PI);
+    ctx.stroke();
+
+    // Top glossy 3D face
+    const topGrad = ctx.createRadialGradient(cx - rx * 0.25, topY - ry * 0.25, rx * 0.08, cx, topY, rx);
+    topGrad.addColorStop(0, pal.topLit);
+    topGrad.addColorStop(1, pal.top);
+    ctx.fillStyle = topGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White dashed casino ring inlay on top face
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = Math.max(1.0, rx * 0.11);
+    ctx.setLineDash([rx * 0.34, rx * 0.28]);
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Center inlay disc
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(cx, topY, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawChipCluster(ctx, cx, cy, amount, chipRx, maxCols = 4, maxPerCol = 8) {
+    const cols = decomposeChipColumns(amount, maxCols, maxPerCol);
+    if (!cols.length) return;
+    const step = Math.max(2.9, chipRx * 0.30);
+    const spacingX = chipRx * 2.18;
+    const totalW = (cols.length - 1) * spacingX;
+    const startX = cx - totalW / 2;
+
+    cols.forEach((col, i) => {
+      const colX = startX + i * spacingX;
+      const colY = cy + (i % 2 === 1 ? chipRx * 0.32 : 0);
+      for (let c = 0; c < col.count; c++) {
+        drawTall3DChip(ctx, colX, colY, c * step, chipRx, col.pal, c === 0);
+      }
+    });
+  }
+
+  function drawMiniCardBack(ctx, x, y, w, h, rot = 0, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    // Soft shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+    roundRectPath(ctx, -w / 2 + 2, -h / 2 + 3, w, h, 4);
+    ctx.fill();
+
+    // White border
+    ctx.fillStyle = '#ffffff';
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 4);
+    ctx.fill();
+
+    // Classic blue diamond back
+    const g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    g.addColorStop(0, '#3b6ea5');
+    g.addColorStop(1, '#234a74');
+    ctx.fillStyle = g;
+    roundRectPath(ctx, -w / 2 + 2.5, -h / 2 + 2.5, w - 5, h - 5, 2.5);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(219, 234, 254, 0.55)';
+    ctx.lineWidth = 1;
+    roundRectPath(ctx, -w / 2 + 4.5, -h / 2 + 4.5, w - 9, h - 9, 1.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  // Refined 3D Cute Eggplant Dealer ("茄子荷官") matching the bright 16:9 visual reference
+  function drawEggplantDealer(ctx, w, h, nowMs, dealerState) {
+    const cx = w * 0.50;
+    const baseY = h * 0.245;
+    const scale = Math.min(w / 1280, h / 720);
+    const breath = Math.sin(nowMs * 0.0024) * 1.6;
+    const dealPulse = dealerState.dealUntil > nowMs
+      ? Math.sin(((dealerState.dealUntil - nowMs) / 420) * Math.PI)
+      : 0;
+    const winPulse = dealerState.winUntil > nowMs
+      ? Math.sin(((dealerState.winUntil - nowMs) / 900) * Math.PI * 2) * 0.5 + 0.5
+      : 0;
+
+    ctx.save();
+    ctx.translate(cx, baseY + breath);
+    ctx.scale(scale, scale);
+
+    // 1. Leather Dealer Chair Backrest behind Eggplant Dealer
+    ctx.save();
+    const chairG = ctx.createLinearGradient(-56, -135, 56, -20);
+    chairG.addColorStop(0, '#475569');
+    chairG.addColorStop(0.5, '#334155');
+    chairG.addColorStop(1, '#1e293b');
+    ctx.fillStyle = chairG;
+    roundRectPath(ctx, -64, -126, 128, 106, 22);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. White Dress Shirt Sleeves (left & right arms resting over the table rail)
+    const leftHandReachX = -82 - dealPulse * 14;
+    const leftHandReachY = 30 + dealPulse * 16;
+    const rightHandReachX = 48 + dealPulse * 6;
+    const rightHandReachY = 24 + dealPulse * 5;
+
+    ctx.save();
+    // Left white sleeve
+    const sleeveG = ctx.createLinearGradient(-85, -45, -30, 28);
+    sleeveG.addColorStop(0, '#ffffff');
+    sleeveG.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = sleeveG;
+    ctx.beginPath();
+    ctx.moveTo(-48, -42);
+    ctx.quadraticCurveTo(-84, -18, leftHandReachX + 10, leftHandReachY - 8);
+    ctx.lineTo(leftHandReachX + 28, leftHandReachY + 6);
+    ctx.quadraticCurveTo(-56, 8, -36, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(100,116,139,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Right white sleeve
+    const sleeveR = ctx.createLinearGradient(35, -45, 85, 28);
+    sleeveR.addColorStop(0, '#f8fafc');
+    sleeveR.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = sleeveR;
+    ctx.beginPath();
+    ctx.moveTo(48, -42);
+    ctx.quadraticCurveTo(86, -16, rightHandReachX + 12, rightHandReachY - 4);
+    ctx.lineTo(rightHandReachX - 10, rightHandReachY + 10);
+    ctx.quadraticCurveTo(56, 6, 36, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Fitted Black Dealer Vest + Crisp White Shirt Triangle + Bow Tie + Gold Name Badge
+    ctx.save();
+    // Torso vest body
+    const vestG = ctx.createLinearGradient(-52, -52, 52, 24);
+    vestG.addColorStop(0, '#333740');
+    vestG.addColorStop(0.5, '#1d2027');
+    vestG.addColorStop(1, '#111318');
+    ctx.fillStyle = vestG;
+    ctx.beginPath();
+    ctx.moveTo(-48, -44);
+    ctx.quadraticCurveTo(-55, -10, -46, 22);
+    ctx.quadraticCurveTo(0, 32, 46, 22);
+    ctx.quadraticCurveTo(55, -10, 48, -44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp white shirt V-front & collar
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(-26, -50);
+    ctx.lineTo(26, -50);
+    ctx.lineTo(0, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Vest buttons
+    ctx.fillStyle = '#475569';
+    ctx.beginPath(); ctx.arc(0, 4, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 14, 2.4, 0, Math.PI * 2); ctx.fill();
+
+    // Gold Dealer Nameplate on vest right chest
+    ctx.fillStyle = '#e2c275';
+    roundRectPath(ctx, 14, -18, 22, 10, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#422006';
+    ctx.fillRect(17, -14, 15, 2.2);
+
+    // Classic Black Bow Tie
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(-16, -42);
+    ctx.quadraticCurveTo(-20, -34, -16, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(16, -42);
+    ctx.quadraticCurveTo(20, -34, 16, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#3f3f46';
+    roundRectPath(ctx, -4.5, -38.5, 9, 9, 3);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. Glossy 3D Purple Eggplant Head
+    ctx.save();
+    const headG = ctx.createRadialGradient(-14, -95, 8, 0, -82, 58);
+    headG.addColorStop(0, '#a855f7');
+    headG.addColorStop(0.45, '#7e22ce');
+    headG.addColorStop(0.85, '#581c87');
+    headG.addColorStop(1, '#3b0764');
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.moveTo(0, -138);
+    ctx.bezierCurveTo(32, -138, 44, -104, 38, -68);
+    ctx.bezierCurveTo(33, -44, 18, -36, 0, -36);
+    ctx.bezierCurveTo(-18, -36, -33, -44, -38, -68);
+    ctx.bezierCurveTo(-44, -104, -32, -138, 0, -138);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glossy eggplant highlight reflection
+    ctx.fillStyle = 'rgba(243, 232, 255, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(-18, -94, 7, 22, 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute Green Leafy Eggplant Calyx & Stem Cap on Top
+    const leafG = ctx.createLinearGradient(0, -168, 0, -118);
+    leafG.addColorStop(0, '#84cc16');
+    leafG.addColorStop(0.65, '#4d7c0f');
+    leafG.addColorStop(1, '#365314');
+    ctx.fillStyle = leafG;
+    // Curled stem
+    ctx.beginPath();
+    ctx.moveTo(-4, -136);
+    ctx.quadraticCurveTo(-2, -162, 14, -166);
+    ctx.quadraticCurveTo(18, -160, 8, -152);
+    ctx.quadraticCurveTo(4, -146, 6, -135);
+    ctx.closePath();
+    ctx.fill();
+    // 4-petal leafy crown
+    const petals = [
+      [-32, -116, -24, -136, -6, -134],
+      [-14, -112, -12, -136, 2, -134],
+      [14, -112, 12, -136, -2, -134],
+      [32, -116, 24, -136, 6, -134]
+    ];
+    for (const [tx, ty, cx1, cy1, bx, by] of petals) {
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(cx1, cy1, tx, ty);
+      ctx.quadraticCurveTo(bx * 0.5, ty - 6, 0, -126);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Expressive Blinking Eyes + Subtle Gaze Tracking toward Active Seat
+    const blinkCycle = nowMs % 4200;
+    const isBlinking = blinkCycle > 4060;
+    const gazeX = Math.max(-2.6, Math.min(2.6, (dealerState.gazeNormX - 0.5) * 6));
+    const gazeY = Math.max(-1.8, Math.min(2.2, (dealerState.gazeNormY - 0.35) * 4));
+
+    [-13, 13].forEach((ex) => {
+      if (isBlinking) {
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex - 7, -86);
+        ctx.quadraticCurveTo(ex, -82, ex + 7, -86);
+        ctx.stroke();
+      } else {
+        // White sclera
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(ex, -87, 8.2, 10.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Dark pupil
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath();
+        ctx.arc(ex + gazeX, -86 + gazeY, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        // Catchlight sparkle
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex + gazeX - 1.6, -88 + gazeY, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Friendly arched eyebrows
+      ctx.strokeStyle = '#3b0764';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex - 7, -101);
+      ctx.quadraticCurveTo(ex, -105 - winPulse * 2, ex + 7, -101);
+      ctx.stroke();
+    });
+
+    // Warm cheerful dealer smile
+    ctx.strokeStyle = '#2e1065';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-13, -64);
+    ctx.quadraticCurveTo(0, -53 - winPulse * 3, 13, -64);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Purple Eggplant Hands resting on / dealing over the silver rail
+    ctx.save();
+    const handG = ctx.createRadialGradient(leftHandReachX, leftHandReachY, 3, leftHandReachX, leftHandReachY, 18);
+    handG.addColorStop(0, '#a855f7');
+    handG.addColorStop(1, '#6b21a8');
+    ctx.fillStyle = handG;
+    // Left dealing hand
+    ctx.beginPath();
+    ctx.ellipse(leftHandReachX + 8, leftHandReachY + 2, 15, 10, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    // Right resting hand
+    const handR = ctx.createRadialGradient(rightHandReachX, rightHandReachY, 3, rightHandReachX, rightHandReachY, 18);
+    handR.addColorStop(0, '#a855f7');
+    handR.addColorStop(1, '#6b21a8');
+    ctx.fillStyle = handR;
+    ctx.beginPath();
+    ctx.ellipse(rightHandReachX - 2, rightHandReachY + 2, 15, 10, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  class TableCanvasRenderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.width = 1280;
+      this.height = 720;
+      this.dpr = Math.min(2, global.devicePixelRatio || 1);
+      this.state = null;
+      this.seatToSlot = new Map();
+      this.animations = [];
+      this.dealerState = {
+        dealUntil: 0,
+        winUntil: 0,
+        gazeNormX: 0.5,
+        gazeNormY: 0.72
+      };
+      this.rafId = null;
+      this.running = false;
+    }
+
+    start() {
+      if (this.running) return;
+      this.running = true;
+      this.resize();
+      const loop = (ts) => {
+        if (!this.running) return;
+        this.renderFrame(ts);
+        this.rafId = requestAnimationFrame(loop);
+      };
+      this.rafId = requestAnimationFrame(loop);
+    }
+
+    stop() {
+      this.running = false;
+      if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = null; }
+    }
+
+    resize() {
+      if (!this.canvas || !this.canvas.parentElement) return;
+      const rect = this.canvas.parentElement.getBoundingClientRect();
+      this.width = Math.max(320, rect.width);
+      this.height = Math.max(200, rect.height);
+      this.dpr = Math.min(2, global.devicePixelRatio || 1);
+      this.canvas.width = Math.round(this.width * this.dpr);
+      this.canvas.height = Math.round(this.height * this.dpr);
+    }
+
+    getLayoutSlots(playerCount) {
+      const n = Math.max(2, Math.min(6, playerCount || 2));
+      return (SEAT_COUNT_LAYOUTS[n] || SEAT_COUNT_LAYOUTS[6]).map(id => VISUAL_SLOTS[id]);
+    }
+
+    updateState(state, seatToSlotMap) {
+      this.state = state;
+      this.seatToSlot = seatToSlotMap || new Map();
+      if (state && state.turnIdx >= 0 && this.seatToSlot.has(state.turnIdx)) {
+        const sl = this.seatToSlot.get(state.turnIdx);
+        this.dealerState.gazeNormX = sl.seatX;
+        this.dealerState.gazeNormY = sl.seatY;
+      } else {
+        this.dealerState.gazeNormX = 0.5;
+        this.dealerState.gazeNormY = 0.65;
+      }
+    }
+
+    // 1. Trigger arcing card deal animation from Eggplant Dealer to active seats
+    triggerDealToSeats(seatIds) {
+      const now = performance.now();
+      this.dealerState.dealUntil = now + Math.max(420, seatIds.length * 140);
+      let idx = 0;
+      for (let round = 0; round < 2; round++) {
+        for (const sid of seatIds) {
+          const sl = this.seatToSlot.get(sid);
+          if (!sl) continue;
+          const delay = idx * 72;
+          this.animations.push({
+            kind: 'dealCard',
+            startAt: now + delay,
+            duration: 340,
+            fromX: 0.44,
+            fromY: 0.27,
+            toX: sl.cardX + (round === 1 ? 0.016 : -0.016),
+            toY: sl.cardY,
+            arcLift: 0.06,
+            endRot: round === 1 ? 0.14 : -0.14
+          });
+          if (global.HoldemAudio) global.HoldemAudio.dealCard(delay / 1000);
+          idx++;
+        }
+      }
+    }
+
+    // Trigger community card deal from Eggplant Dealer to flop/turn/river slot(s)
+    triggerDealCommunity(slotIndices) {
+      const now = performance.now();
+      this.dealerState.dealUntil = now + 450;
+      const commXs = [0.372, 0.436, 0.500, 0.564, 0.628];
+      slotIndices.forEach((slotIdx, i) => {
+        const delay = i * 90;
+        this.animations.push({
+          kind: 'dealCard',
+          startAt: now + delay,
+          duration: 320,
+          fromX: 0.46,
+          fromY: 0.27,
+          toX: commXs[slotIdx] || 0.50,
+          toY: 0.495,
+          arcLift: 0.045,
+          endRot: 0
+        });
+        if (global.HoldemAudio) global.HoldemAudio.dealCard(delay / 1000);
+      });
+    }
+
+    // 2. Trigger spin-and-slide fold card animation from seat toward dealer muck
+    triggerFold(seatId) {
+      const sl = this.seatToSlot.get(seatId);
+      if (!sl) return;
+      const now = performance.now();
+      if (global.HoldemAudio) global.HoldemAudio.foldCard();
+      for (let k = 0; k < 2; k++) {
+        this.animations.push({
+          kind: 'foldCard',
+          startAt: now + k * 45,
+          duration: 420,
+          fromX: sl.cardX + (k === 1 ? 0.014 : -0.014),
+          fromY: sl.cardY,
+          toX: 0.47 + k * 0.02,
+          toY: 0.36,
+          spin: (sl.seatX < 0.5 ? 1 : -1) * (1.2 + k * 0.4)
+        });
+      }
+    }
+
+    // 3. Trigger betting chip flight from player's 3D chip stack into center pot
+    triggerBetChips(seatId, amount) {
+      const sl = this.seatToSlot.get(seatId);
+      if (!sl || amount <= 0) return;
+      const now = performance.now();
+      const cols = decomposeChipColumns(amount, 3, 2);
+      const pals = cols.length ? cols.map(c => c.pal) : [CHIP_DENOMS[3]];
+      const count = Math.min(6, Math.max(2, pals.length * 2));
+      for (let i = 0; i < count; i++) {
+        this.animations.push({
+          kind: 'betChip',
+          startAt: now + i * 38,
+          duration: 360,
+          fromX: sl.chipX + (Math.random() - 0.5) * 0.015,
+          fromY: sl.chipY,
+          toX: 0.50 + (Math.random() - 0.5) * 0.045,
+          toY: 0.352 + (Math.random() - 0.5) * 0.015,
+          pal: pals[i % pals.length]
+        });
+      }
+    }
+
+    // 4. Trigger pot-sweep animation from center pot into winner(s)' 3D chip stacks
+    triggerPotSweep(winnerIds, amount) {
+      if (!Array.isArray(winnerIds) || !winnerIds.length) return;
+      const now = performance.now();
+      this.dealerState.winUntil = now + 1100;
+      if (global.HoldemAudio) global.HoldemAudio.potWin();
+      const cols = decomposeChipColumns(Math.max(1000, amount || 2000), 4, 2);
+      const pals = cols.length ? cols.map(c => c.pal) : [CHIP_DENOMS[0], CHIP_DENOMS[3]];
+      winnerIds.forEach((wid) => {
+        const sl = this.seatToSlot.get(wid);
+        if (!sl) return;
+        for (let i = 0; i < 8; i++) {
+          this.animations.push({
+            kind: 'potChip',
+            startAt: now + 80 + i * 36,
+            duration: 520,
+            fromX: 0.50 + (Math.random() - 0.5) * 0.04,
+            fromY: 0.352,
+            toX: sl.chipX + (Math.random() - 0.5) * 0.018,
+            toY: sl.chipY,
+            pal: pals[i % pals.length]
+          });
+        }
+      });
+    }
+
+    renderFrame(nowMs) {
+      const ctx = this.ctx;
+      const w = this.width;
+      const h = this.height;
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Bright 2.5D Perspective Oval Lake-Blue Table + Silver Leather Rail + Recessed Cupholders
+      this.drawPokerTable(ctx, w, h);
+
+      // 2. Exclusive Top-Center Eggplant Dealer ("茄子荷官") sitting right behind the rail
+      drawEggplantDealer(ctx, w, h, nowMs, this.dealerState);
+
+      // 3. All Seated Players' Glossy 3D Chip Stacks + Center Pot 3D Chip Stacks
+      const chipRx = Math.max(7.5, Math.min(13.5, w * 0.0102));
+      if (this.state && Array.isArray(this.state.players)) {
+        // Center pot stack right in front of the Eggplant Dealer
+        if (this.state.pot > 0) {
+          drawChipCluster(ctx, w * 0.50, h * 0.352, this.state.pot, chipRx * 0.96, 4, 7);
+        }
+
+        // Personal 3D chip stacks in front of EVERY seated player (including Hero!)
+        for (const p of this.state.players) {
+          if (p.eliminated && p.chips <= 0) continue;
+          const sl = this.seatToSlot.get(p.id);
+          if (!sl) continue;
+          const isHero = sl.id === 0;
+          if (p.chips > 0) {
+            drawChipCluster(
+              ctx,
+              w * sl.chipX,
+              h * sl.chipY,
+              p.chips,
+              isHero ? chipRx * 1.06 : chipRx * 0.88,
+              isHero ? 4 : 3,
+              isHero ? 8 : 6
+            );
+          }
+        }
+      }
+
+      // 4. Active Physics Animations (Deal / Fold / Bet Chips / Pot Sweep)
+      this.drawAnimations(ctx, w, h, nowMs, chipRx);
+
+      ctx.restore();
+    }
+
+    drawPokerTable(ctx, w, h) {
+      const cx = w * 0.50;
+      const cy = h * 0.505;
+      const rx = w * 0.372;
+      const ry = h * 0.312;
+
+      // Soft ambient table shadow on steel-blue carpet
+      ctx.save();
+      ctx.fillStyle = 'rgba(12, 26, 42, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + ry * 0.14, rx * 1.03, ry * 1.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark underside lip of table (gives 2.5D thickness!)
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + h * 0.028, rx * 1.005, ry * 1.01, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Thick Silver-Grey Padded Leather Rail (matching bright 16:9 reference)
+      const railGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+      railGrad.addColorStop(0, '#d5dae2');
+      railGrad.addColorStop(0.28, '#bcc3ce');
+      railGrad.addColorStop(0.68, '#9fa8b6');
+      railGrad.addColorStop(1, '#7c8594');
+      ctx.fillStyle = railGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle glossy highlight along top inner bevel of silver rail
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 1, rx * 0.992, ry * 0.985, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner rail shadow rim framing the lake-blue felt
+      const feltRx = rx * 0.875;
+      const feltRy = ry * 0.825;
+      ctx.fillStyle = '#243c54';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, feltRx + 3, feltRy + 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright Lake-Blue / Steel-Blue Velvet Felt with overhead top-light gradient
+      const feltGrad = ctx.createRadialGradient(cx, cy - feltRy * 0.15, feltRx * 0.08, cx, cy, feltRx * 1.05);
+      feltGrad.addColorStop(0, '#5a90b8');
+      feltGrad.addColorStop(0.55, '#42739a');
+      feltGrad.addColorStop(1, '#2f5879');
+      ctx.fillStyle = feltGrad;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, feltRx, feltRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle inner felt racetrack betting line
+      ctx.strokeStyle = 'rgba(226, 240, 252, 0.22)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, feltRx * 0.86, feltRy * 0.81, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 8 Embedded Recessed Metallic Cupholders along the silver rail
+      const cupAngles = [-2.58, -1.98, -1.16, -0.56, 0.44, 1.18, 1.96, 2.70];
+      const cupR = Math.max(8, Math.min(14, w * 0.011));
+      for (const ang of cupAngles) {
+        const ux = cx + Math.cos(ang) * (rx * 0.94);
+        const uy = cy + Math.sin(ang) * (ry * 0.91);
+        // Chrome outer ring
+        const rimG = ctx.createLinearGradient(ux - cupR, uy - cupR, ux + cupR, uy + cupR);
+        rimG.addColorStop(0, '#f8fafc');
+        rimG.addColorStop(0.5, '#94a3b8');
+        rimG.addColorStop(1, '#475569');
+        ctx.fillStyle = rimG;
+        ctx.beginPath();
+        ctx.ellipse(ux, uy, cupR, cupR * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark recessed cup interior
+        const wellG = ctx.createRadialGradient(ux + 1, uy + 1, 1, ux, uy, cupR * 0.78);
+        wellG.addColorStop(0, '#1e293b');
+        wellG.addColorStop(0.7, '#334155');
+        wellG.addColorStop(1, '#0f172a');
+        ctx.fillStyle = wellG;
+        ctx.beginPath();
+        ctx.ellipse(ux, uy + 0.5, cupR * 0.74, cupR * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawAnimations(ctx, w, h, nowMs, chipRx) {
+      const alive = [];
+      for (const anim of this.animations) {
+        if (nowMs < anim.startAt) {
+          alive.push(anim);
+          continue;
+        }
+        const t = (nowMs - anim.startAt) / anim.duration;
+        if (t >= 1) continue;
+        alive.push(anim);
+
+        if (anim.kind === 'dealCard') {
+          const e = easeOutCubic(t);
+          const x = (anim.fromX + (anim.toX - anim.fromX) * e) * w;
+          const arcY = Math.sin(e * Math.PI) * anim.arcLift * h;
+          const y = (anim.fromY + (anim.toY - anim.fromY) * e) * h - arcY;
+          const cardW = Math.max(24, w * 0.032) * (0.65 + 0.35 * e);
+          const cardH = cardW * 1.4;
+          const rot = (1 - e) * -0.55 + e * (anim.endRot || 0);
+          // Subtle motion streak behind dealt card
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.32 * (1 - e)).toFixed(2)})`;
+          ctx.lineWidth = cardW * 0.45;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x - (anim.toX - anim.fromX) * w * 0.08, y - (anim.toY - anim.fromY) * h * 0.08);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.restore();
+          drawMiniCardBack(ctx, x, y, cardW, cardH, rot, 0.96);
+        } else if (anim.kind === 'foldCard') {
+          const e = easeInOutQuad(t);
+          const x = (anim.fromX + (anim.toX - anim.fromX) * e) * w;
+          const y = (anim.fromY + (anim.toY - anim.fromY) * e) * h - Math.sin(e * Math.PI) * h * 0.03;
+          const scale = 1 - e * 0.42;
+          const cardW = Math.max(24, w * 0.033) * scale;
+          const cardH = cardW * 1.4;
+          const alpha = Math.max(0, 1 - e * 1.05);
+          // Soft white curved fold trail matching reference image!
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.36 * (1 - e)).toFixed(2)})`;
+          ctx.lineWidth = Math.max(2, cardW * 0.16);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(anim.fromX * w, anim.fromY * h);
+          ctx.quadraticCurveTo((anim.fromX + anim.toX) * 0.5 * w, (anim.fromY + anim.toY) * 0.5 * h - 18, x, y);
+          ctx.stroke();
+          ctx.restore();
+          drawMiniCardBack(ctx, x, y, cardW, cardH, e * anim.spin, alpha);
+        } else if (anim.kind === 'betChip' || anim.kind === 'potChip') {
+          const e = easeOutCubic(t);
+          const x = (anim.fromX + (anim.toX - anim.fromX) * e) * w;
+          const lift = Math.sin(e * Math.PI) * h * (anim.kind === 'potChip' ? 0.055 : 0.032);
+          const y = (anim.fromY + (anim.toY - anim.fromY) * e) * h;
+          drawTall3DChip(ctx, x, y, lift, chipRx * 0.9, anim.pal, true);
+        }
+      }
+      this.animations = alive;
+    }
+  }
+
+  global.HoldemTableRenderer = TableCanvasRenderer;
+  global.HOLDEM_VISUAL_SLOTS = VISUAL_SLOTS;
+  global.HOLDEM_SEAT_LAYOUTS = SEAT_COUNT_LAYOUTS;
+})(window);
