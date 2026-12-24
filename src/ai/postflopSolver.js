@@ -31,6 +31,141 @@ const {
  * Strict performance budget: < 2 ms avg (< 10 ms budget), < 512 MB RAM ceiling.
  */
 
+const REVIEW_CACHE_MAX = 200;
+const reviewSpotCache = new Map();
+
+function hashString32(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function createSeededRandom(seed) {
+  let a = (seed >>> 0) || 1337;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function serializeCardKey(c) {
+  if (c && typeof c === 'object') {
+    const r = c.rank !== undefined ? c.rank : (c.value !== undefined ? c.value : '');
+    const s = c.suit !== undefined ? c.suit : '';
+    return `${r}${s}`;
+  }
+  return String(c === undefined || c === null ? '' : c);
+}
+
+function buildReviewCacheKey(ctx) {
+  const hole = Array.isArray(ctx.holeCards) ? ctx.holeCards.map(serializeCardKey).join(',') : '';
+  const comm = Array.isArray(ctx.community) ? ctx.community.map(serializeCardKey).join(',') : '';
+  const oppLine = Array.isArray(ctx.oppActionLine)
+    ? ctx.oppActionLine.map(x => (x && typeof x === 'object' ? `${x.phase || ''}:${x.action || ''}:${x.amount || 0}` : String(x))).join('|')
+    : '';
+  const logTail = Array.isArray(ctx.handActionLog)
+    ? `${ctx.handActionLog.length}:${ctx.handActionLog.slice(-6).map(x => (x && typeof x === 'object' ? `${x.phase || ''}:${x.playerId ?? x.actorId ?? ''}:${x.action || ''}:${x.amount || 0}` : String(x))).join('|')}`
+    : '';
+  const ex = ctx.exProf || null;
+  const exSig = ex
+    ? `${ex.archetype || ''}:${ex.tag || ''}:${Math.round((ex.nitScore || 0) * 100)}:${Math.round((ex.maniacScore || 0) * 100)}:${Math.round((ex.stationScore || 0) * 100)}:${Math.round((ex.light3BetScore || 0) * 100)}`
+    : '';
+  const st = ctx.primaryOppStats || null;
+  const stSig = st
+    ? `${st.hands || 0}:${st.vpip || 0}:${st.pfr || 0}:${st.threeBet || 0}`
+    : '';
+
+  return [
+    ctx.handNumber ?? ctx.handId ?? '',
+    ctx.phase || 'preflop',
+    hole,
+    comm,
+    Number(ctx.toCall) || 0,
+    Number(ctx.pot) || 0,
+    Number(ctx.bb) || 0,
+    Number(ctx.chips) || 0,
+    Number(ctx.bet) || 0,
+    Number(ctx.minRaise) || 0,
+    Number(ctx.tableSize) || 6,
+    Number(ctx.activeOpps) || 1,
+    ctx.pos || '',
+    ctx.isIP ? 1 : 0,
+    Number(ctx.playersBehindToAct) || 0,
+    ctx.isPFA ? 1 : 0,
+    ctx.is3BetPot ? 1 : 0,
+    ctx.preflopRaiseCount === undefined ? '' : Number(ctx.preflopRaiseCount),
+    Math.round(Number(ctx.effStackBB) || 0),
+    Number(ctx.limpersInPot) || 0,
+    ctx.flopCheckedThrough ? 1 : 0,
+    ctx.villainAllIn ? 1 : 0,
+    ctx.isTournament ? 1 : 0,
+    ctx.heroId ?? '',
+    ctx.primaryOppId ?? '',
+    ctx.villainPos || '',
+    ctx.villainPersonaId || '',
+    ctx.userAction || '',
+    ctx.rangeTracker ? 1 : 0,
+    oppLine,
+    logTail,
+    exSig,
+    stSig
+  ].join('#');
+}
+
+function cloneReviewResult(res) {
+  return {
+    ...res,
+    mix: res.mix ? { ...res.mix } : res.mix,
+    fiveDimReview: res.fiveDimReview ? { ...res.fiveDimReview } : res.fiveDimReview,
+    quickSummary: res.quickSummary ? { ...res.quickSummary } : res.quickSummary
+  };
+}
+
+function pickDominantPreflopBucket(mix, allowFold) {
+  const f = allowFold ? Math.max(0, Number(mix.fold) || 0) : 0;
+  const c = Math.max(0, Number(mix.call) || 0);
+  const r = Math.max(0, Number(mix.raise) || 0);
+  const a = Math.max(0, Number(mix.allin) || 0);
+  const total = f + c + r + a;
+  if (total <= 0) return null;
+
+  const weights = { fold: f, call: c, raise: r, allin: a };
+  const order = allowFold ? ['raise', 'call', 'allin', 'fold'] : ['raise', 'call', 'allin'];
+  let bestKey = order[0];
+  let bestVal = -1;
+  for (const k of order) {
+    if (weights[k] > bestVal) {
+      bestVal = weights[k];
+      bestKey = k;
+    }
+  }
+  if (bestVal <= 0) return null;
+
+  let start = 0;
+  if (bestKey === 'call') start = f;
+  else if (bestKey === 'raise') start = f + c;
+  else if (bestKey === 'allin') start = f + c + r;
+
+  const mid = Math.max(0.0001, Math.min(0.9999, (start + bestVal * 0.5) / total));
+  return { bucket: bestKey, mid };
+}
+
+function inferFlopMultFromKey(key, fallbackMult) {
+  if (!key || key === 'chk') return 0;
+  if (key === 'allin') return 99;
+  const m = String(key).match(/(\d+(?:\.\d+)?)/);
+  if (m) {
+    const val = Number(m[1]);
+    if (Number.isFinite(val) && val > 0) return val > 5 ? val / 100 : val;
+  }
+  return fallbackMult || 0;
+}
+
 function computeGeometricMult(spr, phase) {
   const streetsLeft = phase === 'flop' ? 3 : (phase === 'turn' ? 2 : 1);
   if (spr <= 0.4 || spr > 42) return 0;
@@ -52,9 +187,12 @@ function normalizeMix4(fold, call, raise, allin, allowFold) {
   // disagree by independent sampling of a near-pure (value) spot.
   const top = Math.max(nf, nc, nr, na);
   if (top >= 90) {
-    return { fold: nf === top ? 100 : 0, call: nc === top && nf !== top ? 100 : 0,
+    return {
+      fold: nf === top ? 100 : 0,
+      call: nc === top && nf !== top ? 100 : 0,
       raise: nr === top && nf !== top && nc !== top ? 100 : 0,
-      allin: na === top && nf !== top && nc !== top && nr !== top ? 100 : 0 };
+      allin: na === top && nf !== top && nc !== top && nr !== top ? 100 : 0
+    };
   }
   return { fold: nf, call: nc, raise: nr, allin: na };
 }
@@ -90,14 +228,40 @@ function decideHoldemV2(ctx) {
     primaryOppId = null,
     oppActionLine = [],
     handActionLog = null,
-    flopCheckedThrough = false
+    flopCheckedThrough = false,
+    coachDeterministic = false,
+    coachSeed = 0
   } = ctx;
 
   const mergedStyleMod = personaId ? mergePersonaStyleMod(personaId, styleMod, tiltLevel) : styleMod;
 
   // ===================== A. PREFLOP =====================
   if (phase === 'preflop' || !Array.isArray(community) || community.length < 3) {
-    return decidePreflopV2(mergedStyleMod !== styleMod ? { ...ctx, styleMod: mergedStyleMod } : ctx);
+    const pfCtx = mergedStyleMod !== styleMod ? { ...ctx, styleMod: mergedStyleMod } : ctx;
+    const pfRes = decidePreflopV2(pfCtx);
+    if (!coachDeterministic || !pfRes || !pfRes.mix) return pfRes;
+
+    const _toCallPf = Math.max(0, Number(toCall) || 0);
+    const _chipsPf = Math.max(0, Number(chips) || 0);
+    const _bbPf = Math.max(1, Number(bb) || 2);
+    const _minRaisePf = Number(minRaise) || _bbPf;
+    const dom = pickDominantPreflopBucket(pfRes.mix, _toCallPf > 0);
+    if (!dom) return pfRes;
+
+    let expectedAct = dom.bucket;
+    if (expectedAct === 'raise' && _chipsPf <= _toCallPf + _minRaisePf * 0.5) expectedAct = 'allin';
+    if (expectedAct === 'call' && _toCallPf === 0) expectedAct = 'check';
+    if (expectedAct === 'call' && _toCallPf >= _chipsPf) expectedAct = 'allin';
+    if (expectedAct === 'fold' && _toCallPf === 0) expectedAct = 'check';
+    if (pfRes.action === expectedAct) return pfRes;
+
+    const origRandPf = Math.random;
+    try {
+      Math.random = () => dom.mid;
+      return decidePreflopV2(pfCtx);
+    } finally {
+      Math.random = origRandPf;
+    }
   }
 
   // ===================== B. POSTFLOP SETUP =====================
@@ -137,20 +301,30 @@ function decideHoldemV2(ctx) {
   });
   const blockerEval = scoreBluffCandidate(info);
 
-  // Compute Bayesian Range Equity + Range/Nut Advantage (upgraded MC precision, ~0.3-0.9 ms << 10 ms budget)
+  // Compute Bayesian Range Equity + Range/Nut Advantage (seeded & higher precision for Coach to eliminate jitter)
   let eq = 0.5;
   let rangeAdv = 0;
   let nutAdv = 0;
   let usedRangeTracker = false;
 
-  if (rangeTracker && primaryOppId !== null && primaryOppId !== undefined) {
-    const rRes = rangeTracker.computeEquityAndAdvantage(heroId, primaryOppId, holeCards, community, activeOpps || 1, 280);
-    eq = rRes.equity;
-    rangeAdv = rRes.rangeAdv;
-    nutAdv = rRes.nutAdv;
-    usedRangeTracker = true;
-  } else {
-    eq = fastMonteCarloEquity(holeCards, community, activeOpps || 1, 420);
+  const origRandEq = Math.random;
+  if (coachDeterministic) {
+    Math.random = createSeededRandom(coachSeed || 1337);
+  }
+  try {
+    if (rangeTracker && primaryOppId !== null && primaryOppId !== undefined) {
+      const iters = coachDeterministic ? 480 : 280;
+      const rRes = rangeTracker.computeEquityAndAdvantage(heroId, primaryOppId, holeCards, community, activeOpps || 1, iters);
+      eq = rRes.equity;
+      rangeAdv = rRes.rangeAdv;
+      nutAdv = rRes.nutAdv;
+      usedRangeTracker = true;
+    } else {
+      const iters = coachDeterministic ? 800 : 420;
+      eq = fastMonteCarloEquity(holeCards, community, activeOpps || 1, iters);
+    }
+  } finally {
+    if (coachDeterministic) Math.random = origRandEq;
   }
 
   // Synthesize Multi-Street Story, Board Ownership & Credible Story Guard (< 0.05 ms)
@@ -212,7 +386,7 @@ function decideHoldemV2(ctx) {
       story
     });
     if (chartRes) {
-      const alloc = allocateHandToFlopStrategy(chartRes, {
+      const allocArgs = {
         handTier: info.handTier,
         boardInfo: info,
         exploitProfile: ex,
@@ -224,7 +398,44 @@ function decideHoldemV2(ctx) {
         isSandwiched: mw.isSandwiched,
         blockerBluffScore: blockerEval.score,
         styleMod: sm
-      });
+      };
+      let alloc = allocateHandToFlopStrategy(chartRes, allocArgs);
+
+      if (coachDeterministic && alloc && alloc.bestKey && alloc.pickedKey !== alloc.bestKey && alloc.handDist) {
+        const entries = Object.entries(alloc.handDist);
+        const totalW = entries.reduce((acc, [, v]) => acc + Math.max(0, Number(v) || 0), 0);
+        if (totalW > 0) {
+          let cum = 0;
+          let targetMid = null;
+          for (const [k, v] of entries) {
+            const w = Math.max(0, Number(v) || 0);
+            if (k === alloc.bestKey && w > 0) {
+              targetMid = Math.max(0.0001, Math.min(0.9999, (cum + w * 0.5) / totalW));
+              break;
+            }
+            cum += w;
+          }
+          if (targetMid !== null) {
+            const origRandFlop = Math.random;
+            try {
+              Math.random = () => targetMid;
+              const retryAlloc = allocateHandToFlopStrategy(chartRes, allocArgs);
+              if (retryAlloc && retryAlloc.pickedKey === alloc.bestKey) {
+                alloc = retryAlloc;
+              } else {
+                alloc = {
+                  ...alloc,
+                  pickedKey: alloc.bestKey,
+                  pickedMult: inferFlopMultFromKey(alloc.bestKey, alloc.pickedMult)
+                };
+              }
+            } finally {
+              Math.random = origRandFlop;
+            }
+          }
+        }
+      }
+
       flopChartReport = {
         canonicalKey: chartRes.key,
         sourceTable: chartRes.sourceTable,
@@ -313,381 +524,411 @@ function decideHoldemV2(ctx) {
     }
   }
 
-  // ===================== D. TURN / RIVER FIRST-TO-ACT (toCall === 0): ANALYTICAL GAME-TREE LAYER =====================
-  if (_toCall === 0) {
-    if (chips <= _bb) {
-      return {
-        action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
-        foldEq: 0, spr, mix: { fold: 0, call: 100, raise: 0, allin: 0 }, boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
-        summary: `[V3·${phase}] 筹码不足，过牌摊牌。`
-      };
-    }
-
-    // 1. Bounded Slow-Play Trap Check (reduced after Flop XX so strong hands don't check-down!)
-    const trapDec = shouldTrapCheckStrongHand({ phase, boardInfo: info, exploitProfile: ex, isMultiway: mw.isMultiway });
-    const allowTrap = trapDec.trap && !(flopCheckedThrough && Math.random() < 0.70);
-    if (allowTrap) {
-      return {
-        action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb + 0.6).toFixed(1)),
-        foldEq: 0, spr, mix: { fold: 0, call: Math.round(trapDec.prob * 100), raise: Math.round((1 - trapDec.prob) * 100), allin: 0 },
-        boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
-        summary: `[V3·${phase}·陷阱保护] 对抗【${ex.tag}】，以 ${Math.round(trapDec.prob * 100)}% 混合频率用[${info.handLabel}]过牌慢打设套。`
-      };
-    }
-
-    // 2. Geometric Value Betting (exact g = ((2*SPR+1)^(1/n)-1)/2 on polarized spots; 500BB 1-pair moat preserved!)
-    const geoPlan = planGeometricSizing(spr, phase, {
-      isPolarized: info.handTier === 'NUTS_STRONG' && !mw.isMultiway && (nutAdv >= 0.03 || story.coherentBarrelBoost >= 0.10 || (runoutShift && runoutShift.favorsHero) || ex.stationScore >= 0.30),
-      isDeep,
-      isOnePair: info.effectiveMadeCat === 1,
-      isMultiway: mw.isMultiway
-    });
-    const runoutTighten = (runoutShift && runoutShift.isScaryForOnePair && info.effectiveMadeCat === 1) ? 0.05 : 0;
-    const storyDiscount = (story.isProbeSpot || story.isDelayedCbetSpot || story.isLimpedPotLeadSpot || story.isTurnDefenderDonkSpot) ? 0.045 : 0;
-    const valThresh = (isRiver ? 0.56 : 0.52) + runoutTighten + mw.valueThreshAdd * 0.55 - storyDiscount - ex.stationScore * 0.08 + (sm.valMod || 0);
-
-    const eligibleValue = info.handTier === 'NUTS_STRONG' ||
-      (info.handTier === 'TOP_PAIR_GOOD' && realizedEq >= valThresh && !(mw.isSandwiched && realizedEq < 0.64));
-
-    if (eligibleValue) {
-      let chosenMult;
-      let v3Tag = '';
-      if (spr <= 1.15) {
-        chosenMult = spr;
-      } else if (info.handTier === 'NUTS_STRONG') {
-        chosenMult = geoPlan.mult;
-        if (geoPlan.isOverbet && !info.fourFlush && !info.fourStraight && !mw.isMultiway) {
-          v3Tag = 'geometric_overbet';
-        }
-      } else {
-        // TOP_PAIR_GOOD: 500BB deep-stack pot control (never overbet 1 pair at high SPR!)
-        chosenMult = isDeep
-          ? (isRiver ? (realizedEq >= 0.68 ? 0.55 : 0.38) : 0.50)
-          : (mw.isMultiway ? 0.48 : (isRiver ? 0.55 : 0.58));
-      }
-
-      // Heavy-cannon persona sizing preference (e.g. Rooney): step up strong value sizing toward 75%/100%/125% (never violates 500BB single-pair moat)
-      const hcBias = Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0));
-      if (hcBias > 0 && spr > 1.15 && !mw.isMultiway) {
-        if (info.handTier === 'NUTS_STRONG') {
-          chosenMult = Math.min(1.45, Math.max(0.85, chosenMult * (1 + hcBias * 0.40)));
-        } else if (info.handTier === 'TOP_PAIR_GOOD' && !isDeep) {
-          chosenMult = Math.min(0.82, chosenMult * (1 + hcBias * 0.35));
-        }
-      }
-
-      const checkBackProb = (info.handTier === 'TOP_PAIR_GOOD' && (info.fourFlush || info.fourStraight))
-        ? 0.38
-        : ((info.handTier === 'TOP_PAIR_GOOD' && (mw.isSandwiched || (isDeep && !isIP && isRiver && realizedEq < 0.64))) ? 0.22 : 0.08);
-      // Near-pure value spots (<=10% check-back) are played purely so Coach & Master never diverge by sampling noise
-      if (checkBackProb > 0.10 && Math.random() < checkBackProb) {
+  // Deterministic majority-rule probe for AI Coach (bots keep full mixed GTO sampling!)
+  const origRandDec = Math.random;
+  if (coachDeterministic) {
+    Math.random = () => 0.5;
+  }
+  try {
+    // ===================== D. TURN / RIVER FIRST-TO-ACT (toCall === 0): ANALYTICAL GAME-TREE LAYER =====================
+    if (_toCall === 0) {
+      if (chips <= _bb) {
         return {
           action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
-          foldEq: 0, spr, mix: normalizeMix4(0, Math.round(checkBackProb * 100), Math.round((1 - checkBackProb) * 100), 0, false),
-          boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
-          summary: `[V3·${phase}·${mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] 混合过牌控池。`
+          foldEq: 0, spr, mix: { fold: 0, call: 100, raise: 0, allin: 0 }, boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
+          summary: `[V3·${phase}] 筹码不足，过牌摊牌。`
         };
       }
 
-      const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * chosenMult)));
-      const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
-      const isJam = raiseTo >= maxTotal;
-      return {
-        action: isJam ? 'allin' : 'raise',
-        raiseTo,
-        realizedEq,
-        evDiffBB: Number(Math.max(0.4, (realizedEq - 0.5) * (betSize / _bb) * 1.1).toFixed(1)),
-        foldEq: 0.38,
-        spr,
-        v3Tag,
-        geoPlan,
-        mix: normalizeMix4(0, Math.round(checkBackProb * 100), isJam ? 0 : Math.round((1 - checkBackProb) * 100), isJam ? Math.round((1 - checkBackProb) * 100) : 0, false),
-        boardInfo: info,
-        multiwayInfo: mw,
-        storyReport: story,
-        runoutShift,
-        summary: `[V3·${phase}·${runoutShift ? runoutShift.runoutClassCn : mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] 范围胜率 ${Math.round(realizedEq * 100)}%，${v3Tag === 'geometric_overbet' ? geoPlan.label : `价值下注 ${Math.round((betSize / _pot) * 100)}% 池`}（剥削:${ex.tag}）。`
-      };
-    }
+      // 1. Bounded Slow-Play Trap Check (reduced after Flop XX so strong hands don't check-down!)
+      const trapDec = shouldTrapCheckStrongHand({ phase, boardInfo: info, exploitProfile: ex, isMultiway: mw.isMultiway });
+      const allowTrap = trapDec.trap && !(flopCheckedThrough && Math.random() < 0.70);
+      if (allowTrap) {
+        return {
+          action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb + 0.6).toFixed(1)),
+          foldEq: 0, spr, mix: { fold: 0, call: Math.round(trapDec.prob * 100), raise: Math.round((1 - trapDec.prob) * 100), allin: 0 },
+          boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
+          summary: `[V3·${phase}·陷阱保护] 对抗【${ex.tag}】，以 ${Math.round(trapDec.prob * 100)}% 混合频率用[${info.handLabel}]过牌慢打设套。`
+        };
+      }
 
-    // 2.3. V3.0 Dedicated River Thin Value Engine (extract 33%-55% from capped opponents!)
-    if (isRiver) {
-      const thinRiver = evaluateRiverThinValue({
-        boardInfo: info,
-        story,
-        multiwayInfo: mw,
-        exploitProfile: ex,
-        realizedEq,
-        runoutShift,
+      // 2. Geometric Value Betting (exact g = ((2*SPR+1)^(1/n)-1)/2 on polarized spots; 500BB 1-pair moat preserved!)
+      const geoPlan = planGeometricSizing(spr, phase, {
+        isPolarized: info.handTier === 'NUTS_STRONG' && !mw.isMultiway && (nutAdv >= 0.03 || story.coherentBarrelBoost >= 0.10 || (runoutShift && runoutShift.favorsHero) || ex.stationScore >= 0.30),
         isDeep,
-        isIP
+        isOnePair: info.effectiveMadeCat === 1,
+        isMultiway: mw.isMultiway
       });
-      if (thinRiver.shouldBet && thinRiver.sizingMult > 0) {
-        const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * thinRiver.sizingMult)));
+      const runoutTighten = (runoutShift && runoutShift.isScaryForOnePair && info.effectiveMadeCat === 1) ? 0.05 : 0;
+      const storyDiscount = (story.isProbeSpot || story.isDelayedCbetSpot || story.isLimpedPotLeadSpot || story.isTurnDefenderDonkSpot) ? 0.045 : 0;
+      const valThresh = (isRiver ? 0.56 : 0.52) + runoutTighten + mw.valueThreshAdd * 0.55 - storyDiscount - ex.stationScore * 0.08 + (sm.valMod || 0);
+
+      const eligibleValue = info.handTier === 'NUTS_STRONG' ||
+        (info.handTier === 'TOP_PAIR_GOOD' && realizedEq >= valThresh && !(mw.isSandwiched && realizedEq < 0.64));
+
+      if (eligibleValue) {
+        let chosenMult;
+        let v3Tag = '';
+        if (spr <= 1.15) {
+          chosenMult = spr;
+        } else if (info.handTier === 'NUTS_STRONG') {
+          chosenMult = geoPlan.mult;
+          if (geoPlan.isOverbet && !info.fourFlush && !info.fourStraight && !mw.isMultiway) {
+            v3Tag = 'geometric_overbet';
+          }
+        } else {
+          // TOP_PAIR_GOOD: 500BB deep-stack pot control (never overbet 1 pair at high SPR!)
+          chosenMult = isDeep
+            ? (isRiver ? (realizedEq >= 0.68 ? 0.55 : 0.38) : 0.50)
+            : (mw.isMultiway ? 0.48 : (isRiver ? 0.55 : 0.58));
+        }
+
+        // Heavy-cannon persona sizing preference (e.g. Rooney): step up strong value sizing toward 75%/100%/125% (never violates 500BB single-pair moat)
+        const hcBias = Math.max(0, Math.min(0.45, Number(sm.heavyCannonBias) || 0));
+        if (hcBias > 0 && spr > 1.15 && !mw.isMultiway) {
+          if (info.handTier === 'NUTS_STRONG') {
+            chosenMult = Math.min(1.45, Math.max(0.85, chosenMult * (1 + hcBias * 0.40)));
+          } else if (info.handTier === 'TOP_PAIR_GOOD' && !isDeep) {
+            chosenMult = Math.min(0.82, chosenMult * (1 + hcBias * 0.35));
+          }
+        }
+
+        const checkBackProb = (info.handTier === 'TOP_PAIR_GOOD' && (info.fourFlush || info.fourStraight))
+          ? 0.38
+          : ((info.handTier === 'TOP_PAIR_GOOD' && (mw.isSandwiched || (isDeep && !isIP && isRiver && realizedEq < 0.64))) ? 0.22 : 0.08);
+        // Near-pure value spots (<=10% check-back) are played purely so Coach & Master never diverge by sampling noise
+        if (checkBackProb > 0.10 && Math.random() < checkBackProb) {
+          return {
+            action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
+            foldEq: 0, spr, mix: normalizeMix4(0, Math.round(checkBackProb * 100), Math.round((1 - checkBackProb) * 100), 0, false),
+            boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
+            summary: `[V3·${phase}·${mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] 混合过牌控池。`
+          };
+        }
+
+        const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * chosenMult)));
         const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
         const isJam = raiseTo >= maxTotal;
         return {
           action: isJam ? 'allin' : 'raise',
           raiseTo,
           realizedEq,
-          evDiffBB: Number(Math.max(0.3, (realizedEq - 0.48) * (betSize / _bb)).toFixed(1)),
-          foldEq: 0.28,
+          evDiffBB: Number(Math.max(0.4, (realizedEq - 0.5) * (betSize / _bb) * 1.1).toFixed(1)),
+          foldEq: 0.38,
           spr,
-          v3Tag: 'river_thin_value',
-          mix: normalizeMix4(0, Math.round((1 - thinRiver.prob) * 100), isJam ? 0 : Math.round(thinRiver.prob * 100), isJam ? Math.round(thinRiver.prob * 100) : 0, false),
+          v3Tag,
+          geoPlan,
+          mix: normalizeMix4(0, Math.round(checkBackProb * 100), isJam ? 0 : Math.round((1 - checkBackProb) * 100), isJam ? Math.round((1 - checkBackProb) * 100) : 0, false),
           boardInfo: info,
           multiwayInfo: mw,
           storyReport: story,
           runoutShift,
-          summary: `[V3·河牌薄价值] 持[${info.handLabel}] ${thinRiver.reason}。`
+          summary: `[V3·${phase}·${runoutShift ? runoutShift.runoutClassCn : mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] 范围胜率 ${Math.round(realizedEq * 100)}%，${v3Tag === 'geometric_overbet' ? geoPlan.label : `价值下注 ${Math.round((betSize / _pot) * 100)}% 池`}（剥削:${ex.tag}）。`
         };
       }
-    }
 
-    // 2.5. Turn Thin Value / Probe / Delayed C-Bet / Limped Lead for MEDIUM_SDV
-    if (!isRiver && info.handTier === 'MEDIUM_SDV' && !info.fourFlush && !info.fourStraight) {
-      const hasNarrativeWindow = story.isProbeSpot || story.isDelayedCbetSpot || story.isLimpedPotLeadSpot || story.isTurnDefenderDonkSpot;
-      const thinEqReq = hasNarrativeWindow ? (mw.isMultiway ? 0.35 : 0.43) : (mw.isMultiway ? 0.43 : 0.51);
-      if (realizedEq >= thinEqReq && !(mw.isSandwiched && realizedEq < 0.52)) {
-        let thinProb = hasNarrativeWindow
-          ? (mw.isMultiway ? 0.48 : 0.70)
-          : (mw.isMultiway ? 0.32 : 0.50);
-        if (ex.stationScore >= 0.30) thinProb += 0.12;
-        if (ex.nitScore >= 0.30) thinProb += 0.08;
-        if (mw.isSandwiched) thinProb *= 0.72;
-        thinProb = Math.max(0.14, Math.min(0.78, thinProb));
-
-        if (Math.random() < thinProb) {
-          const thinMult = hasNarrativeWindow ? 0.50 : 0.40;
-          const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * thinMult)));
+      // 2.3. V3.0 Dedicated River Thin Value Engine (extract 33%-55% from capped opponents!)
+      if (isRiver) {
+        const thinRiver = evaluateRiverThinValue({
+          boardInfo: info,
+          story,
+          multiwayInfo: mw,
+          exploitProfile: ex,
+          realizedEq,
+          runoutShift,
+          isDeep,
+          isIP
+        });
+        if (thinRiver.shouldBet && thinRiver.sizingMult > 0) {
+          const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * thinRiver.sizingMult)));
           const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
           const isJam = raiseTo >= maxTotal;
-          const tag = story.isProbeSpot ? '封顶试探薄价值(Probe)'
-            : (story.isDelayedCbetSpot ? '延迟持续薄价值(Delayed)'
-              : (story.isLimpedPotLeadSpot ? '平跟池保护领打' : '中等成牌薄价值/保护'));
           return {
             action: isJam ? 'allin' : 'raise',
             raiseTo,
             realizedEq,
-            evDiffBB: Number(Math.max(0.25, (realizedEq - 0.45) * (betSize / _bb)).toFixed(1)),
-            foldEq: 0.32,
+            evDiffBB: Number(Math.max(0.3, (realizedEq - 0.48) * (betSize / _bb)).toFixed(1)),
+            foldEq: 0.28,
             spr,
-            mix: normalizeMix4(0, Math.round((1 - thinProb) * 100), isJam ? 0 : Math.round(thinProb * 100), isJam ? Math.round(thinProb * 100) : 0, false),
+            v3Tag: 'river_thin_value',
+            mix: normalizeMix4(0, Math.round((1 - thinRiver.prob) * 100), isJam ? 0 : Math.round(thinRiver.prob * 100), isJam ? Math.round(thinRiver.prob * 100) : 0, false),
             boardInfo: info,
             multiwayInfo: mw,
             storyReport: story,
             runoutShift,
-            summary: `[V3·${phase}·${tag}] 持[${info.handLabel}] 胜率 ${Math.round(realizedEq * 100)}%，下注 ${Math.round((betSize / _pot) * 100)}% 池拿薄价值并拒绝免费牌。`
+            summary: `[V3·河牌薄价值] 持[${info.handLabel}] ${thinRiver.reason}。`
           };
         }
       }
+
+      // 2.5. Turn Thin Value / Probe / Delayed C-Bet / Limped Lead for MEDIUM_SDV
+      if (!isRiver && info.handTier === 'MEDIUM_SDV' && !info.fourFlush && !info.fourStraight) {
+        const hasNarrativeWindow = story.isProbeSpot || story.isDelayedCbetSpot || story.isLimpedPotLeadSpot || story.isTurnDefenderDonkSpot;
+        const thinEqReq = hasNarrativeWindow ? (mw.isMultiway ? 0.35 : 0.43) : (mw.isMultiway ? 0.43 : 0.51);
+        if (realizedEq >= thinEqReq && !(mw.isSandwiched && realizedEq < 0.52)) {
+          let thinProb = hasNarrativeWindow
+            ? (mw.isMultiway ? 0.48 : 0.70)
+            : (mw.isMultiway ? 0.32 : 0.50);
+          if (ex.stationScore >= 0.30) thinProb += 0.12;
+          if (ex.nitScore >= 0.30) thinProb += 0.08;
+          if (mw.isSandwiched) thinProb *= 0.72;
+          thinProb = Math.max(0.14, Math.min(0.78, thinProb));
+
+          if (Math.random() < thinProb) {
+            const thinMult = hasNarrativeWindow ? 0.50 : 0.40;
+            const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * thinMult)));
+            const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
+            const isJam = raiseTo >= maxTotal;
+            const tag = story.isProbeSpot ? '封顶试探薄价值(Probe)'
+              : (story.isDelayedCbetSpot ? '延迟持续薄价值(Delayed)'
+                : (story.isLimpedPotLeadSpot ? '平跟池保护领打' : '中等成牌薄价值/保护'));
+            return {
+              action: isJam ? 'allin' : 'raise',
+              raiseTo,
+              realizedEq,
+              evDiffBB: Number(Math.max(0.25, (realizedEq - 0.45) * (betSize / _bb)).toFixed(1)),
+              foldEq: 0.32,
+              spr,
+              mix: normalizeMix4(0, Math.round((1 - thinProb) * 100), isJam ? 0 : Math.round(thinProb * 100), isJam ? Math.round(thinProb * 100) : 0, false),
+              boardInfo: info,
+              multiwayInfo: mw,
+              storyReport: story,
+              runoutShift,
+              summary: `[V3·${phase}·${tag}] 持[${info.handLabel}] 胜率 ${Math.round(realizedEq * 100)}%，下注 ${Math.round((betSize / _pot) * 100)}% 池拿薄价值并拒绝免费牌。`
+            };
+          }
+        }
+      }
+
+      // 3. Dedicated Bluffing Engine (analytical alpha=B/(B+P) + blocker scoring + Probe/Delayed C-Bet + Credible Story Guard)
+      const isDelayedCbetSpot = (phase === 'turn' && flopCheckedThrough && (isIP || isPFA)) || story.isDelayedCbetSpot;
+      const bluffDec = evaluateLeadBluff({
+        phase,
+        boardInfo: info,
+        exploitProfile: ex,
+        multiwayInfo: mw,
+        isPFA,
+        isDelayedCbetSpot,
+        rangeAdv,
+        nutAdv,
+        spr,
+        styleMod: sm,
+        story
+      });
+
+      if (bluffDec.shouldBluff && bluffDec.sizingMult > 0) {
+        const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * bluffDec.sizingMult)));
+        const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
+        // Deep-stack sanity: never shove 500BB as a bluff
+        if (betSize <= _pot * 1.55) {
+          const isGeoOb = bluffDec.sizingMult >= 1.05;
+          return {
+            action: raiseTo >= maxTotal ? 'allin' : 'raise',
+            raiseTo,
+            realizedEq,
+            evDiffBB: 0.4,
+            foldEq: Math.min(0.68, 0.36 + bluffDec.sizingMult * 0.22),
+            spr,
+            v3Tag: isGeoOb ? 'geometric_overbet' : '',
+            mix: normalizeMix4(0, Math.round((1 - bluffDec.bluffFreq) * 100), Math.round(bluffDec.bluffFreq * 100), 0, false),
+            boardInfo: info,
+            multiwayInfo: mw,
+            bluffReport: bluffDec,
+            storyReport: story,
+            runoutShift,
+            summary: `[V3·${phase}·解析极化诈唬] 持[${info.handLabel}] ${bluffDec.reason}，下注 ${Math.round(bluffDec.sizingMult * 100)}% 池。`
+          };
+        }
+      }
+
+      // Default Check (preserve true mixed strategy frequency when bluff candidate chose majority check)
+      const fallbackCheckMix = (bluffDec && !bluffDec.storyGuarded && bluffDec.bluffFreq > 0 && bluffDec.bluffFreq <= 0.5 && bluffDec.sizingMult > 0)
+        ? normalizeMix4(0, Math.round((1 - bluffDec.bluffFreq) * 100), Math.round(bluffDec.bluffFreq * 100), 0, false)
+        : { fold: 0, call: 100, raise: 0, allin: 0 };
+
+      return {
+        action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
+        foldEq: 0, spr, mix: fallbackCheckMix, boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
+        bluffReport: bluffDec && bluffDec.storyGuarded ? bluffDec : undefined,
+        summary: `[V3·${phase}·${mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] ${bluffDec && bluffDec.storyGuarded ? bluffDec.reason : `范围胜率 ${Math.round(realizedEq * 100)}%，过牌控池实现摊牌权益`}。`
+      };
     }
 
-    // 3. Dedicated Bluffing Engine (analytical alpha=B/(B+P) + blocker scoring + Probe/Delayed C-Bet + Credible Story Guard)
-    const isDelayedCbetSpot = (phase === 'turn' && flopCheckedThrough && (isIP || isPFA)) || story.isDelayedCbetSpot;
-    const bluffDec = evaluateLeadBluff({
+    // ===================== E. FACING A BET / RAISE (toCall > 0): BLOCKER-WEIGHTED MDF & FULL-BOARD CHECK-RAISE =====================
+    const facingRaise = (bet || 0) > 0;
+    const blockerDef = evaluateBlockerWeightedDefense({ boardInfo: info, phase, runoutShift });
+    const catchEval = evaluateBluffCatch({
       phase,
+      betRatio,
+      toCall: _toCall,
+      pot: _pot,
+      bb: _bb,
+      chips,
+      spr,
+      effStackBB: _effBB,
+      isIP,
+      facingRaise,
+      realizedEq,
       boardInfo: info,
       exploitProfile: ex,
       multiwayInfo: mw,
-      isPFA,
-      isDelayedCbetSpot,
-      rangeAdv,
-      nutAdv,
-      spr,
+      oppActionLine,
+      usedRangeTracker,
       styleMod: sm,
-      story
+      story,
+      blockerDefAdj: blockerDef.adj
     });
 
-    if (bluffDec.shouldBluff && bluffDec.sizingMult > 0) {
-      const betSize = Math.min(chips, Math.max(minRaise || _bb, _round(_pot * bluffDec.sizingMult)));
-      const raiseTo = Math.min(maxTotal, Math.max(minRaiseTotal, (bet || 0) + betSize));
-      // Deep-stack sanity: never shove 500BB as a bluff
-      if (betSize <= _pot * 1.55) {
-        const isGeoOb = bluffDec.sizingMult >= 1.05;
+    // Value Raise OR Full-Board OOP Check-Raise (vs small/medium Flop C-bets) OR Balanced Semi-Bluff XR
+    const canRaise = chips > _toCall + (minRaise || _bb) * 0.5;
+    let wantValueRaise = false;
+    let lowBoardValueXr = false;
+    let fullBoardSmallCbetXr = false;
+    let xrBluffDec = { shouldRaiseBluff: false, freq: 0, reason: '' };
+
+    if (canRaise) {
+      if (info.isNutOrNearNut || (info.effectiveMadeCat >= 3 && !info.fourFlush) || (info.isTwoPair && !info.flushPresent && !info.fourStraight && !facingRaise && !mw.isSandwiched)) {
+        wantValueRaise = true;
+      } else if (story.isLowBoardXrSpot && !facingRaise && !mw.isSandwiched) {
+        if (info.isSet || info.isTwoPair || info.isOverpair) {
+          wantValueRaise = true;
+          lowBoardValueXr = true;
+        } else if (info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.56 && Math.random() < 0.42) {
+          wantValueRaise = true;
+          lowBoardValueXr = true;
+        }
+      } else if (isFlop && !facingRaise && !isIP && !mw.isSandwiched && betRatio <= 0.65) {
+        // V3.0 Full-Board Value Check-Raise vs small/medium Flop C-bets (lifts HU Flop XR into 10-16%!)
+        const isSmallCbet = betRatio <= 0.48;
+        if (info.isSet || info.isTwoPair || info.isOverpair) {
+          wantValueRaise = Math.random() < (isSmallCbet ? 0.82 : 0.65);
+          fullBoardSmallCbetXr = wantValueRaise;
+        } else if (info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.60) {
+          const dynamicBoard = info.isTwoTone || info.wetness >= 0.45 || info.straightBoard;
+          const tpXrProb = isSmallCbet ? (dynamicBoard ? 0.42 : 0.24) : (dynamicBoard ? 0.22 : 0.10);
+          if (Math.random() < tpXrProb) {
+            wantValueRaise = true;
+            fullBoardSmallCbetXr = true;
+          }
+        }
+      } else if (!isDeep && !mw.isMultiway && spr <= 2.4 && info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.68) {
+        wantValueRaise = true;
+      }
+      if (!wantValueRaise) {
+        xrBluffDec = evaluateCheckRaiseBluff({
+          phase,
+          boardInfo: info,
+          betRatio,
+          exploitProfile: ex,
+          multiwayInfo: mw,
+          facingRaise,
+          story,
+          isIP
+        });
+      }
+    }
+
+    if (wantValueRaise || xrBluffDec.shouldRaiseBluff) {
+      const raiseMult = spr <= 2.0 ? 99 : (isRiver ? 2.5 : (betRatio <= 0.45 ? 3.3 : 2.7));
+      const targetTo = raiseMult >= 50
+        ? maxTotal
+        : Math.min(maxTotal, Math.max(minRaiseTotal, _round(Math.max(currentBet * raiseMult, currentBet + _pot * 0.65))));
+      const cappedTo = (isDeep && !info.isNutOrNearNut && targetTo > currentBet + _pot * 2.2)
+        ? Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet + _pot * 1.45)))
+        : targetTo;
+
+      if (cappedTo > currentBet) {
+        const isJam = cappedTo >= maxTotal;
+        const rMix = wantValueRaise
+          ? normalizeMix4(0, 22, isJam ? 0 : 78, isJam ? 78 : 0, true)
+          : normalizeMix4(25, 45, isJam ? 0 : 30, isJam ? 30 : 0, true);
+        const v3Tag = (fullBoardSmallCbetXr || xrBluffDec.isFullBoardSmallCbetXr) ? 'full_board_xr' : '';
         return {
-          action: raiseTo >= maxTotal ? 'allin' : 'raise',
-          raiseTo,
-          realizedEq,
-          evDiffBB: 0.4,
-          foldEq: Math.min(0.68, 0.36 + bluffDec.sizingMult * 0.22),
+          action: isJam ? 'allin' : 'raise',
+          raiseTo: cappedTo,
+          realizedEq: catchEval.effCallEq,
+          evDiffBB: Number(Math.max(0.6, (catchEval.effCallEq - catchEval.potOdds) * (_pot / _bb)).toFixed(1)),
+          foldEq: xrBluffDec.shouldRaiseBluff ? 0.48 : 0.35,
           spr,
-          v3Tag: isGeoOb ? 'geometric_overbet' : '',
-          mix: normalizeMix4(0, Math.round((1 - bluffDec.bluffFreq) * 100), Math.round(bluffDec.bluffFreq * 100), 0, false),
+          v3Tag,
+          mix: rMix,
           boardInfo: info,
           multiwayInfo: mw,
-          bluffReport: bluffDec,
+          bluffCatchReport: catchEval,
           storyReport: story,
           runoutShift,
-          summary: `[V3·${phase}·解析极化诈唬] 持[${info.handLabel}] ${bluffDec.reason}，下注 ${Math.round(bluffDec.sizingMult * 100)}% 池。`
+          summary: `[V3·${phase}·${mw.posDesc}] 持[${info.handLabel}] 面对 ${Math.round(betRatio * 100)}% 池，执行${lowBoardValueXr ? '低小面防守方强牌过牌加注反打' : (fullBoardSmallCbetXr ? '面对小注全牌面价值过牌加注反打' : (wantValueRaise ? '强牌价值反加' : xrBluffDec.reason))}（范围胜率 ${Math.round(catchEval.effCallEq * 100)}%）。`
         };
       }
     }
 
-    // Default Check (MEDIUM_SDV control / unblocked AIR / Credible Story Guard)
-    return {
-      action: 'check', raiseTo: 0, realizedEq, evDiffBB: Number(((realizedEq * _pot) / _bb).toFixed(1)),
-      foldEq: 0, spr, mix: { fold: 0, call: 100, raise: 0, allin: 0 }, boardInfo: info, multiwayInfo: mw, storyReport: story, runoutShift,
-      bluffReport: bluffDec && bluffDec.storyGuarded ? bluffDec : undefined,
-      summary: `[V3·${phase}·${mw.posDesc}·SPR ${spr.toFixed(1)}] 持[${info.handLabel}] ${bluffDec && bluffDec.storyGuarded ? bluffDec.reason : `范围胜率 ${Math.round(realizedEq * 100)}%，过牌控池实现摊牌权益`}。`
-    };
-  }
-
-  // ===================== E. FACING A BET / RAISE (toCall > 0): BLOCKER-WEIGHTED MDF & FULL-BOARD CHECK-RAISE =====================
-  const facingRaise = (bet || 0) > 0;
-  const blockerDef = evaluateBlockerWeightedDefense({ boardInfo: info, phase, runoutShift });
-  const catchEval = evaluateBluffCatch({
-    phase,
-    betRatio,
-    toCall: _toCall,
-    pot: _pot,
-    bb: _bb,
-    chips,
-    spr,
-    effStackBB: _effBB,
-    isIP,
-    facingRaise,
-    realizedEq,
-    boardInfo: info,
-    exploitProfile: ex,
-    multiwayInfo: mw,
-    oppActionLine,
-    usedRangeTracker,
-    styleMod: sm,
-    story,
-    blockerDefAdj: blockerDef.adj
-  });
-
-  // Value Raise OR Full-Board OOP Check-Raise (vs small/medium Flop C-bets) OR Balanced Semi-Bluff XR
-  const canRaise = chips > _toCall + (minRaise || _bb) * 0.5;
-  let wantValueRaise = false;
-  let lowBoardValueXr = false;
-  let fullBoardSmallCbetXr = false;
-  let xrBluffDec = { shouldRaiseBluff: false, freq: 0, reason: '' };
-
-  if (canRaise) {
-    if (info.isNutOrNearNut || (info.effectiveMadeCat >= 3 && !info.fourFlush) || (info.isTwoPair && !info.flushPresent && !info.fourStraight && !facingRaise && !mw.isSandwiched)) {
-      wantValueRaise = true;
-    } else if (story.isLowBoardXrSpot && !facingRaise && !mw.isSandwiched) {
-      if (info.isSet || info.isTwoPair || info.isOverpair) {
-        wantValueRaise = true;
-        lowBoardValueXr = true;
-      } else if (info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.56 && Math.random() < 0.42) {
-        wantValueRaise = true;
-        lowBoardValueXr = true;
-      }
-    } else if (isFlop && !facingRaise && !isIP && !mw.isSandwiched && betRatio <= 0.65) {
-      // V3.0 Full-Board Value Check-Raise vs small/medium Flop C-bets (lifts HU Flop XR into 10-16%!)
-      const isSmallCbet = betRatio <= 0.48;
-      if (info.isSet || info.isTwoPair || info.isOverpair) {
-        wantValueRaise = Math.random() < (isSmallCbet ? 0.82 : 0.65);
-        fullBoardSmallCbetXr = wantValueRaise;
-      } else if (info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.60) {
-        const dynamicBoard = info.isTwoTone || info.wetness >= 0.45 || info.straightBoard;
-        const tpXrProb = isSmallCbet ? (dynamicBoard ? 0.42 : 0.24) : (dynamicBoard ? 0.22 : 0.10);
-        if (Math.random() < tpXrProb) {
-          wantValueRaise = true;
-          fullBoardSmallCbetXr = true;
-        }
-      }
-    } else if (!isDeep && !mw.isMultiway && spr <= 2.4 && info.handTier === 'TOP_PAIR_GOOD' && catchEval.effCallEq >= 0.68) {
-      wantValueRaise = true;
-    }
-    if (!wantValueRaise) {
-      xrBluffDec = evaluateCheckRaiseBluff({
-        phase,
-        boardInfo: info,
-        betRatio,
-        exploitProfile: ex,
-        multiwayInfo: mw,
-        facingRaise,
-        story,
-        isIP
-      });
-    }
-  }
-
-  if (wantValueRaise || xrBluffDec.shouldRaiseBluff) {
-    const raiseMult = spr <= 2.0 ? 99 : (isRiver ? 2.5 : (betRatio <= 0.45 ? 3.3 : 2.7));
-    const targetTo = raiseMult >= 50
-      ? maxTotal
-      : Math.min(maxTotal, Math.max(minRaiseTotal, _round(Math.max(currentBet * raiseMult, currentBet + _pot * 0.65))));
-    const cappedTo = (isDeep && !info.isNutOrNearNut && targetTo > currentBet + _pot * 2.2)
-      ? Math.min(maxTotal, Math.max(minRaiseTotal, _round(currentBet + _pot * 1.45)))
-      : targetTo;
-
-    if (cappedTo > currentBet) {
-      const isJam = cappedTo >= maxTotal;
-      const rMix = wantValueRaise
-        ? normalizeMix4(0, 22, isJam ? 0 : 78, isJam ? 78 : 0, true)
-        : normalizeMix4(25, 45, isJam ? 0 : 30, isJam ? 30 : 0, true);
-      const v3Tag = (fullBoardSmallCbetXr || xrBluffDec.isFullBoardSmallCbetXr) ? 'full_board_xr' : '';
+    if (catchEval.shouldCall) {
+      const edge = catchEval.effCallEq - catchEval.potOdds;
+      const callMix = edge > 0.10 ? normalizeMix4(5, 90, 5, 0, true) : normalizeMix4(30, 70, 0, 0, true);
+      const isAllInCall = _toCall >= chips;
+      const blkNote = [catchEval.unblockerNote, blockerDef.note].filter(Boolean).join(' · ');
       return {
-        action: isJam ? 'allin' : 'raise',
-        raiseTo: cappedTo,
+        action: isAllInCall ? 'allin' : 'call',
+        raiseTo: isAllInCall ? maxTotal : 0,
         realizedEq: catchEval.effCallEq,
-        evDiffBB: Number(Math.max(0.6, (catchEval.effCallEq - catchEval.potOdds) * (_pot / _bb)).toFixed(1)),
-        foldEq: xrBluffDec.shouldRaiseBluff ? 0.48 : 0.35,
+        evDiffBB: Number(Math.max(0.1, catchEval.evCall / _bb).toFixed(1)),
+        foldEq: 0,
         spr,
-        v3Tag,
-        mix: rMix,
+        mix: callMix,
         boardInfo: info,
         multiwayInfo: mw,
         bluffCatchReport: catchEval,
         storyReport: story,
         runoutShift,
-        summary: `[V3·${phase}·${mw.posDesc}] 持[${info.handLabel}] 面对 ${Math.round(betRatio * 100)}% 池，执行${lowBoardValueXr ? '低小面防守方强牌过牌加注反打' : (fullBoardSmallCbetXr ? '面对小注全牌面价值过牌加注反打' : (wantValueRaise ? '强牌价值反加' : xrBluffDec.reason))}（范围胜率 ${Math.round(catchEval.effCallEq * 100)}%）。`
+        summary: `[V3·${phase}·抓鸡引擎] 持[${info.handLabel}]${blkNote ? `(${blkNote})` : ''} 面对 ${Math.round(betRatio * 100)}% 池（MDF ${Math.round(catchEval.effMdf * 100)}%），${catchEval.lineTag ? catchEval.lineTag + '，' : ''}实效胜率 ${Math.round(catchEval.effCallEq * 100)}% > 赔率 ${Math.round(catchEval.potOdds * 100)}%，正 EV 跟注。`
       };
     }
-  }
 
-  if (catchEval.shouldCall) {
-    const edge = catchEval.effCallEq - catchEval.potOdds;
-    const callMix = edge > 0.10 ? normalizeMix4(5, 90, 5, 0, true) : normalizeMix4(30, 70, 0, 0, true);
-    const isAllInCall = _toCall >= chips;
-    const blkNote = [catchEval.unblockerNote, blockerDef.note].filter(Boolean).join(' · ');
     return {
-      action: isAllInCall ? 'allin' : 'call',
-      raiseTo: isAllInCall ? maxTotal : 0,
+      action: 'fold',
+      raiseTo: 0,
       realizedEq: catchEval.effCallEq,
-      evDiffBB: Number(Math.max(0.1, catchEval.evCall / _bb).toFixed(1)),
+      evDiffBB: 0,
       foldEq: 0,
       spr,
-      mix: callMix,
+      mix: normalizeMix4(85, 15, 0, 0, true),
       boardInfo: info,
       multiwayInfo: mw,
       bluffCatchReport: catchEval,
       storyReport: story,
       runoutShift,
-      summary: `[V3·${phase}·抓鸡引擎] 持[${info.handLabel}]${blkNote ? `(${blkNote})` : ''} 面对 ${Math.round(betRatio * 100)}% 池（MDF ${Math.round(catchEval.effMdf * 100)}%），${catchEval.lineTag ? catchEval.lineTag + '，' : ''}实效胜率 ${Math.round(catchEval.effCallEq * 100)}% > 赔率 ${Math.round(catchEval.potOdds * 100)}%，正 EV 跟注。`
+      summary: `[V3·${phase}·抓鸡引擎] 持[${info.handLabel}] 面对 ${Math.round(betRatio * 100)}% 池（MDF ${Math.round(catchEval.effMdf * 100)}%${catchEval.deepOnePairFold ? ' · 500BB单对护城河' : ''}），实效胜率 ${Math.round(catchEval.effCallEq * 100)}% < 赔率 ${Math.round(catchEval.potOdds * 100)}%，纪律弃牌止损。`
     };
+  } finally {
+    if (coachDeterministic) Math.random = origRandDec;
   }
-
-  return {
-    action: 'fold',
-    raiseTo: 0,
-    realizedEq: catchEval.effCallEq,
-    evDiffBB: 0,
-    foldEq: 0,
-    spr,
-    mix: normalizeMix4(85, 15, 0, 0, true),
-    boardInfo: info,
-    multiwayInfo: mw,
-    bluffCatchReport: catchEval,
-    storyReport: story,
-    runoutShift,
-    summary: `[V3·${phase}·抓鸡引擎] 持[${info.handLabel}] 面对 ${Math.round(betRatio * 100)}% 池（MDF ${Math.round(catchEval.effMdf * 100)}%${catchEval.deepOnePairFold ? ' · 500BB单对护城河' : ''}），实效胜率 ${Math.round(catchEval.effCallEq * 100)}% < 赔率 ${Math.round(catchEval.potOdds * 100)}%，纪律弃牌止损。`
-  };
 }
 
 /**
  * Upgraded /api/gto-eval 5-Dimension Review Evaluator:
- * Exposes exact 5-table Solver Chart lookup + plain-Chinese commentary on Multiway balance,
- * Bluff/Value ratio b/(1+2b), Blockers, and MDF Bluff-Catching!
+ * Deterministic main-line recommendation + same-spot cache (never flips on Refresh!),
+ * exposing exact 5-table Solver Chart lookup + plain-Chinese commentary on Multiway balance,
+ * Bluff/Value ratio b/(1+2b), Blockers, and MDF Bluff-Catching.
  */
 function evaluateSpotForReviewV2(ctx) {
-  // AI Coach MUST stay 100% objective V2.5+ GTO for Hero — never tinted by Hero's chosen avatar persona!
-  const dec = decideHoldemV2({ ...ctx, personaId: null, tiltLevel: 0, styleMod: null });
+  const cacheKey = buildReviewCacheKey(ctx);
+  const cached = reviewSpotCache.get(cacheKey);
+  if (cached) {
+    reviewSpotCache.delete(cacheKey);
+    reviewSpotCache.set(cacheKey, cached);
+    return cloneReviewResult(cached);
+  }
+
+  const coachSeed = hashString32(cacheKey);
+  // AI Coach MUST stay 100% objective V3.0 GTO for Hero — deterministic main line & never tinted by Hero's chosen avatar persona!
+  const dec = decideHoldemV2({
+    ...ctx,
+    personaId: null,
+    tiltLevel: 0,
+    styleMod: null,
+    coachDeterministic: true,
+    coachSeed
+  });
   const bInfo = dec.boardInfo || analyzeBoardAndHand(ctx.holeCards, ctx.community);
   const mw = dec.multiwayInfo || analyzeMultiwaySpot({
     activeOpps: ctx.activeOpps || 1,
@@ -759,7 +1000,7 @@ function evaluateSpotForReviewV2(ctx) {
         rangeDist: alloc.rangeDist,
         handDist: alloc.handDist,
         bestKey: alloc.bestKey,
-        pickedKey: alloc.pickedKey
+        pickedKey: alloc.bestKey || alloc.pickedKey
       };
     }
   }
@@ -871,10 +1112,20 @@ function evaluateSpotForReviewV2(ctx) {
   // 2. 我手牌
   let qsHeroHand = '';
   if (isPreflop) {
-    if (eqPct >= 66) qsHeroHand = `超强起手牌（胜率 ${eqPct}%），可直接做大底池`;
-    else if (eqPct >= 55) qsHeroHand = `中上优质起手（胜率 ${eqPct}%），可主动进池`;
-    else if (eqPct >= 45) qsHeroHand = `边缘投机牌（胜率 ${eqPct}%），看位置与赔率`;
-    else qsHeroHand = `偏弱起手牌（胜率 ${eqPct}%），不宜硬拼底池`;
+    const facingAction = toCall > 0 && (ctx.preflopRaiseCount || 0) >= 1;
+    if (eqPct >= 66) {
+      qsHeroHand = facingAction
+        ? `超强起手牌（胜率 ${eqPct}%），面对加注可强势反击`
+        : `超强起手牌（胜率 ${eqPct}%），可直接做大底池`;
+    } else if (eqPct >= 55) {
+      qsHeroHand = facingAction
+        ? `中上起手牌（胜率 ${eqPct}%），需结合位置与对手范围决定进退`
+        : `中上优质起手（胜率 ${eqPct}%），可主动进池`;
+    } else if (eqPct >= 45) {
+      qsHeroHand = `边缘投机牌（胜率 ${eqPct}%），看位置与底池赔率`;
+    } else {
+      qsHeroHand = `偏弱起手牌（胜率 ${eqPct}%），不宜硬拼底池`;
+    }
   } else if (bInfo.handTier === 'NUTS_STRONG') {
     qsHeroHand = `${bInfo.handLabel}（胜率 ${eqPct}%），超强价值成牌`;
   } else if (bInfo.handTier === 'TOP_PAIR_GOOD') {
@@ -974,7 +1225,7 @@ function evaluateSpotForReviewV2(ctx) {
     const toAmt = fmtChip(dec.raiseTo);
     const putAmt = Math.max(0, (dec.raiseTo || 0) - (Number(ctx.bet) || 0));
     const putPct = Math.max(20, Math.min(180, Math.round((putAmt / Math.max(1, pot)) * 100)));
-    const isRiver = ctx.phase === 'river';
+    const isRiverStreet = ctx.phase === 'river';
     if (toCall === 0 && !isPreflop) {
       headline = `推荐：下注 ${toAmt}（${putPct}%底池）`;
       if (v3Tag === 'geometric_overbet') {
@@ -991,7 +1242,7 @@ function evaluateSpotForReviewV2(ctx) {
         qsAction = `延迟下注 ${putPct}% 底池 — 翻牌全员过牌，本街顺势接管底池`;
       } else {
         qsAction = bInfo.handTier === 'NUTS_STRONG' || bInfo.handTier === 'TOP_PAIR_GOOD'
-          ? (isRiver
+          ? (isRiverStreet
             ? `下注 ${putPct}% 底池 — 河牌强成手直接打价值，榨干跟注`
             : `下注 ${putPct}% 底池 — 稳健拿价值，防对手免费看牌`)
           : (bInfo.handTier === 'STRONG_DRAW'
@@ -1033,7 +1284,7 @@ function evaluateSpotForReviewV2(ctx) {
     } else {
       headline = `推荐：加注至 ${toAmt}`;
       qsAction = bInfo.handTier === 'NUTS_STRONG' || eqPct >= 68
-        ? (isRiver
+        ? (isRiverStreet
           ? `加注至 ${toAmt} — 河牌强成手直接反加，收割对手价值`
           : `加注至 ${toAmt} — 强牌直接做大底池，打掉听牌赔率`)
         : `加注至 ${toAmt} — 借阻断牌与听牌主动反击施压`;
@@ -1041,8 +1292,20 @@ function evaluateSpotForReviewV2(ctx) {
   } else if (act === 'call') {
     const callAmt = fmtChip(toCall);
     headline = `推荐：跟注 ${callAmt}`;
-    if (isPreflop && (v3Tag === 'ip_3bet_defend' || v3Tag === 'oop_3bet_defend')) {
-      qsAction = `跟注 ${callAmt} — ${ctx.isIP ? '有位置' : '精选'}守住 3-Bet 防守频率，避免被高频反加榨干`;
+    if (isPreflop) {
+      if (v3Tag === 'ip_3bet_defend' || v3Tag === 'oop_3bet_defend') {
+        qsAction = `跟注 ${callAmt} — ${ctx.isIP ? '有位置' : '精选'}守住 3-Bet 防守频率，避免被高频反加榨干`;
+      } else if (v3Tag === 'pot_odds_overcall' || v3Tag === 'bb_pot_odds_spec_defend' || v3Tag === 'bb_multiway_odds_defend' || v3Tag === 'pot_odds_overlimp') {
+        qsAction = `跟注 ${callAmt} — 多人底池赔率合适，投机牌借深码隐含赔率看翻牌`;
+      } else if (v3Tag === 'multiway_set_mine' || v3Tag === 'balanced_pair_flat' || v3Tag === 'deep_overlimp_mix') {
+        qsAction = `跟注 ${callAmt} — 深码口袋对隐含赔率充足，平跟挖暗三看翻牌`;
+      } else if (v3Tag === 'deep_board_coverage_flat' || v3Tag === 'balanced_3bet_flat' || v3Tag === 'balanced_suited_mix' || v3Tag === 'balanced_ip_flat') {
+        qsAction = `跟注 ${callAmt} — 深码有位置平衡平跟范围，保护低牌面覆盖不封顶`;
+      } else if (v3Tag === 'deep_3bet_odds_call' || v3Tag === 'deep_3bet_implied_call') {
+        qsAction = `跟注 ${callAmt} — 面对 3-Bet 赔率与深码隐含赔率达标，留池看翻牌`;
+      } else {
+        qsAction = `跟注 ${callAmt} — 翻前赔率与位置合适，跟注进池看翻牌`;
+      }
     } else {
       qsAction = story.villainStoryLeak
         ? `跟注 ${callAmt} — 对手前街示弱突袭破绽明显，抓鸡抓诈唬`
@@ -1060,12 +1323,31 @@ function evaluateSpotForReviewV2(ctx) {
         ? '过牌慢打 — 强牌偶尔隐藏牌力，保护过牌范围'
         : (bInfo.handTier === 'MEDIUM_SDV' || bInfo.handTier === 'TOP_PAIR_GOOD'
           ? '过牌控池 — 中等摊牌价值，免费看下张更稳妥'
-          : '过牌放弃 — 牌力与胜率偏弱，不强行造大底池'));
+          : (bInfo.handTier === 'STRONG_DRAW'
+            ? '过牌控池 — 强听牌免费看下张补牌，避免被过牌加注打飞权益'
+            : '过牌放弃 — 牌力与胜率偏弱，不强行造大底池')));
   } else {
     headline = '推荐：弃牌';
     qsAction = effBBVal > 200 && bInfo.effectiveMadeCat === 1
       ? '果断弃牌 — 对手重压范围极强，超深码单对及时止损'
       : '果断弃牌 — 胜率低于跟注赔率，避免硬跟丢大筹码';
+  }
+
+  // Append concise mixed-strategy hint only when genuinely mixed and aligned with headline
+  let mixHint = '';
+  if (dec.mix) {
+    const callLbl = toCall === 0 ? '过牌' : '跟注';
+    const raiseLbl = (toCall === 0 && !isPreflop) ? '下注' : '加注';
+    const actBucket = act === 'check' ? 'call' : act;
+    const mixEntries = [
+      { k: 'fold', lbl: '弃牌', v: Number(dec.mix.fold) || 0 },
+      { k: 'call', lbl: callLbl, v: Number(dec.mix.call) || 0 },
+      { k: 'raise', lbl: raiseLbl, v: Number(dec.mix.raise) || 0 },
+      { k: 'allin', lbl: '全下', v: Number(dec.mix.allin) || 0 }
+    ].filter(e => e.v > 0).sort((a, b) => b.v - a.v);
+    if (mixEntries.length >= 2 && mixEntries[0].k === actBucket && mixEntries[0].v < 85 && mixEntries[1].v >= 18) {
+      mixHint = `（主线 ${mixEntries[0].v}%，可混合${mixEntries[1].lbl} ${mixEntries[1].v}%）`;
+    }
   }
 
   const quickSummary = {
@@ -1075,10 +1357,10 @@ function evaluateSpotForReviewV2(ctx) {
     heroHand: qsHeroHand,
     villainAction: qsVillainAction,
     villainGuess: qsVillainGuess,
-    action: qsAction
+    action: qsAction + mixHint
   };
 
-  return {
+  const result = {
     ...dec,
     flopChart,
     boardInfo: bInfo,
@@ -1088,6 +1370,13 @@ function evaluateSpotForReviewV2(ctx) {
     fiveDimReview,
     quickSummary
   };
+
+  if (reviewSpotCache.size >= REVIEW_CACHE_MAX) {
+    const oldestKey = reviewSpotCache.keys().next().value;
+    reviewSpotCache.delete(oldestKey);
+  }
+  reviewSpotCache.set(cacheKey, result);
+  return cloneReviewResult(result);
 }
 
 module.exports = {
