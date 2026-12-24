@@ -2303,3 +2303,17 @@ html, body {
   84% { opacity: 1; margin-top: 0; }
   100% { opacity: 0; margin-top: -5px; }
 }
+
+/* ===== v43: showdown settlement hold, await-next-hand pill, free-check vs fold visual separation ===== */
+.settle-overlay { position: absolute; left: 50%; top: 11%; transform: translateX(-50%); z-index: 60; pointer-events: none; text-align: center; max-width: 92%; }
+.settle-overlay.hidden { display: none; }
+.settle-winners { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.settle-line { background: linear-gradient(180deg, rgba(40,28,4,.92), rgba(20,14,2,.92)); border: 1.5px solid #f5c542; color: #ffe08a; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 15px; box-shadow: 0 0 14px rgba(245,197,66,.55); white-space: nowrap; }
+.settle-corner { position: fixed; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+#settle-countdown { background: rgba(0,0,0,.6); color: #fde68a; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.settle-skip { background: #1d8a55; color: #fff; border: 0; border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.settle-skip.hidden { display: none; }
+.await-next-pill { text-align: center; padding: 10px 14px; margin: 4px auto; border-radius: 12px; background: rgba(30,41,59,.85); color: #fde68a; font-weight: 800; font-size: 14px; }
+.await-next-pill.hidden { display: none; }
+.action-bar.await-next-hand { visibility: hidden; }
+.act-btn.fold { margin-right: 10px; }

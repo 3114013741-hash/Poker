@@ -1,6 +1,17 @@
 'use strict';
 
-const { cardObjToInt, VAL_TO_RANK_CHAR } = require('./fastEval');
+const { cardObjToInt, VAL_TO_RANK_CHAR, fastMonteCarloEquity } = require('./fastEval');
+
+// Cached equity of each of the 169 starting hands vs ONE random hand (lazy Monte-Carlo, computed once per process)
+const _eqRandomCache = new Map();
+function equityVsRandomHand(holeCards, key) {
+  let v = _eqRandomCache.get(key);
+  if (v === undefined) {
+    v = fastMonteCarloEquity(holeCards, [], 1, 2400);
+    _eqRandomCache.set(key, v);
+  }
+  return v;
+}
 
 /**
  * Multi-Depth Preflop GTO + Bounded Exploit Engine (15 BB to 500 BB)
@@ -173,6 +184,7 @@ function decidePreflopV2(ctx) {
 
   // Exact Spot Classification (fixes BB facing 2BB min-raise bug!)
   const isFacingHugeShove = villainAllIn || _toCall >= chips * 0.55 || raiseSizeBB >= Math.max(22, _effBB * 0.35);
+  const shoveManiacOn = !!(ex.pfShoveMania && _toCall > 0 && (villainAllIn || isFacingHugeShove));
   let spot = 'RFI';
   if (isFacingHugeShove) spot = 'vsShove';
   else if (preflopRaiseCount >= 3) spot = 'vs4Bet';
@@ -594,8 +606,26 @@ function decidePreflopV2(ctx) {
 
   // ===================== SPOT 5: vsShove (Huge Preflop Jam) =====================
   else {
-    // Require AA/KK (and QQ/AKs vs maniac or shorter stacks) at 500BB!
-    if (ex.maniacScore >= 0.35) {
+    // Confirmed "every-hand shove" maniac: call by REAL equity vs their (very wide) jam range & pot odds incl. antes.
+    // Bypasses the deep-stack "AA/KK only" discipline which would let a shove-bot farm our blinds forever.
+    if (shoveManiacOn) {
+      const w = Math.max(0.25, Math.min(1, Number(ex.shoveWidth) || Number(ex.recentShoveRate) || 1));
+      const behind = Math.min(3, Math.max(0, Number(ctx.playersBehindToAct) || 0));
+      const otherLive = Math.max(0, (activeOpps || 1) - 1);
+      const eqRand = equityVsRandomHand(holeCards, pf.key);
+      // vs a narrower jam range our raw equity shrinks; extra live opponents / players still to act squeeze it further
+      const estEq = eqRand - 0.17 * (1 - w) - 0.022 * behind - 0.04 * otherLive;
+      const req = potOdds + 0.008;
+      if (estEq >= req) {
+        mix = { fold: 0, call: 100, raise: 0, allin: 0 };
+        note = `对手近期高频翻前全下(${ex.preflopAllInCount || 0}次/近${Math.min(10, 12)}手, 宽度≈${Math.round(w * 100)}%)，${pf.key} 估算胜率 ${Math.round(estEq * 100)}% ≥ 赔率 ${Math.round(potOdds * 100)}%，宽范围抓鸡跟注`;
+        v3Tag = 'shove_maniac_call';
+      } else {
+        mix = { fold: 100, call: 0, raise: 0, allin: 0 };
+        note = `对手高频全下但 ${pf.key} 估算胜率 ${Math.round(estEq * 100)}% < 赔率 ${Math.round(potOdds * 100)}%，弃牌`;
+        v3Tag = 'shove_maniac_fold';
+      }
+    } else if (ex.maniacScore >= 0.35) {
       const estEq = pf.eqVsATC * (0.76 + 0.24 * ex.maniacScore) - (activeOpps >= 2 ? 0.04 : 0);
       const req = potOdds + 0.03;
       if (estEq >= req) {

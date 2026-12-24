@@ -42,6 +42,8 @@ const MTT_LEVELS = [
 ];
 const MTT_START_CHIPS = 10000; // 50 BB at L1 -> quickly enters 40/30/20 BB shortStackCharts range
 const MTT_HANDS_PER_LEVEL = 5;
+const SHOWDOWN_HOLD_MS = 6000; // showdown / all-in runout result display
+const FOLD_WIN_HOLD_MS = 2400; // everyone folded: snappy next hand
 const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
 const DISCONNECT_TURN_GRACE_MS = Math.max(250, Number(process.env.HOLDEM_DISCONNECT_TURN_GRACE_MS) || 12000); // 12s quick auto-check/fold on turn
 const MAX_WS_BUFFERED_BYTES = 512 * 1024; // 512KB per-socket backpressure guard
@@ -109,6 +111,14 @@ function evaluateBestHandScore(holeCards, community) {
   if (all.length === 6) return holdemAI.eval6(all[0], all[1], all[2], all[3], all[4], all[5]);
   if (all.length === 5) return holdemAI.eval5(all[0], all[1], all[2], all[3], all[4]);
   return 0;
+}
+
+// HARD INVARIANT: a seat may act in the current hand ONLY if it really holds 2 hole cards dealt this hand.
+// (Revived / busted / waiting seats can never call, raise, fold or shove with no cards!)
+const VALID_ACTIONS = new Set(['fold', 'check', 'call', 'raise', 'allin']);
+function isActionable(p) {
+  return !!p && p.inCurrentHand === true && !p.waitNextHand && !p.busted && !p.folded && !p.allIn &&
+    !p.eliminated && Array.isArray(p.cards) && p.cards.length === 2;
 }
 
 function handCatNameFromScore(score) {
@@ -619,11 +629,17 @@ class HoldemRoom {
     p.chips = amt;
     p.eliminated = false;
     p.needsRevive = false;
-    p.folded = false;
+    // REVIVE_COMPLETE: credit chips but NEVER put the seat back into the running hand (no cards!) — wait for next deal
+    p.busted = false;
+    p.inCurrentHand = false;
+    p.waitNextHand = true;
+    p.folded = true;
     p.allIn = false;
     p.bet = 0;
+    p.currentBet = 0;
     p.totalBet = 0;
-    p.lastAction = `复活 +${amt.toLocaleString()}`;
+    p.cards = [];
+    p.lastAction = '已复活 · 下一手自动入局';
 
     // Guarantee at least 1 opponent also has chips
     const otherPlayable = this.players.filter(o => o.id !== p.id && !o.eliminated && o.chips > 0);
@@ -746,6 +762,9 @@ class HoldemRoom {
       p._vpipDone = false;
       p._pfrDone = false;
       p._dealtThisHand = !p.folded;
+      p.inCurrentHand = !p.folded;
+      p.waitNextHand = false;
+      p.busted = !!(p.chips <= 0);
       p._wasOnlineThisHand = p.isAI ? true : !p.disconnected;
       if (!p.folded) {
         p.lastAction = '';
@@ -810,7 +829,7 @@ class HoldemRoom {
     for (let step = 1; step <= n; step++) {
       const idx = (fromIdx + step + n) % n;
       const p = this.players[idx];
-      if (p && !p.eliminated && !p.sittingOut && !p.folded && !p.allIn) return idx;
+      if (isActionable(p) && !p.sittingOut) return idx;
     }
     return -1;
   }
@@ -829,7 +848,7 @@ class HoldemRoom {
     this.clearTimers();
     if (this.handOver || this.turnIdx < 0) return;
     const p = this.players[this.turnIdx];
-    if (!p || p.folded || p.allIn || p.eliminated || p.sittingOut) {
+    if (!isActionable(p) || p.sittingOut) {
       this.advanceTurnOrStreet();
       return;
     }
@@ -926,6 +945,7 @@ class HoldemRoom {
         effStackBB,
         isTournament: this.format === 'tournament',
         exProf: p.aiDifficulty === 'rookie' ? null : exProf,
+        villainAllIn: toCall > 0 && activeOpps.some(o => o.allIn && o.bet >= this.currentBet),
         styleMod,
         personaId: p.personaId || (p.isAI ? p.avatar : null),
         tiltLevel: p.tiltHandsLeft || 0,
@@ -949,6 +969,7 @@ class HoldemRoom {
     }
 
     let act = dec.action || (toCall === 0 ? 'check' : 'fold');
+    if (act === 'fold' && toCall === 0) act = 'check'; // bots never burn a free check
     if ((act === 'raise' || act === 'allin') && this.streetRaiseCount >= 4 && toCall > 0) {
       act = toCall >= p.chips ? 'allin' : 'call';
     }
@@ -963,10 +984,23 @@ class HoldemRoom {
     this.applyAction(p.id, action, Number(raiseTo) || 0);
   }
 
+  // PLAYER_ACTION entry: first line validates the hard invariant; reject + resend authoritative snapshot otherwise
+  handlePlayerAction(clientId, action, raiseTo) {
+    this.touch();
+    const me = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
+    const act = String(action || '').toLowerCase();
+    if (!me || !isActionable(me) || this.handOver || this.turnIdx !== me.id || !VALID_ACTIONS.has(act)) {
+      if (me) this.sendTo(this.clients.get(clientId), this.buildStateFor(clientId, true));
+      return { ok: false };
+    }
+    this.applyAction(me.id, act, Number(raiseTo) || 0);
+    return { ok: true };
+  }
+
   applyAction(seatId, rawAct, rawRaiseTo = 0) {
     if (this.handOver || this.turnIdx !== seatId) return;
     const p = this.players[seatId];
-    if (!p || p.folded || p.allIn || p.eliminated) return;
+    if (!isActionable(p) || !VALID_ACTIONS.has(rawAct)) return;
 
     this.clearTimers();
     const toCall = Math.max(0, this.currentBet - p.bet);
@@ -975,8 +1009,8 @@ class HoldemRoom {
     const exactPos = holdemAI.computeExactPosition(this.players, this.dealerIdx, seatId);
     const effStackBB = (p.chips + p.bet) / Math.max(1, this.bb);
 
+    // NOTE: an explicit 'fold' is ALWAYS a real fold (even when toCall === 0); it is never rewritten to 'check'.
     let act = rawAct;
-    if (act === 'fold' && toCall === 0) act = 'check';
     if (act === 'check' && toCall > 0) act = 'call';
 
     let putAmt = 0;
@@ -1579,6 +1613,7 @@ class HoldemRoom {
           p.eliminated = true;
           p.needsRevive = true;
           p.lastAction = '筹码归零 · 待复活';
+          p.busted = true;
           bustedHumansForRevive.push(p);
         }
       }
@@ -1619,9 +1654,11 @@ class HoldemRoom {
     const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
     const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
     if ((this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2) {
-      const nextDelay = (this.allinRunout && this.allinRunout.active)
-        ? (this.allinRunout.durationMs + 1200)
-        : 3600;
+      // Showdown / all-in runout (incl. RIT): hold the result 6s so everyone can read the cards. Fold-win: snappy 2.4s.
+      const wentToShowdown = survivors.length > 1;
+      const runoutMs = (this.allinRunout && this.allinRunout.active) ? this.allinRunout.durationMs : 0;
+      const nextDelay = wentToShowdown ? (runoutMs + SHOWDOWN_HOLD_MS) : FOLD_WIN_HOLD_MS;
+      this.nextHandAt = Date.now() + nextDelay;
       this.nextHandTimer = setTimeout(() => {
         if (this.handOver && !this.tournamentOver) this.startNewHand();
       }, nextDelay);
@@ -1690,6 +1727,8 @@ class HoldemRoom {
       bbIdx: this.bbIdx,
       turnIdx: this.turnIdx,
       turnDeadline: this.turnDeadline,
+      nextHandAt: this.handOver ? (this.nextHandAt || 0) : 0,
+      showdownHoldMs: SHOWDOWN_HOLD_MS,
       aiThinkingSeatId: this.aiThinkingSeatId,
       preflopRaiseCount: this.preflopRaiseCount,
       preflopAggressorIdx: this.preflopAggressorIdx,
@@ -1722,6 +1761,8 @@ class HoldemRoom {
           allIn: p.allIn,
           eliminated: p.eliminated,
           needsRevive: p.needsRevive,
+          waitNextHand: !!p.waitNextHand,
+          inCurrentHand: !!p.inCurrentHand,
           finishRank: p.finishRank,
           lastAction: p.lastAction,
           handCat: reveal ? p.handCat : '',
@@ -1928,6 +1969,7 @@ function createAppServer() {
           personaId: d.personaId || null,
           tiltLevel: Number(d.tiltLevel) || 0,
           limpersInPot: Number(d.limpersInPot) || 0,
+          villainAllIn: !!d.facingAllIn,
           heroId,
           primaryOppId,
           rangeTracker: rt,
@@ -2205,8 +2247,8 @@ function createAppServer() {
       } else if (msg.type === 'startGame') {
         const r = room.startGame(clientId);
         if (!r.ok) safeSend({ type: 'error', message: r.error });
-      } else if (msg.type === 'action') {
-        room.handleHumanAction(clientId, msg.action, msg.raiseTo);
+      } else if (msg.type === 'action' || msg.type === 'PLAYER_ACTION') {
+        room.handlePlayerAction(clientId, msg.action, msg.raiseTo);
       } else if (msg.type === 'ritVote') {
         const r = room.handleRitVote(clientId, msg.choice);
         if (!r.ok && r.error) safeSend({ type: 'error', message: r.error });
@@ -2218,7 +2260,7 @@ function createAppServer() {
         if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'nextHand') {
         if (room.handOver && !room.tournamentOver) room.startNewHand();
-      } else if (msg.type === 'cashReviveGrant') {
+      } else if (msg.type === 'cashReviveGrant' || msg.type === 'REVIVE_COMPLETE') {
         const r = room.handleCashReviveGrant(clientId, msg.amount);
         safeSend({ type: 'cashReviveResult', ...r });
       } else if (msg.type === 'leaveRoom') {
