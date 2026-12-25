@@ -1063,12 +1063,40 @@
     if (el.ritVoteBar) el.ritVoteBar.classList.add('hidden');
   }
 
+  let soloCeremonyWatchdog = null;
+
+  function forceUnlockDealingLocks() {
+    solo.ceremonyActive = false;
+    onlineStreetMaskLen = null;
+    if (soloCeremonyWatchdog) {
+      clearTimeout(soloCeremonyWatchdog);
+      soloCeremonyWatchdog = null;
+    }
+  }
+
+  function armSoloCeremonyLock(maxMs = 1500) {
+    solo.ceremonyActive = true;
+    if (soloCeremonyWatchdog) clearTimeout(soloCeremonyWatchdog);
+    soloCeremonyWatchdog = setTimeout(() => {
+      soloCeremonyWatchdog = null;
+      if (solo.ceremonyActive && !runoutView.active && !(soloRitState && soloRitState.active)) {
+        solo.ceremonyActive = false;
+        if (activeTransport === 'solo' && solo.active) {
+          renderTable(buildSoloViewState());
+        } else if (activeTransport === 'online' && onlineState) {
+          renderTable(onlineState);
+        }
+      }
+    }, Math.max(600, maxMs));
+  }
+
   function clearSoloTimers() {
     soloScheduler.clearAll();
     soloRitState = null;
     solo.aiThinkingSeatId = -1;
     pendingAiDecision = null;
     pendingAiRetry = null;
+    forceUnlockDealingLocks();
   }
 
   // Persist Solo game snapshot to localStorage (30-min TTL) so iOS Safari tab reload recovers cleanly!
@@ -2180,7 +2208,7 @@
 
     // Official Snappy Casino Deal Ceremony (~0.52s total): Eggplant Dealer Tap -> Burn Card -> Deal Street!
     const burnSlotIdx = Math.max(0, Math.min(2, solo.burnCount - 1));
-    solo.ceremonyActive = true;
+    armSoloCeremonyLock(1500);
     solo.turnIdx = -1;
     solo.turnVersion++;
     soloScheduler.cancelTag('ceremony');
@@ -2189,30 +2217,36 @@
     if (renderer) renderer.triggerDealerTap();
 
     soloScheduler.schedule(() => {
-      if (!solo.active || solo.handOver) return;
+      if (!solo.active || solo.handOver) { forceUnlockDealingLocks(); return; }
       if (renderer) renderer.triggerBurnCard(burnSlotIdx);
     }, 240, 'ceremony');
 
     soloScheduler.schedule(() => {
-      if (!solo.active || solo.handOver) return;
-      solo.phase = nextPhase;
-      solo.community.push(...newCards);
-      solo.ceremonyActive = false;
-      if (renderer && dealSlots.length) renderer.triggerDealCommunity(dealSlots);
+      try {
+        if (!solo.active || solo.handOver) return;
+        solo.phase = nextPhase;
+        solo.community.push(...newCards);
+        forceUnlockDealingLocks();
+        if (renderer && dealSlots.length) renderer.triggerDealCommunity(dealSlots);
 
-      solo.turnIdx = soloNextActingSeat(solo.dealerIdx);
-      if (solo.turnIdx === -1) {
-        if (solo.community.length < 5) {
-          soloStartAllInRunout();
-        } else {
-          solo.phase = 'showdown';
-          soloConcludeHand(false);
+        solo.turnIdx = soloNextActingSeat(solo.dealerIdx);
+        if (solo.turnIdx === -1) {
+          if (solo.community.length < 5) {
+            soloStartAllInRunout();
+          } else {
+            solo.phase = 'showdown';
+            soloConcludeHand(false);
+          }
+          return;
         }
-        return;
+        saveSoloSnapshot();
+        renderTable(buildSoloViewState());
+        soloScheduleTurn();
+      } finally {
+        if (!runoutView.active && !(soloRitState && soloRitState.active)) {
+          forceUnlockDealingLocks();
+        }
       }
-      saveSoloSnapshot();
-      renderTable(buildSoloViewState());
-      soloScheduleTurn();
     }, 450, 'ceremony');
   }
 
@@ -2795,6 +2829,8 @@
       reconnectInFlight = false;
       clearReconnectTimer();
       clearOnlineFxTimers();
+      forceUnlockDealingLocks();
+      resetRunoutView();
       lastOnlineStateVersion = 0; // accept the fresh full-table snapshot that follows
       showReconnectPill('已回到牌桌 ✓', true);
       if (reconnectOkHideTimer) clearTimeout(reconnectOkHideTimer);
@@ -2873,9 +2909,18 @@
       activeTransport = 'online';
       activeFormat = msg.format === 'tournament' ? 'tournament' : 'cash';
       onlineRoomCode = msg.roomCode;
+      // Online rooms are NEVER gated by solo ceremonyActive; also clear any street mask once betting/hero turn is active!
+      solo.ceremonyActive = false;
+      const isHeroActiveTurn = msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver;
+      const hasLiveAction = (msg.pot || 0) > (msg.sb || 0) + (msg.bb || 0) ||
+        (Array.isArray(msg.handActionLog) && msg.handActionLog.length > 0);
+      if (isHeroActiveTurn || hasLiveAction || msg.handOver) {
+        forceUnlockDealingLocks();
+      }
 
       if (!msg.started) {
         clearOnlineFxTimers();
+        forceUnlockDealingLocks();
         resetRunoutView();
         hideMttFinishModal();
         winningBest5Set = new Set();
@@ -2895,6 +2940,7 @@
       // New tournament started in the SAME retained room -> wipe all previous tournament visual residue!
       if (prevWasTournamentOver && !msg.tournamentOver && msg.roomStatus === 'PLAYING') {
         clearOnlineFxTimers();
+        forceUnlockDealingLocks();
         resetRunoutView();
         hideMttFinishModal();
         hideDramaBanner();
@@ -2916,11 +2962,11 @@
       // SNAPSHOT DIRECT-REDRAW: on REJOIN_ROOM snapshot or stateVersion jump > 1, wipe queued animations & draw live state instantly (< 0.5s smooth return!)
       if (jumpedVersion) {
         clearOnlineFxTimers();
+        forceUnlockDealingLocks();
         resetRunoutView();
         clearSeatBubbles();
         deferredOnlineRevive = false;
         deferredOnlineReviveDelayMs = 0;
-        onlineStreetMaskLen = null;
         if (Array.isArray(msg.chatHistory)) {
           chatHistoryList = msg.chatHistory.slice(-CHAT_MAX_HISTORY);
           renderChatMessages();
@@ -3092,10 +3138,21 @@
           if (renderer) renderer.triggerBurnCard(burnIdx);
         }, 220);
         scheduleOnlineFx(() => {
-          onlineStreetMaskLen = null;
-          if (renderer) renderer.triggerDealCommunity(slots);
-          if (onlineState) renderTable(onlineState);
+          try {
+            onlineStreetMaskLen = null;
+            if (renderer) renderer.triggerDealCommunity(slots);
+            if (onlineState) renderTable(onlineState);
+          } finally {
+            onlineStreetMaskLen = null;
+          }
         }, 430);
+        // Hard 1.5s ceiling so street animation mask can never linger if Safari pauses timers
+        scheduleOnlineFx(() => {
+          if (onlineStreetMaskLen !== null) {
+            onlineStreetMaskLen = null;
+            if (onlineState) renderTable(onlineState);
+          }
+        }, 1500);
       }
     } else if (ev.kind === 'fold') {
       if (renderer) renderer.triggerFold(ev.seatId);
@@ -3125,7 +3182,7 @@
     for (let i = 0; i < maxS; i++) {
       const p = st.players[i];
       if (p) {
-        const sub = p.disconnected ? '重连保座中' : (p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5' : 'AI') : '真人');
+        const sub = p.disconnected ? '重连保座中' : (p.isAI ? (p.aiDifficulty === 'master' ? 'AI V3.0' : 'AI') : '真人');
         const avHtml = window.HoldemAvatars
           ? `<span class="waiting-seat-av">${window.HoldemAvatars.renderAvatarHtml(p.avatar, { showBadge: false })}</span>`
           : (p.isAI ? '🤖' : '🧑');
@@ -3140,8 +3197,23 @@
       }
     }
     el.waitSeatList.innerHTML = seatsHtml.join('');
-    $('btn-wait-start').disabled = !st.isHost;
-    $('btn-wait-start').textContent = st.isHost ? '开始发牌' : '等房主开局';
+    // All waiting-room host controls share the SINGLE authoritative st.isHost boolean from server
+    const isHost = !!st.isHost;
+    const btnAddAi = $('btn-wait-add-ai');
+    const btnRemAi = $('btn-wait-rem-ai');
+    const btnStart = $('btn-wait-start');
+    if (btnAddAi) {
+      btnAddAi.disabled = !isHost;
+      btnAddAi.classList.toggle('hidden', !isHost);
+    }
+    if (btnRemAi) {
+      btnRemAi.disabled = !isHost;
+      btnRemAi.classList.toggle('hidden', !isHost);
+    }
+    if (btnStart) {
+      btnStart.disabled = !isHost;
+      btnStart.textContent = isHost ? '开始游戏' : '等房主开局';
+    }
   }
 
   // ===================== UNIFIED 9-MAX TABLE RENDERING =====================
@@ -3150,6 +3222,7 @@
   }
 
   function enterTableView() {
+    if (activeTransport === 'online') forceUnlockDealingLocks();
     el.lobbyView.classList.add('hidden');
     el.tableView.classList.remove('hidden');
     el.menuRoomRow.classList.toggle('hidden', activeTransport !== 'online');
@@ -3565,7 +3638,10 @@
           el.heroAvatarBox.innerHTML = window.HoldemAvatars.renderAvatarHtml(heroAvId, { showBadge: true });
         }
       }
-      const isHeroTurn = !isRunout && !isRitVote && !solo.ceremonyActive && !(activeTransport === 'solo' && soloPaused) && !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn && !hero.waitNextHand && Array.isArray(hero.cards) && hero.cards.length === 2;
+      const isHeroFoldedInHand = !!(hero.folded && !st.handOver);
+      if (el.heroCardsFan) el.heroCardsFan.style.opacity = isHeroFoldedInHand ? '0.45' : '1';
+      const isSoloDealing = activeTransport === 'solo' && !!solo.ceremonyActive;
+      const isHeroTurn = !isRunout && !isRitVote && !isSoloDealing && !(activeTransport === 'solo' && soloPaused) && !st.handOver && st.turnIdx === hero.id && !hero.folded && !hero.allIn && !hero.waitNextHand && Array.isArray(hero.cards) && hero.cards.length === 2;
       el.heroNameplate.classList.toggle('active-turn', isHeroTurn);
 
       updateTurnClock(st, isHeroTurn);
@@ -3833,9 +3909,14 @@
       el.btnCall.disabled = true;
       el.btnRaise.disabled = true;
       el.btnAllin.disabled = true;
+      const isSoloDealing = activeTransport === 'solo' && !!solo.ceremonyActive;
       el.btnCall.textContent = (activeTransport === 'solo' && soloPaused)
         ? '牌局已暂停'
-        : (showSitIn ? '暂离观战中' : (isRitVote ? '跑马选择中…' : (isRunout ? 'ALL-IN 跑马中…' : (solo.ceremonyActive ? '荷官发牌中…' : '等待行动'))));
+        : (showSitIn ? '暂离观战中'
+          : (isRitVote ? '跑马选择中…'
+            : (isRunout ? 'ALL-IN 跑马中…'
+              : (isSoloDealing ? '荷官发牌中…'
+                : (hero.folded && !st.handOver ? '本手已弃牌' : '等待行动')))));
       return;
     }
 

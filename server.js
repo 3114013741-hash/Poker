@@ -47,6 +47,7 @@ const SHOWDOWN_HOLD_MS = 6000; // showdown / all-in runout result display
 const FOLD_WIN_HOLD_MS = 2400; // everyone folded: snappy next hand
 const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
 const DISCONNECT_TURN_GRACE_MS = Math.max(250, Number(process.env.HOLDEM_DISCONNECT_TURN_GRACE_MS) || 12000); // 12s quick auto-check/fold on turn
+const AI_WATCHDOG_MS = Math.max(1500, Number(process.env.HOLDEM_AI_WATCHDOG_MS) || 7000); // 7s hard AI stall watchdog
 const MAX_WS_BUFFERED_BYTES = 512 * 1024; // 512KB per-socket backpressure guard
 let globalConnSeq = 1;
 
@@ -167,10 +168,12 @@ class HoldemRoom {
     this.players = []; // seated players (humans + AI)
     this.clients = new Map(); // clientId -> ws
     this.disconnectTimers = new Map(); // clientId -> Timeout (90s grace)
-    this.hostClientId = null;
+    this.hostId = null; // permanent stable host playerToken (never ephemeral connId / ws)
+    this.hostClientId = null; // synced active clientId of current host
     this.stateVersion = 0;
     this.handId = '';
     this.disconnectTurnGraceMs = Math.max(250, Number(options.disconnectTurnGraceMs) || DISCONNECT_TURN_GRACE_MS);
+    this.aiWatchdogMs = Math.max(500, Number(options.aiWatchdogMs) || AI_WATCHDOG_MS);
 
     // Active hand state
     this.phase = 'waiting'; // waiting | preflop | flop | turn | river | rit_vote | showdown
@@ -209,6 +212,7 @@ class HoldemRoom {
     this.turnVersion = 0;
     this.aiThinkingSeatId = -1;
     this.aiTimer = null;
+    this.aiWatchdogTimer = null;
     this.nextHandTimer = null;
     this.nextHandAt = 0;
     this.blindTimer = null;
@@ -253,6 +257,7 @@ class HoldemRoom {
     this.aiThinkingSeatId = -1;
     if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
     if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+    if (this.aiWatchdogTimer) { clearTimeout(this.aiWatchdogTimer); this.aiWatchdogTimer = null; }
     if (this.nextHandTimer) { clearTimeout(this.nextHandTimer); this.nextHandTimer = null; }
     if (this.ritTimer) { clearTimeout(this.ritTimer); this.ritTimer = null; }
     if (this.ritAiTimers && this.ritAiTimers.length) {
@@ -269,19 +274,53 @@ class HoldemRoom {
     }
   }
 
+  setHostPlayer(p) {
+    if (p && !p.isAI) {
+      this.hostId = p.playerToken || p.clientId;
+      this.hostClientId = p.clientId;
+    } else {
+      this.hostId = null;
+      this.hostClientId = null;
+    }
+  }
+
+  isHostPlayer(p) {
+    if (!p || p.isAI) return false;
+    if (this.hostId && p.playerToken) return p.playerToken === this.hostId;
+    return !!(this.hostClientId && p.clientId === this.hostClientId);
+  }
+
+  isHostClient(clientId) {
+    if (!clientId) return false;
+    const me = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
+    if (!me) return false;
+    return this.isHostPlayer(me);
+  }
+
+  // Host authority is permanently bound to stable hostId (playerToken), NOT ephemeral connId/ws.
+  // A host briefly disconnected within the 90s iOS Safari background grace window KEEPS host authority!
+  // Transfer happens ONLY on explicit leave (disconnectedAt === 0 / removed) or after full 90s grace expiry.
   ensureActiveHost(announce = false) {
-    const curHost = this.hostClientId
-      ? this.players.find(pl => !pl.isAI && pl.clientId === this.hostClientId && !pl.disconnected && this.clients.has(pl.clientId))
+    const now = Date.now();
+    const isOnlineHuman = (pl) => !pl.isAI && !pl.disconnected && this.clients.has(pl.clientId);
+    const isInGraceHuman = (pl) => !pl.isAI && pl.disconnected && pl.disconnectedAt > 0 && (now - pl.disconnectedAt) < DISCONNECT_GRACE_MS;
+
+    const curHost = (this.hostId || this.hostClientId)
+      ? this.players.find(pl => this.isHostPlayer(pl) && (isOnlineHuman(pl) || isInGraceHuman(pl)))
       : null;
-    if (curHost) return curHost;
-    const nextOnline = this.players.find(pl => !pl.isAI && !pl.disconnected && this.clients.has(pl.clientId));
-    const nextGrace = nextOnline || this.players.find(pl => !pl.isAI && pl.disconnectedAt > 0);
-    const prevHostId = this.hostClientId;
-    this.hostClientId = nextGrace ? nextGrace.clientId : null;
-    if (announce && nextOnline && nextOnline.clientId !== prevHostId) {
+    if (curHost) {
+      this.setHostPlayer(curHost);
+      return curHost;
+    }
+
+    const prevHostId = this.hostId;
+    const nextOnline = this.players.find(isOnlineHuman);
+    const nextCandidate = nextOnline || this.players.find(isInGraceHuman) || null;
+    this.setHostPlayer(nextCandidate);
+    if (announce && nextOnline && nextOnline.playerToken !== prevHostId) {
       this.broadcastToast(`👑 房主已自动移交至 ${nextOnline.name}`, 'info');
     }
-    return nextGrace || null;
+    return nextCandidate;
   }
 
   hasConnectedHumans() {
@@ -348,7 +387,7 @@ class HoldemRoom {
     const name = String(rawName || '玩家').trim().slice(0, 14) || '玩家';
     const token = String(rawToken || '').trim() || crypto.randomBytes(12).toString('hex');
     const avatarId = roster.isValidAvatarId(rawAvatarId) ? rawAvatarId : roster.DEFAULT_AVATAR_ID;
-    const existing = this.players.find(p => !p.isAI && (p.clientId === clientId || (rawToken && p.playerToken === rawToken)));
+    const existing = this.players.find(p => !p.isAI && ((rawToken && p.playerToken === rawToken) || p.clientId === clientId));
     if (existing) {
       this.cancelDisconnectTimer(existing.clientId);
       const prevCid = existing.clientId;
@@ -356,18 +395,23 @@ class HoldemRoom {
         const prevWs = this.clients.get(prevCid);
         if (prevWs && prevWs !== ws) prevWs._superseded = true;
         this.clients.delete(prevCid);
-        if (this.hostClientId === prevCid) this.hostClientId = clientId;
         existing.clientId = clientId;
       }
       existing.disconnected = false;
       existing.disconnectedAt = 0;
       existing._wasOnlineThisHand = true;
       existing.consecutiveOfflineHands = 0;
+      if (!this.started) {
+        existing.sittingOut = false;
+        existing.waitNextHand = false;
+        existing.busted = false;
+        existing.folded = false;
+      }
       existing.name = name;
       if (roster.isValidAvatarId(rawAvatarId)) existing.avatar = rawAvatarId;
       else if (!roster.isValidAvatarId(existing.avatar)) existing.avatar = roster.DEFAULT_AVATAR_ID;
       const connId = this.bindPlayerSocket(existing, ws);
-      if (!this.hostClientId) this.hostClientId = existing.clientId;
+      if (this.isHostPlayer(existing) || !this.hostId) this.setHostPlayer(existing);
       this.sendStateToAll(existing.clientId);
       if (this.format === 'cash' && existing.needsRevive && existing.chips <= 0) {
         this.sendTo(ws, { type: 'reviveRequired', reason: 'chips_zero', roomCode: this.code });
@@ -445,7 +489,7 @@ class HoldemRoom {
     this.players.push(player);
     const connId = this.bindPlayerSocket(player, ws);
     this.ensureActiveHost(false);
-    if (!this.hostClientId) this.hostClientId = clientId;
+    if (!this.hostId) this.setHostPlayer(player);
     if (isIntermission) {
       this.broadcastToast(`🎉 ${name} 已加入房间，将在下一把锦标赛自动入局！`, 'emerald');
     }
@@ -466,23 +510,31 @@ class HoldemRoom {
       const prevWs = this.clients.get(prevCid);
       if (prevWs && prevWs !== ws) prevWs._superseded = true;
       this.clients.delete(prevCid);
-      if (this.hostClientId === prevCid) this.hostClientId = clientId;
       p.clientId = clientId;
     }
     p.disconnected = false;
     p.disconnectedAt = 0;
     p._wasOnlineThisHand = true;
     p.consecutiveOfflineHands = 0;
+    if (!this.started) {
+      p.sittingOut = false;
+      p.waitNextHand = false;
+      p.busted = false;
+      p.folded = false;
+    }
     const connId = this.bindPlayerSocket(p, ws);
-    if (!this.hostClientId) this.hostClientId = p.clientId;
+    if (this.isHostPlayer(p) || !this.hostId) this.setHostPlayer(p);
 
     // If it is currently this player's turn and the 12s offline auto-act timer was pending, restore full turn!
-    if (!this.handOver && this.turnIdx === p.id && !p.sittingOut) {
+    if (this.started && !this.handOver && this.turnIdx === p.id && !p.sittingOut && isActionable(p)) {
       if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      if (this.aiWatchdogTimer) { clearTimeout(this.aiWatchdogTimer); this.aiWatchdogTimer = null; }
       if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
+      const restoredHandId = this.handId;
+      const restoredTurnVer = ++this.turnVersion;
       this.turnDeadline = Date.now() + 30000;
       this.turnTimer = setTimeout(() => {
-        if (!this.handOver && this.turnIdx === p.id) {
+        if (!this.handOver && this.handId === restoredHandId && this.turnVersion === restoredTurnVer && this.turnIdx === p.id) {
           const toCall = Math.max(0, this.currentBet - p.bet);
           this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
         }
@@ -494,6 +546,7 @@ class HoldemRoom {
       playerId: p.id,
       clientId: p.clientId,
       playerToken: p.playerToken,
+      isHost: this.isHostPlayer(p),
       connId,
       stateVersion: this.stateVersion + 1,
       sittingOut: !!p.sittingOut
@@ -529,9 +582,12 @@ class HoldemRoom {
     return { ok: true };
   }
 
-  addAI(difficulty) {
+  addAI(difficulty, requesterClientId = null) {
     this.touch();
     if (this.started) return { ok: false, error: '牌局已开始，无法新增人机' };
+    if (requesterClientId && !this.isHostClient(requesterClientId)) {
+      return { ok: false, error: '仅房主可增减人机' };
+    }
     if (this.players.length >= this.maxSeats) return { ok: false, error: '房间座位已满' };
     const diff = ['rookie', 'pro', 'master'].includes(difficulty) ? difficulty : this.aiDifficulty;
     const usedAvatars = this.players.map(p => p.avatar).filter(Boolean);
@@ -561,9 +617,12 @@ class HoldemRoom {
       allIn: false,
       acted: false,
       eliminated: false,
+      busted: false,
+      inCurrentHand: false,
+      waitNextHand: false,
       needsRevive: false,
       finishRank: null,
-      lastAction: pick ? pick.personaLabel : (diff === 'master' ? 'AI V2.5' : '进阶AI'),
+      lastAction: pick ? pick.personaLabel : (diff === 'master' ? 'AI V3.0' : '进阶AI'),
       handCat: '',
       stats: makeFreshStats(),
       handLine: []
@@ -572,9 +631,12 @@ class HoldemRoom {
     return { ok: true };
   }
 
-  removeLastAI() {
+  removeLastAI(requesterClientId = null) {
     this.touch();
     if (this.started) return { ok: false, error: '牌局进行中不可移除人机' };
+    if (requesterClientId && !this.isHostClient(requesterClientId)) {
+      return { ok: false, error: '仅房主可增减人机' };
+    }
     for (let i = this.players.length - 1; i >= 0; i--) {
       if (this.players[i].isAI) {
         this.players.splice(i, 1);
@@ -628,15 +690,30 @@ class HoldemRoom {
         if (this.onEmpty) this.onEmpty(this.code);
         return;
       }
-      this.sendStateToAll();
       if (!this.handOver && this.turnIdx === p.id) {
+        this.sendStateToAll();
         const toCall = Math.max(0, this.currentBet - p.bet);
         this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
+        return;
       }
+      // Mid-hand explicit leave when it is NOT their turn: fold cleanly so advanceTurnOrStreet never sees an un-folded sittingOut seat!
+      if (!this.handOver && !p.folded && !p.allIn) {
+        p.folded = true;
+        p.acted = true;
+        p.inCurrentHand = false;
+        p.lastAction = '已离开(弃牌)';
+        const aliveLeft = this.players.filter(pl => !pl.eliminated && !pl.folded);
+        if (aliveLeft.length <= 1) {
+          this.concludeHand();
+          return;
+        }
+      }
+      this.sendStateToAll();
       return;
     }
 
-    // Accidental / iOS Safari background disconnect -> PRESERVE seat, chips & hole cards for 90s!
+    // Accidental / iOS Safari background disconnect -> PRESERVE seat, hostId, chips & hole cards for 90s!
+    // NEVER transfer host on socket drop; only transfer if full 90s grace expires without REJOIN_ROOM.
     p.disconnected = true;
     p.disconnectedAt = Date.now();
     this.touch();
@@ -646,10 +723,13 @@ class HoldemRoom {
     if (myTurnNow) {
       if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
       if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      if (this.aiWatchdogTimer) { clearTimeout(this.aiWatchdogTimer); this.aiWatchdogTimer = null; }
+      const dcHandId = this.handId;
+      const dcTurnVer = ++this.turnVersion;
       const turnGrace = this.disconnectTurnGraceMs;
       this.turnDeadline = Date.now() + turnGrace;
       this.aiTimer = setTimeout(() => {
-        if (!this.handOver && this.turnIdx === p.id && p.disconnected) {
+        if (!this.handOver && this.handId === dcHandId && this.turnVersion === dcTurnVer && this.turnIdx === p.id && p.disconnected) {
           const toCall = Math.max(0, this.currentBet - p.bet);
           this.applyAction(p.id, toCall === 0 ? 'check' : 'fold', 0);
         }
@@ -660,15 +740,16 @@ class HoldemRoom {
 
     // Schedule 90s grace expiration (removes waiting/intermission seat, transfers host, and reclaims empty room)
     const trackedCid = p.clientId;
+    const trackedToken = p.playerToken;
     const trackedConnId = p.connId;
     this.cancelDisconnectTimer(trackedCid);
     const graceTimer = setTimeout(() => {
       this.disconnectTimers.delete(trackedCid);
-      const stillGone = this.players.find(pl => !pl.isAI && pl.connId === trackedConnId && pl.disconnected);
+      const stillGone = this.players.find(pl => !pl.isAI && pl.playerToken === trackedToken && pl.activeConnId === trackedConnId && pl.disconnected);
       if (!stillGone) return;
       stillGone.disconnectedAt = 0;
       if (!this.started || this.roomStatus === 'TOURNAMENT_FINISHED') {
-        this.players = this.players.filter(pl => pl.connId !== trackedConnId);
+        this.players = this.players.filter(pl => !(pl.playerToken === trackedToken && pl.activeConnId === trackedConnId));
         this.players.forEach((pl, idx) => { pl.id = idx; });
       }
       this.ensureActiveHost(true);
@@ -686,7 +767,8 @@ class HoldemRoom {
   startGame(requesterClientId) {
     this.touch();
     if (this.started) return { ok: false, error: '牌局已开始' };
-    if (this.hostClientId && requesterClientId !== this.hostClientId) {
+    this.ensureActiveHost(false);
+    if (this.hostId && !this.isHostClient(requesterClientId)) {
       return { ok: false, error: '仅房主可开始牌局' };
     }
     // Auto-fill 1 AI if solo player starts an online room alone
@@ -717,7 +799,7 @@ class HoldemRoom {
       return { ok: false, error: '仅锦标赛模式支持返回准备大厅' };
     }
     this.ensureActiveHost(false);
-    if (this.hostClientId && requesterClientId !== this.hostClientId) {
+    if (this.hostId && !this.isHostClient(requesterClientId)) {
       return { ok: false, error: '仅房主可返回房间准备大厅' };
     }
     if (this.started && !this.tournamentOver && this.roomStatus !== 'TOURNAMENT_FINISHED') {
@@ -748,7 +830,7 @@ class HoldemRoom {
       p.handCat = '';
       p.handLine = [];
       p.tiltHandsLeft = 0;
-      p.lastAction = p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5' : '进阶AI') : '';
+      p.lastAction = p.isAI ? (p.aiDifficulty === 'master' ? 'AI V3.0' : '进阶AI') : '';
       p.stats = makeFreshStats();
     });
 
@@ -797,7 +879,7 @@ class HoldemRoom {
       return { ok: false, error: '仅锦标赛模式支持再来一局' };
     }
     this.ensureActiveHost(false);
-    if (this.hostClientId && requesterClientId !== this.hostClientId) {
+    if (this.hostId && !this.isHostClient(requesterClientId)) {
       return { ok: false, error: '仅房主可开始下一把锦标赛' };
     }
     if (this.started && !this.tournamentOver && this.roomStatus !== 'TOURNAMENT_FINISHED') {
@@ -1149,20 +1231,39 @@ class HoldemRoom {
       const toCall = Math.max(0, this.currentBet - p.bet);
       const activeOpps = this.players.filter(o => o.id !== p.id && !o.folded && !o.eliminated && !o.sittingOut);
       const facingAllIn = activeOpps.some(o => o.allIn && o.bet >= this.currentBet && toCall > 0);
-      const delay = holdemAI.computeAiThinkDelayMs({
-        phase: this.phase,
-        toCall,
-        pot: this.pot,
-        bb: this.bb,
-        chips: p.chips,
-        activeOpps: activeOpps.length,
-        preflopRaiseCount: this.preflopRaiseCount,
-        facingAllIn,
-        personaId: p.personaId || p.avatar
-      });
+      let delay = 1200;
+      try {
+        delay = holdemAI.computeAiThinkDelayMs({
+          phase: this.phase,
+          toCall,
+          pot: this.pot,
+          bb: this.bb,
+          chips: p.chips,
+          activeOpps: activeOpps.length,
+          preflopRaiseCount: this.preflopRaiseCount,
+          facingAllIn,
+          personaId: p.personaId || p.avatar
+        });
+      } catch (delayErr) {
+        console.error('[HoldemAI Delay Error] seat', p.id, delayErr && delayErr.stack ? delayErr.stack : delayErr);
+        delay = 1200;
+      }
       this.aiThinkingSeatId = p.id;
       this.sendStateToAll();
       this.aiTimer = setTimeout(() => this.runAITurn(p.id, scheduledHandId, scheduledTurnVer), delay);
+      // Hard 7s AI Turn Watchdog: guarantees a table can NEVER permanently stall on an AI seat
+      this.aiWatchdogTimer = setTimeout(() => {
+        if (this.handOver || this.handId !== scheduledHandId || this.turnVersion !== scheduledTurnVer || this.turnIdx !== p.id) return;
+        console.error(`[AI Watchdog] Seat ${p.id} (${p.name}) exceeded ${this.aiWatchdogMs}ms without acting; forcing safe check/fold`);
+        const safeToCall = Math.max(0, this.currentBet - p.bet);
+        const safeFallback = safeToCall === 0 ? 'check' : 'fold';
+        if (isActionable(p)) {
+          this.applyAction(p.id, safeFallback, 0);
+        } else {
+          this.advanceTurnOrStreet();
+        }
+      }, this.aiWatchdogMs);
+      if (this.aiWatchdogTimer.unref) this.aiWatchdogTimer.unref();
     } else if (p.disconnected) {
       // Offline human: 12s quick-return buffer, then auto Check/Fold so friends NEVER stall!
       const delay = this.disconnectTurnGraceMs;
@@ -1187,7 +1288,10 @@ class HoldemRoom {
     if (this.handOver || this.turnIdx !== seatId) return;
     this.aiThinkingSeatId = -1;
     const p = this.players[seatId];
-    if (!p || p.folded || p.allIn || p.eliminated) return;
+    if (!p || !isActionable(p)) {
+      this.advanceTurnOrStreet();
+      return;
+    }
 
     const toCall = Math.max(0, this.currentBet - p.bet);
     if (!p.isAI && p.disconnected) {
@@ -1195,24 +1299,26 @@ class HoldemRoom {
       return;
     }
 
-    const activeOpps = this.players.filter(o => o.id !== seatId && !o.eliminated && !o.folded);
-    const seatedAlive = this.players.filter(o => !o.eliminated && (o.chips > 0 || o.totalBet > 0)).length;
-    const exactPos = holdemAI.computeExactPosition(this.players, this.dealerIdx, seatId);
-    const maxOppEff = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : (p.chips + p.bet);
-    const effStackBB = Math.min(p.chips + p.bet, maxOppEff) / Math.max(1, this.bb);
-    const primaryOpp = activeOpps.find(o => o.id === this.lastRaiserIdx) || activeOpps[0] || null;
-    const exProf = holdemAI.getBayesianExploitProfile(primaryOpp, seatedAlive);
-
-    const styleMod = p.aiDifficulty === 'rookie'
-      ? { openMod: -0.06, bluffMod: -0.08, callMod: 0.06, valMod: -0.04 }
-      : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
-
-    const limpersInPot = this.phase === 'preflop' && this.preflopRaiseCount === 0
-      ? this.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.acted && o.bet >= this.bb).length
-      : 0;
-
-    let dec;
+    const curHand = this.handId;
+    const curVer = this.turnVersion;
+    let dec = null;
     try {
+      const activeOpps = this.players.filter(o => o.id !== seatId && !o.eliminated && !o.folded);
+      const seatedAlive = this.players.filter(o => !o.eliminated && (o.chips > 0 || o.totalBet > 0)).length;
+      const exactPos = holdemAI.computeExactPosition(this.players, this.dealerIdx, seatId);
+      const maxOppEff = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : (p.chips + p.bet);
+      const effStackBB = Math.min(p.chips + p.bet, maxOppEff) / Math.max(1, this.bb);
+      const primaryOpp = activeOpps.find(o => o.id === this.lastRaiserIdx) || activeOpps[0] || null;
+      const exProf = holdemAI.getBayesianExploitProfile(primaryOpp, seatedAlive);
+
+      const styleMod = p.aiDifficulty === 'rookie'
+        ? { openMod: -0.06, bluffMod: -0.08, callMod: 0.06, valMod: -0.04 }
+        : (p.aiDifficulty === 'pro' ? { openMod: -0.01, bluffMod: -0.02, callMod: 0.01, valMod: 0 } : null);
+
+      const limpersInPot = this.phase === 'preflop' && this.preflopRaiseCount === 0
+        ? this.players.filter(o => !o.eliminated && !o.folded && o.id !== seatId && o.acted && o.bet >= this.bb).length
+        : 0;
+
       dec = holdemAI.decideHoldemV2({
         phase: this.phase,
         community: this.community,
@@ -1250,19 +1356,32 @@ class HoldemRoom {
         roundChips: (v) => roundToStep(v, this.bb)
       });
     } catch (err) {
-      // No offline/weak fallback for bots: log loudly and re-run the same Solver shortly.
-      console.error('[HoldemAI Error] Solver failed for bot seat', seatId, err && err.stack ? err.stack : err);
-      const retryHand = this.handId, retryVer = this.turnVersion;
-      this.aiTimer = setTimeout(() => this.runAITurn(seatId, retryHand, retryVer), 1500);
+      // Log clearly and immediately fall back to safe check/fold so an AI exception NEVER deadlocks a live room!
+      console.error('[HoldemAI Error] Solver failed for bot seat', seatId, p.name, err && err.stack ? err.stack : err);
+      const emergencyAct = toCall === 0 ? 'check' : 'fold';
+      this.applyAction(seatId, emergencyAct, 0);
       return;
     }
 
-    let act = dec.action || (toCall === 0 ? 'check' : 'fold');
+    let act = (dec && typeof dec.action === 'string') ? dec.action.toLowerCase() : (toCall === 0 ? 'check' : 'fold');
+    if (!VALID_ACTIONS.has(act)) {
+      console.error('[HoldemAI Error] Invalid bot action returned for seat', seatId, act);
+      act = toCall === 0 ? 'check' : 'fold';
+    }
     if (act === 'fold' && toCall === 0) act = 'check'; // bots never burn a free check
     if ((act === 'raise' || act === 'allin') && this.streetRaiseCount >= 4 && toCall > 0) {
       act = toCall >= p.chips ? 'allin' : 'call';
     }
-    this.applyAction(seatId, act, dec.raiseTo || 0);
+    const raiseToVal = Number(dec && dec.raiseTo) || 0;
+    this.applyAction(seatId, act, Number.isFinite(raiseToVal) ? raiseToVal : 0);
+
+    // Final invariant guard: if turn did not advance for any reason, force safe fallback so table never hangs!
+    if (!this.handOver && this.handId === curHand && this.turnVersion === curVer && this.turnIdx === seatId) {
+      console.error('[HoldemAI Guard] Turn failed to advance for seat', seatId, act, '; forcing safe fallback');
+      const emergencyAct = toCall === 0 ? 'check' : 'fold';
+      if (isActionable(p)) this.applyAction(seatId, emergencyAct, 0);
+      else this.advanceTurnOrStreet();
+    }
   }
 
   handleHumanAction(clientId, action, raiseTo) {
@@ -1368,38 +1487,42 @@ class HoldemRoom {
       p.lastAction = p.allIn ? `全下 ${p.bet}` : (toCall === 0 ? `下注 ${putAmt}` : `加注至 ${p.bet}`);
     }
 
-    // Update rolling exploit stats + Bayesian range tracker
-    const profNow = holdemAI.getBayesianExploitProfile(p, seatedAlive);
-    holdemAI.recordRollingAction(p, {
-      phase: this.phase, type: act, toCall, pot: potBefore, betAmount: putAmt, bb: this.bb, isAllIn: p.allIn, pfRaiseCount: this.preflopRaiseCount
-    });
-    if (this.phase === 'flop' && (act === 'raise' || act === 'allin')) this.flopBetOccurred = true;
-    if (act !== 'fold') {
-      const isRaisePost = toCall > 0 && (act === 'raise' || act === 'allin');
-      this.handActionLog.push({
-        phase: this.phase,
-        seatId: p.id,
-        pos: exactPos.pos,
-        action: act,
-        raiseCount: this.preflopRaiseCount,
-        betBB: Number((p.bet / Math.max(1, this.bb)).toFixed(2)),
-        betRatio: Number((putAmt / potBefore).toFixed(2)),
-        isRaise: isRaisePost,
-        commLen: this.community.length
+    // Update rolling exploit stats + Bayesian range tracker (isolated so an analytics error can NEVER block turn advancement)
+    try {
+      const profNow = holdemAI.getBayesianExploitProfile(p, seatedAlive);
+      holdemAI.recordRollingAction(p, {
+        phase: this.phase, type: act, toCall, pot: potBefore, betAmount: putAmt, bb: this.bb, isAllIn: p.allIn, pfRaiseCount: this.preflopRaiseCount
       });
-      if (this.handActionLog.length > 48) this.handActionLog.shift();
+      if (this.phase === 'flop' && (act === 'raise' || act === 'allin')) this.flopBetOccurred = true;
+      if (act !== 'fold') {
+        const isRaisePost = toCall > 0 && (act === 'raise' || act === 'allin');
+        this.handActionLog.push({
+          phase: this.phase,
+          seatId: p.id,
+          pos: exactPos.pos,
+          action: act,
+          raiseCount: this.preflopRaiseCount,
+          betBB: Number((p.bet / Math.max(1, this.bb)).toFixed(2)),
+          betRatio: Number((putAmt / potBefore).toFixed(2)),
+          isRaise: isRaisePost,
+          commLen: this.community.length
+        });
+        if (this.handActionLog.length > 48) this.handActionLog.shift();
 
-      if (this.phase === 'preflop') {
-        this.rangeTracker.updatePreflopAction(p.id, {
-          pos: exactPos.pos, action: act, raiseCount: this.preflopRaiseCount, betBB: p.bet / Math.max(1, this.bb), effStackBB, profile: profNow
-        });
-        this.multiwayBook.updatePreflop(p.id, { pos: exactPos.pos, action: act, raiseCount: this.preflopRaiseCount, effStackBB });
-      } else {
-        this.rangeTracker.updatePostflopAction(p.id, {
-          community: this.community, action: act, betRatio: putAmt / potBefore, isRaise: isRaisePost, profile: profNow
-        });
-        this.multiwayBook.updatePostflop(p.id, { action: act, betRatio: putAmt / potBefore, isRaise: isRaisePost });
+        if (this.phase === 'preflop') {
+          this.rangeTracker.updatePreflopAction(p.id, {
+            pos: exactPos.pos, action: act, raiseCount: this.preflopRaiseCount, betBB: p.bet / Math.max(1, this.bb), effStackBB, profile: profNow
+          });
+          this.multiwayBook.updatePreflop(p.id, { pos: exactPos.pos, action: act, raiseCount: this.preflopRaiseCount, effStackBB });
+        } else {
+          this.rangeTracker.updatePostflopAction(p.id, {
+            community: this.community, action: act, betRatio: putAmt / potBefore, isRaise: isRaisePost, profile: profNow
+          });
+          this.multiwayBook.updatePostflop(p.id, { action: act, betRatio: putAmt / potBefore, isRaise: isRaisePost });
+        }
       }
+    } catch (trackErr) {
+      console.error('[HoldemAI Tracker Error] seat', seatId, trackErr && trackErr.stack ? trackErr.stack : trackErr);
     }
 
     this.lastActionEvent = { kind: act, seatId, amount: putAmt, phase: this.phase, ts: Date.now() };
@@ -2086,7 +2209,8 @@ class HoldemRoom {
       lastPotWon: this.lastPotWon,
       lastActionEvent: this.lastActionEvent,
       standings: this.standings,
-      isHost: !!(me && this.hostClientId === clientId),
+      hostId: this.hostId,
+      isHost: this.isHostPlayer(me),
       mySeatId: me ? me.id : -1,
       myNeedsRevive: !!(me && this.format === 'cash' && me.needsRevive && me.chips <= 0),
       mySittingOut: !!(me && me.sittingOut),
@@ -2598,10 +2722,11 @@ function createAppServer() {
       if (!room) return;
 
       if (msg.type === 'addAI') {
-        const r = room.addAI(msg.difficulty);
+        const r = room.addAI(msg.difficulty, clientId);
         if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'removeAI') {
-        room.removeLastAI();
+        const r = room.removeLastAI(clientId);
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'startGame') {
         const r = room.startGame(clientId);
         if (!r.ok) safeSend({ type: 'error', message: r.error });
@@ -2627,7 +2752,7 @@ function createAppServer() {
       } else if (msg.type === 'cashReviveGrant' || msg.type === 'REVIVE_COMPLETE') {
         const r = room.handleCashReviveGrant(clientId, msg.amount);
         safeSend({ type: 'cashReviveResult', ...r });
-      } else if (msg.type === 'leaveRoom') {
+      } else if (msg.type === 'leaveRoom' || msg.type === 'LEAVE_ROOM') {
         room.handleDisconnect(clientId, true, ws.connId);
         ws.roomCode = null;
       }
@@ -2668,7 +2793,7 @@ process.on('unhandledRejection', (err) => {
 if (require.main === module) {
   const { server } = createAppServer();
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[Pure Hold'em V3] Server listening on http://0.0.0.0:${PORT} (AI V2.5+ 5-Charts Active)`);
+    console.log(`[Pure Hold'em V3] Server listening on http://0.0.0.0:${PORT} (AI V3.0 5-Charts Active)`);
   });
 }
 
