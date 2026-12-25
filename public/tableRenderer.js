@@ -538,6 +538,30 @@
       };
       this.rafId = null;
       this.running = false;
+      this._staticTableCanvas = null;
+      this._staticTableKey = '';
+      this._boundLoop = null;
+    }
+
+    hasActiveMotion(nowMs) {
+      const now = (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : performance.now();
+      if (this.animations.length > 0) return true;
+      if (this.riffle.active || this.riffle.dragging) return true;
+      if (this.allinSpotlight) return true;
+      if (now < (this.dealerState.dealUntil || 0)) return true;
+      if (now < (this.dealerState.winUntil || 0)) return true;
+      if (this.dealerState.tapStartMs && (now - this.dealerState.tapStartMs) < ((this.dealerState.tapDurationMs || 280) + 120)) return true;
+      return false;
+    }
+
+    requestRender() {
+      if (!this.running || !this.canvas) return;
+      if (this.rafId) return;
+      if (typeof requestAnimationFrame === 'function' && this._boundLoop) {
+        this.rafId = requestAnimationFrame(this._boundLoop);
+      } else {
+        try { this.renderFrame(performance.now()); } catch (_) {}
+      }
     }
 
     // Official Casino Dealer Tap on felt + soft luminous ripple (pre-burn ceremony)
@@ -558,6 +582,7 @@
           y: 0.278
         });
       });
+      this.requestRender();
     }
 
     // Burn 1 face-down card from dealer hand to Muck/Burn Pile (stays stacked up to 3 cards!)
@@ -583,19 +608,23 @@
       if (global.HoldemAudio && typeof global.HoldemAudio.burnCard === 'function') {
         global.HoldemAudio.burnCard(0);
       }
+      this.requestRender();
     }
 
     setBurnCount(n) {
       this.burnPileCount = Math.max(0, Math.min(3, Math.floor(Number(n) || 0)));
+      this.requestRender();
     }
 
     clearBurnPile() {
       this.burnPileCount = 0;
       this.animations = this.animations.filter(a => a.kind !== 'burnCard');
+      this.requestRender();
     }
 
     setAllInSpotlight(active) {
       this.allinSpotlight = !!active;
+      this.requestRender();
     }
 
     // Cleanly settle mid-air flights after iOS background resume so cards/chips don't freeze mid-flight
@@ -606,6 +635,7 @@
         }
       }
       this.animations = [];
+      this.requestRender();
     }
 
     // Trigger full 4-phase 10-chip (5 Red + 5 Black/Gold) Pro Zipper Riffle on Hero's 3D stack
@@ -621,6 +651,7 @@
       if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleFull === 'function') {
         global.HoldemAudio.chipRiffleFull();
       }
+      this.requestRender();
     }
 
     // Interactive drag-split: user slides finger/mouse to pull Left-5 Red & Right-5 Black/Gold apart live!
@@ -634,6 +665,7 @@
       this.riffle.dragging = true;
       this.riffle.active = false;
       this.riffle.dragSplitFrac = clamped;
+      this.requestRender();
     }
 
     // Release from drag -> smoothly execute Phase 3 (Zipper Interleave) -> Phase 4 (Square & Slam) with ceramic cascade!
@@ -656,6 +688,7 @@
       if (global.HoldemAudio && typeof global.HoldemAudio.chipRiffleInterleave === 'function') {
         global.HoldemAudio.chipRiffleInterleave();
       }
+      this.requestRender();
     }
 
     // Generous thumb-friendly logical 1280x680 hitbox covering Hero's ENTIRE 3D chip cluster (zero overlap with cards or action bar!)
@@ -672,48 +705,53 @@
     }
 
     start() {
-      if (this.running && this.rafId) return;
+      if (this.running) {
+        this.requestRender();
+        return;
+      }
       this.running = true;
       this.resize();
-      const loop = (ts) => {
-        if (!this.running) {
-          this.rafId = null;
-          return;
-        }
+      // Demand-driven RAF loop: ticks at 60fps ONLY while animations/riffle/spotlight are active; 0% CPU when idle!
+      this._boundLoop = (ts) => {
+        this.rafId = null;
+        if (!this.running) return;
+        const now = (typeof ts === 'number' && Number.isFinite(ts)) ? ts : performance.now();
         try {
-          this.renderFrame(typeof ts === 'number' && Number.isFinite(ts) ? ts : performance.now());
+          this.renderFrame(now);
         } catch (err) {
           if (typeof console !== 'undefined' && console.error) {
             console.error('[TableRenderer:loop]', err);
           }
         }
-        if (this.running) {
-          this.rafId = requestAnimationFrame(loop);
-        } else {
-          this.rafId = null;
+        if (this.running && this.hasActiveMotion(now)) {
+          this.rafId = requestAnimationFrame(this._boundLoop);
         }
       };
       // Paint one frame synchronously so Canvas is NEVER transparent even before first RAF tick!
+      const initNow = performance.now();
       try {
-        this.renderFrame(performance.now());
+        this.renderFrame(initNow);
       } catch (err) {
         if (typeof console !== 'undefined' && console.error) {
           console.error('[TableRenderer:firstFrame]', err);
         }
       }
-      this.rafId = requestAnimationFrame(loop);
+      if (typeof requestAnimationFrame === 'function') {
+        this.rafId = requestAnimationFrame(this._boundLoop);
+      }
     }
 
-    // Guarantee RAF loop & backing store are alive (safe to call from enterTableView / renderTable / foreground)
+    // Guarantee renderer & backing store are alive (safe to call from enterTableView / renderTable / foreground)
     ensureRunning() {
       if (!this.canvas) return;
       if (this.canvas.width <= 0 || this.canvas.height <= 0 || !this.ctx) {
         this.resize(true);
       }
-      if (!this.running || !this.rafId) {
-        this.running = false;
+      if (!this.running) {
         this.rafId = null;
         this.start();
+      } else {
+        this.requestRender();
       }
     }
 
@@ -756,6 +794,7 @@
         this.canvas.width = targetW;
         this.canvas.height = targetH;
         this.ctx = this.canvas.getContext('2d');
+        this._staticTableKey = '';
         if (this.ctx) {
           try {
             this.renderFrame(performance.now());
@@ -786,6 +825,7 @@
         this.dealerState.gazeNormX = 0.5;
         this.dealerState.gazeNormY = 0.65;
       }
+      this.requestRender();
     }
 
     // 1. Trigger arcing card deal animation from Eggplant Dealer to active seats
@@ -813,6 +853,7 @@
           idx++;
         }
       }
+      this.requestRender();
     }
 
     // Trigger community card deal from Eggplant Dealer to flop/turn/river slot(s)
@@ -835,6 +876,7 @@
         });
         if (global.HoldemAudio) global.HoldemAudio.dealCard(delay / 1000);
       });
+      this.requestRender();
     }
 
     // 2. Trigger spin-and-slide fold card animation from seat toward dealer muck
@@ -855,6 +897,7 @@
           spin: (sl.seatX < 0.5 ? 1 : -1) * (1.2 + k * 0.4)
         });
       }
+      this.requestRender();
     }
 
     // 3. Trigger betting chip flight from player's 3D chip stack into center pot
@@ -877,6 +920,7 @@
           pal: pals[i % pals.length]
         });
       }
+      this.requestRender();
     }
 
     // 4. Trigger pot-sweep animation from center pot into winner(s)' 3D chip stacks
@@ -903,6 +947,7 @@
           });
         }
       });
+      this.requestRender();
     }
 
     // Hero's personal 3D chip stacks + Upgraded High-Contrast 10-Chip (5 Red + 5 Black/Gold) Pro Zipper Riffle!
@@ -946,10 +991,9 @@
       const splitPx = rx * 1.44;
 
       if (!isAnimating) {
-        // Subtle warm golden ring beneath Hero's interactive 10-chip riffle tower hinting tactile play
+        // Crisp warm golden ring beneath Hero's interactive 10-chip riffle tower (static when idle for 0% idle GPU!)
         ctx.save();
-        const pulse = 0.44 + 0.20 * Math.sin(nowMs * 0.0032);
-        ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.56)';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.ellipse(baseX, baseY + 2, rx * 1.30, rx * 0.52 * 1.30, 0, 0, Math.PI * 2);
@@ -1090,9 +1134,33 @@
       ctx.clearRect(0, 0, w, h);
 
       // Layer 1: Bright 2.5D Perspective Oval Lake-Blue Table + Silver Leather Rail + Recessed Cupholders
+      // Cached to an offscreen canvas in browser so animation frames blit in <0.05ms instead of redrawing 25 gradients!
       ctx.save();
       try {
-        this.drawPokerTable(ctx, w, h, safeNow);
+        const canCache = !this.allinSpotlight && typeof document !== 'undefined' && typeof document.createElement === 'function' && typeof ctx.drawImage === 'function';
+        if (canCache) {
+          const cacheKey = `${w}x${h}@${dpr}`;
+          if (!this._staticTableCanvas || this._staticTableKey !== cacheKey) {
+            const off = document.createElement('canvas');
+            off.width = Math.round(w * dpr);
+            off.height = Math.round(h * dpr);
+            const octx = off.getContext('2d');
+            if (octx) {
+              if (typeof octx.setTransform === 'function') octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              else octx.scale(dpr, dpr);
+              this.drawPokerTable(octx, w, h, 0);
+              this._staticTableCanvas = off;
+              this._staticTableKey = cacheKey;
+            }
+          }
+          if (this._staticTableCanvas && this._staticTableKey === cacheKey) {
+            ctx.drawImage(this._staticTableCanvas, 0, 0, w, h);
+          } else {
+            this.drawPokerTable(ctx, w, h, safeNow);
+          }
+        } else {
+          this.drawPokerTable(ctx, w, h, safeNow);
+        }
       } catch (err) {
         if (typeof console !== 'undefined' && console.error) console.error('[TableRenderer:table]', err);
       }

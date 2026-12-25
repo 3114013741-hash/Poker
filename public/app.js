@@ -131,6 +131,12 @@
     ritVoteStatuses: $('rit-vote-statuses'),
     btnRitOnce: $('btn-rit-once'),
     btnRitTwice: $('btn-rit-twice'),
+    winnerShowBar: $('winner-show-bar'),
+    winnerShowTimer: $('winner-show-timer'),
+    btnShowBoth: $('btn-show-both'),
+    btnShowLeft: $('btn-show-left'),
+    btnShowRight: $('btn-show-right'),
+    btnShowMuck: $('btn-show-muck'),
     outsPanel: $('outs-panel'),
     outsMiniCard: $('outs-mini-card'),
     outsMiniTop: $('outs-mini-top'),
@@ -586,10 +592,68 @@
     runoutView.justRevealedSlot = -1;
     runoutView.riverRevealSlot = -1;
     runoutView.potDisplay = 0;
+    runoutView.preRunoutPlayers = null;
+    runoutView.board1Awards = null;
     runoutView.finalOnlineState = null;
     winningBest5Set = new Set();
     hideDramaBanner();
     if (renderer) renderer.setAllInSpotlight(false);
+  }
+
+  // Zero-spoiler seat visual projection: while All-in runout is revealing Flop/Turn/River,
+  // freeze chips & non-eliminated visual state at pre-settlement values (NEVER grey out losers early!).
+  function getEffectiveSeatVisual(p, isRunout) {
+    if (!p) return { chips: 0, eliminated: false, busted: false, needsRevive: false, lastAction: '', isVisuallyBusted: false };
+    if (isRunout) {
+      const pre = (runoutView.preRunoutPlayers && runoutView.preRunoutPlayers[p.id]) || null;
+      const isContender = !p.folded && Array.isArray(p.cards) && p.cards.length === 2;
+      let chips = pre ? Number(pre.chips) : Number(p.chips);
+      if (runoutView.ritMode === 'twice' && runoutView.board1WonDone && runoutView.board1Awards && runoutView.board1Awards[p.id]) {
+        chips += Number(runoutView.board1Awards[p.id]) || 0;
+      }
+      const eliminated = pre ? !!pre.eliminated : (isContender ? false : !!p.eliminated);
+      const busted = pre ? !!pre.busted : (isContender ? false : !!p.busted);
+      const lastAction = pre ? (pre.lastAction || '') : (p.lastAction || '');
+      return {
+        chips,
+        eliminated,
+        busted,
+        needsRevive: false,
+        lastAction,
+        isVisuallyBusted: false
+      };
+    }
+    const isVisuallyBusted = !!(p.eliminated || (p.busted && p.chips <= 0));
+    return {
+      chips: p.chips,
+      eliminated: !!p.eliminated,
+      busted: !!p.busted,
+      needsRevive: !!p.needsRevive,
+      lastAction: p.lastAction || '',
+      isVisuallyBusted
+    };
+  }
+
+  function formatCardShort(c) {
+    if (!c || c.hidden) return '';
+    return `${RANK_TEXT[c.rank] || String(c.rank)}${c.suit || ''}`;
+  }
+
+  // Instant tap feedback & anti-double-tap send lock for online actions (auto-unlocks on server state/error or 2s timeout)
+  let pendingOnlineAction = null; // { act, handId, stateVer, timer }
+  function clearPendingOnlineAction(shouldRerender = false) {
+    if (pendingOnlineAction && pendingOnlineAction.timer) {
+      clearTimeout(pendingOnlineAction.timer);
+    }
+    const had = !!pendingOnlineAction;
+    pendingOnlineAction = null;
+    if (el.btnFold) el.btnFold.classList.remove('sending');
+    if (el.btnCall) el.btnCall.classList.remove('sending');
+    if (el.btnRaise) el.btnRaise.classList.remove('sending');
+    if (el.btnAllin) el.btnAllin.classList.remove('sending');
+    if (shouldRerender && had && activeTransport === 'online' && onlineState) {
+      renderTable(onlineState);
+    }
   }
 
   // ===================== RESTORED CHAT SYSTEM & COMIC SEAT SPEECH BUBBLES (100% XSS-SAFE textContent) =====================
@@ -827,6 +891,7 @@
     transport, handNumber, startLen, startBurnCount, fullComm,
     ritMode = 'once', fullComm2 = null, board1DeadCards = [],
     board1WinnerNames = '', board2WinnerNames = '',
+    preRunoutPlayers = null, board1Awards = null,
     contenders, potDisplay, finalOnlineState = null, onComplete
   }) {
     const sched = (fn, ms) => (transport === 'solo'
@@ -861,6 +926,8 @@
     runoutView.justRevealedSlot = -1;
     runoutView.riverRevealSlot = -1;
     runoutView.potDisplay = potDisplay || 0;
+    runoutView.preRunoutPlayers = preRunoutPlayers || null;
+    runoutView.board1Awards = board1Awards || null;
     runoutView.finalOnlineState = finalOnlineState;
     winningBest5Set = new Set();
 
@@ -1505,6 +1572,7 @@
     solo.handActionLog = [];
     solo.winnerIds = [];
     solo.lastPotWon = 0;
+    solo.foldWinShow = null;
     cachedEquityKey = '';
 
     for (const p of solo.players) {
@@ -1849,11 +1917,14 @@
     } else if (act === 'raise' || act === 'allin') {
       const maxTotal = p.bet + p.chips;
       const minLegal = Math.min(maxTotal, solo.currentBet + Math.max(solo.bb, solo.minRaise));
-      const target = act === 'allin'
+      const isFullJam = act === 'allin' || (Number(rawRaiseTo) >= maxTotal && maxTotal > 0);
+      const target = isFullJam
         ? maxTotal
         : Math.min(maxTotal, Math.max(minLegal, roundToStep(rawRaiseTo || minLegal, solo.bb)));
-      putAmt = soloPost(p, target - p.bet, true);
+      const putRequest = isFullJam ? p.chips : Math.max(0, target - p.bet);
+      putAmt = soloPost(p, putRequest, true);
       p.acted = true;
+      if (p.chips <= 0) { p.chips = 0; p.allIn = true; }
       if (p.allIn) act = 'allin';
 
       if (solo.phase === 'preflop') {
@@ -2442,15 +2513,17 @@
 
     const soloWentShowdown = survivors.length > 1;
     const hero = solo.players[0];
+    solo.foldWinShow = null;
     if (solo.format === 'cash') {
       for (const p of solo.players) {
         if (p.isAI && p.chips <= 0) {
-          p.chips = CASH_START_CHIPS;
-          p.eliminated = false;
-          p.lastAction = '自动补码';
+          p.chips = 0;
+          p.busted = true;
+          p.lastAction = '筹码归零';
         }
       }
       if (hero.chips <= 0) {
+        hero.chips = 0;
         hero.eliminated = true;
         hero.needsRevive = true;
         hero.busted = true;
@@ -2469,7 +2542,9 @@
       const newlyOut = solo.players.filter(p => !p.eliminated && p.chips <= 0);
       const aliveRem = solo.players.filter(p => !p.eliminated && p.chips > 0).length;
       newlyOut.forEach((p, idx) => {
+        p.chips = 0;
         p.eliminated = true;
+        p.busted = true;
         p.finishRank = aliveRem + newlyOut.length - idx;
         p.lastAction = `第${p.finishRank}名`;
         solo.eliminationOrder.push(p);
@@ -2484,7 +2559,41 @@
       }
     }
 
-    const soloHoldMs = soloWentShowdown ? SHOWDOWN_HOLD_MS : FOLD_WIN_HOLD_MS;
+    // Fold-win optional Show Cards (Hero gets 4s chooser; AI occasionally shows 1-2 cards for table personality!)
+    let soloFoldHoldMs = FOLD_WIN_HOLD_MS;
+    if (!soloWentShowdown && survivors.length === 1) {
+      const fw = survivors[0];
+      const hasTwo = Array.isArray(fw.cards) && fw.cards.length === 2;
+      if (fw.id === 0 && hasTwo) {
+        solo.foldWinShow = {
+          active: true,
+          winnerId: 0,
+          mode: null,
+          revealedIndices: [],
+          expiresAt: Date.now() + 4000
+        };
+        soloFoldHoldMs = 4200;
+      } else if (fw.isAI && hasTwo) {
+        const flashy = new Set(['neymar', 'donk', 'cr7', 'theshy', 'uzi']);
+        const chance = flashy.has(fw.personaId || fw.avatar) ? 0.26 : 0.16;
+        if (Math.random() < chance) {
+          const rPick = Math.random();
+          const mode = rPick < 0.42 ? 'both' : (rPick < 0.71 ? 'left' : 'right');
+          const revealedIndices = mode === 'both' ? [0, 1] : (mode === 'left' ? [0] : [1]);
+          solo.foldWinShow = {
+            active: false,
+            winnerId: fw.id,
+            mode,
+            revealedIndices,
+            expiresAt: 0
+          };
+          fw.lastAction = mode === 'both' ? '亮出底牌' : '亮出 1 张';
+          soloFoldHoldMs = 3000;
+        }
+      }
+    }
+
+    const soloHoldMs = soloWentShowdown ? SHOWDOWN_HOLD_MS : soloFoldHoldMs;
     solo.nextHandAt = Date.now() + soloHoldMs;
     saveSoloSnapshot();
     renderTable(buildSoloViewState());
@@ -2493,6 +2602,42 @@
         soloStartNewHand();
       }
     }, soloHoldMs, 'nextHand');
+  }
+
+  function soloHandleWinnerShowCards(rawMode) {
+    if (!solo.active || !solo.handOver || solo.tournamentOver) return;
+    const fws = solo.foldWinShow;
+    if (!fws || !fws.active || fws.winnerId !== 0) return;
+    const mode = String(rawMode || '').toLowerCase();
+    if (!['both', 'left', 'right', 'muck'].includes(mode)) return;
+
+    soloScheduler.cancelTag('nextHand');
+    fws.active = false;
+    fws.mode = mode;
+    fws.expiresAt = 0;
+    const hero = solo.players[0];
+
+    if (mode === 'muck') {
+      fws.revealedIndices = [];
+      const delay = 500;
+      solo.nextHandAt = Date.now() + delay;
+      renderTable(buildSoloViewState());
+      soloScheduler.schedule(() => {
+        if (solo.active && solo.handOver && !solo.tournamentOver && hero && hero.chips > 0) soloStartNewHand();
+      }, delay, 'nextHand');
+      return;
+    }
+
+    fws.revealedIndices = mode === 'both' ? [0, 1] : (mode === 'left' ? [0] : [1]);
+    if (hero) hero.lastAction = mode === 'both' ? '亮出底牌' : '亮出 1 张';
+    const shownTxt = fws.revealedIndices.map(idx => formatCardShort(hero && hero.cards && hero.cards[idx])).filter(Boolean).join(' ');
+    showToast(mode === 'both' ? `🃏 已向全桌秀出底牌 ${shownTxt}` : `🃏 已向全桌秀出 1 张牌 ${shownTxt}`, 'emerald', 2400);
+    const delay = 3000;
+    solo.nextHandAt = Date.now() + delay;
+    renderTable(buildSoloViewState());
+    soloScheduler.schedule(() => {
+      if (solo.active && solo.handOver && !solo.tournamentOver && hero && hero.chips > 0) soloStartNewHand();
+    }, delay, 'nextHand');
   }
 
   function soloFinishMtt() {
@@ -2550,6 +2695,14 @@
       community: solo.community,
       winnerIds: solo.winnerIds,
       lastPotWon: solo.lastPotWon,
+      foldWinShow: solo.foldWinShow ? {
+        active: !!solo.foldWinShow.active,
+        winnerId: solo.foldWinShow.winnerId,
+        mode: solo.foldWinShow.mode || null,
+        revealedIndices: (solo.foldWinShow.revealedIndices || []).slice(),
+        expiresAt: solo.foldWinShow.expiresAt || 0,
+        canChoose: !!(solo.foldWinShow.active && solo.foldWinShow.winnerId === 0)
+      } : null,
       ritState: isRitVote ? {
         active: true,
         handNumber: soloRitState.handNumber,
@@ -2559,12 +2712,27 @@
         deadline: soloRitState.deadline
       } : null,
       mySeatId: 0,
-      myNeedsRevive: !!(solo.format === 'cash' && hero && hero.chips <= 0),
+      myNeedsRevive: !!(solo.format === 'cash' && solo.handOver && hero && hero.needsRevive && hero.chips <= 0),
       players: solo.players.map(p => {
-        const reveal = p.id === 0 || (isShowdown && !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+        const revealAll = p.id === 0 || (isShowdown && !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+        const fws = (solo.foldWinShow && solo.foldWinShow.winnerId === p.id && Array.isArray(solo.foldWinShow.revealedIndices) && solo.foldWinShow.revealedIndices.length > 0)
+          ? solo.foldWinShow
+          : null;
+        let outCards = [];
+        if (revealAll) {
+          outCards = p.cards;
+        } else if (fws && Array.isArray(p.cards) && p.cards.length === 2) {
+          outCards = [
+            fws.revealedIndices.includes(0) ? p.cards[0] : { hidden: true },
+            fws.revealedIndices.includes(1) ? p.cards[1] : { hidden: true }
+          ];
+        } else if (p.cards.length) {
+          outCards = [{ hidden: true }, { hidden: true }];
+        }
         return {
           ...p,
-          cards: reveal ? p.cards : (p.cards.length ? [{ hidden: true }, { hidden: true }] : [])
+          shownCount: fws ? fws.revealedIndices.length : 0,
+          cards: outCards
         };
       })
     };
@@ -2798,6 +2966,7 @@
       return;
     }
     if (msg.type === 'error') {
+      clearPendingOnlineAction(true);
       showToast(msg.message || '操作失败', 'rose');
       return;
     }
@@ -2909,6 +3078,15 @@
       activeTransport = 'online';
       activeFormat = msg.format === 'tournament' ? 'tournament' : 'cash';
       onlineRoomCode = msg.roomCode;
+      if (pendingOnlineAction && (
+        msg.isRejoinSnapshot ||
+        msg.handOver ||
+        msg.turnIdx !== msg.mySeatId ||
+        (nextVer > 0 && nextVer !== pendingOnlineAction.stateVer) ||
+        (msg.handId && msg.handId !== pendingOnlineAction.handId)
+      )) {
+        clearPendingOnlineAction(false);
+      }
       // Online rooms are NEVER gated by solo ceremonyActive; also clear any street mask once betting/hero turn is active!
       solo.ceremonyActive = false;
       const isHeroActiveTurn = msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver;
@@ -3028,6 +3206,8 @@
             board1DeadCards: isTwice ? (ro.board1DeadCards || []) : [],
             board1WinnerNames: isTwice ? namesFromIds(ro.board1Winners) : '',
             board2WinnerNames: isTwice ? namesFromIds(ro.board2Winners) : '',
+            preRunoutPlayers: ro.preRunoutPlayers || null,
+            board1Awards: isTwice ? (ro.board1Awards || null) : null,
             contenders,
             potDisplay: msg.lastPotWon || msg.pot || 0,
             finalOnlineState: msg,
@@ -3507,7 +3687,7 @@
       if (activeTransport === 'solo' && soloRitState && soloRitState.equities) {
         ritVoteEquities = soloRitState.equities;
       } else if (window.HoldemOuts) {
-        const revealed = (st.players || []).filter(p => !p.folded && !p.eliminated && p.cards && p.cards.length === 2 && !p.cards[0].hidden);
+        const revealed = (st.players || []).filter(p => !p.folded && p.cards && p.cards.length === 2 && !p.cards[0].hidden);
         if (revealed.length >= 2) {
           ritVoteEquities = window.HoldemOuts.computeShowdownEquities(revealed, effectiveComm);
         }
@@ -3519,7 +3699,16 @@
     updateDealerPuck(st, seatToSlot);
     updateRitVoteUI(st);
 
-    const renderSt = isRunout ? { ...st, pot: displayPot, community: effectiveComm, winnerIds: [] } : st;
+    // Mask post-settlement chips & elimination on Canvas too so 3D chip stacks NEVER spoil All-in runout early!
+    const maskedPlayersForCanvas = isRunout
+      ? (st.players || []).map(p => {
+          const vis = getEffectiveSeatVisual(p, true);
+          return { ...p, chips: vis.chips, eliminated: vis.eliminated, busted: vis.busted };
+        })
+      : st.players;
+    const renderSt = isRunout
+      ? { ...st, pot: displayPot, community: effectiveComm, winnerIds: [], players: maskedPlayersForCanvas }
+      : st;
     if (renderer) {
       renderer.updateState(renderSt, seatToSlot);
       if (!el.tableView.classList.contains('hidden') && typeof renderer.ensureRunning === 'function') {
@@ -3539,6 +3728,7 @@
       if (p.id === hero.id) continue;
       const sl = seatToSlot.get(p.id);
       if (!sl) continue;
+      const vis = getEffectiveSeatVisual(p, isRunout);
       const isTurn = !isRunout && !isRitVote && !st.handOver && st.turnIdx === p.id;
       const isAiThinking = !!(p.isAI && isTurn && aiThinkingId === p.id);
       const isWinner = effectiveWinners.includes(p.id);
@@ -3547,13 +3737,15 @@
         ? '<span class="role-chip sb">SB 小盲</span>'
         : (p.id === st.bbIdx ? '<span class="role-chip bb">BB 大盲</span>' : '');
 
-      const displayCards = (isRunout && !p.folded && !p.eliminated)
+      const displayCards = (isRunout && !p.folded && !vis.eliminated)
         ? ((runoutView.contenders.find(c => c.id === p.id) || p).cards || p.cards)
         : p.cards;
 
+      const hasRevealedFace = Array.isArray(displayCards) && displayCards.some(c => c && !c.hidden);
+      const isFoldWinReveal = !!(st.foldWinShow && st.foldWinShow.winnerId === p.id && Array.isArray(st.foldWinShow.revealedIndices) && st.foldWinShow.revealedIndices.length > 0);
       const cardsHtml = (displayCards && displayCards.length && !p.folded)
-        ? `<div class="seat-mini-cards">${displayCards.map(c => {
-            const b5 = isWinner && !isRunout && !isDualBoard && winnerHoleGlowSet.has(cardStrKey(c));
+        ? `<div class="seat-mini-cards${hasRevealedFace && (isFoldWinReveal || st.handOver) ? ' has-revealed' : ''}">${displayCards.map(c => {
+            const b5 = isWinner && !isRunout && !isDualBoard && !c.hidden && winnerHoleGlowSet.has(cardStrKey(c));
             return `<div class="seat-mini-card">${renderCardHtml(c, b5)}</div>`;
           }).join('')}</div>`
         : '';
@@ -3563,8 +3755,8 @@
         : '';
 
       let actCls = '';
-      let actLabel = p.lastAction || '';
-      if ((isRunout || isRitVote) && !p.folded && !p.eliminated) {
+      let actLabel = vis.lastAction || '';
+      if ((isRunout || isRitVote) && !p.folded && !vis.eliminated) {
         actCls = 'allin';
         const eqInfo = activeEquities && activeEquities[p.id];
         actLabel = eqInfo && eqInfo.bestCatName ? `ALL-IN · ${eqInfo.bestCatName}` : 'ALL-IN';
@@ -3572,6 +3764,7 @@
       else if (p.disconnected) { actCls = 'dc'; actLabel = '重连中…'; }
       else if (p.waitNextHand) { actCls = 'fold'; actLabel = '已复活 · 下一手自动入局'; }
       else if (p.folded) { actCls = 'fold'; actLabel = actLabel || '弃牌'; }
+      else if (isFoldWinReveal) { actCls = 'show'; actLabel = st.foldWinShow.revealedIndices.length >= 2 ? '亮出底牌' : '亮出 1 张'; }
       else if (isWinner) actCls = 'win';
       else if (p.allIn) actCls = 'allin';
       else if (/加注|下注/.test(actLabel)) actCls = 'raise';
@@ -3585,13 +3778,14 @@
         : `<div class="seat-avatar" style="background:${AVATAR_COLORS[p.id % AVATAR_COLORS.length]};">${p.name.slice(0, 1).toUpperCase()}</div>`;
 
       oppHtml.push(`
-        <div class="seat-node ${p.folded ? 'folded' : ''} ${p.eliminated ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isAiThinking ? 'ai-thinking' : ''} ${isWinner ? 'winner' : ''}"
+        <div class="seat-node ${p.folded ? 'folded' : ''} ${vis.isVisuallyBusted ? 'eliminated' : ''} ${isTurn ? 'active-turn' : ''} ${isAiThinking ? 'ai-thinking' : ''} ${isWinner ? 'winner' : ''}"
+             data-seat-id="${p.id}" data-visually-busted="${vis.isVisuallyBusted ? '1' : '0'}"
              style="left:${(sl.seatX * 100).toFixed(2)}%;top:${(sl.seatY * 100).toFixed(2)}%;">
           <div class="seat-plate">
             ${roleHtml}
             <div class="seat-info">
               <span class="seat-name">${p.name}</span>
-              <span class="seat-chips">${fmtNum(p.chips)}</span>
+              <span class="seat-chips">${fmtNum(vis.chips)}</span>
             </div>
             <div class="seat-avatar-wrap">${oppAvatarHtml}</div>
           </div>
@@ -3601,9 +3795,14 @@
         </div>
       `);
     }
-    el.seatsLayer.innerHTML = oppHtml.join('');
+    const nextOppHtml = oppHtml.join('');
+    if (el.seatsLayer.dataset.lastHtml !== nextOppHtml) {
+      el.seatsLayer.dataset.lastHtml = nextOppHtml;
+      el.seatsLayer.innerHTML = nextOppHtml;
+    }
 
     if (hero) {
+      const heroVis = getEffectiveSeatVisual(hero, isRunout);
       const heroKey = (hero.cards || []).map(c => c.hidden ? 'H' : `${c.rank}${c.suit}${heroGlowSet.has(cardStrKey(c)) ? '_GL' : ''}`).join('_');
       if (el.heroCardsFan.dataset.heroKey !== heroKey) {
         el.heroCardsFan.dataset.heroKey = heroKey;
@@ -3613,7 +3812,11 @@
         }).join('');
       }
 
-      el.heroNameChips.textContent = `${hero.name} · ${fmtNum(hero.chips)}`;
+      el.heroNameChips.textContent = `${hero.name} · ${fmtNum(heroVis.chips)}`;
+      if (el.heroAvatarBox) {
+        el.heroAvatarBox.classList.toggle('eliminated', heroVis.isVisuallyBusted);
+        el.heroAvatarBox.dataset.visuallyBusted = heroVis.isVisuallyBusted ? '1' : '0';
+      }
       if (el.heroRoleBadge) {
         if (hero.id === st.sbIdx) {
           el.heroRoleBadge.className = 'hero-role-badge sb';
@@ -3706,7 +3909,7 @@
       }
 
       if (el.heroChipHitbox) {
-        if (hero.chips > 0 && renderer && typeof renderer.getHeroChipHitboxRect === 'function') {
+        if (heroVis.chips > 0 && renderer && typeof renderer.getHeroChipHitboxRect === 'function') {
           const r = renderer.getHeroChipHitboxRect();
           el.heroChipHitbox.style.left = `${r.left}px`;
           el.heroChipHitbox.style.top = `${r.top}px`;
@@ -3720,6 +3923,7 @@
 
       updateActionBar(st, hero, isHeroTurn);
       updateSettlementUI(st, hero);
+      updateWinnerShowUI(st, hero);
 
       // Auto-sync AI Coach whenever Hero's turn begins or drawer is open and board/bet state changes!
       if (!isRunout && !isRitVote && !st.handOver && hero.cards && hero.cards.length === 2 && !hero.cards[0].hidden) {
@@ -3900,12 +4104,63 @@
     return pill;
   }
 
+  let winnerShowTicker = null;
+  function updateWinnerShowUI(st, hero) {
+    if (!el.winnerShowBar) return;
+    const fws = st && st.foldWinShow;
+    const canShow = !!(fws && fws.active && fws.canChoose && st.handOver && !st.tournamentOver && !runoutView.active &&
+      hero && Array.isArray(hero.cards) && hero.cards.length === 2 && !hero.cards[0].hidden && !hero.cards[1].hidden);
+    if (!canShow) {
+      el.winnerShowBar.classList.add('hidden');
+      if (winnerShowTicker) { clearInterval(winnerShowTicker); winnerShowTicker = null; }
+      return;
+    }
+    el.winnerShowBar.classList.remove('hidden');
+    const c0 = hero.cards[0];
+    const c1 = hero.cards[1];
+    const s0 = formatCardShort(c0);
+    const s1 = formatCardShort(c1);
+    if (el.btnShowLeft) {
+      el.btnShowLeft.textContent = s0 ? `秀 ${s0}` : '秀左牌';
+      el.btnShowLeft.classList.toggle('red-suit', c0.suit === '♥' || c0.suit === '♦');
+    }
+    if (el.btnShowRight) {
+      el.btnShowRight.textContent = s1 ? `秀 ${s1}` : '秀右牌';
+      el.btnShowRight.classList.toggle('red-suit', c1.suit === '♥' || c1.suit === '♦');
+    }
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil(((fws.expiresAt || 0) - Date.now()) / 1000));
+      if (el.winnerShowTimer) el.winnerShowTimer.textContent = `${rem}s`;
+      if (rem <= 0) {
+        el.winnerShowBar.classList.add('hidden');
+        if (winnerShowTicker) { clearInterval(winnerShowTicker); winnerShowTicker = null; }
+      }
+    };
+    tick();
+    if (winnerShowTicker) clearInterval(winnerShowTicker);
+    winnerShowTicker = setInterval(tick, 250);
+  }
+
+  function submitWinnerShowCards(mode) {
+    if (window.HoldemAudio) window.HoldemAudio.unlock();
+    const cleanMode = String(mode || '').toLowerCase();
+    if (!['both', 'left', 'right', 'muck'].includes(cleanMode)) return;
+    if (el.winnerShowBar) el.winnerShowBar.classList.add('hidden');
+    if (winnerShowTicker) { clearInterval(winnerShowTicker); winnerShowTicker = null; }
+    if (activeTransport === 'online') {
+      wsSend({ type: 'WINNER_SHOW_CARDS', mode: cleanMode });
+    } else {
+      soloHandleWinnerShowCards(cleanMode);
+    }
+  }
+
   function updateActionBar(st, hero, isHeroTurn) {
     const isRunout = runoutView.active;
     const isRitVote = !!(st.ritState && st.ritState.active);
-    const needCashRevive = !isRunout && !isRitVote && st.format === 'cash' && hero.chips <= 0;
+    const isShowPromptOpen = !!(st.foldWinShow && st.foldWinShow.active && st.foldWinShow.canChoose && st.handOver && !st.tournamentOver);
+    const needCashRevive = !isRunout && !isRitVote && st.format === 'cash' && !!st.handOver && !!(st.myNeedsRevive || hero.needsRevive) && hero.chips <= 0;
     const showSitIn = !isRunout && !isRitVote && activeTransport === 'online' && !!(st.mySittingOut || hero.sittingOut) && !needCashRevive && !st.tournamentOver;
-    const showNextBtn = !isRunout && !isRitVote && st.handOver && !st.tournamentOver && !needCashRevive && !showSitIn;
+    const showNextBtn = !isRunout && !isRitVote && !isShowPromptOpen && st.handOver && !st.tournamentOver && !needCashRevive && !showSitIn;
     el.btnLaunchRevive.classList.toggle('hidden', !needCashRevive);
     if (el.btnSitIn) el.btnSitIn.classList.toggle('hidden', !showSitIn);
     el.btnNextHand.classList.toggle('hidden', !showNextBtn);
@@ -3919,6 +4174,7 @@
     awaitPill.classList.toggle('hidden', !hero.waitNextHand);
     if (noCards && hero.waitNextHand) isHeroTurn = false;
 
+    // NEVER rebuild the 4 main button DOM nodes — only update textContent & disabled in-place to eliminate swallowed taps!
     if (!isHeroTurn) {
       el.raisePopover.classList.add('hidden');
       raiseUIState.presetsKey = '';
@@ -3926,6 +4182,9 @@
       el.btnCall.disabled = true;
       el.btnRaise.disabled = true;
       el.btnAllin.disabled = true;
+      el.btnFold.textContent = '弃牌';
+      el.btnRaise.textContent = '加注';
+      el.btnAllin.textContent = '全下';
       const isSoloDealing = activeTransport === 'solo' && !!solo.ceremonyActive;
       el.btnCall.textContent = (activeTransport === 'solo' && soloPaused)
         ? '牌局已暂停'
@@ -3934,6 +4193,15 @@
             : (isRunout ? 'ALL-IN 跑马中…'
               : (isSoloDealing ? '荷官发牌中…'
                 : (hero.folded && !st.handOver ? '本手已弃牌' : '等待行动')))));
+      return;
+    }
+
+    // If an online action is currently in flight, keep immediate sending feedback visible & prevent accidental double-tap
+    if (activeTransport === 'online' && pendingOnlineAction) {
+      el.btnFold.disabled = true;
+      el.btnCall.disabled = true;
+      el.btnRaise.disabled = true;
+      el.btnAllin.disabled = true;
       return;
     }
 
@@ -3954,8 +4222,10 @@
     el.btnRaise.disabled = !canRaise;
     el.btnAllin.disabled = hero.chips <= 0;
 
+    el.btnFold.textContent = '弃牌';
     el.btnCall.textContent = toCall === 0 ? '过牌' : (toCall >= hero.chips ? `跟注 ${fmtNum(hero.chips)}` : `跟注 ${fmtNum(toCall)}`);
     el.btnRaise.textContent = toCall === 0 ? '下注' : '加注';
+    el.btnAllin.textContent = '全下';
 
     const activeOpps = st.players.filter(o => o.id !== hero.id && !o.folded && !o.eliminated);
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : maxTotal;
@@ -4062,6 +4332,7 @@
     el.raisePopover.classList.add('hidden');
     const cleanAct = String(act || '').toLowerCase();
     if (!HERO_VALID_ACTIONS.has(cleanAct)) return;
+    if (activeTransport === 'online' && pendingOnlineAction) return;
     const st = getCurrentViewState();
     const myId = st && typeof st.mySeatId === 'number' && st.mySeatId >= 0 ? st.mySeatId : 0;
     const hero = st && Array.isArray(st.players) ? st.players.find(p => p.id === myId) : null;
@@ -4071,6 +4342,24 @@
     const safeRaiseTo = cleanAct === 'raise' ? Math.round(Number(raiseTo) || 0) : 0;
     if (cleanAct === 'raise' && !(safeRaiseTo > 0)) return;
     if (activeTransport === 'online') {
+      // Immediate tactile visual feedback + 2s auto-unlock anti-double-tap guard
+      const targetBtn = cleanAct === 'fold' ? el.btnFold
+        : ((cleanAct === 'check' || cleanAct === 'call') ? el.btnCall
+          : (cleanAct === 'raise' ? el.btnRaise : el.btnAllin));
+      el.btnFold.disabled = true;
+      el.btnCall.disabled = true;
+      el.btnRaise.disabled = true;
+      el.btnAllin.disabled = true;
+      if (targetBtn) {
+        targetBtn.classList.add('sending');
+        targetBtn.textContent = '发送中…';
+      }
+      pendingOnlineAction = {
+        act: cleanAct,
+        handId: st.handId || '',
+        stateVer: Number(st.stateVersion) || 0,
+        timer: setTimeout(() => clearPendingOnlineAction(true), 2000)
+      };
       wsSend({ type: 'action', action: cleanAct, raiseTo: safeRaiseTo });
     } else {
       soloApplyAction(0, cleanAct, safeRaiseTo);
@@ -4444,6 +4733,10 @@
     if (settleTicker) { clearInterval(settleTicker); settleTicker = null; }
     const settleBox = $('settle-overlay');
     if (settleBox) settleBox.classList.add('hidden');
+    if (winnerShowTicker) { clearInterval(winnerShowTicker); winnerShowTicker = null; }
+    if (el.winnerShowBar) el.winnerShowBar.classList.add('hidden');
+    clearPendingOnlineAction(false);
+    if (el.seatsLayer) el.seatsLayer.dataset.lastHtml = '';
     if (ritVoteClockTimer) { clearInterval(ritVoteClockTimer); ritVoteClockTimer = null; }
     toggleChatPanel(false);
     resetChatState();
@@ -4625,6 +4918,11 @@
     }
   });
   el.btnAllin.addEventListener('click', () => submitHeroAction('allin', 0));
+
+  if (el.btnShowBoth) el.btnShowBoth.addEventListener('click', () => submitWinnerShowCards('both'));
+  if (el.btnShowLeft) el.btnShowLeft.addEventListener('click', () => submitWinnerShowCards('left'));
+  if (el.btnShowRight) el.btnShowRight.addEventListener('click', () => submitWinnerShowCards('right'));
+  if (el.btnShowMuck) el.btnShowMuck.addEventListener('click', () => submitWinnerShowCards('muck'));
 
   // 90°-Rotation-Safe Custom Pointer Slider + -/+ Steppers + Confirm/Cancel
   if (el.raiseCustomTrack) {

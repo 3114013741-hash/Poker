@@ -303,13 +303,13 @@ function makeCashRoom() {
   const mh = outs.findMadeHandHighlightCodes([c(14, '♠'), c(13, '♦')], [c(14, '♥'), c(13, '♣'), c(5, '♠'), c(9, '♦'), c(2, '♣')]);
   assert(mh.active && mh.cardCodes.length >= 4, 'gold glow card codes');
   const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
-  assert(/SHOWDOWN_HOLD_MS = 6000/.test(app) && /soloHoldMs = soloWentShowdown \? SHOWDOWN_HOLD_MS : FOLD_WIN_HOLD_MS/.test(app), 'solo hold constants');
+  assert(/SHOWDOWN_HOLD_MS = 6000/.test(app) && /soloHoldMs = soloWentShowdown \? SHOWDOWN_HOLD_MS : (FOLD_WIN_HOLD_MS|soloFoldHoldMs)/.test(app), 'solo hold constants');
   assert(/bustReviveDelayMs = soloWentShowdown \? SHOWDOWN_HOLD_MS : 1200/.test(app) && /deferShowdownMs/.test(app), 'bust-at-showdown revive delay wired in frontend');
   assert(/s 后下一手/.test(app) && /s 后进入复活/.test(app) && /btn-settle-skip/.test(app) && /胜出/.test(app) && /applyBest5HighlightForWinners\(st\.players, st\.winnerIds/.test(app), 'settlement UI wired');
   assert(/HERO_VALID_ACTIONS/.test(app), 'frontend submitHeroAction whitelist guard wired');
   ok('6a river showdown hold ~6000ms + bust-at-showdown face-up reveal & revive deferral + gold glow + countdown', `riverHold=${riverDelay}ms`);
 
-  // 6c) fold-win => snappy 2.4s
+  // 6c) fold-win => 4s winner show-cards decision window (shorter than 6s showdown; muck advances snappily)
   timers = [];
   const roomFold = new HoldemRoom('TFOLD', { format: 'cash', maxSeats: 2, aiDifficulty: 'master' });
   roomFold.addHuman(fakeWs(), 'cidFA', 'Alice', 'tokFA', '');
@@ -325,7 +325,7 @@ function makeCashRoom() {
   }
   assert(roomFold.handOver && roomFold.nextHandTimer, 'fold-win must arm nextHandTimer');
   foldDelay = roomFold.nextHandTimer.at - vnow;
-  assert(foldDelay >= 2200 && foldDelay <= 2600, `fold-win delay should be ~2.4s, got ${foldDelay}`);
+  assert(foldDelay >= 2200 && foldDelay <= 4500, `fold-win delay should be ~2.4s-4.2s (incl. 4s show-cards window), got ${foldDelay}`);
   ok('6b fold-win keeps snappy pace', `delay=${foldDelay}ms`);
 }
 

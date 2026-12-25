@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261225-v48" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261225-v49" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -233,6 +233,20 @@
           </div>
         </div>
 
+        <!-- Fold-Winner Optional Show Cards Chooser (4s Countdown, Inside 90°-Rotated Stage, Zero Card Overlap!) -->
+        <div id="winner-show-bar" class="winner-show-bar hidden" role="dialog" aria-label="赢家亮牌选择">
+          <div class="winner-show-head">
+            <span class="winner-show-title">🃏 赢得底池 · 是否秀牌？</span>
+            <span id="winner-show-timer" class="winner-show-timer">4s</span>
+          </div>
+          <div class="winner-show-actions">
+            <button type="button" id="btn-show-both" class="show-card-btn show-both">秀牌</button>
+            <button type="button" id="btn-show-left" class="show-card-btn show-one">秀左牌</button>
+            <button type="button" id="btn-show-right" class="show-card-btn show-one">秀右牌</button>
+            <button type="button" id="btn-show-muck" class="show-card-btn show-muck">不秀</button>
+          </div>
+        </div>
+
         <!-- Dynamic Opponent Seat Plates (Supports 2..9 Players Cleanly) -->
         <div id="seats-layer"></div>
 
@@ -423,12 +437,12 @@
     </div>
   </section>
 
-  <script src="/public/roster.js?v=20261225-v48"></script>
-  <script src="/public/avatars.js?v=20261225-v48"></script>
-  <script src="/public/audio.js?v=20261225-v48"></script>
-  <script src="/public/outs.js?v=20261225-v48"></script>
-  <script src="/public/revive.js?v=20261225-v48"></script>
-  <script src="/public/tableRenderer.js?v=20261225-v48"></script>
-  <script src="/public/app.js?v=20261225-v48"></script>
+  <script src="/public/roster.js?v=20261225-v49"></script>
+  <script src="/public/avatars.js?v=20261225-v49"></script>
+  <script src="/public/audio.js?v=20261225-v49"></script>
+  <script src="/public/outs.js?v=20261225-v49"></script>
+  <script src="/public/revive.js?v=20261225-v49"></script>
+  <script src="/public/tableRenderer.js?v=20261225-v49"></script>
+  <script src="/public/app.js?v=20261225-v49"></script>
 </body>
 </html>

@@ -45,6 +45,9 @@ const MTT_HANDS_PER_LEVEL = 5;
 const MTT_BLIND_INTERVAL_MS = 150000; // 2.5 min turbo blind clock (in addition to hand-count escalation)
 const SHOWDOWN_HOLD_MS = 6000; // showdown / all-in runout result display
 const FOLD_WIN_HOLD_MS = 2400; // everyone folded: snappy next hand
+const FOLD_WIN_SHOW_DECIDE_MS = 4000; // fold-winner optional show-cards decision window (4s)
+const FOLD_WIN_SHOW_DISPLAY_MS = 3000; // reveal duration after winner chooses to show 1 or 2 cards
+const AI_FLASHY_SHOW_PERSONAS = new Set(['neymar', 'donk', 'cr7', 'theshy', 'uzi']);
 const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
 const DISCONNECT_TURN_GRACE_MS = Math.max(250, Number(process.env.HOLDEM_DISCONNECT_TURN_GRACE_MS) || 12000); // 12s quick auto-check/fold on turn
 const AI_WATCHDOG_MS = Math.max(1500, Number(process.env.HOLDEM_AI_WATCHDOG_MS) || 7000); // 7s hard AI stall watchdog
@@ -111,7 +114,7 @@ function evaluateBestHandScore(holeCards, community) {
   const all = [...(holeCards || []), ...(community || [])].map(c => holdemAI.cardObjToInt(c)).filter(x => x >= 0);
   if (all.length === 7) return holdemAI.eval7(all[0], all[1], all[2], all[3], all[4], all[5], all[6]);
   if (all.length === 6) return holdemAI.eval6(all[0], all[1], all[2], all[3], all[4], all[5]);
-  if (all.length === 5) return holdemAI.eval5(all[0], all[1], all[2], all[3], all[4]);
+  if (all.length === 5) return (holdemAI.eval5Ints || holdemAI.eval5)(all[0], all[1], all[2], all[3], all[4]);
   return 0;
 }
 
@@ -182,6 +185,7 @@ class HoldemRoom {
     this.burnCount = 0;
     this.allinRunout = null;
     this.ritState = null;
+    this.foldWinShow = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -855,6 +859,7 @@ class HoldemRoom {
     this.burnCount = 0;
     this.allinRunout = null;
     this.ritState = null;
+    this.foldWinShow = null;
     this.winnerIds = [];
     this.lastPotWon = 0;
     this.lastActionEvent = null;
@@ -964,6 +969,7 @@ class HoldemRoom {
     this.burnCount = 0;
     this.allinRunout = null;
     this.ritState = null;
+    this.foldWinShow = null;
     this.winnerIds = [];
     this.lastPotWon = 0;
     this.lastActionEvent = null;
@@ -1108,6 +1114,7 @@ class HoldemRoom {
     this.burnCount = 0;
     this.allinRunout = null;
     this.ritState = null;
+    this.foldWinShow = null;
     this.pot = 0;
     this.currentBet = 0;
     this.minRaise = this.bb;
@@ -1447,14 +1454,17 @@ class HoldemRoom {
         p.handLine.push(`${this.phase[0].toUpperCase()}:C`);
       }
     } else if (act === 'raise' || act === 'allin') {
-      // raise / allin
+      // raise / allin: NEVER let roundToStep round down a maxTotal shove and leave stray chips!
       const maxTotal = p.bet + p.chips;
       const minLegal = Math.min(maxTotal, this.currentBet + Math.max(this.bb, this.minRaise));
-      const target = act === 'allin'
+      const isFullJam = act === 'allin' || (Number(rawRaiseTo) >= maxTotal && maxTotal > 0);
+      const target = isFullJam
         ? maxTotal
         : Math.min(maxTotal, Math.max(minLegal, roundToStep(rawRaiseTo || minLegal, this.bb)));
-      putAmt = this.postChips(p, target - p.bet, true);
+      const putRequest = isFullJam ? p.chips : Math.max(0, target - p.bet);
+      putAmt = this.postChips(p, putRequest, true);
       p.acted = true;
+      if (p.chips <= 0) { p.chips = 0; p.allIn = true; }
       if (p.allIn) act = 'allin';
 
       if (this.phase === 'preflop') {
@@ -1797,6 +1807,19 @@ class HoldemRoom {
       this.ritState.decidedMode = ritMode;
     }
 
+    // ZERO-SPOILER SNAPSHOT: freeze every seat's pre-settlement chips & non-eliminated state BEFORE concludeHand mutates them!
+    const preRunoutPlayers = {};
+    for (const p of this.players) {
+      preRunoutPlayers[p.id] = {
+        chips: p.chips,
+        eliminated: !!p.eliminated,
+        busted: !!p.busted,
+        needsRevive: !!p.needsRevive,
+        finishRank: p.finishRank,
+        lastAction: p.allIn ? `全下 ${p.totalBet}` : (p.lastAction || '')
+      };
+    }
+
     const prefix = this.community.slice(0, startLen);
     const run1 = this.dealOneBoardFromDeck(prefix);
     this.community = run1.board.slice();
@@ -1820,9 +1843,11 @@ class HoldemRoom {
         board1DeadCards,
         board1Winners: [],
         board2Winners: [],
+        board1Awards: {},
         board1Pot: 0,
         board2Pot: 0,
         splitResult: '',
+        preRunoutPlayers,
         durationMs,
         ts: Date.now()
       };
@@ -1846,6 +1871,7 @@ class HoldemRoom {
         board1: run1.board.slice(),
         board2: null,
         board1DeadCards: [],
+        preRunoutPlayers,
         durationMs,
         ts: Date.now()
       };
@@ -1945,7 +1971,10 @@ class HoldemRoom {
     this.clearTimers();
     this.handOver = true;
     this.turnIdx = -1;
-    const survivors = this.players.filter(p => !p.eliminated && !p.folded);
+    this.foldWinShow = null;
+    const rawSurvivors = this.players.filter(p => !p.eliminated && !p.folded);
+    const dealtSurvivors = rawSurvivors.filter(p => Array.isArray(p.cards) && p.cards.length === 2);
+    const survivors = dealtSurvivors.length > 0 ? dealtSurvivors : rawSurvivors;
     this.winnerIds = [];
     this.lastPotWon = this.pot;
 
@@ -1969,7 +1998,11 @@ class HoldemRoom {
         b2Layers.push({ cap: lp.cap, amount: p2 });
       }
 
-      const r1 = this.distributeSidePotForBoard(survivors, ritOpts.board1, b1Layers, wonBySeat);
+      const b1WonMap = new Map();
+      const r1 = this.distributeSidePotForBoard(survivors, ritOpts.board1, b1Layers, b1WonMap);
+      for (const [id, amt] of b1WonMap.entries()) {
+        wonBySeat.set(id, (wonBySeat.get(id) || 0) + amt);
+      }
       const r2 = this.distributeSidePotForBoard(survivors, ritOpts.board2, b2Layers, wonBySeat);
 
       const sameSingleWinner = r1.winners.length === 1 && r2.winners.length === 1 && r1.winners[0] === r2.winners[0];
@@ -1977,6 +2010,7 @@ class HoldemRoom {
       if (this.allinRunout) {
         this.allinRunout.board1Winners = r1.winners;
         this.allinRunout.board2Winners = r2.winners;
+        this.allinRunout.board1Awards = Object.fromEntries(b1WonMap.entries());
         this.allinRunout.board1Pot = r1.totalAwarded;
         this.allinRunout.board2Pot = r2.totalAwarded;
         this.allinRunout.splitResult = splitResult;
@@ -2052,15 +2086,18 @@ class HoldemRoom {
     }
 
     // Post-hand bust handling — strictly separated for Cash vs Tournament MTT!
+    // NOTE: In Cash mode, busted AIs stay at chips === 0 during showdown/runout (so short-stack losers visibly bust to 0)
+    // and are cleanly auto-rebought at the start of startNewHand().
     const bustedHumansForRevive = [];
     if (this.format === 'cash') {
       for (const p of this.players) {
         if (p.isAI && p.chips <= 0) {
-          p.chips = this.startChips;
-          p.eliminated = false;
+          p.chips = 0;
+          p.busted = true;
           p.needsRevive = false;
-          p.lastAction = '自动补码';
+          p.lastAction = '筹码归零';
         } else if (!p.isAI && p.chips <= 0) {
+          p.chips = 0;
           p.eliminated = true;
           p.needsRevive = true;
           p.lastAction = '筹码归零 · 待复活';
@@ -2073,7 +2110,9 @@ class HoldemRoom {
       const newlyOut = this.players.filter(p => !p.eliminated && p.chips <= 0);
       const aliveRemaining = this.players.filter(p => !p.eliminated && p.chips > 0).length;
       newlyOut.forEach((p, i) => {
+        p.chips = 0;
         p.eliminated = true;
+        p.busted = true;
         p.needsRevive = false;
         p.finishRank = aliveRemaining + newlyOut.length - i;
         p.lastAction = `第 ${p.finishRank} 名出局`;
@@ -2091,16 +2130,51 @@ class HoldemRoom {
       }
     }
 
-    // Showdown / all-in runout (incl. RIT): hold the result 6s so everyone can read the cards. Fold-win: snappy 2.4s.
+    // Optional Winner Show Cards when winning by everyone else folding (non-showdown win!)
     const wentToShowdown = survivors.length > 1;
+    let foldWinDelay = FOLD_WIN_HOLD_MS;
+    if (!wentToShowdown && survivors.length === 1) {
+      const fw = survivors[0];
+      const hasTwoCards = Array.isArray(fw.cards) && fw.cards.length === 2;
+      if (!fw.isAI && !fw.disconnected && hasTwoCards) {
+        this.foldWinShow = {
+          active: true,
+          winnerId: fw.id,
+          winnerClientId: fw.clientId,
+          mode: null,
+          revealedIndices: [],
+          expiresAt: Date.now() + FOLD_WIN_SHOW_DECIDE_MS
+        };
+        foldWinDelay = FOLD_WIN_SHOW_DECIDE_MS + 200;
+      } else if (fw.isAI && hasTwoCards) {
+        const showChance = AI_FLASHY_SHOW_PERSONAS.has(fw.personaId || fw.avatar) ? 0.25 : 0.16;
+        if (Math.random() < showChance) {
+          const rPick = Math.random();
+          const mode = rPick < 0.42 ? 'both' : (rPick < 0.71 ? 'left' : 'right');
+          const revealedIndices = mode === 'both' ? [0, 1] : (mode === 'left' ? [0] : [1]);
+          this.foldWinShow = {
+            active: false,
+            winnerId: fw.id,
+            winnerClientId: null,
+            mode,
+            revealedIndices,
+            expiresAt: 0
+          };
+          fw.lastAction = mode === 'both' ? '亮出底牌' : '亮出 1 张';
+          foldWinDelay = FOLD_WIN_SHOW_DISPLAY_MS;
+        }
+      }
+    }
+
+    // Showdown / all-in runout (incl. RIT): hold the result 6s so everyone can read the cards.
     const runoutMs = (this.allinRunout && this.allinRunout.active) ? this.allinRunout.durationMs : 0;
-    const nextDelay = wentToShowdown ? (runoutMs + SHOWDOWN_HOLD_MS) : FOLD_WIN_HOLD_MS;
+    const nextDelay = wentToShowdown ? (runoutMs + SHOWDOWN_HOLD_MS) : foldWinDelay;
     const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
-    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
+    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && (p.chips > 0 || (this.format === 'cash' && p.isAI)));
     const willAutoNext = (this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2;
     this.nextHandAt = (willAutoNext || wentToShowdown) ? (Date.now() + nextDelay) : 0;
 
-    // Broadcast AFTER nextHandAt is computed so clients immediately display the 6s showdown hold & countdown
+    // Broadcast AFTER nextHandAt & foldWinShow are computed so clients immediately display them
     this.sendStateToAll();
 
     // Explicitly push reviveRequired event to busted cash players (defer during runout AND river showdown hold)
@@ -2121,6 +2195,60 @@ class HoldemRoom {
         if (this.handOver && !this.tournamentOver) this.startNewHand();
       }, nextDelay);
     }
+  }
+
+  // Fold-winner optional Show Cards handler (STRICT sender validation + anti-cheat partial broadcast!)
+  handleWinnerShowCards(clientId, rawMode) {
+    this.touch();
+    if (!this.handOver || this.tournamentOver) {
+      return { ok: false, error: '当前不在结算亮牌阶段' };
+    }
+    const fws = this.foldWinShow;
+    if (!fws || !fws.active || fws.mode) {
+      return { ok: false, error: '当前不可选择亮牌' };
+    }
+    const me = this.players.find(pl => !pl.isAI && pl.clientId === clientId);
+    if (!me || me.id !== fws.winnerId || fws.winnerClientId !== clientId) {
+      return { ok: false, error: '仅本手赢家可选择亮牌' };
+    }
+    const mode = String(rawMode || '').toLowerCase();
+    if (!['both', 'left', 'right', 'muck'].includes(mode)) {
+      return { ok: false, error: '无效的亮牌模式' };
+    }
+
+    if (this.nextHandTimer) { clearTimeout(this.nextHandTimer); this.nextHandTimer = null; }
+    fws.active = false;
+    fws.mode = mode;
+    fws.expiresAt = 0;
+
+    const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
+    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && (p.chips > 0 || (this.format === 'cash' && p.isAI)));
+    const willAutoNext = (this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2;
+
+    if (mode === 'muck') {
+      fws.revealedIndices = [];
+      const delay = 550;
+      this.nextHandAt = willAutoNext ? (Date.now() + delay) : 0;
+      this.sendStateToAll();
+      if (willAutoNext) {
+        this.nextHandTimer = setTimeout(() => {
+          if (this.handOver && !this.tournamentOver) this.startNewHand();
+        }, delay);
+      }
+      return { ok: true, mode, revealedIndices: [] };
+    }
+
+    fws.revealedIndices = mode === 'both' ? [0, 1] : (mode === 'left' ? [0] : [1]);
+    me.lastAction = mode === 'both' ? '亮出底牌' : '亮出 1 张';
+    const delay = FOLD_WIN_SHOW_DISPLAY_MS;
+    this.nextHandAt = willAutoNext ? (Date.now() + delay) : 0;
+    this.sendStateToAll();
+    if (willAutoNext) {
+      this.nextHandTimer = setTimeout(() => {
+        if (this.handOver && !this.tournamentOver) this.startNewHand();
+      }, delay);
+    }
+    return { ok: true, mode, revealedIndices: fws.revealedIndices.slice() };
   }
 
   finishTournament(champion) {
@@ -2180,6 +2308,14 @@ class HoldemRoom {
       burnCount: this.burnCount || 0,
       allinRunout: this.allinRunout || null,
       ritState: this.ritState || null,
+      foldWinShow: this.foldWinShow ? {
+        active: !!this.foldWinShow.active,
+        winnerId: this.foldWinShow.winnerId,
+        mode: this.foldWinShow.mode || null,
+        revealedIndices: Array.isArray(this.foldWinShow.revealedIndices) ? this.foldWinShow.revealedIndices.slice() : [],
+        expiresAt: this.foldWinShow.expiresAt || 0,
+        canChoose: !!(this.foldWinShow.active && me && me.id === this.foldWinShow.winnerId)
+      } : null,
       chatHistory: isRejoinSnapshot ? this.chatHistory.slice(-40) : undefined,
       sb: this.sb,
       bb: this.bb,
@@ -2215,7 +2351,23 @@ class HoldemRoom {
       myNeedsRevive: !!(me && this.format === 'cash' && me.needsRevive && me.chips <= 0),
       mySittingOut: !!(me && me.sittingOut),
       players: this.players.map(p => {
-        const reveal = (me && p.id === me.id) || (isShowdown && !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+        const isSelf = !!(me && p.id === me.id);
+        const revealAll = isSelf || (isShowdown && !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+        const fws = (this.foldWinShow && this.foldWinShow.winnerId === p.id && Array.isArray(this.foldWinShow.revealedIndices) && this.foldWinShow.revealedIndices.length > 0)
+          ? this.foldWinShow
+          : null;
+        let outCards = [];
+        if (revealAll) {
+          outCards = p.cards;
+        } else if (fws && Array.isArray(p.cards) && p.cards.length === 2) {
+          // Anti-cheat: send ONLY explicitly revealed card index(es); unrevealed card MUST remain { hidden: true }!
+          outCards = [
+            fws.revealedIndices.includes(0) ? p.cards[0] : { hidden: true },
+            fws.revealedIndices.includes(1) ? p.cards[1] : { hidden: true }
+          ];
+        } else if (p.cards.length) {
+          outCards = [{ hidden: true }, { hidden: true }];
+        }
         return {
           id: p.id,
           name: p.name,
@@ -2236,8 +2388,9 @@ class HoldemRoom {
           inCurrentHand: !!p.inCurrentHand,
           finishRank: p.finishRank,
           lastAction: p.lastAction,
-          handCat: reveal ? p.handCat : '',
-          cards: reveal ? p.cards : (p.cards.length ? [{ hidden: true }, { hidden: true }] : [])
+          handCat: revealAll ? p.handCat : '',
+          shownCount: fws ? fws.revealedIndices.length : 0,
+          cards: outCards
         };
       })
     };
@@ -2740,6 +2893,9 @@ function createAppServer() {
         room.handlePlayerAction(clientId, msg.action, msg.raiseTo);
       } else if (msg.type === 'ritVote') {
         const r = room.handleRitVote(clientId, msg.choice);
+        if (!r.ok && r.error) safeSend({ type: 'error', message: r.error });
+      } else if (msg.type === 'WINNER_SHOW_CARDS' || msg.type === 'winnerShowCards') {
+        const r = room.handleWinnerShowCards(clientId, msg.mode);
         if (!r.ok && r.error) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'chat') {
         const r = room.handleChatMessage(clientId, msg.text);

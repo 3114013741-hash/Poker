@@ -600,7 +600,7 @@ html, body {
   height: 40px;
   padding: 0 18px;
   border-radius: 12px;
-  background: var(--glass-slate);
+  background: rgba(24, 38, 56, 0.90);
   border: 1px solid var(--glass-border);
   color: #ffffff;
   font-size: 15px;
@@ -608,11 +608,10 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.24);
 }
 
-.hud-btn { cursor: pointer; transition: transform 0.12s, background 0.15s; }
+.hud-btn { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 0.12s, background 0.15s; }
 .hud-btn:hover { background: var(--glass-slate-hover); transform: translateY(-1px); }
 
 .top-hud-right { display: flex; align-items: center; gap: 10px; }
@@ -744,15 +743,14 @@ html, body {
   height: 102px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.45);
-  background: rgba(28, 49, 72, 0.54);
-  backdrop-filter: blur(4px);
+  background: rgba(22, 41, 62, 0.88);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   padding: 5px 4px;
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
   animation: fadePop 0.2s ease-out;
 }
 .outs-head { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: #e2e8f0; }
@@ -839,10 +837,9 @@ html, body {
   min-width: 96px;
   padding: 5px 10px 6px;
   border-radius: 13px;
-  background: var(--glass-slate);
+  background: rgba(24, 38, 56, 0.90);
   border: 1.5px solid rgba(255, 255, 255, 0.26);
-  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.26);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -949,9 +946,14 @@ html, body {
 .seat-action-tag.allin { background: rgba(220, 38, 38, 0.95); color: #ffffff; }
 .seat-action-tag.win { background: rgba(22, 163, 74, 0.95); color: #ffffff; }
 .seat-action-tag.dc { background: rgba(180, 83, 9, 0.92); color: #fef3c7; }
+.seat-action-tag.show { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: #93c5fd; color: #ffffff; }
 
 .seat-mini-cards { display: flex; gap: 3px; }
 .seat-mini-card { width: 26px; height: 36px; }
+.seat-mini-cards.has-revealed .seat-mini-card { width: 32px; height: 44px; }
+.seat-mini-cards.has-revealed .seat-mini-card .pcard-rank { font-size: 13px; }
+.seat-mini-cards.has-revealed .seat-mini-card .pcard-suit-sm { font-size: 9.5px; }
+.seat-mini-cards.has-revealed .seat-mini-card .pcard-pip-big { font-size: 16px; }
 .seat-mini-card .pcard { padding: 2px 3px; border-radius: 5px; }
 .seat-mini-card .pcard-rank { font-size: 11px; }
 .seat-mini-card .pcard-suit-sm { font-size: 8px; }
@@ -1003,16 +1005,17 @@ html, body {
 #seats-layer.compact-9max .seat-name { font-size: 11px; max-width: 76px; }
 #seats-layer.compact-9max .seat-chips { font-size: 10.5px; }
 #seats-layer.compact-9max .seat-mini-card { width: 20px; height: 28px; }
+#seats-layer.compact-9max .seat-mini-cards.has-revealed .seat-mini-card { width: 28px; height: 38px; }
 #seats-layer.compact-9max .seat-action-tag { font-size: 9.5px; padding: 1px 6px; }
 #seats-layer.compact-9max .seat-thinking-pill { font-size: 9.5px; padding: 1px 7px; }
 #seats-layer.compact-9max .role-chip { height: 19px; padding: 0 6px; font-size: 10px; top: -10px; right: -8px; }
 #seats-layer.compact-9max .role-chip.dealer { width: 21px; height: 21px; padding: 0; }
 
-/* Raised Hero Hole Cards inside Lower Blue-Grey Table Felt (Zero Overlap with Nameplate, Enlarged Avatar, or Dual-Board!) */
+/* Raised Hero Hole Cards inside Lower Blue-Grey Table Felt (Zero Overlap with Nameplate, Enlarged Buttons, or Dual-Board!) */
 .hero-cards-stage {
   position: absolute;
   left: 50%;
-  bottom: 162px;
+  bottom: 168px;
   transform: translateX(-50%);
   z-index: 30;
   display: flex;
@@ -1029,41 +1032,23 @@ html, body {
 }
 
 .hero-card-wrap {
-  width: 74px;
-  height: 100px;
+  width: 72px;
+  height: 98px;
 }
 .hero-card-wrap:first-child { transform: rotate(-6deg) translateX(7px); }
 .hero-card-wrap:last-child { transform: rotate(5deg) translateX(-7px); }
 
-/* Warm Golden Glow Aura for Core Made-Hand Cards (Pair+ involving Hero hole cards; razor-sharp white card face!) */
+/* Warm Golden Glow Aura for Core Made-Hand Cards (Crisp static GPU-friendly aura, zero iOS shadow-repaint lag!) */
 .pcard.made-glow {
   border: 2.5px solid #f59f00;
   box-shadow:
     0 0 0 2px rgba(255, 212, 59, 0.96),
-    0 0 14px 3px rgba(255, 212, 59, 0.78),
-    0 0 24px 5px rgba(245, 159, 0, 0.42),
+    0 0 14px 2px rgba(255, 212, 59, 0.78),
     inset 0 0 0 1px rgba(255, 243, 191, 0.85);
-  animation: madeGoldAura 1.9s ease-in-out infinite;
 }
 .seat-mini-card .pcard.made-glow {
   border-width: 2px;
-  box-shadow: 0 0 0 1.5px rgba(255, 212, 59, 0.95), 0 0 9px 2px rgba(245, 159, 0, 0.72);
-}
-@keyframes madeGoldAura {
-  0%, 100% {
-    box-shadow:
-      0 0 0 2px rgba(255, 212, 59, 0.92),
-      0 0 12px 2px rgba(255, 212, 59, 0.70),
-      0 0 20px 4px rgba(245, 159, 0, 0.34),
-      inset 0 0 0 1px rgba(255, 243, 191, 0.8);
-  }
-  50% {
-    box-shadow:
-      0 0 0 2.5px rgba(255, 224, 102, 1),
-      0 0 18px 4px rgba(255, 212, 59, 0.92),
-      0 0 28px 6px rgba(245, 159, 0, 0.56),
-      inset 0 0 0 1px rgba(255, 243, 191, 0.95);
-  }
+  box-shadow: 0 0 0 1.5px rgba(255, 212, 59, 0.95), 0 0 8px 1px rgba(245, 159, 0, 0.72);
 }
 
 .hero-equity-pill {
@@ -1071,20 +1056,20 @@ html, body {
   z-index: 3;
   padding: 2px 14px;
   border-radius: 999px;
-  background: rgba(30, 41, 59, 0.90);
+  background: rgba(30, 41, 59, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.30);
   color: #f8fafc;
   font-size: 12px;
   font-weight: 800;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.28);
   white-space: nowrap;
 }
 
-/* Hero Identity Block Directly Above Bottom Action Bar: Strictly Nameplate OVER Enlarged 66px Avatar */
+/* Hero Identity Block Directly Above Enlarged Bottom Action Bar: Strictly Nameplate OVER Avatar */
 .hero-area {
   position: absolute;
   left: 50%;
-  bottom: 60px;
+  bottom: 70px;
   transform: translateX(-50%);
   z-index: 33;
   display: flex;
@@ -1107,7 +1092,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.30);
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.30);
   white-space: nowrap;
 }
 .hero-nameplate.active-turn {
@@ -1117,10 +1102,10 @@ html, body {
 .hero-clock { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: #fde047; }
 
 .hero-avatar-box {
-  width: 66px;
-  height: 66px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.44), 0 0 0 2px rgba(255, 255, 255, 0.32);
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.42), 0 0 0 2px rgba(255, 255, 255, 0.32);
   background: #0f172a;
 }
 
@@ -1132,43 +1117,56 @@ html, body {
   display: inline-flex;
 }
 
-/* ===================== BOTTOM 4-BUTTON HIGH-CONTRAST LANDSCAPE BAR ===================== */
+/* ===================== ENLARGED BOTTOM 4-BUTTON HIGH-CONTRAST LANDSCAPE BAR ===================== */
 .action-bar-wrap {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 8px;
+  bottom: 6px;
   z-index: 60;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 0 20px;
+  padding: 0 16px;
   pointer-events: none;
 }
 
 .action-bar {
   pointer-events: auto;
-  width: 780px;
+  width: 880px;
+  max-width: 100%;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+  gap: 16px;
 }
 
 .act-btn {
-  height: 48px;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.36);
+  height: 58px;
+  min-height: 58px;
+  padding: 0 10px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
   color: #ffffff;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 900;
   letter-spacing: 0.02em;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.38);
-  transition: transform 0.12s, filter 0.12s, opacity 0.15s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: transform 0.08s ease-out, filter 0.1s, opacity 0.12s;
 }
-.act-btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.07); }
-.act-btn:active:not(:disabled) { transform: translateY(0); }
+.act-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+.act-btn:active:not(:disabled) { transform: scale(0.96); filter: brightness(0.94); }
+.act-btn.sending {
+  transform: scale(0.97);
+  opacity: 0.72 !important;
+  filter: saturate(0.85) !important;
+  border-color: rgba(253, 224, 71, 0.85);
+}
 .act-btn:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.25); }
 
 .act-btn.fold { background: linear-gradient(180deg, #647c99 0%, #445a75 100%); }
@@ -1180,22 +1178,20 @@ html, body {
 .raise-popover {
   position: absolute;
   right: 16px;
-  bottom: 54px;
+  bottom: 68px;
   pointer-events: auto;
   width: 520px;
   z-index: 62;
-  background: rgba(248, 250, 252, 0.96);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(248, 250, 252, 0.98);
   color: #0f172a;
   border: 2px solid rgba(255, 255, 255, 0.96);
   border-radius: 17px;
   padding: 10px 14px 11px;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.38), 0 0 0 1px rgba(148, 163, 184, 0.35);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.34), 0 0 0 1px rgba(148, 163, 184, 0.35);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: fadePop 0.16s ease-out;
+  animation: fadePop 0.14s ease-out;
 }
 .raise-pop-head {
   display: flex;
@@ -2012,22 +2008,21 @@ html, body {
 .rit-vote-bar {
   position: absolute;
   left: 50%;
-  bottom: 72px;
+  bottom: 78px;
   transform: translateX(-50%);
   z-index: 54;
   min-width: 390px;
   max-width: 560px;
   padding: 10px 16px;
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.90);
-  backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.94);
   border: 1.5px solid rgba(251, 191, 36, 0.72);
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.48), 0 0 20px rgba(251, 191, 36, 0.22);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.45);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
   gap: 7px;
-  animation: fadePop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fadePop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rit-vote-head {
   display: flex;
@@ -2074,13 +2069,15 @@ html, body {
 }
 .rit-btn {
   flex: 1;
-  height: 36px;
-  border-radius: 10px;
+  height: 40px;
+  border-radius: 11px;
   border: none;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 900;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, opacity 0.15s ease;
 }
 .rit-btn:active { transform: scale(0.97); }
 .rit-btn:disabled { opacity: 0.52; cursor: default; }
@@ -2094,6 +2091,86 @@ html, body {
   color: #ffffff;
   border: 1.5px solid #86efac;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.42);
+}
+
+/* ===================== WINNER OPTIONAL SHOW-CARDS CHOOSER (Inside 90°-Rotated Stage, Zero Card Overlap!) ===================== */
+.winner-show-bar {
+  position: absolute;
+  right: 22px;
+  bottom: 76px;
+  z-index: 64;
+  width: 430px;
+  max-width: calc(100% - 44px);
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1.5px solid rgba(251, 191, 36, 0.80);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.46);
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+  animation: fadePop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.winner-show-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.winner-show-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fef08a;
+  white-space: nowrap;
+}
+.winner-show-timer {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.92);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  min-width: 32px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.winner-show-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.show-card-btn {
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.30);
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  white-space: nowrap;
+  transition: transform 0.08s ease, filter 0.1s;
+}
+.show-card-btn:active { transform: scale(0.95); }
+.show-card-btn.show-both {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  border-color: #fde68a;
+}
+.show-card-btn.show-one {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+.show-card-btn.show-one.red-suit { color: #dc2626; }
+.show-card-btn.show-muck {
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  color: #e2e8f0;
+  border-color: rgba(203, 213, 225, 0.45);
 }
 
 /* ===================== RESTORED CHAT BUTTON, COMPACT DRAWER & COMIC BUBBLES ===================== */
@@ -2123,15 +2200,14 @@ html, body {
   max-height: 416px;
   z-index: 62;
   border-radius: 16px;
-  background: rgba(248, 250, 252, 0.93);
-  backdrop-filter: blur(8px);
+  background: rgba(248, 250, 252, 0.97);
   border: 1.5px solid rgba(148, 163, 184, 0.48);
-  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   color: #0f172a;
-  animation: fadePop 0.18s ease-out;
+  animation: fadePop 0.16s ease-out;
 }
 .chat-panel-head {
   display: flex;
