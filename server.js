@@ -1038,7 +1038,7 @@ class HoldemRoom {
         if (this.phase === 'flop') p.stats.facedFlopCbet++;
         p.handLine.push(`${this.phase[0].toUpperCase()}:C`);
       }
-    } else {
+    } else if (act === 'raise' || act === 'allin') {
       // raise / allin
       const maxTotal = p.bet + p.chips;
       const minLegal = Math.min(maxTotal, this.currentBet + Math.max(this.bb, this.minRaise));
@@ -1630,35 +1630,42 @@ class HoldemRoom {
       });
       const survivorsLeft = this.players.filter(p => !p.eliminated && p.chips > 0);
       if (survivorsLeft.length <= 1) {
+        const wentToShowdownFin = survivors.length > 1;
+        const runoutMsFin = (this.allinRunout && this.allinRunout.active) ? this.allinRunout.durationMs : 0;
+        const finishDelay = wentToShowdownFin ? (runoutMsFin + SHOWDOWN_HOLD_MS) : 1200;
+        this.nextHandAt = Date.now() + finishDelay;
         this.sendStateToAll();
-        const finishDelay = (this.allinRunout && this.allinRunout.active) ? (this.allinRunout.durationMs + 800) : 1200;
         this.nextHandTimer = setTimeout(() => this.finishTournament(survivorsLeft[0] || null), finishDelay);
         return;
       }
     }
 
+    // Showdown / all-in runout (incl. RIT): hold the result 6s so everyone can read the cards. Fold-win: snappy 2.4s.
+    const wentToShowdown = survivors.length > 1;
+    const runoutMs = (this.allinRunout && this.allinRunout.active) ? this.allinRunout.durationMs : 0;
+    const nextDelay = wentToShowdown ? (runoutMs + SHOWDOWN_HOLD_MS) : FOLD_WIN_HOLD_MS;
+    const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
+    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
+    const willAutoNext = (this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2;
+    this.nextHandAt = (willAutoNext || wentToShowdown) ? (Date.now() + nextDelay) : 0;
+
+    // Broadcast AFTER nextHandAt is computed so clients immediately display the 6s showdown hold & countdown
     this.sendStateToAll();
 
-    // Explicitly push reviveRequired event to busted cash players (delayed slightly if All-in runout is playing)
+    // Explicitly push reviveRequired event to busted cash players (defer during runout AND river showdown hold)
     for (const p of bustedHumansForRevive) {
       this.sendTo(this.clients.get(p.clientId), {
         type: 'reviveRequired',
         reason: 'chips_zero',
         roomCode: this.code,
-        deferForRunout: !!(this.allinRunout && this.allinRunout.active)
+        deferForRunout: !!(this.allinRunout && this.allinRunout.active),
+        deferShowdownMs: wentToShowdown ? SHOWDOWN_HOLD_MS : 0
       });
     }
 
     // Schedule next hand automatically only if playable seats exist
     // Dynamically extend wait time when All-in Runout is playing so clients never get cut off mid-river!
-    const playableHumans = this.players.filter(p => !p.isAI && !p.eliminated && !p.sittingOut && p.chips > 0);
-    const activeReadySeats = this.players.filter(p => !p.eliminated && !p.sittingOut && p.chips > 0);
-    if ((this.format === 'tournament' || playableHumans.length > 0) && activeReadySeats.length >= 2) {
-      // Showdown / all-in runout (incl. RIT): hold the result 6s so everyone can read the cards. Fold-win: snappy 2.4s.
-      const wentToShowdown = survivors.length > 1;
-      const runoutMs = (this.allinRunout && this.allinRunout.active) ? this.allinRunout.durationMs : 0;
-      const nextDelay = wentToShowdown ? (runoutMs + SHOWDOWN_HOLD_MS) : FOLD_WIN_HOLD_MS;
-      this.nextHandAt = Date.now() + nextDelay;
+    if (willAutoNext) {
       this.nextHandTimer = setTimeout(() => {
         if (this.handOver && !this.tournamentOver) this.startNewHand();
       }, nextDelay);
@@ -1692,7 +1699,9 @@ class HoldemRoom {
 
   buildStateFor(clientId, isRejoinSnapshot = false) {
     const me = this.players.find(p => !p.isAI && p.clientId === clientId) || null;
-    const isShowdown = (this.phase === 'showdown' || this.phase === 'rit_vote') && this.players.filter(p => !p.eliminated && !p.folded).length > 1;
+    // Include showdown contenders who just busted on THIS hand (they still hold 2 cards and !folded)
+    const showdownContenders = this.players.filter(p => !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+    const isShowdown = (this.phase === 'showdown' || this.phase === 'rit_vote') && showdownContenders.length > 1;
     const lv = this.format === 'tournament' ? MTT_LEVELS[this.blindLevelIdx] : null;
     const aliveCount = this.players.filter(p => !p.eliminated && (p.chips > 0 || p.totalBet > 0)).length;
 
@@ -1744,7 +1753,7 @@ class HoldemRoom {
       myNeedsRevive: !!(me && this.format === 'cash' && me.needsRevive && me.chips <= 0),
       mySittingOut: !!(me && me.sittingOut),
       players: this.players.map(p => {
-        const reveal = (me && p.id === me.id) || (isShowdown && !p.folded && !p.eliminated);
+        const reveal = (me && p.id === me.id) || (isShowdown && !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
         return {
           id: p.id,
           name: p.name,

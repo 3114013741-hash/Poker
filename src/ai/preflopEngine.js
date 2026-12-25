@@ -613,16 +613,20 @@ function decidePreflopV2(ctx) {
       const behind = Math.min(3, Math.max(0, Number(ctx.playersBehindToAct) || 0));
       const otherLive = Math.max(0, (activeOpps || 1) - 1);
       const eqRand = equityVsRandomHand(holeCards, pf.key);
+      // Effective pot odds: cap call & pot at Hero's stack when the shover covers us
+      const effCall = Math.min(_toCall, chips);
+      const effPot = Math.max(_bb, _pot - Math.max(0, _toCall - chips));
+      const effPotOdds = effCall > 0 ? effCall / (effPot + effCall) : potOdds;
       // vs a narrower jam range our raw equity shrinks; extra live opponents / players still to act squeeze it further
       const estEq = eqRand - 0.17 * (1 - w) - 0.022 * behind - 0.04 * otherLive;
-      const req = potOdds + 0.008;
+      const req = effPotOdds + 0.008;
       if (estEq >= req) {
         mix = { fold: 0, call: 100, raise: 0, allin: 0 };
-        note = `对手近期高频翻前全下(${ex.preflopAllInCount || 0}次/近${Math.min(10, 12)}手, 宽度≈${Math.round(w * 100)}%)，${pf.key} 估算胜率 ${Math.round(estEq * 100)}% ≥ 赔率 ${Math.round(potOdds * 100)}%，宽范围抓鸡跟注`;
+        note = `对手近期高频翻前全下(${ex.preflopAllInCount || 0}次/近${Math.min(10, 12)}手, 宽度≈${Math.round(w * 100)}%)，${pf.key} 估算胜率 ${Math.round(estEq * 100)}% ≥ 赔率 ${Math.round(effPotOdds * 100)}%，宽范围抓鸡跟注`;
         v3Tag = 'shove_maniac_call';
       } else {
         mix = { fold: 100, call: 0, raise: 0, allin: 0 };
-        note = `对手高频全下但 ${pf.key} 估算胜率 ${Math.round(estEq * 100)}% < 赔率 ${Math.round(potOdds * 100)}%，弃牌`;
+        note = `对手高频全下但 ${pf.key} 估算胜率 ${Math.round(estEq * 100)}% < 赔率 ${Math.round(effPotOdds * 100)}%，弃牌`;
         v3Tag = 'shove_maniac_fold';
       }
     } else if (ex.maniacScore >= 0.35) {

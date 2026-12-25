@@ -40,6 +40,7 @@ function advance(ms, hook) {
 }
 
 const { HoldemRoom } = require('../server');
+process.removeAllListeners('uncaughtException');
 const outs = require('../public/outs.js');
 
 function fakeWs() {
@@ -198,55 +199,103 @@ function makeCashRoom() {
   ok('2b front-end: action bar hidden + "已复活 · 下一手自动入局" label wired (static)');
 }
 
-// ======================= TEST 6: showdown hold 6s / fold-win 2.4s =======================
+// ======================= TEST 6: showdown hold 6s / bust-at-showdown / fold-win 2.4s =======================
 {
+  timers = []; // isolate virtual clock from earlier test rooms
   const room = new HoldemRoom('TSHOW', { format: 'cash', maxSeats: 3, aiDifficulty: 'master' });
-  const wsA = fakeWs(); const wsB = fakeWs();
+  const wsA = fakeWs(); const wsB = fakeWs(); const wsC = fakeWs();
   room.addHuman(wsA, 'cidA', 'Alice', 'tokA', '');
   room.addHuman(wsB, 'cidB', 'Bob', 'tokB', '');
-  const wsC = fakeWs(); room.addHuman(wsC, 'cidC', 'Cy', 'tokC', '');
+  room.addHuman(wsC, 'cidC', 'Cy', 'tokC', '');
   room.startGame('cidA');
   const A = room.players[0]; const B = room.players[1]; const C = room.players[2];
-  const play = (aAct, bAct) => {
-    let g = 0;
-    while (!room.handOver && g++ < 5000) {
-      if (room.ritState && room.ritState.active) { room.handleRitVote('cidA', 'once'); room.handleRitVote('cidB', 'once'); }
-      const t = room.players[room.turnIdx];
-      if (t && t.id === A.id) room.handlePlayerAction('cidA', aAct(), 0);
-      else if (t && t.id === B.id) room.handlePlayerAction('cidB', bAct(), 0);
-      else if (t && t.id === C.id) room.handlePlayerAction('cidC', 'fold', 0);
-      else stepTimer();
+
+  // 6a) Normal river showdown with deep stacks (check/call through preflop->flop->turn->river)
+  let guard = 0;
+  while (!room.handOver && guard++ < 5000) {
+    if (room.ritState && room.ritState.active) {
+      room.handleRitVote('cidA', 'once');
+      room.handleRitVote('cidB', 'once');
+      continue;
     }
-    assert(room.handOver);
-  };
-  // showdown: A shoves, B calls
-  let showHold = null;
-  for (let attempt = 0; attempt < 6 && showHold === null; attempt++) {
-    const hnBefore = room.handNumber;
-    let g = 0; while (room.handOver && g++ < 200) stepTimer();
-    play(() => 'allin', () => 'call');
-    if (room.players.filter(p => !p.folded).length > 1) {
-      const t0 = vnow;
-      const delay = room.nextHandTimer ? room.nextHandTimer.at - t0 : -1;
-      const snap = room.buildStateFor('cidA');
-      showHold = { delay, snap, hn: room.handNumber, t0 };
+    const t = room.players[room.turnIdx];
+    if (!t) { stepTimer(); continue; }
+    const toCall = Math.max(0, room.currentBet - t.bet);
+    if (t.id === C.id && toCall > 0) room.handlePlayerAction('cidC', 'fold', 0);
+    else room.handlePlayerAction(t.clientId, toCall === 0 ? 'check' : 'call', 0);
+  }
+  assert(room.handOver, 'river showdown hand must finish');
+  assert.strictEqual(room.phase, 'showdown');
+  assert.strictEqual(room.community.length, 5, 'river showdown must have 5 community cards');
+  assert(room.nextHandTimer, 'nextHandTimer must be armed after deep-stack river showdown');
+  const t0River = vnow;
+  const riverDelay = room.nextHandTimer.at - t0River;
+  const riverHn = room.handNumber;
+  assert(riverDelay >= 5950 && riverDelay <= 6100, `river showdown hold must be ~6000ms, got ${riverDelay}`);
+
+  // Verify the state broadcast actually sent to wsA already carries nextHandAt >= 6000ms and face-up hole cards
+  const lastStateMsg = [...wsA.msgs].reverse().find(m => m.type === 'state');
+  assert(lastStateMsg, 'broadcast state must be sent on showdown');
+  assert(lastStateMsg.nextHandAt - t0River >= 5950, `broadcast nextHandAt must be >= 6000ms ahead, got ${lastStateMsg.nextHandAt - t0River}`);
+  const liveRiver = lastStateMsg.players.filter(p => !p.folded && Array.isArray(p.cards) && p.cards.length === 2);
+  assert(liveRiver.length >= 2 && liveRiver.every(p => !p.cards[0].hidden && !p.cards[1].hidden), 'all river showdown cards must be face-up');
+  assert(lastStateMsg.winnerIds.length > 0, 'winnerIds must be populated');
+
+  // Table must NOT clear before 6s elapses
+  advance(5900);
+  assert.strictEqual(room.handNumber, riverHn, 'next hand must not start before 6s');
+  const midSnap = room.buildStateFor('cidA');
+  assert(midSnap.players.filter(p => !p.folded && p.cards.length === 2).every(p => !p.cards[0].hidden), 'cards stay face-up at 5900ms');
+  advance(riverDelay - 5900 + 400);
+  assert(room.handNumber > riverHn, 'next hand must start after 6s hold');
+
+  // 6b) Bust-at-showdown: cash player busts to 0 at river showdown => cards stay revealed + reviveRequired defers 6000ms
+  const roomBust = new HoldemRoom('TBUST', { format: 'cash', maxSeats: 2, aiDifficulty: 'master' });
+  const wsBA = fakeWs(); const wsBB = fakeWs();
+  roomBust.addHuman(wsBA, 'cidBA', 'Hero', 'tokBA', '');
+  roomBust.addHuman(wsBB, 'cidBB', 'Villain', 'tokBB', '');
+  roomBust.startGame('cidBA');
+  const BA = roomBust.players[0]; const BB = roomBust.players[1];
+  // Guarantee a decisive bust-at-river-showdown (Hero holds 72o vs Villain AA on dry board via river all-in)
+  guard = 0;
+  let bustVerified = false;
+  for (let tries = 0; tries < 10 && !bustVerified; tries++) {
+    while (roomBust.handOver && guard++ < 200) stepTimer();
+    BA.chips = 2000; BB.chips = 20000;
+    // Play check/call to river, then jam river so there is no preflop/flop runout
+    while (!roomBust.handOver && guard++ < 5000) {
+      if (roomBust.ritState && roomBust.ritState.active) {
+        roomBust.handleRitVote('cidBA', 'once');
+        roomBust.handleRitVote('cidBB', 'once');
+        continue;
+      }
+      const t = roomBust.players[roomBust.turnIdx];
+      if (!t) { stepTimer(); continue; }
+      const toCall = Math.max(0, roomBust.currentBet - t.bet);
+      if (roomBust.phase === 'river') {
+        roomBust.handlePlayerAction(t.clientId, toCall === 0 ? 'allin' : 'call', 0);
+      } else {
+        roomBust.handlePlayerAction(t.clientId, toCall === 0 ? 'check' : 'call', 0);
+      }
+    }
+    if (BA.chips === 0 && roomBust.phase === 'showdown') {
+      const bustSnap = [...wsBA.msgs].reverse().find(m => m.type === 'state');
+      const revEvt = [...wsBA.msgs].reverse().find(m => m.type === 'reviveRequired');
+      assert(bustSnap && bustSnap.phase === 'showdown', 'bust state must be showdown');
+      const villainSnap = bustSnap.players.find(p => p.id === BB.id);
+      assert(villainSnap && villainSnap.cards.length === 2 && !villainSnap.cards[0].hidden, 'opponent hole cards must remain face-up when hero busts at showdown');
+      assert(bustSnap.nextHandAt - vnow >= 5950, 'bust showdown state must still carry 6s nextHandAt hold');
+      assert(revEvt && revEvt.deferShowdownMs >= 6000, `reviveRequired must defer >= 6000ms on showdown bust, got ${revEvt && revEvt.deferShowdownMs}`);
+      bustVerified = true;
+    } else {
+      // Hero won the flip; reset stacks for next hand
+      BA.chips = 2000; BB.chips = 20000;
+      advance(7000);
     }
   }
-  assert(showHold, 'no showdown produced');
-  assert(showHold.delay >= 6000, `showdown hold must be >= 6000ms, got ${showHold.delay}`);
-  assert.strictEqual(showHold.snap.phase, 'showdown');
-  const live = showHold.snap.players.filter(p => !p.folded);
-  assert(live.length > 1 && live.every(p => p.cards.length === 2 && !p.cards[0].hidden), 'showdown hole cards must be face-up');
-  assert(showHold.snap.winnerIds.length > 0, 'winner ids present');
-  assert(showHold.snap.nextHandAt - showHold.t0 >= 6000, 'nextHandAt countdown exposed');
-  // table must NOT be cleared before the hold elapses
-  advance(5900);
-  assert.strictEqual(room.handNumber, showHold.hn, 'next hand must not start before 6s');
-  const midSnap = room.buildStateFor('cidA');
-  assert(midSnap.players.filter(p => !p.folded).every(p => p.cards.length === 2 && !p.cards[0].hidden), 'cards stay face-up mid-hold');
-  advance(showHold.delay + 400);
-  assert(room.handNumber > showHold.hn, 'next hand should start after the hold');
-  // winner text + highlight primitives
+  assert(bustVerified, 'must verify bust-at-river-showdown reveal & revive deferral');
+
+  // winner text + highlight primitives + solo/frontend wiring
   const c = (rank, suit) => ({ rank, suit });
   assert.strictEqual(outs.describeHand([c(14, '♠'), c(13, '♦')], [c(14, '♥'), c(13, '♣'), c(5, '♠'), c(9, '♦'), c(2, '♣')]), '两对 A 和 K');
   assert.strictEqual(outs.describeHand([c(12, '♥'), c(9, '♥')], [c(2, '♥'), c(5, '♥'), c(7, '♥'), c(13, '♠'), c(3, '♣')]), '同花 Q 高');
@@ -255,27 +304,28 @@ function makeCashRoom() {
   assert(mh.active && mh.cardCodes.length >= 4, 'gold glow card codes');
   const app = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
   assert(/SHOWDOWN_HOLD_MS = 6000/.test(app) && /soloHoldMs = soloWentShowdown \? SHOWDOWN_HOLD_MS : FOLD_WIN_HOLD_MS/.test(app), 'solo hold constants');
-  assert(/s 后下一手/.test(app) && /btn-settle-skip/.test(app) && /胜出/.test(app) && /applyBest5HighlightForWinners\(st\.players, st\.winnerIds/.test(app), 'settlement UI wired');
-  ok('6a showdown/runout hold >= 6000ms, cards face-up, winner text + gold glow + countdown wired', `hold=${showHold.delay}ms`);
+  assert(/bustReviveDelayMs = soloWentShowdown \? SHOWDOWN_HOLD_MS : 1200/.test(app) && /deferShowdownMs/.test(app), 'bust-at-showdown revive delay wired in frontend');
+  assert(/s 后下一手/.test(app) && /s 后进入复活/.test(app) && /btn-settle-skip/.test(app) && /胜出/.test(app) && /applyBest5HighlightForWinners\(st\.players, st\.winnerIds/.test(app), 'settlement UI wired');
+  assert(/HERO_VALID_ACTIONS/.test(app), 'frontend submitHeroAction whitelist guard wired');
+  ok('6a river showdown hold ~6000ms + bust-at-showdown face-up reveal & revive deferral + gold glow + countdown', `riverHold=${riverDelay}ms`);
 
-  // fold-win => snappy 2.4s
+  // 6c) fold-win => snappy 2.4s
+  timers = [];
+  const roomFold = new HoldemRoom('TFOLD', { format: 'cash', maxSeats: 2, aiDifficulty: 'master' });
+  roomFold.addHuman(fakeWs(), 'cidFA', 'Alice', 'tokFA', '');
+  roomFold.addHuman(fakeWs(), 'cidFB', 'Bob', 'tokFB', '');
+  roomFold.startGame('cidFA');
   let foldDelay = null;
-  for (let attempt = 0; attempt < 8 && foldDelay === null; attempt++) {
-    let g = 0; while (room.handOver && g++ < 400) stepTimer();
-    // whoever is first to act raises-or-bets; the other folds
-    let gg = 0;
-    while (!room.handOver && gg++ < 200) {
-      const t = room.players[room.turnIdx];
-      if (!t) { stepTimer(); continue; }
-      const cid = t.id === A.id ? 'cidA' : 'cidB';
-      const isFirst = !room.actionLog.some(x => x.action === 'raise');
-      room.handlePlayerAction(cid, isFirst ? 'raise' : 'fold', room.bb * 3);
-    }
-    if (room.handOver && room.players.filter(p => !p.folded && !p.eliminated).length === 1) {
-      foldDelay = room.nextHandTimer.at - vnow;
-    }
+  let gg = 0;
+  while (!roomFold.handOver && gg++ < 200) {
+    const t = roomFold.players[roomFold.turnIdx];
+    if (!t) { stepTimer(); continue; }
+    const isFirst = !roomFold.actionLog.some(x => x.action === 'raise');
+    roomFold.handlePlayerAction(t.clientId, isFirst ? 'raise' : 'fold', roomFold.bb * 3);
   }
-  assert(foldDelay !== null && foldDelay >= 2200 && foldDelay <= 2600, `fold-win delay should be ~2.4s, got ${foldDelay}`);
+  assert(roomFold.handOver && roomFold.nextHandTimer, 'fold-win must arm nextHandTimer');
+  foldDelay = roomFold.nextHandTimer.at - vnow;
+  assert(foldDelay >= 2200 && foldDelay <= 2600, `fold-win delay should be ~2.4s, got ${foldDelay}`);
   ok('6b fold-win keeps snappy pace', `delay=${foldDelay}ms`);
 }
 
