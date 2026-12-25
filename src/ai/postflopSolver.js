@@ -875,6 +875,7 @@ function decideHoldemV2(ctx) {
         evDiffBB: Number(Math.max(0.1, catchEval.evCall / _bb).toFixed(1)),
         foldEq: 0,
         spr,
+        v3Tag: isAllInCall ? 'call_allin' : '',
         mix: callMix,
         boardInfo: info,
         multiwayInfo: mw,
@@ -1081,11 +1082,25 @@ function evaluateSpotForReviewV2(ctx) {
   const villainBetRatio = toCall > 0 ? (toCall / potBeforeBet) : 0;
 
   // 1. 公共牌
+  const isRiverBoard = !isPreflop && (ctx.phase === 'river' || (Array.isArray(ctx.community) && ctx.community.length >= 5));
   let qsBoard = '';
   if (isPreflop) {
     qsBoard = effBBVal <= 45
       ? `翻牌前短码局，当前有效后手约 ${effBBVal} 大盲`
       : `翻牌前阶段，当前筹码深度约 ${effBBVal} 大盲`;
+  } else if (isRiverBoard) {
+    // 河牌已发完 5 张牌，不再存在任何听牌威胁，只按已成花/公对/成顺/干燥准确描述
+    if (bInfo.fourFlush) {
+      qsBoard = `极湿 ${hiCardTxt} 高四同花河牌面，单张成花风险极高`;
+    } else if (bInfo.isMonotone || bInfo.flushPresent || boardMaxSuit >= 3) {
+      qsBoard = `成花 ${hiCardTxt} 高河牌面，同花威胁很大`;
+    } else if (bInfo.pairedBoard) {
+      qsBoard = `公对 ${hiCardTxt} 高河牌面，注意防葫芦与三条`;
+    } else if (bInfo.straightBoard) {
+      qsBoard = `成顺 ${hiCardTxt} 高河牌面，注意防顺子反超`;
+    } else {
+      qsBoard = `干燥 ${hiCardTxt} 高河牌面，无同花成牌威胁`;
+    }
   } else if (story.isLowBoardCounterSpot && boardMaxSuit < 3 && !bInfo.fourFlush) {
     qsBoard = `低小杂色面(${story.flopLabel})，极度利好防守方暗三/两对`;
   } else if (story.isLowBoard && ctx.isPFA && boardMaxSuit < 3 && !bInfo.fourFlush) {
@@ -1147,8 +1162,14 @@ function evaluateSpotForReviewV2(ctx) {
   // 3. 对手行动
   const rawVPos = String(ctx.villainPos || '').trim();
   const posCn = { BTN: '庄位', SB: '小盲', BB: '大盲', UTG: '枪口位', 'UTG+1': '前位', MP: '中位', LJ: '中后位', HJ: '关前位', CO: '关煞位' }[rawVPos] || '对手';
+  const limpCnt = Math.max(0, Number(ctx.limpersInPot) || 0);
+  const isPreflopLimped = isPreflop && (ctx.preflopRaiseCount || 0) === 0 && (limpCnt > 0 || (toCall > 0 && toCall <= bbVal));
   let qsVillainAction = '';
-  if (toCall > 0) {
+  if (isPreflopLimped) {
+    qsVillainAction = limpCnt > 0
+      ? `前面有 ${limpCnt} 名玩家平跟进池，底池已有死钱`
+      : '前面已有玩家平跟进池，尚未有人加注';
+  } else if (toCall > 0) {
     if (isPreflop) {
       const raiseBB = ((toCall + (Number(ctx.bet) || 0)) / bbVal).toFixed(1).replace(/\.0$/, '');
       qsVillainAction = (ctx.preflopRaiseCount || 0) >= 2
@@ -1175,7 +1196,9 @@ function evaluateSpotForReviewV2(ctx) {
     ? buildPersonaVillainGuessHint(ctx.villainPersonaId, toCall, villainBetRatio, isPreflop)
     : null;
   let qsVillainGuess = '';
-  if (isPreflop && toCall > 0 && (ctx.preflopRaiseCount || 0) >= 2 && (ex.light3BetScore || 0) >= 0.30) {
+  if (isPreflopLimped) {
+    qsVillainGuess = personaHint || '平跟范围偏宽且较弱，多为投机连张、中小对子或弱高牌';
+  } else if (isPreflop && toCall > 0 && (ctx.preflopRaiseCount || 0) >= 2 && (ex.light3BetScore || 0) >= 0.30) {
     qsVillainGuess = '高频轻 3-Bet 对手，范围很宽、含大量诈唬反加';
   } else if (!isPreflop && story.isLowBoardCounterSpot) {
     qsVillainGuess = story.villainBigPreflop
@@ -1214,14 +1237,25 @@ function evaluateSpotForReviewV2(ctx) {
   // 5. 建议行动 + 顶部醒目大徽章 headline (V3.0 plain-Chinese narration!)
   const act = dec.action || (toCall === 0 ? 'check' : 'fold');
   const v3Tag = dec.v3Tag || '';
+  const heroChipsVal = Math.max(0, Number(ctx.chips) || 0);
+  const isCallingAllIn = toCall > 0 && (toCall >= heroChipsVal || v3Tag === 'call_allin');
   let headline = '';
   let qsAction = '';
   if (act === 'allin') {
-    const amt = fmtChip((Number(ctx.bet) || 0) + (Number(ctx.chips) || 0));
-    headline = `推荐：全下 ${amt}`;
-    qsAction = effBBVal <= 35
-      ? `全下 ${amt} — 短码已达推挤区间，直接打满施压`
-      : `全下 ${amt} — 牌力明显领先，直接收割最大价值`;
+    if (isCallingAllIn) {
+      const callAllInAmt = fmtChip(Math.min(toCall, heroChipsVal || toCall));
+      headline = `推荐：跟注全下 ${callAllInAmt}`;
+      const isStrongValCall = (!isPreflop && (bInfo.handTier === 'NUTS_STRONG' || eqPct >= 62)) || (isPreflop && eqPct >= 60);
+      qsAction = isStrongValCall
+        ? `价值跟注接下全下（${callAllInAmt}） — 牌力与胜率达标，稳健接下对手全下`
+        : `跟注全下抓鸡（${callAllInAmt}） — 结合底池赔率与对手范围，接下对手全下`;
+    } else {
+      const amt = fmtChip((Number(ctx.bet) || 0) + heroChipsVal);
+      headline = `推荐：全下 ${amt}`;
+      qsAction = effBBVal <= 35
+        ? `全下 ${amt} — 短码已达推挤区间，直接打满施压`
+        : `全下 ${amt} — 牌力明显领先，直接收割最大价值`;
+    }
   } else if (act === 'raise') {
     const toAmt = fmtChip(dec.raiseTo);
     const putAmt = Math.max(0, (dec.raiseTo || 0) - (Number(ctx.bet) || 0));
@@ -1253,20 +1287,24 @@ function evaluateSpotForReviewV2(ctx) {
               : `下注 ${putPct}% 底池 — 靠牌面与阻断优势小注偷池`));
       }
     } else if (toCall === 0 && isPreflop) {
-      headline = v3Tag === 'iso_raise' ? `推荐：隔离加注至 ${toAmt}` : `推荐：加注至 ${toAmt}`;
-      qsAction = v3Tag === 'iso_raise'
-        ? `隔离加注至 ${toAmt} — 惩罚平跟玩家，抢占翻后主动权`
+      headline = (v3Tag === 'iso_raise' || isPreflopLimped) ? `推荐：隔离加注至 ${toAmt}` : `推荐：加注至 ${toAmt}`;
+      qsAction = (v3Tag === 'iso_raise' || isPreflopLimped)
+        ? (limpCnt > 0
+          ? `前面有 ${limpCnt} 名玩家平跟进池，建议主动隔离加注至 ${toAmt} 抢夺主动权`
+          : `隔离加注至 ${toAmt} — 惩罚平跟玩家，抢占翻后主动权`)
         : `开池加注至 ${toAmt} — 牌力达标，主动抢夺底池主导权`;
     } else if (isPreflop) {
       headline = v3Tag === 'light_4bet_bluff'
         ? `推荐：轻 4-Bet 至 ${toAmt}`
-        : (v3Tag === 'squeeze_3bet' ? `推荐：挤压 3-Bet 至 ${toAmt}` : (v3Tag === 'iso_raise' ? `推荐：隔离加注至 ${toAmt}` : `推荐：加注至 ${toAmt}`));
+        : (v3Tag === 'squeeze_3bet' ? `推荐：挤压 3-Bet 至 ${toAmt}` : ((v3Tag === 'iso_raise' || isPreflopLimped) ? `推荐：隔离加注至 ${toAmt}` : `推荐：加注至 ${toAmt}`));
       if (v3Tag === 'light_4bet_bluff') {
         qsAction = `轻 4-Bet 阻断反击至 ${toAmt} — 阻断对手 AA/KK/AK，强势反制轻 3-Bet`;
       } else if (v3Tag === 'squeeze_3bet') {
         qsAction = `3-Bet 挤压至 ${toAmt} — 面对开池与冷跟，主动收割死钱抢主权`;
-      } else if (v3Tag === 'iso_raise') {
-        qsAction = `隔离加注至 ${toAmt} — 惩罚前位平跟者，拒绝被动随溜`;
+      } else if (v3Tag === 'iso_raise' || isPreflopLimped) {
+        qsAction = limpCnt > 0
+          ? `前面有 ${limpCnt} 名玩家平跟进池，建议主动隔离加注至 ${toAmt} 抢夺主动权`
+          : `前面有玩家平跟进池，建议主动隔离加注至 ${toAmt} 抢夺主动权`;
       } else {
         qsAction = eqPct >= 62
           ? `反加至 ${toAmt} — 起手牌力领先，主动做大底池抢主权`

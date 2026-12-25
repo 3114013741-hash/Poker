@@ -2246,7 +2246,47 @@
     solo.winnerIds = [];
     solo.lastPotWon = solo.pot;
 
+    function soloBuildConservedSidePots(surv) {
+      const layers = [...new Set(solo.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
+      let prev = 0;
+      const validLayers = [];
+      let totalRefunded = 0;
+      let accounted = 0;
+      for (const cap of layers) {
+        let lp = 0;
+        const contributors = [];
+        for (const p of solo.players) {
+          const contrib = Math.max(0, Math.min(p.totalBet, cap) - prev);
+          if (contrib > 0) { lp += contrib; contributors.push(p); }
+        }
+        prev = cap;
+        if (lp <= 0) continue;
+        accounted += lp;
+        const elig = surv.filter(p => p.totalBet >= cap);
+        if (elig.length > 0) {
+          validLayers.push({ cap, amount: lp, elig });
+        } else if (contributors.length === 1) {
+          // Sole uncalled excess bet -> return directly to the sole contributor
+          contributors[0].chips += lp;
+          totalRefunded += lp;
+        } else if (validLayers.length > 0) {
+          // Dead money from multiple folded players -> attach to highest live side pot
+          validLayers[validLayers.length - 1].amount += lp;
+        } else if (surv.length > 0) {
+          const maxSurvCap = Math.max(...surv.map(p => p.totalBet));
+          validLayers.push({ cap: maxSurvCap, amount: lp, elig: surv.filter(p => p.totalBet >= maxSurvCap) });
+        }
+      }
+      if (solo.pot > accounted) {
+        const extra = solo.pot - accounted;
+        if (validLayers.length > 0) validLayers[0].amount += extra;
+        else if (surv.length > 0) validLayers.push({ cap: 0, amount: extra, elig: surv });
+      }
+      return { validLayers, totalRefunded };
+    }
+
     const wonMap = new Map();
+    let soloTotalRefunded = 0;
     if (survivors.length === 1) {
       survivors[0].chips += solo.pot;
       survivors[0].lastAction = `赢 +${fmtNum(solo.pot)}`;
@@ -2265,22 +2305,16 @@
       }
       const b1WinSet = new Set();
       const b2WinSet = new Set();
-      const layers = [...new Set(solo.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
-      let prev = 0;
-      for (const cap of layers) {
-        let lp = 0;
-        for (const p of solo.players) lp += Math.max(0, Math.min(p.totalBet, cap) - prev);
-        const elig = survivors.filter(p => p.totalBet >= cap);
-        if (elig.length > 0 && lp > 0) {
-          // Strict chip conservation: odd chip goes to Board 1 winner!
-          const pot1 = Math.ceil(lp / 2);
-          const pot2 = lp - pot1;
-          const w1 = soloDistributeLayerForBoard(elig, pot1, scores1, wonMap);
-          const w2 = soloDistributeLayerForBoard(elig, pot2, scores2, wonMap);
-          w1.forEach(id => b1WinSet.add(id));
-          w2.forEach(id => b2WinSet.add(id));
-        }
-        prev = cap;
+      const built = soloBuildConservedSidePots(survivors);
+      soloTotalRefunded = built.totalRefunded;
+      for (const lp of built.validLayers) {
+        // Strict chip conservation: odd chip goes to Board 1 winner!
+        const pot1 = Math.ceil(lp.amount / 2);
+        const pot2 = lp.amount - pot1;
+        const w1 = soloDistributeLayerForBoard(lp.elig, pot1, scores1, wonMap);
+        const w2 = soloDistributeLayerForBoard(lp.elig, pot2, scores2, wonMap);
+        w1.forEach(id => b1WinSet.add(id));
+        w2.forEach(id => b2WinSet.add(id));
       }
       for (const [id, amt] of wonMap.entries()) {
         if (amt > 0) {
@@ -2306,16 +2340,10 @@
         scores.set(p.id, ev.score);
         p.handCat = ev.catName;
       }
-      const layers = [...new Set(solo.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
-      let prev = 0;
-      for (const cap of layers) {
-        let lp = 0;
-        for (const p of solo.players) lp += Math.max(0, Math.min(p.totalBet, cap) - prev);
-        const elig = survivors.filter(p => p.totalBet >= cap);
-        if (elig.length > 0 && lp > 0) {
-          soloDistributeLayerForBoard(elig, lp, scores, wonMap);
-        }
-        prev = cap;
+      const built = soloBuildConservedSidePots(survivors);
+      soloTotalRefunded = built.totalRefunded;
+      for (const lp of built.validLayers) {
+        soloDistributeLayerForBoard(lp.elig, lp.amount, scores, wonMap);
       }
       for (const [id, amt] of wonMap.entries()) {
         if (amt > 0) {
@@ -2334,6 +2362,17 @@
           showDramaBanner(msg, fromSuckout ? 'suckout' : 'winner');
         }
       }
+    }
+
+    // Strict total-pot conservation invariant: distributed + refunded MUST equal solo.pot
+    let soloDistributed = soloTotalRefunded;
+    for (const amt of wonMap.values()) soloDistributed += amt;
+    if (solo.pot > soloDistributed && survivors.length > 0) {
+      const leak = solo.pot - soloDistributed;
+      const fallbackWinner = (solo.winnerIds.length > 0 && solo.players[solo.winnerIds[0]]) ? solo.players[solo.winnerIds[0]] : survivors[0];
+      fallbackWinner.chips += leak;
+      wonMap.set(fallbackWinner.id, (wonMap.get(fallbackWinner.id) || 0) + leak);
+      if (!solo.winnerIds.includes(fallbackWinner.id)) solo.winnerIds.push(fallbackWinner.id);
     }
 
     // Isolated per-AI-seat mild tilt lifecycle (only for tiltProne personas)
@@ -4018,9 +4057,14 @@
     }
 
     const comm = Array.isArray(st.community) ? st.community : [];
+    const bbVal = st.bb || 200;
+    const isPreflopSnap = (st.phase === 'preflop') || comm.length === 0;
+    const limpersInPot = (isPreflopSnap && (st.preflopRaiseCount || 0) === 0)
+      ? st.players.filter(o => !o.eliminated && !o.folded && o.id !== hero.id && o.id !== st.bbIdx && (o.bet || 0) >= bbVal).length
+      : 0;
     const commKey = comm.map(c => `${c.rank}${c.suit}`).join('');
     const heroCardsKey = hero.cards.map(c => `${c.rank}${c.suit}`).join('');
-    const spotKey = `${st.handNumber || 0}|${st.phase || 'preflop'}|${commKey}|${heroCardsKey}|${st.pot || 0}|${toCall}|${st.currentBet || 0}|${hero.chips || 0}|${activeOpps.length}|${handActionLog.length}`;
+    const spotKey = `${st.handNumber || 0}|${st.phase || 'preflop'}|${commKey}|${heroCardsKey}|${st.pot || 0}|${toCall}|${st.currentBet || 0}|${hero.chips || 0}|${activeOpps.length}|${limpersInPot}|${handActionLog.length}`;
 
     if (!opts.forceNew && reviewSnapshots.length > 0 && reviewSnapshots[0].spotKey === spotKey) {
       return { snap: reviewSnapshots[0], changed: false };
@@ -4036,11 +4080,11 @@
         community: comm.slice(),
         holeCards: hero.cards.slice(),
         toCall,
-        pot: Math.max(st.bb || 200, st.pot || 0),
-        bb: st.bb || 200,
+        pot: Math.max(bbVal, st.pot || 0),
+        bb: bbVal,
         chips: hero.chips || 0,
         bet: hero.bet || 0,
-        minRaise: st.minRaise || st.bb || 200,
+        minRaise: st.minRaise || bbVal,
         tableSize: Math.max(2, seatedAlive),
         activeOpps: Math.max(1, activeOpps.length),
         facingAllIn: toCall > 0 && activeOpps.some(o => o.allIn && o.bet >= (st.currentBet || 0)),
@@ -4051,6 +4095,7 @@
         isPFA: st.preflopAggressorIdx === hero.id,
         is3BetPot: (st.preflopRaiseCount || 0) >= 2,
         preflopRaiseCount: st.preflopRaiseCount || 0,
+        limpersInPot,
         effStackBB,
         isTournament: st.format === 'tournament',
         heroId: hero.id,

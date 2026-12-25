@@ -1767,6 +1767,57 @@ class HoldemRoom {
     return { winners: [...boardWinners], totalAwarded };
   }
 
+  // Build side-pot layers with strict chip conservation:
+  // - If a layer has no eligible survivor (e.g. BB free-folded above short all-in caps):
+  //   * Single contributor => Uncalled Bet, refund directly back to that sole contributor.
+  //   * Multiple folded contributors => Dead money, fold into the highest valid eligible layer.
+  buildConservedSidePots(survivors) {
+    const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
+    let prev = 0;
+    const validLayers = [];
+    let totalRefunded = 0;
+    let accounted = 0;
+
+    for (const cap of layers) {
+      let layerPot = 0;
+      const contributors = [];
+      for (const p of this.players) {
+        const contrib = Math.max(0, Math.min(p.totalBet, cap) - prev);
+        if (contrib > 0) {
+          layerPot += contrib;
+          contributors.push(p);
+        }
+      }
+      prev = cap;
+      if (layerPot <= 0) continue;
+      accounted += layerPot;
+
+      const elig = survivors.filter(p => p.totalBet >= cap);
+      if (elig.length > 0) {
+        validLayers.push({ cap, amount: layerPot });
+      } else if (contributors.length === 1) {
+        // Sole uncalled excess bet -> return directly to the sole contributor
+        contributors[0].chips += layerPot;
+        totalRefunded += layerPot;
+      } else if (validLayers.length > 0) {
+        // Dead money from multiple folded players -> attach to highest live side pot
+        validLayers[validLayers.length - 1].amount += layerPot;
+      } else if (survivors.length > 0) {
+        const maxSurvCap = Math.max(...survivors.map(p => p.totalBet));
+        validLayers.push({ cap: maxSurvCap, amount: layerPot });
+      }
+    }
+
+    // Guard if pot > accounted (e.g. dead blinds/antes in synthetic setups)
+    if (this.pot > accounted) {
+      const extra = this.pot - accounted;
+      if (validLayers.length > 0) validLayers[0].amount += extra;
+      else if (survivors.length > 0) validLayers.push({ cap: Math.min(...survivors.map(p => p.totalBet)), amount: extra });
+    }
+
+    return { validLayers, totalRefunded };
+  }
+
   concludeHand(ritOpts = null) {
     this.clearTimers();
     this.handOver = true;
@@ -1776,6 +1827,7 @@ class HoldemRoom {
     this.lastPotWon = this.pot;
 
     const wonBySeat = new Map();
+    let totalRefunded = 0;
     if (survivors.length === 1) {
       survivors[0].chips += this.pot;
       survivors[0].lastAction = `赢池 +${this.pot.toLocaleString()}`;
@@ -1783,32 +1835,15 @@ class HoldemRoom {
       wonBySeat.set(survivors[0].id, this.pot);
     } else if (ritOpts && ritOpts.ritMode === 'twice' && Array.isArray(ritOpts.board1) && Array.isArray(ritOpts.board2)) {
       this.phase = 'showdown';
-      // Build side-pot layers and split each layer strictly: Board 1 gets ceil(amt/2) [odd chip], Board 2 gets floor(amt/2)
-      const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
-      let prev = 0;
+      const built = this.buildConservedSidePots(survivors);
+      totalRefunded = built.totalRefunded;
       const b1Layers = [];
       const b2Layers = [];
-      let accounted = 0;
-      for (const cap of layers) {
-        let layerPot = 0;
-        for (const p of this.players) layerPot += Math.max(0, Math.min(p.totalBet, cap) - prev);
-        if (layerPot > 0) {
-          const p1 = Math.ceil(layerPot / 2); // Odd chip strictly to Board 1 winner!
-          const p2 = layerPot - p1;
-          b1Layers.push({ cap, amount: p1 });
-          b2Layers.push({ cap, amount: p2 });
-          accounted += layerPot;
-        }
-        prev = cap;
-      }
-      // Guard if pot > accounted (e.g. dead blinds/antes in synthetic tests)
-      if (this.pot > accounted) {
-        const extra = this.pot - accounted;
-        const topCap = layers.length ? layers[0] : 0;
-        const p1 = Math.ceil(extra / 2);
-        const p2 = extra - p1;
-        b1Layers.push({ cap: topCap, amount: p1 });
-        b2Layers.push({ cap: topCap, amount: p2 });
+      for (const lp of built.validLayers) {
+        const p1 = Math.ceil(lp.amount / 2); // Odd chip strictly to Board 1 winner!
+        const p2 = lp.amount - p1;
+        b1Layers.push({ cap: lp.cap, amount: p1 });
+        b2Layers.push({ cap: lp.cap, amount: p2 });
       }
 
       const r1 = this.distributeSidePotForBoard(survivors, ritOpts.board1, b1Layers, wonBySeat);
@@ -1832,16 +1867,9 @@ class HoldemRoom {
       }
     } else {
       this.phase = 'showdown';
-      const layers = [...new Set(this.players.filter(p => p.totalBet > 0).map(p => p.totalBet))].sort((a, b) => a - b);
-      let prev = 0;
-      const layerPots = [];
-      for (const cap of layers) {
-        let layerPot = 0;
-        for (const p of this.players) layerPot += Math.max(0, Math.min(p.totalBet, cap) - prev);
-        if (layerPot > 0) layerPots.push({ cap, amount: layerPot });
-        prev = cap;
-      }
-      this.distributeSidePotForBoard(survivors, this.community, layerPots, wonBySeat);
+      const built = this.buildConservedSidePots(survivors);
+      totalRefunded = built.totalRefunded;
+      this.distributeSidePotForBoard(survivors, this.community, built.validLayers, wonBySeat);
       for (const [id, amt] of wonBySeat.entries()) {
         if (amt > 0) {
           this.winnerIds.push(id);
@@ -1849,6 +1877,17 @@ class HoldemRoom {
           if (pl) pl.lastAction = `${pl.handCat} 赢 +${amt.toLocaleString()}`;
         }
       }
+    }
+
+    // Strict total-pot conservation invariant: distributed + refunded MUST equal this.pot
+    let totalDistributed = totalRefunded;
+    for (const amt of wonBySeat.values()) totalDistributed += amt;
+    if (this.pot > totalDistributed && survivors.length > 0) {
+      const leak = this.pot - totalDistributed;
+      const fallbackWinner = (this.winnerIds.length > 0 && this.players[this.winnerIds[0]]) ? this.players[this.winnerIds[0]] : survivors[0];
+      fallbackWinner.chips += leak;
+      wonBySeat.set(fallbackWinner.id, (wonBySeat.get(fallbackWinner.id) || 0) + leak);
+      if (!this.winnerIds.includes(fallbackWinner.id)) this.winnerIds.push(fallbackWinner.id);
     }
 
     // Isolated per-AI-seat mild tilt lifecycle (e.g. Rooney): auto-cooldown each hand, trigger 1-2 hands after big loss / failed catch / forced fold
@@ -2398,6 +2437,7 @@ function createAppServer() {
           isPFA: !!d.isPFA,
           is3BetPot: !!d.is3BetPot,
           preflopRaiseCount: d.preflopRaiseCount !== undefined ? Number(d.preflopRaiseCount) : undefined,
+          limpersInPot: Number(d.limpersInPot) || 0,
           effStackBB,
           isTournament: !!d.isTournament,
           villainAllIn: !!(d.facingAllIn || d.villainAllIn),

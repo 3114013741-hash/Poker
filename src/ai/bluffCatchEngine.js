@@ -154,10 +154,13 @@ function evaluateBluffCatch({
   blockerDefAdj = 0
 }) {
   const isRiver = phase === 'river';
-  const isDeep = effStackBB > 200 || spr > 18;
+  const isDeep = effStackBB >= 200 || spr > 18;
   const ex = exploitProfile || { archetype: 'balanced', maniacScore: 0, nitScore: 0, stationScore: 0, callShift: 0, tag: '均衡型' };
   const mw = multiwayInfo || { totalInPot: 2, isMultiway: false, callReqAdd: 0, isSandwiched: false };
   const sm = styleMod || { callMod: 0 };
+
+  const potBeforeBet = pot > toCall ? Math.max(bb, pot - toCall) : Math.max(bb, pot);
+  const villainBetOverPot = toCall > 0 ? Math.max(betRatio, toCall / potBeforeBet) : 0;
 
   const mdfInfo = computeMDF(betRatio, { isIP, activeOpps: Math.max(1, (mw.totalInPot || 2) - 1), isDeep });
   const unblocker = scoreBluffCatcher(boardInfo, phase);
@@ -180,12 +183,32 @@ function evaluateBluffCatch({
   // Multiway & sandwich call tightening
   eqAdj -= (mw.callReqAdd || 0);
 
-  // 500 BB Deep-Stack Moat: strictly protect single pairs from stacking off 500 BB!
+  // 500 BB Deep-Stack Moat: strictly protect single pairs from stacking off 200-500 BB!
   let deepOnePairFold = false;
+  let hardDeepRiverOnePairFold = false;
+  let maniacDeepRiverCatchMix = false;
   const isOnePairBluffCatcher = boardInfo && boardInfo.effectiveMadeCat === 1 && !boardInfo.isNutOrNearNut;
   if (isDeep && isOnePairBluffCatcher) {
+    // 0. Hard Stop-Loss on River: >=200BB deep, ordinary 1-pair facing >150% pot AND >80BB overbet/shove
+    if (isRiver && villainBetOverPot > 1.50 && toCall > bb * 80) {
+      const isConfirmedHighManiac = (ex.archetype === 'maniac' && (ex.maniacScore || 0) >= 0.50);
+      const hasStrongBluffCatchBlockers = !boardInfo.blocksMissedFlushDraw && (
+        unblocker.adj >= 0.02 ||
+        boardInfo.unblocksMissedDraws ||
+        ((boardInfo.handTier === 'TOP_PAIR_GOOD' || boardInfo.isOverpair) && !boardInfo.flushPresent && !boardInfo.fourStraight)
+      );
+      if (isConfirmedHighManiac && hasStrongBluffCatchBlockers) {
+        // Narrow exception: retain small-proportion bluff-catch vs confirmed high-score maniac with strong blockers
+        eqAdj -= 0.12;
+        maniacDeepRiverCatchMix = true;
+      } else {
+        eqAdj -= 0.28;
+        deepOnePairFold = true;
+        hardDeepRiverOnePairFold = true;
+      }
+    }
     // 1. Against NitRock multi-street heavy barrels or Turn Check-Raise -> decisive over-fold
-    if (ex.nitScore >= 0.25 && (facingRaise || betRatio >= 0.70 || lineInfo.obCount >= 1)) {
+    else if (ex.nitScore >= 0.25 && (facingRaise || betRatio >= 0.70 || lineInfo.obCount >= 1)) {
       eqAdj -= 0.14;
       deepOnePairFold = true;
     }
@@ -205,6 +228,8 @@ function evaluateBluffCatch({
   if (boardInfo && boardInfo.isNutOrNearNut && !boardInfo.playsBoard) {
     eqAdj += 0.09;
     deepOnePairFold = false;
+    hardDeepRiverOnePairFold = false;
+    maniacDeepRiverCatchMix = false;
   }
 
   // --- Clamped Persona Micro-Traits (NiKo: Finals Choke on river >=75% marginal catch; Maguire: Iron Defense bluff-catch) ---
@@ -222,7 +247,7 @@ function evaluateBluffCatch({
 
   // Maguire: Turn/River facing pressure with legitimate made bluff-catcher (NEVER calls hopeless pure air or breaks 500BB moat!)
   const isMaguireCatchSpot = ironCatchBonus > 0 && (phase === 'turn' || phase === 'river') && betRatio >= 0.35 &&
-    !deepOnePairFold && boardInfo && boardInfo.effectiveMadeCat >= 1 && !boardInfo.playsBoard;
+    !deepOnePairFold && !hardDeepRiverOnePairFold && boardInfo && boardInfo.effectiveMadeCat >= 1 && !boardInfo.playsBoard;
   if (isMaguireCatchSpot) {
     const blockerBoost = unblocker.adj >= 0 ? 1.15 : 0.75;
     eqAdj += ironCatchBonus * 0.40 * blockerBoost; // Mild ~3.2%-3.7% defense bump with valid bluff-catcher
@@ -240,7 +265,15 @@ function evaluateBluffCatch({
   const evCall = effCallEq * (pot + toCall) - toCall + impliedBonus;
 
   const isHopelessAir = (phase === 'turn' || phase === 'river') && boardInfo && boardInfo.effectiveMadeCat === 0 && !boardInfo.hasFlushDraw && !boardInfo.hasOESD && effCallEq < potOdds + 0.04;
-  let shouldCall = evCall > 0 && !isHopelessAir;
+  let shouldCall = evCall > 0 && !isHopelessAir && !hardDeepRiverOnePairFold;
+  if (maniacDeepRiverCatchMix && shouldCall) {
+    // Small-proportion bluff-catch exception (~30%) vs confirmed high-score maniac on >=200BB river 1-pair shove
+    const maniacCallProb = Math.min(0.38, 0.22 + ((ex.maniacScore || 0.5) - 0.5) * 0.32);
+    if (Math.random() > maniacCallProb) {
+      shouldCall = false;
+      deepOnePairFold = true;
+    }
+  }
 
   // Bounded mixed-frequency tie-breakers strictly inside the marginal bluff-catcher zone
   const eqEdge = effCallEq - potOdds;
@@ -248,7 +281,7 @@ function evaluateBluffCatch({
     // 8%–12% mild extra fold probability under >=75% river pressure with marginal 1-pair
     const chokeFoldProb = Math.max(0.08, Math.min(0.12, riverChokeBias));
     if (Math.random() < chokeFoldProb) shouldCall = false;
-  } else if (isMaguireCatchSpot && !shouldCall && !isHopelessAir && eqEdge >= -0.055) {
+  } else if (isMaguireCatchSpot && !shouldCall && !isHopelessAir && !hardDeepRiverOnePairFold && eqEdge >= -0.055) {
     // 6%–10% iron-defense hero-call mix on close marginal bluff-catchers
     const ironCallProb = Math.max(0.06, Math.min(0.10, ironCatchBonus));
     if (Math.random() < ironCallProb) shouldCall = true;
