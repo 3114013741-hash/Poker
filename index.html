@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261225-v44" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261225-v45" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -375,13 +375,34 @@
         </aside>
       </div>
 
+      <button type="button" id="btn-mtt-reopen" class="mtt-reopen-pill hidden">🏆 查看本场排名榜 / 下一把</button>
+
       <div id="mtt-finish-modal" class="modal-backdrop hidden">
         <div class="mtt-result-card">
-          <div style="font-size:36px;">🏆</div>
+          <div style="font-size:34px;line-height:1;">🏆</div>
           <h2 id="mtt-finish-title" style="font-size:20px;font-weight:900;">锦标赛结算</h2>
           <p id="mtt-finish-sub" style="font-size:13px;color:#475569;"></p>
+          <div id="mtt-room-status" class="mtt-status-banner hidden"></div>
           <div id="mtt-standings-list" class="standings-list"></div>
-          <div style="display:flex;gap:10px;margin-top:6px;">
+
+          <!-- Online MTT Host Controls -->
+          <div id="mtt-host-actions" class="mtt-actions-col hidden">
+            <button type="button" id="btn-mtt-restart-online" class="primary-cta">🔥 开始下一把（再来一局）</button>
+            <button type="button" id="btn-mtt-to-waiting" class="pill-select" style="height:40px;font-weight:800;">🏠 返回房间准备大厅</button>
+          </div>
+
+          <!-- Online MTT Non-Host Waiting Notice -->
+          <div id="mtt-guest-wait" class="mtt-guest-wait hidden">⏳ 房间已保留 · 等待房主开始下一把…</div>
+
+          <!-- Online MTT Utility Row (Chat stays usable + peek final table + exit room) -->
+          <div id="mtt-online-util" class="mtt-util-row hidden">
+            <button type="button" id="btn-mtt-chat" class="mtt-util-btn">💬 牌桌聊天</button>
+            <button type="button" id="btn-mtt-peek" class="mtt-util-btn">👁 查看终局桌面</button>
+            <button type="button" id="btn-mtt-exit" class="mtt-util-btn danger">🚪 退出房间</button>
+          </div>
+
+          <!-- Solo MTT Controls -->
+          <div id="mtt-solo-actions" style="display:flex;gap:10px;margin-top:6px;">
             <button type="button" id="btn-mtt-replay" class="primary-cta" style="flex:1;">免费开新局</button>
             <button type="button" id="btn-mtt-lobby" class="pill-select" style="flex:1;height:42px;">返回大厅</button>
           </div>
@@ -393,12 +414,12 @@
     </div>
   </section>
 
-  <script src="/public/roster.js?v=20261225-v44"></script>
-  <script src="/public/avatars.js?v=20261225-v44"></script>
-  <script src="/public/audio.js?v=20261225-v44"></script>
-  <script src="/public/outs.js?v=20261225-v44"></script>
-  <script src="/public/revive.js?v=20261225-v44"></script>
-  <script src="/public/tableRenderer.js?v=20261225-v44"></script>
-  <script src="/public/app.js?v=20261225-v44"></script>
+  <script src="/public/roster.js?v=20261225-v45"></script>
+  <script src="/public/avatars.js?v=20261225-v45"></script>
+  <script src="/public/audio.js?v=20261225-v45"></script>
+  <script src="/public/outs.js?v=20261225-v45"></script>
+  <script src="/public/revive.js?v=20261225-v45"></script>
+  <script src="/public/tableRenderer.js?v=20261225-v45"></script>
+  <script src="/public/app.js?v=20261225-v45"></script>
 </body>
 </html>

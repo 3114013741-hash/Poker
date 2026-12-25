@@ -73,11 +73,12 @@ function buildReviewCacheKey(ctx) {
     : '';
   const ex = ctx.exProf || null;
   const exSig = ex
-    ? `${ex.archetype || ''}:${ex.tag || ''}:${Math.round((ex.nitScore || 0) * 100)}:${Math.round((ex.maniacScore || 0) * 100)}:${Math.round((ex.stationScore || 0) * 100)}:${Math.round((ex.light3BetScore || 0) * 100)}`
+    ? `${ex.archetype || ''}:${ex.tag || ''}:${ex.pfShoveMania ? 1 : 0}:${Math.round((ex.shoveWidth || 0) * 100)}:${Math.round((ex.nitScore || 0) * 100)}:${Math.round((ex.maniacScore || 0) * 100)}:${Math.round((ex.stationScore || 0) * 100)}:${Math.round((ex.light3BetScore || 0) * 100)}`
     : '';
   const st = ctx.primaryOppStats || null;
+  const stHist = st && Array.isArray(st.pfShoveHist) ? st.pfShoveHist.slice(-6).join('') : '';
   const stSig = st
-    ? `${st.hands || 0}:${st.vpip || 0}:${st.pfr || 0}:${st.threeBet || 0}`
+    ? `${st.hands || 0}:${st.vpip || 0}:${st.pfr || 0}:${st.threeBet || 0}:${st.pfShoveCur ? 1 : 0}:${stHist}`
     : '';
 
   return [

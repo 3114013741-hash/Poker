@@ -194,7 +194,13 @@
     mttFinishModal: $('mtt-finish-modal'),
     mttFinishTitle: $('mtt-finish-title'),
     mttFinishSub: $('mtt-finish-sub'),
-    mttStandingsList: $('mtt-standings-list')
+    mttRoomStatus: $('mtt-room-status'),
+    mttStandingsList: $('mtt-standings-list'),
+    mttHostActions: $('mtt-host-actions'),
+    mttGuestWait: $('mtt-guest-wait'),
+    mttOnlineUtil: $('mtt-online-util'),
+    mttSoloActions: $('mtt-solo-actions'),
+    btnMttReopen: $('btn-mtt-reopen')
   };
 
   // ===================== NON-STACKING SINGLE-SLOT TOAST (Replaces cleanly & fades in 2.0s) =====================
@@ -1258,6 +1264,14 @@
     solo.winnerIds = snap.winnerIds || [];
     solo.lastPotWon = snap.lastPotWon || 0;
     solo.players = snap.players;
+    // Backfill v43+ action-invariant flags on older saved snapshots so soloCanAct never stalls
+    for (const sp of solo.players) {
+      if (typeof sp.inCurrentHand !== 'boolean') {
+        sp.inCurrentHand = !sp.folded && !sp.eliminated && Array.isArray(sp.cards) && sp.cards.length === 2;
+      }
+      if (typeof sp.waitNextHand !== 'boolean') sp.waitNextHand = false;
+      if (typeof sp.busted !== 'boolean') sp.busted = !!(sp.chips <= 0);
+    }
     solo.eliminationOrder = (snap.eliminationOrder || []).map(id => solo.players.find(p => p.id === id)).filter(Boolean);
     solo.standings = [];
     reviewSnapshots = [];
@@ -1304,12 +1318,23 @@
     resetRunoutView();
     resetSoloRitState();
     resetChatState();
+    clearSeatBubbles();
     clearSoloSnapshot();
+    hideDramaBanner();
+    winningBest5Set = new Set();
+    if (settleTicker) { clearInterval(settleTicker); settleTicker = null; }
+    const settleBox = $('settle-overlay');
+    if (settleBox) settleBox.classList.add('hidden');
     soloPaused = false;
     soloPauseReason = null;
     if (soloScheduler.isPaused()) soloScheduler.resume();
     if (window.HoldemRevive) window.HoldemRevive.closeHard();
-    el.mttFinishModal.classList.add('hidden');
+    hideMttFinishModal();
+    if (renderer) {
+      renderer.clearBurnPile();
+      if (typeof renderer.clearMidAirAnimations === 'function') renderer.clearMidAirAnimations();
+      renderer.setAllInSpotlight(false);
+    }
 
     activeTransport = 'solo';
     activeFormat = format;
@@ -1328,6 +1353,7 @@
     solo.turnVersion++;
     solo.tournamentOver = false;
     solo.handOver = true;
+    solo.nextHandAt = 0;
     solo.eliminationOrder = [];
     solo.standings = [];
     reviewSnapshots = [];
@@ -2769,12 +2795,29 @@
       return;
     }
     if (msg.type === 'tournamentFinished') {
-      const meRank = (msg.standings || []).find(s => onlineState && s.id === onlineState.mySeatId)?.rank || '-';
-      showMttFinishModal(
-        meRank === 1 ? '🏆 恭喜夺得联机 MTT 冠军！' : `联机锦标赛结束 · 第 ${meRank} 名`,
-        `共进行 ${msg.handNumber} 手 · 终局盲注 ${msg.level ? msg.level.sb + '/' + msg.level.bb : ''}`,
-        msg.standings || []
-      );
+      mttModalPeeked = false;
+      const stForModal = onlineState ? {
+        ...onlineState,
+        tournamentOver: true,
+        roomStatus: msg.roomStatus || 'TOURNAMENT_FINISHED',
+        standings: msg.standings || onlineState.standings || [],
+        handNumber: msg.handNumber || onlineState.handNumber,
+        sb: (msg.level && msg.level.sb) || onlineState.sb,
+        bb: (msg.level && msg.level.bb) || onlineState.bb,
+        roomCode: msg.roomCode || onlineRoomCode
+      } : {
+        format: 'tournament',
+        tournamentOver: true,
+        roomStatus: 'TOURNAMENT_FINISHED',
+        roomCode: msg.roomCode || onlineRoomCode,
+        standings: msg.standings || [],
+        handNumber: msg.handNumber || 0,
+        sb: (msg.level && msg.level.sb) || 100,
+        bb: (msg.level && msg.level.bb) || 200,
+        isHost: false,
+        mySeatId: -1
+      };
+      syncMttFinishModalForOnlineState(stForModal, true);
       return;
     }
     if (msg.type === 'state') {
@@ -2786,6 +2829,7 @@
       const jumpedVersion = !!(msg.isRejoinSnapshot || (nextVer > 0 && lastOnlineStateVersion > 0 && (nextVer - lastOnlineStateVersion) > 1));
       if (nextVer > 0) lastOnlineStateVersion = nextVer;
 
+      const prevWasTournamentOver = !!(onlineState && (onlineState.tournamentOver || onlineState.roomStatus === 'TOURNAMENT_FINISHED'));
       onlineState = msg;
       activeTransport = 'online';
       activeFormat = msg.format === 'tournament' ? 'tournament' : 'cash';
@@ -2794,12 +2838,40 @@
       if (!msg.started) {
         clearOnlineFxTimers();
         resetRunoutView();
+        hideMttFinishModal();
+        winningBest5Set = new Set();
+        hideDramaBanner();
+        clearSeatBubbles();
+        lastRunoutHandNum = -1;
+        lastRenderedHandNum = 0;
+        lastRenderedCommLen = 0;
         renderWaitingRoom(msg);
         return;
       }
 
       if (el.tableView.classList.contains('hidden')) {
         enterTableView();
+      }
+
+      // New tournament started in the SAME retained room -> wipe all previous tournament visual residue!
+      if (prevWasTournamentOver && !msg.tournamentOver && msg.roomStatus === 'PLAYING') {
+        clearOnlineFxTimers();
+        resetRunoutView();
+        hideMttFinishModal();
+        hideDramaBanner();
+        clearSeatBubbles();
+        winningBest5Set = new Set();
+        lastRunoutHandNum = -1;
+        lastRenderedHandNum = 0;
+        lastRenderedCommLen = 0;
+        if (settleTicker) { clearInterval(settleTicker); settleTicker = null; }
+        const settleBox = $('settle-overlay');
+        if (settleBox) settleBox.classList.add('hidden');
+        if (renderer) {
+          renderer.clearBurnPile();
+          if (typeof renderer.clearMidAirAnimations === 'function') renderer.clearMidAirAnimations();
+          renderer.setAllInSpotlight(false);
+        }
       }
 
       // SNAPSHOT DIRECT-REDRAW: on REJOIN_ROOM snapshot or stateVersion jump > 1, wipe queued animations & draw live state instantly (< 0.5s smooth return!)
@@ -2828,6 +2900,11 @@
           lastRunoutHandNum = msg.allinRunout.handNumber;
         }
         renderTable(msg);
+        if (msg.format === 'tournament' && (msg.tournamentOver || msg.roomStatus === 'TOURNAMENT_FINISHED')) {
+          syncMttFinishModalForOnlineState(msg, false);
+        } else {
+          hideMttFinishModal();
+        }
         if (msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver) {
           captureHeroReviewSnapshot(msg);
         }
@@ -2915,6 +2992,13 @@
 
       triggerOnlineEventFx(msg);
       renderTable(msg);
+
+      // Keep post-tournament standings & host/guest controls synced live (incl. host transfer & new joiners!)
+      if (msg.format === 'tournament' && (msg.tournamentOver || msg.roomStatus === 'TOURNAMENT_FINISHED')) {
+        syncMttFinishModalForOnlineState(msg, false);
+      } else if (!msg.tournamentOver) {
+        hideMttFinishModal();
+      }
 
       if (msg.mySeatId >= 0 && msg.turnIdx === msg.mySeatId && !msg.handOver) {
         captureHeroReviewSnapshot(msg);
@@ -3959,6 +4043,7 @@
         minRaise: st.minRaise || st.bb || 200,
         tableSize: Math.max(2, seatedAlive),
         activeOpps: Math.max(1, activeOpps.length),
+        facingAllIn: toCall > 0 && activeOpps.some(o => o.allIn && o.bet >= (st.currentBet || 0)),
         pos: heroPos,
         villainPos,
         villainPersonaId: primaryOpp ? (primaryOpp.personaId || (primaryOpp.isAI ? primaryOpp.avatar : null)) : null,
@@ -4120,16 +4205,68 @@
     }
   }
 
-  function showMttFinishModal(title, sub, standings) {
+  let mttModalPeeked = false;
+
+  function hideMttFinishModal() {
+    mttModalPeeked = false;
+    if (el.mttFinishModal) el.mttFinishModal.classList.add('hidden');
+    if (el.btnMttReopen) el.btnMttReopen.classList.add('hidden');
+  }
+
+  function showMttFinishModal(title, sub, standings, opts = {}) {
+    const isOnline = !!opts.isOnline;
+    const isHost = !!opts.isHost;
+    const roomCode = opts.roomCode || onlineRoomCode || '';
+    const forceShow = opts.forceShow !== false;
+
     el.mttFinishTitle.textContent = title;
     el.mttFinishSub.textContent = sub;
+    const medalFor = (rank) => (rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `#${rank}`)));
     el.mttStandingsList.innerHTML = (standings || []).map(s => `
       <div class="standing-row">
-        <span>#${s.rank} ${s.isAI ? '🤖' : '🧑'} ${s.name}</span>
+        <span>${medalFor(s.rank)} ${s.isAI ? '🤖' : '🧑'} ${s.name}</span>
         <span>${s.chips > 0 ? fmtNum(s.chips) + ' 筹码' : '已淘汰'}</span>
       </div>
     `).join('');
-    el.mttFinishModal.classList.remove('hidden');
+
+    if (el.mttRoomStatus) {
+      el.mttRoomStatus.classList.toggle('hidden', !isOnline);
+      if (isOnline) {
+        el.mttRoomStatus.textContent = isHost
+          ? `🏠 房号 ${roomCode} 已保留 · 你是房主，可直接开下一把或回准备大厅`
+          : `🏠 房号 ${roomCode} 已保留 · 可继续聊天吐槽，等待房主开下一把`;
+      }
+    }
+    if (el.mttHostActions) el.mttHostActions.classList.toggle('hidden', !(isOnline && isHost));
+    if (el.mttGuestWait) el.mttGuestWait.classList.toggle('hidden', !(isOnline && !isHost));
+    if (el.mttOnlineUtil) el.mttOnlineUtil.classList.toggle('hidden', !isOnline);
+    if (el.mttSoloActions) el.mttSoloActions.classList.toggle('hidden', isOnline);
+
+    if (isOnline && mttModalPeeked && !forceShow) {
+      el.mttFinishModal.classList.add('hidden');
+      if (el.btnMttReopen) el.btnMttReopen.classList.remove('hidden');
+    } else {
+      mttModalPeeked = false;
+      el.mttFinishModal.classList.remove('hidden');
+      if (el.btnMttReopen) el.btnMttReopen.classList.add('hidden');
+    }
+  }
+
+  function syncMttFinishModalForOnlineState(st, forceShow = false) {
+    if (!st || st.format !== 'tournament') return;
+    const standings = Array.isArray(st.standings) ? st.standings : [];
+    const meEntry = standings.find(s => s.id === st.mySeatId);
+    const meRank = meEntry ? meEntry.rank : null;
+    const title = meRank === 1
+      ? '🏆 恭喜夺得联机 MTT 冠军！'
+      : (meRank ? `联机锦标赛结束 · 第 ${meRank} 名` : '🏆 本场联机锦标赛已结束');
+    const sub = `共进行 ${st.handNumber || 0} 手 · 终局盲注 ${st.sb || 100}/${st.bb || 200}`;
+    showMttFinishModal(title, sub, standings, {
+      isOnline: true,
+      isHost: !!st.isHost,
+      roomCode: st.roomCode || onlineRoomCode,
+      forceShow
+    });
   }
 
   function returnToLobby() {
@@ -4142,6 +4279,12 @@
     hideReconnectPill();
     resetRunoutView();
     resetSoloRitState();
+    hideDramaBanner();
+    clearSeatBubbles();
+    winningBest5Set = new Set();
+    if (settleTicker) { clearInterval(settleTicker); settleTicker = null; }
+    const settleBox = $('settle-overlay');
+    if (settleBox) settleBox.classList.add('hidden');
     if (ritVoteClockTimer) { clearInterval(ritVoteClockTimer); ritVoteClockTimer = null; }
     toggleChatPanel(false);
     resetChatState();
@@ -4165,7 +4308,7 @@
     }
     el.menuBackdrop.classList.add('hidden');
     el.reviewBackdrop.classList.add('hidden');
-    el.mttFinishModal.classList.add('hidden');
+    hideMttFinishModal();
     el.tableView.classList.add('hidden');
     el.lobbyView.classList.remove('hidden');
     el.lobbyMainCard.classList.remove('hidden');
@@ -4611,11 +4754,48 @@
   }
 
   $('btn-mtt-replay').addEventListener('click', () => {
-    el.mttFinishModal.classList.add('hidden');
+    hideMttFinishModal();
     if (activeTransport === 'solo') startSoloSession('tournament', solo.seatCount, solo.aiDifficulty);
-    else returnToLobby();
+    else wsSend({ type: 'RESTART_MTT' });
   });
   $('btn-mtt-lobby').addEventListener('click', returnToLobby);
+  if ($('btn-mtt-restart-online')) {
+    $('btn-mtt-restart-online').addEventListener('click', () => {
+      if (window.HoldemAudio) window.HoldemAudio.unlock();
+      wsSend({ type: 'RESTART_MTT' });
+    });
+  }
+  if ($('btn-mtt-to-waiting')) {
+    $('btn-mtt-to-waiting').addEventListener('click', () => {
+      wsSend({ type: 'RETURN_TO_WAITING' });
+    });
+  }
+  if ($('btn-mtt-chat')) {
+    $('btn-mtt-chat').addEventListener('click', () => {
+      toggleChatPanel(true);
+    });
+  }
+  if ($('btn-mtt-peek')) {
+    $('btn-mtt-peek').addEventListener('click', () => {
+      mttModalPeeked = true;
+      el.mttFinishModal.classList.add('hidden');
+      if (el.btnMttReopen) el.btnMttReopen.classList.remove('hidden');
+    });
+  }
+  if ($('btn-mtt-exit')) {
+    $('btn-mtt-exit').addEventListener('click', returnToLobby);
+  }
+  if (el.btnMttReopen) {
+    el.btnMttReopen.addEventListener('click', () => {
+      mttModalPeeked = false;
+      el.btnMttReopen.classList.add('hidden');
+      if (onlineState && onlineState.format === 'tournament' && (onlineState.tournamentOver || onlineState.roomStatus === 'TOURNAMENT_FINISHED')) {
+        syncMttFinishModalForOnlineState(onlineState, true);
+      } else {
+        el.mttFinishModal.classList.remove('hidden');
+      }
+    });
+  }
 
   // Check for valid (< 30 min) saved solo session on initial page load (iOS Safari tab kill recovery!)
   refreshLobbyResumeBar();

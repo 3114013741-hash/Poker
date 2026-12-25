@@ -42,6 +42,7 @@ const MTT_LEVELS = [
 ];
 const MTT_START_CHIPS = 10000; // 50 BB at L1 -> quickly enters 40/30/20 BB shortStackCharts range
 const MTT_HANDS_PER_LEVEL = 5;
+const MTT_BLIND_INTERVAL_MS = 150000; // 2.5 min turbo blind clock (in addition to hand-count escalation)
 const SHOWDOWN_HOLD_MS = 6000; // showdown / all-in runout result display
 const FOLD_WIN_HOLD_MS = 2400; // everyone folded: snappy next hand
 const DISCONNECT_GRACE_MS = 90000; // 90s iOS Safari background seat preservation
@@ -145,12 +146,17 @@ class HoldemRoom {
     this.aiDifficulty = ['rookie', 'pro', 'master'].includes(options.aiDifficulty) ? options.aiDifficulty : 'master';
     this.createdAt = Date.now();
     this.lastActivityAt = Date.now();
+    this.onEmpty = typeof options.onEmpty === 'function' ? options.onEmpty : null;
+    this.blindIntervalMs = Math.max(1000, Number(options.blindIntervalMs) || MTT_BLIND_INTERVAL_MS);
 
     this.started = false;
+    this.roomStatus = 'WAITING'; // 'WAITING' | 'PLAYING' | 'TOURNAMENT_FINISHED'
     this.tournamentOver = false;
+    this.tournamentCount = 0;
     this.handOver = true;
     this.handNumber = 0;
     this.blindLevelIdx = 0;
+    this.nextBlindAt = 0;
 
     const lv = this.format === 'tournament' ? MTT_LEVELS[0] : CASH_DEFAULTS;
     this.sb = lv.sb;
@@ -204,6 +210,8 @@ class HoldemRoom {
     this.aiThinkingSeatId = -1;
     this.aiTimer = null;
     this.nextHandTimer = null;
+    this.nextHandAt = 0;
+    this.blindTimer = null;
     this.ritTimer = null;
     this.ritAiTimers = [];
   }
@@ -212,7 +220,35 @@ class HoldemRoom {
     this.lastActivityAt = Date.now();
   }
 
-  clearTimers(includeDisconnect = false) {
+  stopMttBlindTimer() {
+    if (this.blindTimer) { clearTimeout(this.blindTimer); this.blindTimer = null; }
+    this.nextBlindAt = 0;
+  }
+
+  startMttBlindTimer() {
+    this.stopMttBlindTimer();
+    if (this.format !== 'tournament' || !this.started || this.tournamentOver) return;
+    if (this.blindLevelIdx >= MTT_LEVELS.length - 1) return;
+    this.nextBlindAt = Date.now() + this.blindIntervalMs;
+    const t = setTimeout(() => {
+      this.blindTimer = null;
+      if (this.format !== 'tournament' || !this.started || this.tournamentOver) return;
+      if (this.blindLevelIdx < MTT_LEVELS.length - 1) {
+        this.blindLevelIdx++;
+        const lv = MTT_LEVELS[this.blindLevelIdx];
+        this.sb = lv.sb;
+        this.bb = lv.bb;
+        this.ante = lv.ante;
+        this.broadcastToast(`⏱️ 涨盲时间到！Level ${lv.level}：${lv.sb}/${lv.bb}${lv.ante ? ' (前注 ' + lv.ante + ')' : ''}`, 'amber');
+        this.sendStateToAll();
+      }
+      this.startMttBlindTimer();
+    }, this.blindIntervalMs);
+    if (t.unref) t.unref();
+    this.blindTimer = t;
+  }
+
+  clearTimers(includeDisconnect = false, includeBlind = false) {
     this.turnVersion++;
     this.aiThinkingSeatId = -1;
     if (this.turnTimer) { clearTimeout(this.turnTimer); this.turnTimer = null; }
@@ -224,10 +260,28 @@ class HoldemRoom {
       this.ritAiTimers = [];
     }
     this.turnDeadline = 0;
+    if (includeBlind || includeDisconnect) {
+      this.stopMttBlindTimer();
+    }
     if (includeDisconnect) {
       for (const t of this.disconnectTimers.values()) clearTimeout(t);
       this.disconnectTimers.clear();
     }
+  }
+
+  ensureActiveHost(announce = false) {
+    const curHost = this.hostClientId
+      ? this.players.find(pl => !pl.isAI && pl.clientId === this.hostClientId && !pl.disconnected && this.clients.has(pl.clientId))
+      : null;
+    if (curHost) return curHost;
+    const nextOnline = this.players.find(pl => !pl.isAI && !pl.disconnected && this.clients.has(pl.clientId));
+    const nextGrace = nextOnline || this.players.find(pl => !pl.isAI && pl.disconnectedAt > 0);
+    const prevHostId = this.hostClientId;
+    this.hostClientId = nextGrace ? nextGrace.clientId : null;
+    if (announce && nextOnline && nextOnline.clientId !== prevHostId) {
+      this.broadcastToast(`👑 房主已自动移交至 ${nextOnline.name}`, 'info');
+    }
+    return nextGrace || null;
   }
 
   hasConnectedHumans() {
@@ -321,11 +375,25 @@ class HoldemRoom {
       return { ok: true, reconnected: true, playerId: existing.id, playerToken: existing.playerToken, avatarId: existing.avatar, connId };
     }
 
-    if (this.started) {
+    const isIntermission = this.format === 'tournament' && this.roomStatus === 'TOURNAMENT_FINISHED';
+    if (this.started && !isIntermission) {
       return { ok: false, error: '牌局已开始，请新建房间或等待下一局' };
     }
     if (this.players.length >= this.maxSeats) {
-      return { ok: false, error: '房间座位已满' };
+      if (isIntermission) {
+        // Make room for a real friend joining between MTTs by releasing 1 AI seat if available
+        let aiIdx = -1;
+        for (let i = this.players.length - 1; i >= 0; i--) {
+          if (this.players[i].isAI) { aiIdx = i; break; }
+        }
+        if (aiIdx >= 0) {
+          this.players.splice(aiIdx, 1);
+          this.players.forEach((pl, idx) => { pl.id = idx; });
+        }
+      }
+      if (this.players.length >= this.maxSeats) {
+        return { ok: false, error: '房间座位已满' };
+      }
     }
 
     // If an AI seat previously held this human's chosen avatar, cleanly swap that AI to a fresh unused legend!
@@ -360,20 +428,27 @@ class HoldemRoom {
       cards: [],
       bet: 0,
       totalBet: 0,
-      folded: false,
+      folded: isIntermission,
       allIn: false,
       acted: false,
       eliminated: false,
+      busted: false,
+      inCurrentHand: false,
+      waitNextHand: isIntermission,
       needsRevive: false,
       finishRank: null,
-      lastAction: '',
+      lastAction: isIntermission ? '等待下一把' : '',
       handCat: '',
       stats: makeFreshStats(),
       handLine: []
     };
     this.players.push(player);
     const connId = this.bindPlayerSocket(player, ws);
+    this.ensureActiveHost(false);
     if (!this.hostClientId) this.hostClientId = clientId;
+    if (isIntermission) {
+      this.broadcastToast(`🎉 ${name} 已加入房间，将在下一把锦标赛自动入局！`, 'emerald');
+    }
     this.sendStateToAll();
     return { ok: true, reconnected: false, playerId: seatId, playerToken: token, avatarId, connId };
   }
@@ -529,15 +604,17 @@ class HoldemRoom {
       this.clients.delete(p.clientId);
     }
 
-    // Explicit "Leave Room" button click -> clean immediate removal
+    // Explicit "Leave Room" button click -> clean immediate removal / host transfer / empty-room reclaim
     if (isExplicitLeave) {
       this.cancelDisconnectTimer(p.clientId);
-      if (!this.started) {
+      if (!this.started || this.roomStatus === 'TOURNAMENT_FINISHED') {
         this.players = this.players.filter(pl => pl.clientId !== p.clientId);
         this.players.forEach((pl, idx) => { pl.id = idx; });
-        if (this.hostClientId === p.clientId) {
-          const nextHuman = this.players.find(pl => !pl.isAI);
-          this.hostClientId = nextHuman ? nextHuman.clientId : null;
+        this.ensureActiveHost(true);
+        if (!this.hasConnectedHumans() && !this.hasGraceHumans()) {
+          this.clearTimers(true, true);
+          if (this.onEmpty) this.onEmpty(this.code);
+          return;
         }
         this.sendStateToAll();
         return;
@@ -545,6 +622,12 @@ class HoldemRoom {
       p.disconnected = true;
       p.disconnectedAt = 0;
       p.sittingOut = true;
+      this.ensureActiveHost(true);
+      if (!this.hasConnectedHumans() && !this.hasGraceHumans()) {
+        this.clearTimers(true, true);
+        if (this.onEmpty) this.onEmpty(this.code);
+        return;
+      }
       this.sendStateToAll();
       if (!this.handOver && this.turnIdx === p.id) {
         const toCall = Math.max(0, this.currentBet - p.bet);
@@ -575,7 +658,7 @@ class HoldemRoom {
 
     this.sendStateToAll();
 
-    // Schedule 90s grace expiration (only removes waiting-room seat if still gone after 90s)
+    // Schedule 90s grace expiration (removes waiting/intermission seat, transfers host, and reclaims empty room)
     const trackedCid = p.clientId;
     const trackedConnId = p.connId;
     this.cancelDisconnectTimer(trackedCid);
@@ -583,15 +666,18 @@ class HoldemRoom {
       this.disconnectTimers.delete(trackedCid);
       const stillGone = this.players.find(pl => !pl.isAI && pl.connId === trackedConnId && pl.disconnected);
       if (!stillGone) return;
-      if (!this.started) {
+      stillGone.disconnectedAt = 0;
+      if (!this.started || this.roomStatus === 'TOURNAMENT_FINISHED') {
         this.players = this.players.filter(pl => pl.connId !== trackedConnId);
         this.players.forEach((pl, idx) => { pl.id = idx; });
-        if (this.hostClientId === trackedCid) {
-          const nextHuman = this.players.find(pl => !pl.isAI);
-          this.hostClientId = nextHuman ? nextHuman.clientId : null;
-        }
-        this.sendStateToAll();
       }
+      this.ensureActiveHost(true);
+      if (!this.hasConnectedHumans() && !this.hasGraceHumans()) {
+        this.clearTimers(true, true);
+        if (this.onEmpty) this.onEmpty(this.code);
+        return;
+      }
+      this.sendStateToAll();
     }, DISCONNECT_GRACE_MS);
     if (graceTimer.unref) graceTimer.unref();
     this.disconnectTimers.set(trackedCid, graceTimer);
@@ -606,13 +692,212 @@ class HoldemRoom {
     // Auto-fill 1 AI if solo player starts an online room alone
     if (this.players.length < 2) this.addAI(this.aiDifficulty);
     this.started = true;
+    this.roomStatus = 'PLAYING';
     this.tournamentOver = false;
+    if (this.format === 'tournament') {
+      this.tournamentCount = (this.tournamentCount || 0) + 1;
+      this.blindLevelIdx = 0;
+      this.sb = MTT_LEVELS[0].sb;
+      this.bb = MTT_LEVELS[0].bb;
+      this.ante = MTT_LEVELS[0].ante;
+    }
     this.handNumber = 0;
-    this.blindLevelIdx = 0;
     this.eliminationOrder = [];
     this.standings = [];
+    this.nextHandAt = 0;
+    if (this.format === 'tournament') this.startMttBlindTimer();
     this.startNewHand();
     return { ok: true };
+  }
+
+  // Host returns the finished MTT room to the Waiting Lobby (same roomCode, players & sockets preserved!)
+  returnToWaitingRoom(requesterClientId) {
+    this.touch();
+    if (this.format !== 'tournament') {
+      return { ok: false, error: '仅锦标赛模式支持返回准备大厅' };
+    }
+    this.ensureActiveHost(false);
+    if (this.hostClientId && requesterClientId !== this.hostClientId) {
+      return { ok: false, error: '仅房主可返回房间准备大厅' };
+    }
+    if (this.started && !this.tournamentOver && this.roomStatus !== 'TOURNAMENT_FINISHED') {
+      return { ok: false, error: '锦标赛仍在进行中' };
+    }
+
+    this.clearTimers(false, true);
+    // Drop humans who explicitly left during the previous tournament (keep connected & grace humans + AI)
+    this.players = this.players.filter(p => p.isAI || (!p.disconnected && this.clients.has(p.clientId)) || p.disconnectedAt > 0);
+    this.players.forEach((p, idx) => {
+      p.id = idx;
+      p.chips = this.startChips;
+      p.cards = [];
+      p.bet = 0;
+      p.currentBet = 0;
+      p.totalBet = 0;
+      p.folded = false;
+      p.allIn = false;
+      p.acted = false;
+      p.eliminated = false;
+      p.busted = false;
+      p.inCurrentHand = false;
+      p.waitNextHand = false;
+      p.needsRevive = false;
+      p.sittingOut = false;
+      p.consecutiveOfflineHands = 0;
+      p.finishRank = null;
+      p.handCat = '';
+      p.handLine = [];
+      p.tiltHandsLeft = 0;
+      p.lastAction = p.isAI ? (p.aiDifficulty === 'master' ? 'AI V2.5' : '进阶AI') : '';
+      p.stats = makeFreshStats();
+    });
+
+    this.started = false;
+    this.roomStatus = 'WAITING';
+    this.tournamentOver = false;
+    this.handOver = true;
+    this.phase = 'waiting';
+    this.handNumber = 0;
+    this.blindLevelIdx = 0;
+    this.sb = MTT_LEVELS[0].sb;
+    this.bb = MTT_LEVELS[0].bb;
+    this.ante = MTT_LEVELS[0].ante;
+    this.pot = 0;
+    this.currentBet = 0;
+    this.minRaise = this.bb;
+    this.dealerIdx = -1;
+    this.sbIdx = -1;
+    this.bbIdx = -1;
+    this.turnIdx = -1;
+    this.community = [];
+    this.burnCount = 0;
+    this.allinRunout = null;
+    this.ritState = null;
+    this.winnerIds = [];
+    this.lastPotWon = 0;
+    this.lastActionEvent = null;
+    this.nextHandAt = 0;
+    this.eliminationOrder = [];
+    this.standings = [];
+    this.actionLog = [];
+    this.handActionLog = [];
+    this.rangeTracker.reset();
+    this.multiwayBook.reset();
+
+    this.ensureActiveHost(false);
+    this.broadcastToast(`🏠 房主已返回准备大厅（房号 ${this.code}），可增减 AI 或邀请好友加入`, 'info');
+    this.sendStateToAll();
+    return { ok: true };
+  }
+
+  // Atomic one-click MTT restart in the SAME room: cancels all timers, restores 10,000 chips & L1 (100/200), deals Hand #1!
+  restartTournament(requesterClientId) {
+    this.touch();
+    if (this.format !== 'tournament') {
+      return { ok: false, error: '仅锦标赛模式支持再来一局' };
+    }
+    this.ensureActiveHost(false);
+    if (this.hostClientId && requesterClientId !== this.hostClientId) {
+      return { ok: false, error: '仅房主可开始下一把锦标赛' };
+    }
+    if (this.started && !this.tournamentOver && this.roomStatus !== 'TOURNAMENT_FINISHED') {
+      return { ok: false, error: '当前锦标赛尚未结束' };
+    }
+
+    this.clearTimers(false, true);
+
+    // Keep all online/grace humans and existing AIs; strip explicitly-left humans
+    this.players = this.players.filter(p => p.isAI || (!p.disconnected && this.clients.has(p.clientId)) || p.disconnectedAt > 0);
+    // Ensure at least 2 players
+    if (this.players.length < 2) {
+      this.started = false;
+      this.addAI(this.aiDifficulty);
+    }
+
+    // Refresh AI legends uniquely without colliding with any human's selected avatar
+    const humanAvatars = this.players.filter(p => !p.isAI).map(p => p.avatar).filter(Boolean);
+    const aiSeats = this.players.filter(p => p.isAI);
+    const freshPicks = roster.pickRandomUniqueAI(humanAvatars, aiSeats.length);
+    aiSeats.forEach((ai, i) => {
+      const pick = freshPicks[i];
+      if (pick) {
+        ai.name = pick.displayName;
+        ai.avatar = pick.id;
+        ai.personaId = pick.id;
+      }
+    });
+
+    // Full clean per-player reset
+    this.players.forEach((p, idx) => {
+      p.id = idx;
+      p.chips = MTT_START_CHIPS;
+      p.cards = [];
+      p.bet = 0;
+      p.currentBet = 0;
+      p.totalBet = 0;
+      p.folded = false;
+      p.allIn = false;
+      p.acted = false;
+      p.eliminated = false;
+      p.busted = false;
+      p.inCurrentHand = false;
+      p.waitNextHand = false;
+      p.needsRevive = false;
+      p.sittingOut = false;
+      p.consecutiveOfflineHands = 0;
+      p._wasOnlineThisHand = p.isAI ? true : !p.disconnected;
+      p.finishRank = null;
+      p.handCat = '';
+      p.handLine = [];
+      p.tiltHandsLeft = 0;
+      p.lastAction = '';
+      p.stats = makeFreshStats();
+    });
+
+    // Full clean tournament state reset
+    this.started = true;
+    this.roomStatus = 'PLAYING';
+    this.tournamentOver = false;
+    this.tournamentCount = (this.tournamentCount || 0) + 1;
+    this.handOver = true;
+    this.phase = 'waiting';
+    this.handNumber = 0;
+    this.blindLevelIdx = 0;
+    this.sb = MTT_LEVELS[0].sb;
+    this.bb = MTT_LEVELS[0].bb;
+    this.ante = MTT_LEVELS[0].ante;
+    this.pot = 0;
+    this.currentBet = 0;
+    this.minRaise = this.bb;
+    this.dealerIdx = -1;
+    this.sbIdx = -1;
+    this.bbIdx = -1;
+    this.turnIdx = -1;
+    this.preflopRaiseCount = 0;
+    this.streetRaiseCount = 0;
+    this.preflopAggressorIdx = -1;
+    this.lastRaiserIdx = -1;
+    this.flopBetOccurred = false;
+    this.community = [];
+    this.burnCount = 0;
+    this.allinRunout = null;
+    this.ritState = null;
+    this.winnerIds = [];
+    this.lastPotWon = 0;
+    this.lastActionEvent = null;
+    this.nextHandAt = 0;
+    this.eliminationOrder = [];
+    this.standings = [];
+    this.actionLog = [];
+    this.handActionLog = [];
+    this.rangeTracker.reset();
+    this.multiwayBook.reset();
+
+    this.ensureActiveHost(false);
+    this.startMttBlindTimer();
+    this.broadcastToast(`🏆 第 ${this.tournamentCount} 场锦标赛开打！全员满血 10,000 筹码 · 盲注 100/200`, 'emerald');
+    this.startNewHand();
+    return { ok: true, tournamentCount: this.tournamentCount };
   }
 
   // Dedicated Cash Hold'em Revive Grant (called after 10-round 3-Dice task completes!)
@@ -657,10 +942,14 @@ class HoldemRoom {
     this.sendStateToAll();
 
     if (this.started && this.handOver && !this.tournamentOver) {
-      if (this.nextHandTimer) clearTimeout(this.nextHandTimer);
-      this.nextHandTimer = setTimeout(() => {
-        if (this.handOver && !this.tournamentOver) this.startNewHand();
-      }, 450);
+      // Do NOT cut short an active 6s river showdown hold for other players; fast-start only if waiting or timer absent
+      const activeShowdownHold = this.nextHandTimer && this.phase === 'showdown' && (this.nextHandAt || 0) > Date.now() + 600;
+      if (!activeShowdownHold) {
+        if (this.nextHandTimer) clearTimeout(this.nextHandTimer);
+        this.nextHandTimer = setTimeout(() => {
+          if (this.handOver && !this.tournamentOver) this.startNewHand();
+        }, 450);
+      }
     }
     return { ok: true, chips: amt };
   }
@@ -1673,9 +1962,11 @@ class HoldemRoom {
   }
 
   finishTournament(champion) {
-    this.clearTimers();
+    this.clearTimers(false, true);
     this.tournamentOver = true;
+    this.roomStatus = 'TOURNAMENT_FINISHED';
     this.handOver = true;
+    this.nextHandAt = 0;
     if (champion) champion.finishRank = 1;
     this.standings = [
       ...(champion ? [champion] : []),
@@ -1687,9 +1978,14 @@ class HoldemRoom {
       isAI: p.isAI,
       chips: p.chips
     }));
+    // Keep room & all sockets alive; ensure a live human holds host privileges so they can start the next tournament
+    this.ensureActiveHost(true);
     this.sendStateToAll();
     this.broadcast({
       type: 'tournamentFinished',
+      roomCode: this.code,
+      roomStatus: this.roomStatus,
+      tournamentCount: this.tournamentCount || 1,
       champion: champion ? { id: champion.id, name: champion.name, chips: champion.chips } : null,
       standings: this.standings,
       handNumber: this.handNumber,
@@ -1708,6 +2004,8 @@ class HoldemRoom {
     return {
       type: 'state',
       roomCode: this.code,
+      roomStatus: this.roomStatus,
+      tournamentCount: this.tournamentCount || 0,
       stateVersion: this.stateVersion,
       handId: this.handId,
       isRejoinSnapshot: !!isRejoinSnapshot,
@@ -1726,6 +2024,7 @@ class HoldemRoom {
       ante: this.ante,
       blindLevel: lv ? lv.level : 0,
       handsToNextBlind: lv ? (MTT_HANDS_PER_LEVEL - (this.handNumber % MTT_HANDS_PER_LEVEL)) : 0,
+      nextBlindAt: lv ? (this.nextBlindAt || 0) : 0,
       aliveCount,
       maxSeats: this.maxSeats,
       pot: this.pot,
@@ -1864,10 +2163,11 @@ function createAppServer() {
       if (pathname === '/api/rooms' && req.method === 'GET') {
         const list = [];
         for (const r of rooms.values()) {
-          if (!r.started && r.players.length < r.maxSeats) {
+          if ((!r.started || r.roomStatus === 'TOURNAMENT_FINISHED') && r.players.length < r.maxSeats) {
             list.push({
               code: r.code,
               format: r.format,
+              roomStatus: r.roomStatus,
               players: r.players.length,
               maxSeats: r.maxSeats,
               sb: r.sb,
@@ -2100,6 +2400,7 @@ function createAppServer() {
           preflopRaiseCount: d.preflopRaiseCount !== undefined ? Number(d.preflopRaiseCount) : undefined,
           effStackBB,
           isTournament: !!d.isTournament,
+          villainAllIn: !!(d.facingAllIn || d.villainAllIn),
           villainPos: d.villainPos || '',
           villainPersonaId: d.villainPersonaId || null,
           exProf,
@@ -2202,7 +2503,15 @@ function createAppServer() {
           format: msg.format === 'tournament' ? 'tournament' : 'cash',
           maxSeats: Number(msg.maxSeats) || 9,
           aiDifficulty: msg.aiDifficulty || 'master',
-          disconnectTurnGraceMs: Number(msg.disconnectTurnGraceMs) || undefined
+          disconnectTurnGraceMs: Number(msg.disconnectTurnGraceMs) || undefined,
+          blindIntervalMs: Number(msg.blindIntervalMs) || undefined,
+          onEmpty: (emptyCode) => {
+            const rm = rooms.get(emptyCode);
+            if (rm && !rm.hasConnectedHumans() && !rm.hasGraceHumans()) {
+              rm.clearTimers(true, true);
+              rooms.delete(emptyCode);
+            }
+          }
         });
         rooms.set(code, room);
         ws.roomCode = code;
@@ -2256,6 +2565,12 @@ function createAppServer() {
       } else if (msg.type === 'startGame') {
         const r = room.startGame(clientId);
         if (!r.ok) safeSend({ type: 'error', message: r.error });
+      } else if (msg.type === 'RESTART_MTT' || msg.type === 'restartTournament') {
+        const r = room.restartTournament(clientId);
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
+      } else if (msg.type === 'RETURN_TO_WAITING' || msg.type === 'returnToWaiting') {
+        const r = room.returnToWaitingRoom(clientId);
+        if (!r.ok) safeSend({ type: 'error', message: r.error });
       } else if (msg.type === 'action' || msg.type === 'PLAYER_ACTION') {
         room.handlePlayerAction(clientId, msg.action, msg.raiseTo);
       } else if (msg.type === 'ritVote') {
@@ -2293,7 +2608,7 @@ function createAppServer() {
     const now = Date.now();
     for (const [code, r] of rooms.entries()) {
       if (!r.hasConnectedHumans() && !r.hasGraceHumans() && now - r.lastActivityAt > 15 * 60 * 1000) {
-        r.clearTimers(true);
+        r.clearTimers(true, true);
         rooms.delete(code);
       }
     }
