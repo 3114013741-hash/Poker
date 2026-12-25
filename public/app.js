@@ -3732,15 +3732,23 @@
 
   // ===================== SHOWDOWN SETTLEMENT HOLD (winner banner + countdown + gold glow) =====================
   let settleTicker = null;
+  let settleSkipBound = false;
   function ensureSettleUI() {
     let box = $('settle-overlay');
+    const stageHost = document.querySelector('#table-landscape-shell .table-stage') || el.landscapeShell || el.tableView || document.body;
     if (!box) {
       box = document.createElement('div');
       box.id = 'settle-overlay';
       box.className = 'settle-overlay hidden';
       box.innerHTML = '<div id="settle-winners" class="settle-winners"></div><div class="settle-corner"><span id="settle-countdown"></span><button type="button" id="btn-settle-skip" class="settle-skip hidden">下一手 ›</button></div>';
-      (el.tableView || document.body).appendChild(box);
-      $('btn-settle-skip').addEventListener('click', () => {
+      stageHost.appendChild(box);
+    } else if (stageHost && box.parentElement !== stageHost) {
+      stageHost.appendChild(box);
+    }
+    const skipBtn = $('btn-settle-skip');
+    if (skipBtn && !settleSkipBound) {
+      settleSkipBound = true;
+      skipBtn.addEventListener('click', () => {
         if (activeTransport === 'solo' && solo.active && solo.handOver && !solo.tournamentOver) {
           soloScheduler.cancelTag('nextHand');
           soloStartNewHand();
@@ -3752,6 +3760,7 @@
   function buildWinnerLines(st) {
     const ids = Array.isArray(st.winnerIds) ? st.winnerIds : [];
     const isTwice = !!(st.allinRunout && st.allinRunout.ritMode === 'twice');
+    const potAmt = Number(st.lastPotWon || st.pot || 0);
     const lines = [];
     for (const id of ids) {
       const wp = st.players.find(p => p.id === id);
@@ -3761,7 +3770,11 @@
       else if (window.HoldemOuts && window.HoldemOuts.describeHand && wp.cards && wp.cards.length === 2 && !wp.cards[0].hidden) {
         text = window.HoldemOuts.describeHand(wp.cards, st.community || []);
       } else text = wp.handCat || '';
-      lines.push(`${wp.name} 胜出${text ? ' · ' + text : ''}`);
+      const chipTag = (potAmt > 0 && ids.length === 1) ? ` · +${fmtNum(potAmt)}` : '';
+      lines.push(`${wp.name} 胜出${text ? ' · ' + text : ''}${chipTag}`);
+    }
+    if (ids.length > 1 && potAmt > 0 && lines.length > 0) {
+      lines[lines.length - 1] += `（平分 ${fmtNum(potAmt)}）`;
     }
     return lines;
   }
@@ -3775,8 +3788,9 @@
       if (settleTicker) { clearInterval(settleTicker); settleTicker = null; }
       return;
     }
-    // Keep golden best-5 glow of the winner alive for the whole hold
+    // Keep golden best-5 glow of the winner alive for the whole hold; hide drama banner so banners never stack
     if (!winningBest5Set || winningBest5Set.size === 0) applyBest5HighlightForWinners(st.players, st.winnerIds, st.community);
+    hideDramaBanner();
     box.classList.remove('hidden');
     $('settle-winners').innerHTML = buildWinnerLines(st).map(t => `<div class="settle-line">🏆 ${t}</div>`).join('');
     $('btn-settle-skip').classList.toggle('hidden', activeTransport !== 'solo' || !!st.myNeedsRevive);
@@ -3826,7 +3840,7 @@
     const max = raiseUIState.max;
     let v = Number(rawVal);
     if (!Number.isFinite(v)) v = min;
-    if (snapToStep && v < max) {
+    if (snapToStep && v < max && v > min) {
       const step = Math.max(1, raiseUIState.step || 100);
       v = min + Math.round((v - min) / step) * step;
     }
@@ -3864,7 +3878,10 @@
       el.raisePresetsGrid.querySelectorAll('.preset-btn').forEach((btn) => {
         const bv = Number(btn.dataset.val);
         const isPresetAllin = btn.dataset.allin === '1';
-        const match = isPresetAllin ? isAllIn : (!btn.disabled && bv === v);
+        const isPresetMin = btn.dataset.min === '1';
+        const match = isPresetAllin
+          ? isAllIn
+          : (isPresetMin ? (!btn.disabled && v === min && !isAllIn) : (!btn.disabled && bv === v && !isAllIn));
         btn.classList.toggle('selected', match);
       });
     }
@@ -3920,10 +3937,17 @@
       return;
     }
 
-    const toCall = Math.max(0, st.currentBet - hero.bet);
-    const maxTotal = hero.bet + hero.chips;
-    const minRaiseTo = Math.min(maxTotal, st.currentBet + Math.max(st.bb, st.minRaise));
-    const canRaise = hero.chips > toCall && maxTotal > st.currentBet;
+    const bbVal = Math.max(1, Number(st.bb) || 200);
+    const curBetVal = Math.max(0, Number(st.currentBet) || 0);
+    const heroBetVal = Math.max(0, Number(hero.bet) || 0);
+    const toCall = Math.max(0, curBetVal - heroBetVal);
+    const maxTotal = heroBetVal + Math.max(0, Number(hero.chips) || 0);
+    const minRaiseDelta = Math.max(bbVal, Number(st.minRaise) || bbVal);
+    // Exact legal minimum bet/raise total: 1 BB when postflop unopened (currentBet === 0); currentBet + max(BB, lastRaiseDelta) otherwise; clamped to maxTotal
+    const minRaiseTo = curBetVal === 0
+      ? Math.min(maxTotal, bbVal)
+      : Math.min(maxTotal, curBetVal + minRaiseDelta);
+    const canRaise = hero.chips > toCall && maxTotal > curBetVal;
 
     el.btnFold.disabled = false;
     el.btnCall.disabled = false;
@@ -3935,40 +3959,41 @@
 
     const activeOpps = st.players.filter(o => o.id !== hero.id && !o.folded && !o.eliminated);
     const maxOpp = activeOpps.length ? Math.max(...activeOpps.map(o => o.chips + o.bet)) : maxTotal;
-    const effStackBB = Math.min(maxTotal, maxOpp) / Math.max(1, st.bb);
-    const potAfterCall = Math.max(st.bb, st.pot + toCall);
-    const step = Math.max(5, st.sb || Math.floor(st.bb / 2) || 25);
+    const effStackBB = Math.min(maxTotal, maxOpp) / bbVal;
+    const potAfterCall = Math.max(bbVal, (Number(st.pot) || 0) + toCall);
+    const step = Math.max(5, st.sb || Math.floor(bbVal / 2) || 25);
 
     const clampPreset = (raw, label, isAllIn = false) => {
-      if (isAllIn) return { label, val: maxTotal, disabled: false, isAllIn: true };
-      const r = roundToStep(raw, st.bb);
+      if (isAllIn) return { label, val: maxTotal, disabled: false, isAllIn: true, isMin: false };
+      const r = roundToStep(raw, bbVal);
       const disabled = r > maxTotal || r < minRaiseTo;
-      return { label, val: Math.min(maxTotal, Math.max(minRaiseTo, r)), disabled, isAllIn: false };
+      return { label, val: Math.min(maxTotal, Math.max(minRaiseTo, r)), disabled, isAllIn: false, isMin: false };
     };
 
+    const minPreset = { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false, isMin: true };
     let tagLabel;
     let isThreeCol = false;
     if (st.phase === 'preflop' && st.preflopRaiseCount === 0) {
       tagLabel = effStackBB <= 45 ? `翻前开池 · 短码 ${Math.round(effStackBB)}BB` : '翻前开池';
       isThreeCol = true;
       raisePresets = [
-        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
-        clampPreset(st.bb * 2.5, '2.5BB'),
-        clampPreset(st.bb * 3.0, '3BB'),
-        clampPreset(st.bb * 4.0, '4BB'),
-        clampPreset(st.currentBet + potAfterCall, '满池'),
+        minPreset,
+        clampPreset(bbVal * 2.5, '2.5BB'),
+        clampPreset(bbVal * 3.0, '3BB'),
+        clampPreset(bbVal * 4.0, '4BB'),
+        clampPreset(curBetVal + potAfterCall, '满池'),
         clampPreset(maxTotal, '全下', true)
       ];
     } else if (st.phase === 'preflop') {
       tagLabel = st.preflopRaiseCount >= 2 ? '翻前 4-Bet' : '翻前 3-Bet';
       isThreeCol = true;
-      const baseBet = Math.max(st.bb, st.currentBet);
+      const baseBet = Math.max(bbVal, curBetVal);
       raisePresets = [
-        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
+        minPreset,
         clampPreset(baseBet * 2.2, '2.2x'),
         clampPreset(baseBet * 3.0, '3x'),
         clampPreset(baseBet * 4.0, '4x'),
-        clampPreset(st.currentBet + potAfterCall, '满池'),
+        clampPreset(curBetVal + potAfterCall, '满池'),
         clampPreset(maxTotal, '全下', true)
       ];
     } else {
@@ -3977,25 +4002,25 @@
         : (effStackBB <= 45 ? `短码 ${Math.round(effStackBB)}BB · 池 ${fmtNum(st.pot)}` : `底池 ${fmtNum(st.pot)}`);
       isThreeCol = false;
       raisePresets = [
-        { label: '最小', val: minRaiseTo, disabled: false, isAllIn: false },
-        clampPreset(st.currentBet + potAfterCall * (1 / 3), '1/3 池'),
-        clampPreset(st.currentBet + potAfterCall * 0.5, '1/2 池'),
-        clampPreset(st.currentBet + potAfterCall * (2 / 3), '2/3 池'),
-        clampPreset(st.currentBet + potAfterCall * 0.75, '3/4 池'),
-        clampPreset(st.currentBet + potAfterCall * 1.0, '满池'),
-        clampPreset(st.currentBet + potAfterCall * 1.5, '1.5x 池'),
+        minPreset,
+        clampPreset(curBetVal + potAfterCall * (1 / 3), '1/3 池'),
+        clampPreset(curBetVal + potAfterCall * 0.5, '1/2 池'),
+        clampPreset(curBetVal + potAfterCall * (2 / 3), '2/3 池'),
+        clampPreset(curBetVal + potAfterCall * 0.75, '3/4 池'),
+        clampPreset(curBetVal + potAfterCall * 1.0, '满池'),
+        clampPreset(curBetVal + potAfterCall * 1.5, '1.5x 池'),
         clampPreset(maxTotal, '全下', true)
       ];
     }
 
     el.raiseContextTag.textContent = tagLabel;
 
-    const pKey = `${st.handNumber}_${st.phase}_${st.currentBet}_${minRaiseTo}_${maxTotal}_${st.pot}`;
+    const pKey = `${st.handNumber}_${st.phase}_${st.preflopRaiseCount || 0}_${curBetVal}_${toCall}_${minRaiseTo}_${maxTotal}_${st.pot}`;
     const needRebuild = pKey !== raiseUIState.presetsKey;
     raiseUIState.min = minRaiseTo;
     raiseUIState.max = maxTotal;
     raiseUIState.step = step;
-    raiseUIState.bb = Math.max(1, st.bb || 200);
+    raiseUIState.bb = bbVal;
     raiseUIState.sb = Math.max(1, st.sb || 100);
     raiseUIState.toCall = toCall;
 
@@ -4006,13 +4031,21 @@
       for (const pr of raisePresets) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `preset-btn${pr.isAllIn ? ' allin-preset' : ''}`;
+        b.className = `preset-btn${pr.isAllIn ? ' allin-preset' : ''}${pr.isMin ? ' min-preset' : ''}`;
         b.textContent = pr.label;
         b.dataset.val = String(pr.val);
         b.dataset.allin = pr.isAllIn ? '1' : '0';
+        b.dataset.min = pr.isMin ? '1' : '0';
         b.disabled = !!pr.disabled;
-        b.addEventListener('click', () => {
-          setRaiseAmount(pr.val, !pr.isAllIn);
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (pr.isMin) {
+            setRaiseAmount(raiseUIState.min, false);
+          } else if (pr.isAllIn) {
+            setRaiseAmount(raiseUIState.max, false);
+          } else {
+            setRaiseAmount(pr.val, true);
+          }
         });
         el.raisePresetsGrid.appendChild(b);
       }
@@ -4585,7 +4618,11 @@
     submitHeroAction(toCall === 0 ? 'check' : 'call', 0);
   });
   el.btnRaise.addEventListener('click', () => {
+    const opening = el.raisePopover.classList.contains('hidden');
     el.raisePopover.classList.toggle('hidden');
+    if (opening) {
+      setRaiseAmount(raiseUIState.val, false);
+    }
   });
   el.btnAllin.addEventListener('click', () => submitHeroAction('allin', 0));
 

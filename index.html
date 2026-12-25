@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>德州扑克 · 茄子荷官 GTO 竞技桌</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%8D%86%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/public/styles.css?v=20261225-v47" />
+  <link rel="stylesheet" href="/public/styles.css?v=20261225-v48" />
 </head>
 <body>
   <!-- Bright Steel-Blue Luxury Room Backdrop -->
@@ -182,6 +182,15 @@
 
         <!-- Dramatic All-in Runout / River Suckout Callout Pill -->
         <div id="allin-drama-banner" class="allin-drama-banner hidden" aria-live="polite">🔥 ALL-IN 跑马对决！</div>
+
+        <!-- Compact Showdown Winner Banner inside Auto-Rotated Landscape Stage (Zero Overlap with Cards!) -->
+        <div id="settle-overlay" class="settle-overlay hidden" aria-live="polite">
+          <div id="settle-winners" class="settle-winners"></div>
+          <div class="settle-corner">
+            <span id="settle-countdown"></span>
+            <button type="button" id="btn-settle-skip" class="settle-skip hidden">下一手 ›</button>
+          </div>
+        </div>
 
         <!-- Community Cards (Row 1 + Optional Row 2 for Run It Twice) + Live Real-Time OUTS Panel -->
         <div id="community-zone" class="community-zone">
@@ -414,12 +423,12 @@
     </div>
   </section>
 
-  <script src="/public/roster.js?v=20261225-v47"></script>
-  <script src="/public/avatars.js?v=20261225-v47"></script>
-  <script src="/public/audio.js?v=20261225-v47"></script>
-  <script src="/public/outs.js?v=20261225-v47"></script>
-  <script src="/public/revive.js?v=20261225-v47"></script>
-  <script src="/public/tableRenderer.js?v=20261225-v47"></script>
-  <script src="/public/app.js?v=20261225-v47"></script>
+  <script src="/public/roster.js?v=20261225-v48"></script>
+  <script src="/public/avatars.js?v=20261225-v48"></script>
+  <script src="/public/audio.js?v=20261225-v48"></script>
+  <script src="/public/outs.js?v=20261225-v48"></script>
+  <script src="/public/revive.js?v=20261225-v48"></script>
+  <script src="/public/tableRenderer.js?v=20261225-v48"></script>
+  <script src="/public/app.js?v=20261225-v48"></script>
 </body>
 </html>
