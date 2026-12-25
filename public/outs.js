@@ -709,7 +709,29 @@
     };
   }
 
+  // Human-readable winning hand text, e.g. "两对 A 和 K" / "同花 Q 高" / "葫芦 7 带 A"
+  function describeHand(holeCards, community) {
+    const ev = evaluateHand(holeCards, community);
+    if (!ev) return '';
+    const lab = (r) => RANK_LABEL[r] || String(r);
+    const r1 = (ev.score >> 16) & 15;
+    const r2 = (ev.score >> 12) & 15;
+    const wrap = (n) => (n === 1 ? 14 : n);
+    switch (ev.cat) {
+      case 8: return ev.catName + ' ' + lab(wrap(r1)) + ' 高';
+      case 7: return '四条 ' + lab(r1);
+      case 6: return '葫芦 ' + lab(r1) + ' 带 ' + lab(r2);
+      case 5: return '同花 ' + lab(r1) + ' 高';
+      case 4: return '顺子 ' + lab(r1) + ' 高';
+      case 3: return '三条 ' + lab(r1);
+      case 2: return '两对 ' + lab(r1) + ' 和 ' + lab(r2);
+      case 1: return '一对 ' + lab(r1);
+      default: return '高牌 ' + lab(r1);
+    }
+  }
+
   const api = {
+    describeHand,
     evaluateHand,
     calculateOuts,
     estimateEquity,
